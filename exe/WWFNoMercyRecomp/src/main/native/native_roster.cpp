@@ -3353,24 +3353,38 @@ s32 roster_select_move_cursor(P<void> arg0, s32 arg1) {
                     }
                 }
             }
-        // Left: previous box in the row.
+        // Left: previous box in the row (wraps within row when only 1 page exists).
         } else if ((arg1 & 0x200) != 0) {
-            if (cursor_idx != (cursor_idx / 3) * 3) {
+            const s32 row_start = (cursor_idx / 3) * 3;
+            if (cursor_idx != row_start) {
                 cursor_idx -= 1;
+            } else if (!native::roster_select_has_multiple_pages()) {
+                s32 wrap = static_cast<s32>(screen.cursor());
+                for (s32 col = 2; col >= 0; --col) {
+                    if (slot_free(row_start + col)) { wrap = row_start + col; break; }
+                }
+                cursor_idx = wrap;
             } else {
                 nm::select_cursor() = static_cast<s16>(cursor_idx + 2);
                 cursor_idx = 0xA;
             }
-        // Right: next free box in the row, else on to the following page.
+        // Right: next free box in the row, else wrap within row (1-page) or advance page.
         } else if ((arg1 & 0x100) != 0) {
+            const s32 row_start = (cursor_idx / 3) * 3;
             bool found = false;
             for (s32 col = cursor_idx % 3, off = 1; col < 2; col++, off++) {
                 if (slot_free(cursor_idx + off)) { found = true; break; }
             }
             if (found) {
                 cursor_idx += 1;
+            } else if (!native::roster_select_has_multiple_pages()) {
+                s32 wrap = static_cast<s32>(screen.cursor());
+                for (s32 col = 0; col < 3; ++col) {
+                    if (slot_free(row_start + col)) { wrap = row_start + col; break; }
+                }
+                cursor_idx = wrap;
             } else {
-                nm::select_cursor() = static_cast<s16>((cursor_idx / 3) * 3);
+                nm::select_cursor() = static_cast<s16>(row_start);
                 cursor_idx = 0xB;
                 if (native::roster_sel_in_pack_grid()) {
                     const s32 np = (g_pack_pages_n > 0) ? ((g_sel_pack_page + 1) % g_pack_pages_n) : 0;
@@ -7270,6 +7284,16 @@ bool roster_sel_in_pack_grid() {
 
 bool roster_sel_in_pack_wrestlers() {
     return roster_sel_packs_enabled() && g_sel_level == 1;
+}
+
+bool roster_select_has_multiple_pages() {
+    if (roster_sel_in_pack_grid()) {
+        return g_pack_pages_n > 1;
+    }
+    if (native::ovl_menu_context() == 0xC) {
+        return true; // Edit 1 / Edit 2 CAW pages
+    }
+    return pages_n_now() > 1;
 }
 
 int32_t roster_sel_pack_count() {

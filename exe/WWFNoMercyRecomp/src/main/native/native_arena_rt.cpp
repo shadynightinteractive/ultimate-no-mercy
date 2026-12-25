@@ -11,6 +11,7 @@
 #include "librecomp/overlays.hpp"
 #include "lifted_overrides.h"
 #include "native_belts.h"
+#include "../arcade_hd_overlay.h"
 #include "nm_constants.h"
 #include "nm_fields.h"
 #include "nm_globals.h"
@@ -768,19 +769,33 @@ void pg_tables_native(bool ours) {
                 static_cast<u16>((prev + static_cast<s32>(k)) < 0x10000 ? (prev + static_cast<s32>(k)) : 0);
         }
     }
+    // Prefetch HD preview PNGs for all visible rows + ±2 neighbors on the background decode worker
+    // whenever the category/scroll window changes so arena scrolling is completely hitch-free.
+    static s32 s_pf_lvl = -1, s_pf_cat = -1, s_pf_top = -1, s_pf_n = -1;
+    if (ours && (s_pf_lvl != g_pg_level || s_pf_cat != g_pg_cat || s_pf_top != g_pg_top || s_pf_n != g_pg_n)) {
+        s_pf_lvl = g_pg_level; s_pf_cat = g_pg_cat; s_pf_top = g_pg_top; s_pf_n = g_pg_n;
+        const s32 i0 = std::max<s32>(0, g_pg_top - 2);
+        const s32 i1 = std::min<s32>(g_pg_n, g_pg_top + PG_ROWS_N + 2);
+        for (s32 idx = i0; idx < i1; ++idx) {
+            const s32 ch = (g_pg_level == 0) ? g_pg_cat_preview[static_cast<size_t>(idx)] : g_pg_list[static_cast<size_t>(idx)];
+            const std::filesystem::path hp = arcade_choice_hd_preview_path(ch);
+            if (!hp.empty()) arcade_view_prefetch_hd_overlay(hp);
+        }
+    }
 }
 
-// Restarts the fade-in of all ten rows by seeding alpha to 1 (non-zero so gea_update_menu_screen_fade
-// keeps the page's draw objects alive and steps ease_value smoothly from 0x88 -> 0).
+// Instantaneous transition when switching between Arena categories and arenas (matching
+// native_roster.cpp's zero-lockout page switch): keeps rows opaque and ease cleared so
+// navigation and input respond on the very next frame with zero 533 ms fade lockout.
 void pg_fade_in_native(u32 rows) {
     const nm::view::MenuRowView row_list(rows);
     for (u32 s = 0; s < static_cast<u32>(PG_ROWS_N); s++) {
-        row_list[s].alpha() = 1u;
-        row_list[s].fade_step_59() = 0x10u;
+        row_list[s].alpha() = 0xFFu;
+        row_list[s].fade_step_59() = 0u;
     }
     const nm::view::MenuScreenView scr5(nm::addr::menu_records + 5u * nm::view::MenuScreenView::kStride);
-    scr5.ease_value() = 0x88u;
-    scr5.ease_step() = 0x10u;
+    scr5.ease_value() = 0u;
+    scr5.ease_step() = 0u;
 }
 
 void pg_rebuild_cats_native() {
@@ -873,8 +888,10 @@ void arena_page_frame_impl(s32 menus_on, s32 on_page) {
     }
     const s32 picked = arcade_choice_picked_native();
     static s32 s_last_backdrop_picked = -2;
+    static bool s_last_backdrop_has_own = false;
     if (picked != s_last_backdrop_picked) {
         s_last_backdrop_picked = picked;
+        s_last_backdrop_has_own = (picked >= 10) && arcade_choice_has_backdrop_native(picked);
         // Invalidate cached VS backdrop tile slots so switching between custom arenas never shows stale tiles.
         for (u32 j = 0; j < 40u; ++j) {
             nm::ref<s32>(nm::addr::vs_backdrop_tile_files + j * 0x10u) = -1;
@@ -884,7 +901,7 @@ void arena_page_frame_impl(s32 menus_on, s32 on_page) {
         const s32 ven = arcade_choice_venue_native(picked);
         if (ven >= 0 && ven < 10) {
             const s32 pa = arcade_choice_plays_as_native(picked);
-            if (arcade_choice_has_backdrop_native(picked)) {
+            if (s_last_backdrop_has_own) {
                 nm::ref<u16>(nm::addr::vs_backdrop_files + 2u * (13u + static_cast<u32>(ven))) =
                     static_cast<u16>(arcade_choice_backdrop_file0_native());
             } else if (pa >= 10) {
@@ -982,7 +999,7 @@ void arena_page_frame_impl(s32 menus_on, s32 on_page) {
                 g_pg_cat_cur = idx;
                 pg_show_arenas_native(rows, g_pg_cats[static_cast<size_t>(idx)]);
                 pg_fade_in_native(rows);
-                nm::menu_sound() = 0x402;
+                native::aud_play_menu_sound(0x402);
                 return;
             }
         }
@@ -993,7 +1010,7 @@ void arena_page_frame_impl(s32 menus_on, s32 on_page) {
             pg_rebuild_cats_native();
             pg_show_cats_native(rows, g_pg_cat_cur);
             pg_fade_in_native(rows);
-            nm::menu_sound() = 0x403;
+            native::aud_play_menu_sound(0x403);
             return;
         }
     }
@@ -1004,7 +1021,7 @@ void arena_page_frame_impl(s32 menus_on, s32 on_page) {
             if (idx >= 0 && idx < g_pg_n) {
                 const s32 choice = g_pg_list[static_cast<size_t>(idx)];
                 const bool now_fav = arcade_arena_toggle_favorite_native(choice);
-                nm::menu_sound() = now_fav ? 0x402 : 0x403;
+                native::aud_play_menu_sound(now_fav ? 0x402 : 0x403);
                 pg_rebuild_cats_native();
                 if (arcade_arena_is_favorites_group_native(g_pg_cat)) {
                     g_pg_list = arcade_arena_group_members_native(g_pg_cat, g_pg_all);
@@ -1023,12 +1040,12 @@ void arena_page_frame_impl(s32 menus_on, s32 on_page) {
     }
     // Scroll a long list when the cursor wraps or pushes against the top or bottom row.
     const s32 cur = static_cast<s16>(nm::page_cursor());
-    const u16 pr = nm::pad_pressed();
+    const u16 pr = nm::pad_repeat();
     if (g_pg_n > PG_ROWS_N) {
         if (g_pg_cur_prev == PG_ROWS_N - 1 && cur == 0) g_pg_top = 0;
         else if (g_pg_cur_prev == 0 && cur == PG_ROWS_N - 1) g_pg_top = g_pg_n - PG_ROWS_N;
-        else if (cur == PG_ROWS_N - 1 && g_pg_cur_prev == cur && (pr & BTN_DD) && g_pg_top + PG_ROWS_N < g_pg_n) g_pg_top++;
-        else if (cur == 0 && g_pg_cur_prev == cur && (pr & BTN_DU) && g_pg_top > 0) g_pg_top--;
+        else if (cur == PG_ROWS_N - 1 && g_pg_cur_prev == cur && (pr & BTN_DD) && g_pg_top + PG_ROWS_N < g_pg_n) { g_pg_top++; native::aud_play_menu_sound(0x401); }
+        else if (cur == 0 && g_pg_cur_prev == cur && (pr & BTN_DU) && g_pg_top > 0) { g_pg_top--; native::aud_play_menu_sound(0x401); }
     }
     pg_links_native(true);
     g_pg_cur_prev = cur;
@@ -1052,9 +1069,13 @@ void arena_page_pad_host(u16* ob_arr, u16* oe_arr, s32 ports) {
     }
     u16 pr = 0;
     for (s32 i = 0; i < n; i++) pr |= oe_arr[i];
+    // Wait until the page slide-in finishes before accepting category enter/back/favorite so an early
+    // press during Screen 5's entry transition never restarts the ease animation mid-flight.
+    const nm::view::MenuScreenView scr5(nm::addr::menu_records + 5u * nm::view::MenuScreenView::kStride);
+    const bool easing = (static_cast<s16>(scr5.ease_value()) != 0) || (static_cast<s16>(scr5.ease_step()) != 0);
     // Category level: A/START enters the category (and is hidden from the menu); L/R keeps the current arena.
     if (g_pg_level == 0) {
-        if (pr & (BTN_A | BTN_START)) {
+        if (!easing && (pr & (BTN_A | BTN_START))) {
             g_pg_enter_pending = 1;
             for (s32 i = 0; i < n; i++) {
                 const u16 ob = ob_arr[i];
@@ -1064,12 +1085,12 @@ void arena_page_pad_host(u16* ob_arr, u16* oe_arr, s32 ports) {
                 oe_arr[i] = static_cast<u16>(oe & ~(BTN_A | BTN_START));
             }
             nm::pad_pressed() &= static_cast<u16>(~(BTN_A | BTN_START));
-        } else if (pr & (BTN_L | BTN_R)) {
+        } else if (!easing && (pr & (BTN_L | BTN_R))) {
             g_pg_keep_arena = 1;
         }
     } else {
         // Arena level: B returns to the categories; A/START/R confirms the row under the cursor; L keeps the arena.
-        if ((pr & BTN_B) && g_pg_cat_n > 1) {
+        if (!easing && (pr & BTN_B) && g_pg_cat_n > 1) {
             g_pg_back_pending = 1;
             for (s32 i = 0; i < n; i++) {
                 const u16 ob = ob_arr[i];
@@ -1079,7 +1100,7 @@ void arena_page_pad_host(u16* ob_arr, u16* oe_arr, s32 ports) {
                 oe_arr[i] = static_cast<u16>(oe & ~BTN_B);
             }
             nm::pad_pressed() &= static_cast<u16>(~BTN_B);
-        } else if (pr & BTN_Z) {
+        } else if (!easing && (pr & BTN_Z)) {
             g_pg_fav_pending = 1;
             for (s32 i = 0; i < n; i++) {
                 const u16 ob = ob_arr[i];
@@ -1089,9 +1110,9 @@ void arena_page_pad_host(u16* ob_arr, u16* oe_arr, s32 ports) {
                 oe_arr[i] = static_cast<u16>(oe & ~BTN_Z);
             }
             nm::pad_pressed() &= static_cast<u16>(~BTN_Z);
-        } else if (pr & (BTN_A | BTN_START | BTN_R)) {
+        } else if (!easing && (pr & (BTN_A | BTN_START | BTN_R))) {
             g_pg_confirm = static_cast<s16>(nm::page_cursor());
-        } else if (pr & BTN_L) {
+        } else if (!easing && (pr & BTN_L)) {
             g_pg_keep_arena = 1;
         }
     }

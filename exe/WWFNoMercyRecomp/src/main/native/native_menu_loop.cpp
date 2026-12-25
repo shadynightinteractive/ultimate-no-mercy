@@ -602,18 +602,30 @@ void menus_main_loop(void) {
                                 lift_out_a0 = page_step_dir;
                                 page_step_result = native::roster_select_step_page(page_step_dir);
                                 stepped_select_screen = page_step_result;
-                                shown_roster_page = nm::select_shown_page();
-                                lift_out_a0 = static_cast<s32>(native::roster_pages_tab_addr());
-                                *(P<s32> )nm::addr::current_roster_page_ptr = (shown_roster_page * 0x38) + static_cast<s32>(native::roster_pages_tab_addr());
-                                post_step_cursor = (nm::view::MenuScreenView(screen_addr).cursor());
-                                post_step_rows = (nm::view::MenuScreenView(screen_addr).rows());
-                                lift_out_a0 = (s32) post_step_rows;
-                                next_screen = stepped_select_screen;
-                                nm::screen_changed() = 1;
-                                nm::menu_sound() = 0x407;
-                                nm::actor_modes() = -1;
-                                nm::actor_mode_1() = -1;
-                                active_row = post_step_rows + (post_step_cursor * static_cast<s32>(nm::consts::RecordSize::kMenuRow));
+                                if (stepped_select_screen == nm::menu_screen()) {
+                                    // Single-page screen (no page switch occurred): restore cursor onto the 3x3 grid
+                                    // instead of locking on off-grid arrow row 0xA/0xB.
+                                    nm::select_half_sliding() = 0;
+                                    const s32 raw_cur = static_cast<s32>(nm::select_cursor());
+                                    const s32 want_row = (raw_cur < 0) ? 0 : (raw_cur > 8 ? 8 : raw_cur);
+                                    const s32 safe_row = native::brc_nearest_selectable_row(want_row, screen_addr);
+                                    const s16 restored = static_cast<s16>((safe_row >= 0 && safe_row < 9) ? safe_row : 0);
+                                    nm::view::MenuScreenView(screen_addr).cursor() = restored;
+                                    active_row = nm::view::MenuScreenView(screen_addr).rows() + (restored * static_cast<s32>(nm::consts::RecordSize::kMenuRow));
+                                } else {
+                                    shown_roster_page = nm::select_shown_page();
+                                    lift_out_a0 = static_cast<s32>(native::roster_pages_tab_addr());
+                                    *(P<s32> )nm::addr::current_roster_page_ptr = (shown_roster_page * 0x38) + static_cast<s32>(native::roster_pages_tab_addr());
+                                    post_step_cursor = (nm::view::MenuScreenView(screen_addr).cursor());
+                                    post_step_rows = (nm::view::MenuScreenView(screen_addr).rows());
+                                    lift_out_a0 = (s32) post_step_rows;
+                                    next_screen = stepped_select_screen;
+                                    nm::screen_changed() = 1;
+                                    nm::menu_sound() = 0x407;
+                                    nm::actor_modes() = -1;
+                                    nm::actor_mode_1() = -1;
+                                    active_row = post_step_rows + (post_step_cursor * static_cast<s32>(nm::consts::RecordSize::kMenuRow));
+                                }
                             // C-left/C-right: step the costume (including extra costume variants; skipped on Level 0 pack grid).
                             } else if (!native::roster_sel_in_pack_grid() && !(nm::select_state() & 0x80) && (costume_pad_pressed = nm::pad_pressed(), ((costume_pad_pressed & 3) != 0))) {
                                 prev_costume = nm::select_costume();
@@ -653,8 +665,8 @@ void menus_main_loop(void) {
                                     nm::menu_sound() = 0x40A;
                                     (*P<s32>(P<void>(nm::addr::actor_modes + static_cast<u32>((random_selected_slot * 4))))) = -1;
                                 }
-                            } else {
-                                // L/R shoulder: jump the cursor to the previous/next page arrow.
+                            } else if (native::roster_select_has_multiple_pages()) {
+                                // L/R shoulder: jump the cursor to the previous/next page arrow (only when >1 page exists).
                                 select_shoulder_pad = nm::pad_repeat();
                                 if (select_shoulder_pad & 0x20) {
                                     next_screen = nm::menu_screen();
@@ -1365,16 +1377,18 @@ void menus_main_loop(void) {
                     break;
                 }
             }
-            // Play whatever menu sound was queued this frame, then clear the queue.
-            queued_sfx_id = nm::menu_sound();
-            lift_out_a0 = queued_sfx_id;
-            if (queued_sfx_id >= 0) {
-                clamped_sfx_id = (s32) (s16) queued_sfx_id;
-                lift_out_a0 = clamped_sfx_id;
-                native::aud_play_menu_sound(clamped_sfx_id);
-            }
-            nm::menu_sound() = -1;
         }
+        // Play whatever menu sound was queued this frame, then clear the queue.
+        // Kept outside the fade/ease input gate so sub-page transitions (e.g. Arena
+        // category enter/back) never stall their SFX until the ease-in completes.
+        queued_sfx_id = nm::menu_sound();
+        lift_out_a0 = queued_sfx_id;
+        if (queued_sfx_id >= 0) {
+            clamped_sfx_id = (s32) (s16) queued_sfx_id;
+            lift_out_a0 = clamped_sfx_id;
+            native::aud_play_menu_sound(clamped_sfx_id);
+        }
+        nm::menu_sound() = -1;
     }
 }
 }  // namespace native

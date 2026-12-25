@@ -389,7 +389,7 @@ BuiltinFoldersResult builtin_folders(const BuildPaths& P, Roms& R, json& ri, boo
 
 namespace {
 
-constexpr int NMPLUS_MEDIA_FMT = 3;
+constexpr int NMPLUS_MEDIA_FMT = 5;
 
 bool folder_has_stem_media(const fs::path& dir, const std::vector<const char*>& stems, bool include_bin) {
     std::error_code ec;
@@ -488,6 +488,8 @@ void sync_nmplus_wrestler_media(const BuildPaths& P, nlohmann::json& firstrun_re
             const NmBank nb = nmplus_bank(nm_ram, R);
             const Bytes& n = nb.ram;
             const uint32_t B = nb.B, C = nb.C, NM_SONGS = 0x80470700u;
+            constexpr uint32_t NM_STRUCTS = 0x80401010u;
+            constexpr uint32_t NM_ENTR = 0x22C1F0u;
             auto u32 = [&](const Bytes& buf, uint32_t a) { return be32(buf, a & 0x7FFFFFu); };
             auto u16 = [&](const Bytes& buf, uint32_t a) { return (uint32_t)be16(buf, a & 0x7FFFFFu); };
             auto s16 = [&](const Bytes& buf, uint32_t a) { return sx16(be16(buf, a & 0x7FFFFFu)); };
@@ -497,6 +499,19 @@ void sync_nmplus_wrestler_media(const BuildPaths& P, nlohmann::json& firstrun_re
             const uint32_t recs_base = u32(van_sel, 0x80047E90u);
             const RomFiles& nmp_files = *R.files("nmplus_v3");
 
+            // Map each wrestler ID in No Mercy Plus V3's NM_STRUCTS to its actual NM+ V3 (mus_slot, vid_slot).
+            // Matching by wrestler ID (not ordinal) avoids ordinal collisions (e.g. ord 5 = Big Show in NM+ vs Richards)
+            // and picks up relocated NM+ V3 slots such as Undertaker's biker theme (slot 72) and Angle/Benoit/Guerrero/etc.
+            std::map<uint32_t, std::pair<uint8_t, uint8_t>> nmp_slots_by_wid;
+            for (uint32_t o = 1u; o <= 96u; ++o) {
+                const uint32_t a = (NM_STRUCTS + o * 0x50u) & 0x7FFFFFu;
+                if (a + 6u > nm_ram.size()) break;
+                const uint32_t nwid = be16(nm_ram, a);
+                if (nwid != 0u && !nmp_slots_by_wid.count(nwid)) {
+                    nmp_slots_by_wid[nwid] = { nm_ram[a + 4u], nm_ram[a + 5u] };
+                }
+            }
+
             if (!nmp_rec.contains("men") || !nmp_rec["men"].is_object()) nmp_rec["men"] = json::object();
             int themes_made = 0, videos_made = 0, skipped = 0;
 
@@ -504,26 +519,32 @@ void sync_nmplus_wrestler_media(const BuildPaths& P, nlohmann::json& firstrun_re
                 const uint32_t cs_ptr = u32(van_sel, 0x80047124u + 16u * ord);
                 if ((cs_ptr & 0x7FFFFFu) + 2u > van_sel.size()) continue;
                 const uint32_t wid = u16(van_sel, cs_ptr);
-                auto sit = sid_of_number.find(wid);
+                // Chris Benoit's stock ROM ID (0x0201) is remapped to frozen roster ID 0x0205 (Big Show took 0x0201).
+                const uint32_t lookup_wid = (wid == 0x0201u) ? 0x0205u : wid;
+                auto sit = sid_of_number.find(lookup_wid);
                 if (sit == sid_of_number.end()) continue;
-                auto fit = fmap.find(wid);
+                auto fit = fmap.find(lookup_wid);
                 if (fit == fmap.end() || !fs::is_directory(fit->second, ec)) continue;
                 const std::string& sid = sit->second;
 
                 const uint32_t rec_addr = recs_base + (ord * 4u) * 0x4Eu;
                 if ((rec_addr & 0x7FFFFFu) + 0x4Eu > van_sel.size()) continue;
-                const uint8_t mus_slot = van_sel[(rec_addr + 0x4Bu) & 0x7FFFFFu];
-                const uint8_t vid_slot = van_sel[(rec_addr + 0x4Cu) & 0x7FFFFFu];
+                uint8_t mus_slot = van_sel[(rec_addr + 0x4Bu) & 0x7FFFFFu];
+                uint8_t vid_slot = van_sel[(rec_addr + 0x4Cu) & 0x7FFFFFu];
+                if (auto nit = nmp_slots_by_wid.find(wid); nit != nmp_slots_by_wid.end()) {
+                    mus_slot = nit->second.first;
+                    if (nit->second.second >= 1u && nit->second.second <= 43u) vid_slot = nit->second.second;
+                }
 
                 const fs::path opt_dir = fit->second / "nmplus";
                 json& item = nmp_rec["men"][sid];
                 if (!item.is_object()) item = json::object();
                 if (!item.contains("files") || !item["files"].is_object()) item["files"] = json::object();
 
-                // 1. Extract No Mercy Plus V3 entrance theme (music slots 1..44 -> songs 23..66)
-                if (mus_slot >= 1u && mus_slot <= 44u) {
-                    const int song = 22 + static_cast<int>(mus_slot);
-                    const int k = s16(n, NM_SONGS + 2u * static_cast<uint32_t>(song));
+                // 1. Extract No Mercy Plus V3 entrance theme via NM+ V3's own NM_ENTR table (covers all bank-backed slots, including 65..87)
+                if (mus_slot >= 1u && NM_ENTR + 12u * static_cast<uint32_t>(mus_slot) + 2u <= nmp->size()) {
+                    const int song = sx16(be16(&(*nmp)[NM_ENTR + 12u * static_cast<uint32_t>(mus_slot)]));
+                    const int k = (song >= 0 && song < 160) ? s16(n, NM_SONGS + 2u * static_cast<uint32_t>(song)) : -1;
                     if (k >= 0 && k < 0x2C0) {
                         uint32_t p = u32(n, B + 0x18u + 8u * static_cast<uint32_t>(k));
                         uint32_t q = p;

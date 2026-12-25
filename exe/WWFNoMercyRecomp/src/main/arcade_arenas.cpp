@@ -50,8 +50,10 @@
 #include <functional>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include "json/json.hpp"
 #include "librecomp/helpers.hpp"
@@ -297,6 +299,8 @@ struct Arena {
     int crowd_override = -1;                              // -1=auto, 0=classic/2d, 1=3d, 2=none (arena.json["crowd"])
     int announcers_override = -1;                         // -1=auto, 0=disabled, 1=enabled (arena.json["announcers"])
     int32_t commentators_mask = -1;                       // -1=auto/default, 0..31=explicit BoothBit mask (arena.json["commentators"])
+    std::filesystem::file_time_type comm_json_mtime{};
+    bool comm_json_has_mtime = false;
     std::filesystem::path music_path;                     // optional per-arena in-match BGM (arena.json["music"] or bgm.*)
     bool music_disabled = false;                          // explicit opt-out via arena.json["music"] = false / "none" / "off"
     float music_volume = 1.0f;                            // optional gain multiplier for music_path (0.0..2.0)
@@ -360,7 +364,9 @@ std::filesystem::path wwe13_stock_shell_dir() {
 }
 std::unordered_map<int, arcade_view::ArenaLighting> builtin_lighting;
 std::vector<std::filesystem::path> file_list;         // Every file of every arena, in the order the pack loader loads them.
-std::once_flag scanned_once;
+std::recursive_mutex g_scan_mtx;
+bool g_scanned = false;
+int g_extras_bits_cached = -1;
 
 static bool parse_lighting_json(const json& j, arcade_view::ArenaLighting& out) {
     if (!j.is_object()) return false;
@@ -923,8 +929,9 @@ std::string read_one(const std::filesystem::path& folder, Arena& a) {
 // the folder named by WCW_ARENAS_DIR for testing), then the arenas made from
 // the player's WWE '13 disc, then the classic AKI arenas, in that order so
 // existing arenas keep their numbers.
-void scan() {
-    std::call_once(scanned_once, [] {
+void scan_locked() {
+    if (g_scanned) return;
+    g_scanned = true;
     const char* from_environment = getenv("WCW_ARENAS_DIR");          // (QA: the test arenas)
     const std::filesystem::path root = (from_environment && from_environment[0]) ? std::filesystem::path(from_environment) : arcade::program_folder() / "arenas";
     std::error_code ec;
@@ -1012,7 +1019,11 @@ void scan() {
         arenas.push_back(std::move(a));
     }
     fflush(stderr);
-    });
+}
+
+void scan() {
+    std::lock_guard<std::recursive_mutex> lk(g_scan_mtx);
+    scan_locked();
 }
 
 }  // namespace
@@ -1350,16 +1361,15 @@ int folder_n() { scan(); return int(std::min<size_t>(arenas.size(), size_t(folde
 // arcade_extras_in): an arcade arena is there only when its own game is (its tables are zeros without it). The developer's own
 // mod (no firstrun\plan.bin beside the exe) has them all.
 uint32_t extras_bits() {
-    static int bits = -1;
-    if (bits >= 0) return uint32_t(bits);
+    if (g_extras_bits_cached >= 0) return uint32_t(g_extras_bits_cached);
     std::error_code ec;
     const std::filesystem::path top = arcade::program_folder();
-    if (!std::filesystem::is_regular_file(top / "firstrun" / "plan.bin", ec)) { bits = 15; return 15u; }
-    bits = 0;
+    if (!std::filesystem::is_regular_file(top / "firstrun" / "plan.bin", ec)) { g_extras_bits_cached = 15; return 15u; }
+    g_extras_bits_cached = 0;
     std::ifstream f(top / "content" / "firstrun.json");
     const json rec = f.good() ? json::parse(f, nullptr, false) : json();
-    if (rec.is_object() && rec.value("state", std::string()) == "done" && rec.value("extras_in", false)) bits = int(rec.value("extras_bits", 0u) & 15u);
-    return uint32_t(bits);
+    if (rec.is_object() && rec.value("state", std::string()) == "done" && rec.value("extras_in", false)) g_extras_bits_cached = int(rec.value("extras_bits", 0u) & 15u);
+    return uint32_t(g_extras_bits_cached);
 }
 
 // The built-in arena an arena number plays as: itself, unless it's from a folder (one based on a number that isn't a built-in
@@ -2345,7 +2355,8 @@ bool arcade_arenas_in_play_has_rom_files() {
 
 // Returns all scanned folder arenas as (arena_index, folder_path, shared_hires_dir) tuples for scoped hires/ lookup.
 std::vector<std::tuple<int, std::filesystem::path, std::filesystem::path>> arcade_arenas_hires_dirs() {
-    scan();
+    std::lock_guard<std::recursive_mutex> lk(g_scan_mtx);
+    scan_locked();
     std::vector<std::tuple<int, std::filesystem::path, std::filesystem::path>> out;
     out.reserve(arenas.size());
     for (size_t i = 0; i < arenas.size(); i++) {
@@ -2653,7 +2664,7 @@ void write_comm_arenas_json_locked() {
         "Valid commentator names (case-insensitive): \"jr\" (Jim Ross), \"king\" (Jerry Lawler), \"cole\" (Michael Cole), \"tony\" (Tony Schiavone), \"bobby\" (Bobby Heenan).",
         "Use [] for no commentary in an arena, or combine any speakers e.g. [\"jr\", \"king\"], [\"cole\", \"king\"], [\"tony\", \"bobby\"], [\"jr\", \"king\", \"cole\"].",
         "Edits to this file (or to any arena's own arena.json \"commentators\" field) reflect BOTH in-game and in F2 -> COMMENTARY -> COMMENTATORS BY ARENA.",
-        "Built-in defaults: No Mercy / WM2000 / VPW / WWE '13 Attitude = [\"jr\", \"king\"]; WCW Revenge / World Tour / WWE '12 WCW = [\"tony\", \"bobby\"]; WWE '12 & '13 Modern = [\"cole\", \"king\"]."
+        "Built-in defaults: No Mercy / WM2000 / WWE '13 Attitude = [\"jr\", \"king\"]; WCW Revenge / WWE '12 WCW = [\"tony\", \"bobby\"]; WWE '12 & '13 Modern = [\"cole\", \"king\"]; World Tour / VPW64 / VPW2 = [] (none)."
     });
     root["_custom_arena_instructions"] = json::array({
         "Custom arenas default to Jim Ross & Jerry Lawler ([\"jr\", \"king\"]) and are intentionally omitted from the Options menu.",
@@ -2715,8 +2726,13 @@ void ensure_comm_arenas_json_loaded_locked(bool force_reload = false) {
     }
 }
 
-void reload_folder_arena_comm_json(Arena& ar) {
-    std::ifstream file(ar.folder / "arena.json");
+void reload_folder_arena_comm_json(Arena& ar, bool force = false) {
+    const auto p = ar.folder / "arena.json";
+    std::error_code ec;
+    const auto mt = std::filesystem::last_write_time(p, ec);
+    if (!force && ar.comm_json_has_mtime && !ec && mt == ar.comm_json_mtime) return;
+    if (!ec) { ar.comm_json_mtime = mt; ar.comm_json_has_mtime = true; }
+    std::ifstream file(p);
     if (!file) return;
     const json j = json::parse(file, nullptr, false);
     if (j.is_discarded() || !j.is_object()) return;
@@ -2755,16 +2771,18 @@ const char* arcade_choice_display_name_native(int32_t choice) {
 }
 
 // Authentic per-arena default commentator booth:
-//   - No Mercy, WM2000, VPW64, VPW2, WWE '13 Attitude Era, Custom Arenas -> JR & King (0x03)
-//   - WCW Revenge, WCW World Tour, WWE '12 WCW arenas                    -> Tony Schiavone & Bobby Heenan (0x18)
-//   - WWE '12 modern & WWE '13 modern arenas                              -> Michael Cole & Jerry Lawler (0x06)
+//   - No Mercy, WM2000, WWE '13 Attitude Era, Custom Arenas -> JR & King (0x03)
+//   - WCW Revenge, WWE '12 WCW arenas                       -> Tony Schiavone & Bobby Heenan (0x18)
+//   - WWE '12 modern & WWE '13 modern arenas                -> Michael Cole & Jerry Lawler (0x06)
+//   - WCW vs. nWo World Tour, VPW64, VPW2                   -> None (0x00)
 uint32_t arcade_choice_default_comm_mask_native(int32_t choice) {
     constexpr uint32_t kJrKing    = 0x03u; // BOOTH_JR | BOOTH_KING
     constexpr uint32_t kColeKing  = 0x06u; // BOOTH_KING | BOOTH_COLE
     constexpr uint32_t kTonyBobby = 0x18u; // BOOTH_TONY | BOOTH_BOBBY
     const int cat = arcade_choice_game_native(choice);
-    if (cat == CAT_REVENGE || cat == CAT_WORLDTOUR) return kTonyBobby;
-    if (cat == CAT_NOMERCY || cat == CAT_WM2000 || cat == CAT_VPW64 || cat == CAT_VPW2 || cat == CAT_CUSTOM) {
+    if (cat == CAT_WORLDTOUR || cat == CAT_VPW64 || cat == CAT_VPW2) return 0u;
+    if (cat == CAT_REVENGE) return kTonyBobby;
+    if (cat == CAT_NOMERCY || cat == CAT_WM2000 || cat == CAT_CUSTOM) {
         return kJrKing;
     }
     const int fi = choice - (10 + added_n());
@@ -2786,7 +2804,7 @@ void arcade_choice_reload_comm_json_native() {
     std::lock_guard<std::mutex> lk(g_comm_json_mtx);
     ensure_comm_arenas_json_loaded_locked(true);
     for (Arena& ar : arenas) {
-        reload_folder_arena_comm_json(ar);
+        reload_folder_arena_comm_json(ar, true);
     }
 }
 
@@ -2996,39 +3014,24 @@ std::atomic<bool> g_hd_overlays_enabled{ true };
 void arcade_arenas_set_hd_overlays_native(int on) {
     g_hd_overlays_enabled.store(on != 0, std::memory_order_relaxed);
 }
-std::filesystem::path arcade_choice_hd_preview_path(int32_t a) {
-    if (!g_hd_overlays_enabled.load(std::memory_order_relaxed)) return {};
-    if (a < 0) return {};
+namespace {
+std::mutex g_hd_prev_cache_mu;
+std::unordered_map<int32_t, std::filesystem::path> g_hd_prev_cache;
+std::unordered_set<int32_t> g_hd_prev_gen_inflight;
+
+void generate_custom_preview_hd_bg(int32_t choice, std::filesystem::path folder) {
     std::error_code ec;
-    if (a < 10) {
-        const std::filesystem::path p = arcade::program_folder() / "content" / "arena_gfx" / ("stock_" + std::to_string(a)) / "preview_hd.png";
-        return std::filesystem::is_regular_file(p, ec) ? p : std::filesystem::path();
-    }
-    if (a < 10 + added_n()) {
-        const std::filesystem::path p = arcade::program_folder() / "content" / "arena_gfx" / ("added_" + std::to_string(a - 10)) / "preview_hd.png";
-        return std::filesystem::is_regular_file(p, ec) ? p : std::filesystem::path();
-    }
-    const int i = a - (10 + added_n());
-    if (i < 0 || i >= folder_n()) return {};
-    Arena& ar = arenas[size_t(i)];
-    if (!ar.hd_preview_path.empty() && std::filesystem::is_regular_file(ar.hd_preview_path, ec)) {
-        return ar.hd_preview_path;
-    }
-    if (ar.hd_preview_checked) return {};
-    ar.hd_preview_checked = true;
-    // Item 6: On-demand cached 512x384 framed broadcast preview_hd.png generator for custom/mod arenas.
-    // Evaluates preview.png, vs_backdrop.png, and hires/*.png, rejecting transparent prop cutouts (>45% alpha),
-    // blank monochrome ring mats (low variance), and narrow vertical strips, then letterboxes the best show
-    // banner/stage/apron artwork onto an opaque dark metallic broadcast card (never writing a blank card over preview.bin).
-    const std::filesystem::path gen_path = ar.folder / "preview_hd.png";
-    if (!std::filesystem::is_regular_file(gen_path, ec) && std::filesystem::is_directory(ar.folder, ec)) {
+    const std::filesystem::path gen_path = folder / "preview_hd.png";
+    std::filesystem::path result;
+    if (std::filesystem::is_regular_file(gen_path, ec)) {
+        result = gen_path;
+    } else if (std::filesystem::is_directory(folder, ec)) {
         constexpr unsigned kW = 512u, kH = 384u;
         auto score_candidate = [](const std::filesystem::path& p, bool is_explicit_prev,
                                   std::vector<uint8_t>& out_px, unsigned& out_w, unsigned& out_h) -> double {
             std::vector<uint8_t> px;
             unsigned w = 0, h = 0;
             if (lodepng::decode(px, w, h, p.string()) != 0 || w < 64u || h < 48u) return -1.0;
-            // Sample up to ~4096 pixels for fast transparency, luminance variance, and color richness check.
             const size_t total = size_t(w) * size_t(h);
             const size_t step = std::max<size_t>(1u, total / 4096u);
             size_t n = 0, trans = 0;
@@ -3047,16 +3050,16 @@ std::filesystem::path arcade_choice_hd_preview_path(int32_t a) {
             }
             if (n == 0) return -1.0;
             const double trans_ratio = double(trans) / double(n);
-            if (trans_ratio > 0.45) return -1.0; // Reject cutout prop/crowd sprites (e.g. transparent overlays)
+            if (trans_ratio > 0.45) return -1.0;
             const size_t opaque_n = n - trans;
             if (opaque_n < 16) return -1.0;
             const double mean_l = sum_l / double(opaque_n);
             const double var_l = std::max(0.0, (sum_l2 / double(opaque_n)) - mean_l * mean_l);
             const double stddev_l = std::sqrt(var_l);
             const double mean_sat = sum_sat / double(opaque_n);
-            if (stddev_l < 18.0 && mean_sat < 14.0) return -1.0; // Reject blank white/grey ring mats
+            if (stddev_l < 18.0 && mean_sat < 14.0) return -1.0;
             const double aspect = double(w) / double(h);
-            if (aspect < 0.55 || aspect > 4.5) return -1.0; // Reject narrow vertical pillars / thin strips
+            if (aspect < 0.55 || aspect > 4.5) return -1.0;
             double aspect_fit = 1.0;
             if (aspect >= 1.15 && aspect <= 2.4) aspect_fit = 2.4;
             else if (aspect >= 0.9 && aspect <= 3.0) aspect_fit = 1.4;
@@ -3087,11 +3090,10 @@ std::filesystem::path arcade_choice_hd_preview_path(int32_t a) {
                 best_h = h;
             }
         };
-        try_file(ar.folder / "preview.png", true);
-        try_file(ar.folder / "vs_backdrop.png", true);
-        // If explicit preview wasn't already a crisp 4:3/landscape opaque graphic, also scan hires/ for better show art.
+        try_file(folder / "preview.png", true);
+        try_file(folder / "vs_backdrop.png", true);
         if (best_score < 600.0) {
-            const std::filesystem::path hires_dir = ar.folder / "hires";
+            const std::filesystem::path hires_dir = folder / "hires";
             if (std::filesystem::is_directory(hires_dir, ec)) {
                 int checked = 0;
                 for (const auto& de : std::filesystem::directory_iterator(hires_dir, ec)) {
@@ -3102,7 +3104,6 @@ std::filesystem::path arcade_choice_hd_preview_path(int32_t a) {
                 }
             }
         }
-        // Only write preview_hd.png when actual show/stage artwork was found; never overwrite preview.bin with a blank card.
         if (!best_px.empty() && best_w > 0u && best_h > 0u) {
             std::vector<uint8_t> canvas(size_t(kW) * kH * 4u, 0u);
             for (unsigned y = 0; y < kH; ++y) {
@@ -3149,14 +3150,91 @@ std::filesystem::path arcade_choice_hd_preview_path(int32_t a) {
                 }
             }
             if (lodepng::encode(gen_path.string(), canvas, kW, kH) == 0) {
-                ar.hd_preview_path = gen_path;
-                return ar.hd_preview_path;
+                result = gen_path;
             }
         }
     }
+    std::lock_guard<std::mutex> lk(g_hd_prev_cache_mu);
+    g_hd_prev_cache[choice] = result;
+    g_hd_prev_gen_inflight.erase(choice);
+}
+}  // namespace
+
+// Forces a clean re-scan of all arena folders (custom, WWE '13, WWE '12, AKI) and resets
+// cached arena groups / preview paths. Called right after startup builders finish so
+// arenas generated on first launch (or when adding new ROMs) are immediately visible
+// without requiring a restart, even if background warmup touched arenas early.
+void arcade_arenas_rescan() {
+    {
+        std::lock_guard<std::recursive_mutex> lk(g_scan_mtx);
+        arenas.clear();
+        file_list.clear();
+        builtin_lighting.clear();
+        g_arena_groups.clear();
+        g_arena_groups_loaded = false;
+        g_extras_bits_cached = -1;
+        g_scanned = false;
+        scan_locked();
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_hd_prev_cache_mu);
+        g_hd_prev_cache.clear();
+    }
+}
+
+std::filesystem::path arcade_choice_hd_preview_path(int32_t a) {
+    if (!g_hd_overlays_enabled.load(std::memory_order_relaxed)) return {};
+    if (a < 0) return {};
+    {
+        std::lock_guard<std::mutex> lk(g_hd_prev_cache_mu);
+        auto it = g_hd_prev_cache.find(a);
+        if (it != g_hd_prev_cache.end()) return it->second;
+    }
+    std::error_code ec;
+    if (a < 10) {
+        const std::filesystem::path p = arcade::program_folder() / "content" / "arena_gfx" / ("stock_" + std::to_string(a)) / "preview_hd.png";
+        const std::filesystem::path res = std::filesystem::is_regular_file(p, ec) ? p : std::filesystem::path();
+        std::lock_guard<std::mutex> lk(g_hd_prev_cache_mu);
+        g_hd_prev_cache[a] = res;
+        return res;
+    }
+    if (a < 10 + added_n()) {
+        const std::filesystem::path p = arcade::program_folder() / "content" / "arena_gfx" / ("added_" + std::to_string(a - 10)) / "preview_hd.png";
+        const std::filesystem::path res = std::filesystem::is_regular_file(p, ec) ? p : std::filesystem::path();
+        std::lock_guard<std::mutex> lk(g_hd_prev_cache_mu);
+        g_hd_prev_cache[a] = res;
+        return res;
+    }
+    const int i = a - (10 + added_n());
+    if (i < 0 || i >= folder_n()) return {};
+    Arena& ar = arenas[size_t(i)];
+    if (!ar.hd_preview_path.empty() && std::filesystem::is_regular_file(ar.hd_preview_path, ec)) {
+        std::lock_guard<std::mutex> lk(g_hd_prev_cache_mu);
+        g_hd_prev_cache[a] = ar.hd_preview_path;
+        return ar.hd_preview_path;
+    }
+    const std::filesystem::path gen_path = ar.folder / "preview_hd.png";
     if (std::filesystem::is_regular_file(gen_path, ec)) {
         ar.hd_preview_path = gen_path;
-        return ar.hd_preview_path;
+        std::lock_guard<std::mutex> lk(g_hd_prev_cache_mu);
+        g_hd_prev_cache[a] = gen_path;
+        return gen_path;
+    }
+    // Never block the 30 Hz game thread with hires/ PNG scanning + lodepng encode:
+    // generate custom mod preview_hd.png asynchronously on a background thread.
+    if (!ar.hd_preview_checked) {
+        ar.hd_preview_checked = true;
+        bool launch = false;
+        {
+            std::lock_guard<std::mutex> lk(g_hd_prev_cache_mu);
+            if (!g_hd_prev_gen_inflight.count(a)) {
+                g_hd_prev_gen_inflight.insert(a);
+                launch = true;
+            }
+        }
+        if (launch) {
+            std::thread(generate_custom_preview_hd_bg, a, ar.folder).detach();
+        }
     }
     return {};
 }

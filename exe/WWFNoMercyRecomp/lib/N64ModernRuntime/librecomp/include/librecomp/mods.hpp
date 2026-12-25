@@ -370,6 +370,7 @@ namespace recomp {
             const std::vector<char> &get_mod_thumbnail(const std::string &mod_id) const;
             void set_mod_config_value(size_t mod_index, const std::string &option_id, const config::ConfigValueVariant &value);
             void set_mod_config_value(const std::string &mod_id, const std::string &option_id, const config::ConfigValueVariant &value);
+            void flush_mod_configs();
             config::ConfigValueVariant get_mod_config_value(size_t mod_index, const std::string &option_id) const;
             config::ConfigValueVariant get_mod_config_value(const std::string &mod_id, const std::string &option_id) const;
             uint32_t get_mod_section_address(const std::string &mod_id, size_t section_index) const;
@@ -673,6 +674,7 @@ namespace recomp {
         const std::vector<char> &get_mod_thumbnail(const std::string &mod_id);
         void set_mod_config_value(size_t mod_index, const std::string &option_id, const config::ConfigValueVariant &value);
         void set_mod_config_value(const std::string &mod_id, const std::string &option_id, const config::ConfigValueVariant &value);
+        void flush_mod_configs();
         config::ConfigValueVariant get_mod_config_value(size_t mod_index, const std::string &option_id);
         config::ConfigValueVariant get_mod_config_value(const std::string &mod_id, const std::string &option_id);
         uint32_t get_mod_section_address(const std::string &mod_id, size_t section_index);

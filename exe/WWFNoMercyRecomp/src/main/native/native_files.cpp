@@ -648,6 +648,12 @@ u32 storylist_file_host(u32 file, u8* dst, size_t cap) {
         }
         return 2096u;
     }
+    if (file == FILE_LABEL_CUSTOM_STORIES) {
+        if (dst != nullptr) {
+            if (const u8* pic = custom_stories_label_picture()) copy_host_to_host(dst, cap, 0u, pic, 2096u);
+        }
+        return 2096u;
+    }
     if (file == FILE_LABEL_ROSTER_GROUPS) {
         if (dst != nullptr) {
             if (const u8* pic = roster_groups_label_picture()) copy_host_to_host(dst, cap, 0u, pic, 2096u);

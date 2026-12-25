@@ -937,6 +937,8 @@ void commentary_frame_impl(int dbg_on, int arena_cur, int rr_num_offset) {
             g_sn[s].open = 0;
             g_sn[s].down_wait = 0;
             g_sn[s].danger = (static_cast<u8>(w.meter_flags()) & W_METER_DANGER) != 0u ? 1 : 0;
+            g_sn[s].blood = (static_cast<u8>(w.look_bits()) & 0x02u) != 0u ? 1u : 0u;
+            g_sn[s].held_weapon = ((static_cast<u32>(w.held_flags()) & 1u) != 0u) ? 1u : 0u;
             g_sn[s].last_move = static_cast<u16>(static_cast<s16>(w.move()));
             g_sn[s].move_at = -1000;
             g_sn[s].aerial_wait = 0;
@@ -1046,15 +1048,18 @@ void commentary_frame_impl(int dbg_on, int arena_cur, int rr_num_offset) {
         const u8 has_weap = ((static_cast<u32>(w.held_flags()) & 1u) != 0u) ? 1u : 0u;
         if (has_weap != 0u) {
             x->weapon = held_by(w);
-            if (x->held_weapon == 0u && g_frames_in > 30) say(EV_WEAPON, s, -1, x->weapon);
+            if (x->held_weapon == 0u && in_it) say(EV_WEAPON, s, -1, x->weapon);
             x->weapon_recent = 35u;
         } else if (x->weapon_recent > 0u) {
             x->weapon_recent--;
         }
         x->held_weapon = has_weap;
-        const u8 bld = nm::ptr<u8>(nm::addr::model_slot_blood_level)[s];
-        if (bld > 0u && x->blood == 0u && g_frames_in > 30) {
-            say(EV_BLOOD, s, who_hurt(s), static_cast<int>(bld));
+        // Read the engine's authoritative bleeding flag (Wrestler::look_bits bit 0x02, cleared on fresh
+        // wrestler init and set only when bleeding starts) rather than model_slot_blood_level (which persists
+        // across matches and also carries non-blood mist/extinguisher face overlays). Gate on post-bell in_it.
+        const u8 bld = (static_cast<u8>(w.look_bits()) & 0x02u) != 0u ? 1u : 0u;
+        if (bld != 0u && x->blood == 0u && in_it) {
+            say(EV_BLOOD, s, who_hurt(s), 7);
         }
         x->blood = bld;
         // A new move number: call taunts, climbs to the top rope and finisher attempts right away.

@@ -157,7 +157,7 @@ std::vector<ScaffoldEventDef> scaffold_events_for(const std::string& raw_id) {
     if (id == "wcw") {
         // Abridged authentic WCW calendar: Monday Nitro weekly + the 5 WCW/nWo Revenge PPVs (20 weeks/year, zero WWF fallbacks).
         return {
-            { "nitro",             "WCW MONDAY NITRO",            "monday nitro|wcw_monday_nitro_wwe12|wcw monday nitro (wt)",  "Where the Big Boys Play",    1, false, 0,  false },
+            { "nitro",             "WCW MONDAY NITRO",            "monday nitro|wcw_monday_nitro_wwe12|wcw arena (wt)",  "Where the Big Boys Play",    1, false, 0,  false },
             { "ppv_souled_out",    "SOULED OUT",                  "souled out|monday nitro",                                    "nWo New Year War",           7, true,  4,  false },
             { "ppv_superbrawl",    "SUPERBRAWL",                  "superbrawl|monday nitro",                                    "8-Man Contender Bracket",    7, true,  8,  true  },
             { "ppv_bash",          "BASH AT THE BEACH",           "bash at the beach|monday nitro",                             "5v5 WCW vs nWo War",         7, true,  12, true  },

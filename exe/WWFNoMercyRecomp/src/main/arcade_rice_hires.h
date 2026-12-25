@@ -123,4 +123,7 @@ void prefetch_wrestler(int roster_id, int costume, bool (*should_stop)(void*), v
 // Invalidates cached directory scans (call if new mod folders are imported at runtime).
 void reload();
 
+// Re-indexes arena hires/ folders (call after startup arena builders finish).
+void reload_arenas();
+
 }  // namespace arcade_rice

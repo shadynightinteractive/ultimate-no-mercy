@@ -301,13 +301,13 @@ void main() {
     vec3 to_stage = has_w > 0.5 ? (sl.tron_pos_sweat.xyz - wpos) : vec3(0.0, 220.0, 680.0);
     float stage_d2 = dot(to_stage, to_stage);
     vec3 L_stage = to_stage * inversesqrt(max(stage_d2, 1.0));
-    float stage_att = (has_w > 0.5 && in_match > 0.5) ? (1.0 / (1.0 + stage_d2 * 1.1e-6)) : 0.0;
+    float stage_att = (has_w > 0.5 && in_match > 0.5 && sl.enh_params.x < 0.5) ? (1.0 / (1.0 + stage_d2 * 1.1e-6)) : 0.0;
     vec3 stage_col = sl.tron_bounce.rgb * (sl.tron_bounce.w * stage_att);
     vec3 H_stage = normalize(L_stage + V);
     float spec_st = pow(sat(dot(N, H_stage)), max(spec_pow * 0.65, 6.0)) * mix(0.24, 0.03, rough);
     float spot_w = 1.0;
     float spot_a = 1.0;
-    if (has_w > 0.5 && in_match > 0.5) {
+    if (has_w > 0.5 && in_match > 0.5 && sl.enh_params.x < 0.5) {
         float dist_xz = sqrt(dot(wpos.xz, wpos.xz));
         float ring_edge = max(dist_xz - 310.0, 0.0);
         float ring_f = exp(-(ring_edge * ring_edge) / (460.0 * 460.0));
@@ -365,34 +365,56 @@ void main() {
             + metal_spec * ((spec_k * 0.72 * sw + spec_r * 0.38 + fresnel * 0.16) * spec_alb) * light_tint
             + stage_col * (spec_st * 0.45 * spec_alb);
     } else if (mtl.y > 0.90) {
-        // a crowd card (the stands, ringside): it turns to face the camera, so nothing is lit by its normal, and no haze.
-        // Its colour came multiplied by the entrance light (arcade_view.cpp tint_u8); under the light's floor that is undone
-        // down to the floor, so a blackout leaves the crowd dim, not a cut-out. At the floor or above: exactly as it came.
+        // a crowd card or classic 2D arena crowd: nothing is lit by its normal, and no haze.
+        // Only CPU-ent_light-multiplied crowd draws (mtl.w > 0.5) apply blackout lift.
         float sa = mix(sh_dark, 1.0, shadow_vis);
-        vec3 lift = pow(light_tint / max(sl.ent_light.rgb, vec3(0.08, 0.08, 0.08)), vec3(2.2));
+        vec3 lift = (mtl.w > 0.5) ? pow(light_tint / max(sl.ent_light.rgb, vec3(0.08, 0.08, 0.08)), vec3(2.2)) : vec3(1.0);
         lit = albedo * lift * (0.97 * spot_a * sa) * mix(vec3(1.0), sl.key_col_spot.rgb, 0.25);
     } else {
         // the arena, the ring, props. Gloss only under roughness 0.70 or on metal: the canvas (0.74) and aprons get none.
+        bool is_bs = (sl.enh_params.x > 0.5 && has_w > 0.5);
+        float eff_r = is_bs ? 0.80 : rough;
+        float eff_m = is_bs ? 0.0 : metal;
+        float max_c = max(albedo.r, max(albedo.g, albedo.b));
+        float min_c = min(albedo.r, min(albedo.g, albedo.b));
+        float sat_c = (max_c > 1e-4) ? ((max_c - min_c) / max_c) : 0.0;
+        float bs_emissive = 0.0;
+        if (is_bs) {
+            if (a_ >= 0.96) {
+                bool bs_floor = (Nv.y > 0.84 && wpos.y < 16.0);
+                if (sat_c < 0.18 && alb_l > 0.20 && (!bs_floor || wpos.y > 12.0)) {
+                    eff_r = 0.30; eff_m = 0.62;
+                } else if (!bs_floor && sat_c >= 0.24 && alb_l > 0.075) {
+                    eff_r = 0.36; eff_m = 0.08;
+                }
+            } else if (alb_l < 0.12) {
+                a_ = sat(pow(max(a_, 1e-4), 0.78));
+            }
+            if (wpos.y > 22.0) {
+                bs_emissive = sat((alb_l - 0.72) * 3.2) * 0.48
+                            + sat((max_c - 0.52) * 2.4) * sat((sat_c - 0.45) * 2.5) * 0.55;
+            }
+        }
         float sa = mix(sh_dark, 1.0, shadow_vis);
         float ao = mix(0.90, 1.0, sat(N.y * 0.45 + 0.75));
         float hemi_mod = mix(0.88, 1.05, N.y * 0.5 + 0.5) * ao;
         float key_mod = mix(0.93, 1.06, sat(dot(N, L_key) * 0.5 + 0.5));
         float dist_spec = sat(1.0 - (dist - 650.0) / 900.0);
-        float gloss = max(sat((0.70 - rough) / 0.25), sat(metal * 2.0) * step(rough, 0.70));
+        float gloss = max(sat((0.70 - eff_r) / 0.25), sat(eff_m * 2.0) * step(eff_r, 0.70));
         // (the canvas's weave, gone before its period nears two pixels: it shimmered at a low camera)
         float mat_mod = 1.0;
-        if (has_w > 0.5 && N.y > 0.90 && abs(wpos.x) < 168.0 && abs(wpos.z) < 168.0) {
+        if (sl.enh_params.x < 0.5 && has_w > 0.5 && N.y > 0.90 && abs(wpos.x) < 168.0 && abs(wpos.z) < 168.0) {
             float weave_fade = sat(1.0 - (dist - 220.0) / 520.0) * sat(1.0 - max(wv_fw.x, wv_fw.y) * 0.9);
             mat_mod = 1.0 + sin(wv.x) * sin(wv.y) * 0.022 * weave_fade;
         }
         float ndl_st = sat(dot(N, L_stage) * 0.5 + 0.5);
         vec3 st_bounce = stage_col * (ndl_st * 0.22 * dist_spec * spec_alb);
-        lit = albedo * ((hemi_mod * key_mod * spot_a * sa * mat_mod) * mix(vec3(1.0), sl.key_col_spot.rgb, 0.25) + st_bounce)
+        lit = albedo * ((hemi_mod * key_mod * spot_a * sa * mat_mod) * mix(vec3(1.0), sl.key_col_spot.rgb, is_bs ? 0.34 : 0.25) + st_bounce + bs_emissive)
             + spec_tint * (spec_k * 0.36 * shadow_vis * dist_spec * gloss * spec_alb) * light_tint
             + stage_col * (spec_st * 0.26 * dist_spec * gloss * spec_alb);
         // (the far bowl's haze: a tint that keeps the picture's contrast. It adds at most 15% of itself, so no
         //  lighting.json can lay a flat veil over the stands)
-        if (has_w > 0.5 && in_match > 0.5 && sl.fill_col_haze.w > 0.001) {
+        if (sl.enh_params.x < 0.5 && has_w > 0.5 && in_match > 0.5 && sl.fill_col_haze.w > 0.001) {
             float haze = sat((dist - 1800.0) / 4200.0) * sl.fill_col_haze.w;
             vec3 hz = sl.haze_col_dirx.rgb * light_tint;
             vec3 hz_hue = clamp(hz / max(luma_(hz), 1e-4), 0.60, 1.60);

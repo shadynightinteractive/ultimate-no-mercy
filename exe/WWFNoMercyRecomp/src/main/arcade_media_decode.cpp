@@ -830,6 +830,7 @@ public:
             rgba[c][0] = five((v >> 11) & 31); rgba[c][1] = five((v >> 6) & 31); rgba[c][2] = five((v >> 1) & 31); rgba[c][3] = 255;
         }
         out.width = SIDE; out.height = SIDE;
+        out.anamorphic_n64 = true;
         out.rgba.resize(size_t(SIDE) * SIDE * 4);
         for (int i = 0; i < SIDE * SIDE; i++) memcpy(&out.rgba[size_t(i) * 4], rgba[frame[16 + 512 + size_t(i)]], 4);
         out.at = double(at_) / RATE;

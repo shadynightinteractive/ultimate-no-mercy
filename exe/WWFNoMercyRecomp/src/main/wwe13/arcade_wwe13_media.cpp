@@ -440,7 +440,12 @@ void arcade_wwe13_media_build() {
         (sgrec.value("state", std::string()) != "done" ||
          (sgrec.value("hash", std::string()) != signs_hash_base && sgrec.value("hash", std::string()) != signs_hash_with12) ||
          (sj12.is_object() && sgrec.value("hash", std::string()) != signs_hash_with12));
-    if (media_todo.empty() && arenas_todo.empty() && wwe12_todo.empty() && wrestlers_todo.empty() && !chair_due && !smoke_due && !cell_due && !stage_movies_due && !sfx_due && !show_themes_due && !signs_maybe_due && !wwf_logos_due) return;
+    if (media_todo.empty() && arenas_todo.empty() && wwe12_todo.empty() && wrestlers_todo.empty() && !chair_due && !smoke_due && !cell_due && !stage_movies_due && !sfx_due && !show_themes_due && !signs_maybe_due && !wwf_logos_due) {
+        if (fs::is_directory(top / "content" / "wwe13_arenas", ec) || fs::is_directory(top / "content" / "wwe12_arenas", ec)) {
+            g_wwe13_disc_present = 1;
+        }
+        return;
+    }
     const std::vector<fs::path> candidates = disc_candidates(top / "roms");
     if (candidates.empty()) return;
     wwe13_media::Recipe r;
@@ -511,8 +516,25 @@ void arcade_wwe13_media_build() {
         if (sfx_due && sfxj.is_object()) sfx_part(top, note, disc, game_id, sfxj, sfx_hash);
         if (show_themes_due) show_themes_part(top, note, disc, game_id);
     }
-    if (!disc12.empty() && !wwe12_todo.empty() && aj12.is_object()) {
-        wwe12_arenas_part(top, note, disc12, gid12, disc, aj12, aj, sj, sj12, ah12, wwe12_todo);
+    if (!disc12.empty() && aj12.is_object()) {
+        // If WWE '12 arenas were previously built without WWE '13 (missing stands/signs) and WWE '13
+        // is now present (or shared stands.w13d now exists), automatically re-queue them for upgrade.
+        const bool have_wwe13_now = !disc.empty() || fs::is_regular_file(top / "content" / "wwe13_arenas" / "raw_is_war_98_wwe13" / "stands.w13d", ec);
+        if (have_wwe13_now && aj12.contains("arenas") && aj12["arenas"].is_array()) {
+            for (const json& a : aj12["arenas"]) {
+                if (!a.is_object() || !a.value("stands", false)) continue;
+                const std::string folder = a.value("folder", std::string());
+                if (folder.empty() || wwe12_todo.count(folder)) continue;
+                const fs::path ajp = top / "content" / "wwe12_arenas" / fs::u8path(folder) / "arena.json";
+                const json existing = fs::is_regular_file(ajp, ec) ? read_json(ajp) : json();
+                if (!existing.is_object() || !existing.contains("stands") || (!disc.empty() && !existing.contains("signs"))) {
+                    wwe12_todo.insert(folder);
+                }
+            }
+        }
+        if (!wwe12_todo.empty()) {
+            wwe12_arenas_part(top, note, disc12, gid12, disc, aj12, aj, sj, sj12, ah12, wwe12_todo);
+        }
     }
 }
 
@@ -749,7 +771,6 @@ void media_part(const fs::path& top, const fs::path& note, const fs::path& disc,
 // Quantize a 128x96 RGBA Arena Select preview card into 6 x 2,576-byte CI8 TEX tiles (15,456 bytes),
 // matching ri_wmarenas.cpp rr_page_tiles() and ROM file 0x4641's 16-byte CI8 TEX header.
 std::vector<uint8_t> pack_preview_tiles(const std::vector<uint8_t>& img) {
-    static const uint8_t TEX_HEAD[16] = { 0x54, 0x45, 0x58, 0x00, 0x00, 0x40, 0x00, 0x20, 0x08, 0x02, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00 };
     std::vector<uint8_t> out;
     out.reserve(6u * 2576u);
     auto c555 = [](int r, int g, int b) -> rr::C3 {
@@ -774,7 +795,11 @@ std::vector<uint8_t> pack_preview_tiles(const std::vector<uint8_t>& img) {
         rr::quantise(cols, 255, pal, idx);
         std::vector<uint8_t> ci(tile.size(), 0);
         for (size_t j = 0; j < op.size(); j++) ci[op[j]] = uint8_t(idx[j] + 1);
-        out.insert(out.end(), TEX_HEAD, TEX_HEAD + 16);
+        const size_t h0 = out.size();
+        out.resize(h0 + 16u, 0u);
+        out[h0 + 0] = 'T'; out[h0 + 1] = 'E'; out[h0 + 2] = 'X';
+        out[h0 + 5] = 64u; out[h0 + 7] = 32u;
+        out[h0 + 8] = 8u;  out[h0 + 9] = 2u;  out[h0 + 10] = 1u;
         std::vector<uint16_t> tl = { 0 };
         for (const auto& p : pal) tl.push_back(p5551(p));
         tl.resize(256, 0);
@@ -2196,19 +2221,64 @@ void wwe12_arenas_part(const fs::path& top, const fs::path& note, const fs::path
     log("wwe12 arenas: " + std::to_string(made) + " made, " + std::to_string(kept) + " kept, " + std::to_string(failed) + " failed");
     if (made) startup_status::say(startup_status::Kind::Added, std::to_string(made) + (made == 1 ? " arena" : " arenas") + " from WWE '12");
 }
+// Fast (< 0.1 ms) raw 6-byte Wii/GC disc game-ID probe so F2 -> Game Settings NEVER blocks the
+// game thread mounting multi-GB RVZ/ISO/WBFS disc images or parsing full Wii FSTs.
+std::string fast_probe_wii_game_id(const fs::path& p) {
+    std::error_code ec;
+    auto read_id6 = [](const fs::path& fp, std::streamoff off) -> std::string {
+        std::ifstream f(fp, std::ios::binary);
+        if (!f) return {};
+        f.seekg(off, std::ios::beg);
+        char id[6] = {};
+        if (!f.read(id, 6)) return {};
+        for (char c : id) {
+            if (!std::isalnum(static_cast<unsigned char>(c))) return {};
+        }
+        return std::string(id, 6);
+    };
+    if (fs::is_directory(p, ec)) {
+        return read_id6(p / "sys" / "boot.bin", 0);
+    }
+    std::ifstream f(p, std::ios::binary);
+    if (!f) return {};
+    uint8_t hdr[16] = {};
+    if (!f.read(reinterpret_cast<char*>(hdr), 16)) return {};
+    // RVZ / WIA: uncompressed 6-byte Wii disc header sits at file offset 0x58
+    if ((std::memcmp(hdr, "RVZ\x01", 4) == 0) || (std::memcmp(hdr, "WIA\x01", 4) == 0)) {
+        return read_id6(p, 0x58);
+    }
+    // WBFS: disc header starts at offset 0x200
+    if (std::memcmp(hdr, "WBFS", 4) == 0) {
+        return read_id6(p, 0x200);
+    }
+    // CISO: 0x8000-byte header followed by raw ISO disc header
+    if (std::memcmp(hdr, "CISO", 4) == 0) {
+        return read_id6(p, 0x8000);
+    }
+    // Plain ISO / GCM / NKit ISO: 6-byte game ID at offset 0x00
+    std::string raw(reinterpret_cast<const char*>(hdr), 6);
+    bool ok = true;
+    for (char c : raw) if (!std::isalnum(static_cast<unsigned char>(c))) { ok = false; break; }
+    if (ok) return raw;
+    return {};
+}
 }  // namespace
 
-// Returns 1 when a WWE '13 (S3X*) or WWE '12 (SW6*) Wii disc image/folder is present in roms\ or the game folder.
+// Returns 1 when a WWE '13 (S3X*) or WWE '12 (SW6*) Wii disc image/folder (or built arenas) is present.
 int arcade_wwe13_disc_present_native() {
     if (g_wwe13_disc_present >= 0) return g_wwe13_disc_present;
+    std::error_code ec;
     const fs::path top = arcade::program_folder();
+    if (fs::is_directory(top / "content" / "wwe13_arenas", ec) || fs::is_directory(top / "content" / "wwe12_arenas", ec)) {
+        g_wwe13_disc_present = 1;
+        return 1;
+    }
     std::vector<fs::path> cands = disc_candidates(top / "roms");
     const std::vector<fs::path> root_cands = disc_candidates(top);
     cands.insert(cands.end(), root_cands.begin(), root_cands.end());
     for (const fs::path& p : cands) {
-        std::string why;
-        std::unique_ptr<wwe13_media::Source> s = wwe13_media::Source::open(p, why);
-        if (s && (s->game_id().rfind("S3X", 0) == 0 || s->game_id().rfind("SW6", 0) == 0)) {
+        const std::string sid = fast_probe_wii_game_id(p);
+        if (sid.rfind("S3X", 0) == 0 || sid.rfind("SW6", 0) == 0) {
             g_wwe13_disc_present = 1;
             return 1;
         }

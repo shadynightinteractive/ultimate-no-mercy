@@ -30,6 +30,8 @@ struct OverlayCmd {
 
 // Queues an HD overlay command into the host ring buffer and returns its slot index (placed in GBI word 1).
 uint32_t arcade_view_queue_hd_overlay(const arcade_hd::OverlayCmd& cmd);
+// Asynchronously pre-decodes an HD overlay PNG on a background worker so scrolling never stalls the game thread.
+void arcade_view_prefetch_hd_overlay(const std::filesystem::path& path);
 
 // Per-arena HD PNG asset paths (empty path if unavailable -> graceful fallback to CI4/CI8 .bin).
 std::filesystem::path arcade_choice_hd_preview_path(int32_t choice);

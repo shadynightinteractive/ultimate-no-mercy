@@ -101,8 +101,8 @@ constexpr uint32_t OFF_STOCK_LIST         = 0x169E06u;
 constexpr uint32_t OFF_FOLDER_READ        = 0x1719A4u;
 constexpr uint32_t OFF_FOLDER_TOTAL       = 0x1719A8u;
 
-constexpr int32_t  FOLDER_THEMES_MAX   = 128;
-constexpr uint32_t FOLDER_THEME_BYTES  = 0x70u;
+constexpr int32_t  FOLDER_THEMES_MAX   = 64;
+constexpr uint32_t FOLDER_THEME_BYTES  = 0xE0u;
 constexpr int32_t  FOLDER_VIDEOS_MAX   = 64;
 constexpr uint32_t FOLDER_VIDEO_BYTES  = 12u;
 constexpr int32_t  CT_VIDEOS           = 57;

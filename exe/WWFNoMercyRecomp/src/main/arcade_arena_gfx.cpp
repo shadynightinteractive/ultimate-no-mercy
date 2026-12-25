@@ -1472,8 +1472,8 @@ Img decode_tex0(const Bytes& raw) {
 
 Img decode_aki_raw_pic(const Bytes& pal_bytes, const Bytes& tex_bytes) {
     if (tex_bytes.size() < 8 || pal_bytes.size() < 2) return {};
-    const int w = int(tex_bytes[0]) + 1;
-    const int h = int(tex_bytes[1]) + 1;
+    const int w = (tex_bytes[6] <= 10u) ? (1 << tex_bytes[6]) : (int(tex_bytes[0]) + 1);
+    const int h = (tex_bytes[7] <= 10u) ? (1 << tex_bytes[7]) : (int(tex_bytes[1]) + 1);
     const bool ci8 = (tex_bytes[2] == 1u);
     const int ncl = int(pal_bytes.size() / 2);
     std::vector<std::array<uint8_t, 4>> pal(static_cast<size_t>(ncl));

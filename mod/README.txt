@@ -1,5 +1,28 @@
 ULTIMATE NO MERCY
-A mod for WWF No Mercy: Recompiled (the native PC port), as a program of its own.  Version 0.88.0
+A mod for WWF No Mercy: Recompiled (the native PC port), as a program of its own.  Version 0.88.1
+
+New in 0.88.1
+-------------
+  * Menus & Modes: fixed F2 > Game Settings freezing on launch 2+; fixed Superstar Select / Wrestler
+    Pack Select cursor vanishing and soft-locking when scrolling off a row or pressing L/R on a
+    single-page Select Game grid (#28); fixed Royal Rumble / Multi Play Superstar Select locking on
+    back-out (#27); fixed Arena Select scrolling lag/sound delay; fixed Game Mode unexpectedly
+    switching to Arcade (hiding Career Mode and Regular menus).
+  * Arenas & Media: bundled FFmpeg Bink (.bik) support so WWE '12 & WWE '13 stage video walls play
+    on fresh installs; fixed WWE '12, WWE '13, World Tour, VPW64 and VPW2 arenas requiring a second
+    launch to appear; fixed WCW vs. nWo: World Tour arena naming ("WCW Arena") and missing turnbuckle
+    connectors; fixed No Mercy Plus imported Titantron videos not displaying properly.
+  * Entrances, Audio & Commentary: fixed Undertaker and other remapped/imported roster entries
+    playing the wrong entrance theme; fixed The Rock and corner-taunt full-entrance pathing; fixed
+    false "busted open" commentary calls at the opening bell; defaulted World Tour and VPW64/VPW2
+    arenas to no commentary (configurable in F2 or arena.json).
+  * Hard Cam (2K View): fixed stage camera on WWE '12/'13 (including WWE '13 RAW) and classic stages;
+    Hard Cam now stays active on both the ramp and stage, dynamically frames all competing wrestlers
+    across ring-to-ramp/stage splits, and returns to traditional view only in backstage areas.
+  * Enhanced Graphics Mode: rebuilt shading, lighting and blending for the Parking Lot and all
+    backstage areas; fixed the large floor square texture bug in the Parking Lot and corrupted item
+    overlays in the Bar; fixed washed-out crowd lighting in classic arenas; HD UI & Sprites now
+    defaults to OFF when enabling Enhanced Mode (still toggleable in F2 > PICTURE).
 
 New in 0.88.0
 -------------

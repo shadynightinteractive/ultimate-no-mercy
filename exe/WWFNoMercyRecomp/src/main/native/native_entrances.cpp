@@ -184,7 +184,7 @@ static constexpr NativePathPt kPath4Corner[] = {
 static constexpr NativePathPt kPathRock2Corner[] = {
     {    0,    0, 0x0000u },
     { -172,  172, 0x0E84u },  // Corner 1: near-ramp corner (+X,+Z in render space)
-    { -172,  172, 0x08C0u },  // 0x40 -> diagonal cross to Corner 2
+    { -172,  172, 0x06C0u },  // 0x40 -> turn diagonally toward Corner 2 (+172,-172) and cross cleanly
     {  172, -172, 0x0684u },  // Corner 2: far hard-cam corner (-X,-Z in render space)
     {  172, -172, 0x0005u },  // Done
 };
@@ -201,17 +201,17 @@ inline void assign_center_ring_marks() {
 // never climb the same turnbuckle or climb empty air at (0,0)!
 static constexpr NativePathPt kPathCornerAlt1[] = {
     {    0,    0, 0x0000u },
-    {  180, -180, 0x0A84u },  // Corner (+X,-Z)
+    {  180, -180, 0x0684u },  // Corner (+X,-Z)
     {  180, -180, 0x0005u },
 };
 static constexpr NativePathPt kPathCornerAlt2[] = {
     {    0,    0, 0x0000u },
-    {  180,  180, 0x0E84u },  // Corner (+X,+Z)
+    {  180,  180, 0x0284u },  // Corner (+X,+Z)
     {  180,  180, 0x0005u },
 };
 static constexpr NativePathPt kPathCornerAlt3[] = {
     {    0,    0, 0x0000u },
-    { -180,  180, 0x0284u },  // Corner (-X,+Z)
+    { -180,  180, 0x0E84u },  // Corner (-X,+Z)
     { -180,  180, 0x0005u },
 };
 
@@ -2848,10 +2848,10 @@ void entrances_actor_phases(s32 actor, P<void> record) {
         }
     }
 
-    // Round 8 Item #14: When any corner-taunt actor arrives at a turnbuckle waypoint (phase 12 -> 13),
-    // anchor them cleanly onto the exact corner turnbuckle coordinates & diagonal facing so partner/waiter
-    // steering or waypoint-radius tolerance NEVER causes The Rock or Austin to climb the middle of the ropes!
-    if (actor >= 0 && actor < kMaxEntActors && prev_phase == 12 && new_phase == 13) {
+    // Round 8 Item #14: When any corner-taunt actor starts the turnbuckle climb (phase 13 -> 14,
+    // right after step_actor_along_path sets phase 12 -> 13), anchor them cleanly onto the exact
+    // corner turnbuckle coordinates & diagonal facing so they never climb the middle of the ropes!
+    if (actor >= 0 && actor < kMaxEntActors && prev_phase == 13 && new_phase == 14) {
         const s32 my_ir = g_ent.inring_paths[actor];
         if (is_corner_path(my_ir)) {
             const s32 pt_idx = nm::ptr<s32>(nm::addr::preview_man_animation)[actor];

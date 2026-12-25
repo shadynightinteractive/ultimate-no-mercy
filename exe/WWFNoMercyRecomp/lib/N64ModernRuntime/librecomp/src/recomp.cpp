@@ -684,6 +684,13 @@ void recomp::mods::set_mod_config_value(const std::string &mod_id, const std::st
     return mod_context->set_mod_config_value(mod_id, option_id, value);
 }
 
+void recomp::mods::flush_mod_configs() {
+    std::lock_guard lock{ mod_context_mutex };
+    if (mod_context) {
+        mod_context->flush_mod_configs();
+    }
+}
+
 recomp::config::ConfigValueVariant recomp::mods::get_mod_config_value(size_t mod_index, const std::string &option_id) {
     std::lock_guard lock{ mod_context_mutex };
     return mod_context->get_mod_config_value(mod_index, option_id);

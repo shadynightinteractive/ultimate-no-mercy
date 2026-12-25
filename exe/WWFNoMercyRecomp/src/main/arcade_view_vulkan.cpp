@@ -894,7 +894,7 @@ static void run() {
         float slc[52] = {
             eye_now[0], eye_now[1], eye_now[2], f.in_match ? 1.0f : 0.0f,
             f.ent_light[0], f.ent_light[1], f.ent_light[2], f.lighting.shadow_dark,
-            1.0f, shadows_on ? 1.0f : 0.0f, f.lighting.shadow_soft / float(SHADOW_SZ), f.lighting.spot_inner,
+            f.is_backstage ? 1.0f : 0.0f, shadows_on ? 1.0f : 0.0f, f.lighting.shadow_soft / float(SHADOW_SZ), f.lighting.spot_inner,
             f.lighting.key_color[0], f.lighting.key_color[1], f.lighting.key_color[2], f.lighting.spot_outer,
             f.lighting.fill_color[0], f.lighting.fill_color[1], f.lighting.fill_color[2], f.lighting.haze_strength,
             f.lighting.haze_color[0], f.lighting.haze_color[1], f.lighting.haze_color[2], f.lighting.key_dir[0],
@@ -995,7 +995,7 @@ static void run() {
             cl.setGraphicsDescriptorSet(shadow_tex->set.get(), 3);
             cl.setGraphicsDescriptorSet(shadow_cmp_set.get(), 4);     // [enh2 2026-12-11] (its comparison sampler)
             to(*hdr_rt, pl::RenderTextureLayout::COLOR_WRITE); to(*main_ds, pl::RenderTextureLayout::DEPTH_WRITE);
-            cl.setFramebuffer(fb_hdr.get()); cl.clearColor(0, BLACK); cl.clearDepth(true, 1.0f);
+            cl.setFramebuffer(fb_hdr.get()); cl.clearColor(0, NOTHING); cl.clearDepth(true, 1.0f);
             cl.setViewports(pl::RenderViewport(vx, vy, vw, vh));
             draw_range(f, 0, 0, f.last_3d_draw + 1, vx, vy, vw, vh, W_, H_, 1);
             to(*hdr_rt, pl::RenderTextureLayout::RESOLVE_SOURCE, pl::RenderBarrierStage::COPY);

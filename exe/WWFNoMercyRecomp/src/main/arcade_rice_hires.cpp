@@ -819,4 +819,15 @@ void reload() {
     }
 }
 
+void reload_arenas() {
+    if (!arcade_texpacks_enabled()) return;
+    std::lock_guard<std::mutex> lk(g_mtx);
+    g_arenas_ready.store(false, std::memory_order_release);
+    g_arenas_scanned = false;
+    std::memset(g_ar_flags, 0, sizeof(g_ar_flags));
+    g_arena_tables.clear();
+    g_shared_arena_tables.clear();
+    ensure_arenas_scanned_locked();
+}
+
 }  // namespace arcade_rice

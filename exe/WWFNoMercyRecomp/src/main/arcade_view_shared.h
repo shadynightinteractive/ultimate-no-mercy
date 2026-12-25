@@ -66,7 +66,7 @@ struct WrestlerMaterial {
     float emissive  = 0.00f;
 };
 struct Cam { bool valid = false, moving = false; Dec va{}, vb{}; float pa[16] = {}, pb[16] = {}, vp[16] = {}; };
-struct Frame { std::vector<Xf> xf; Cam cam[2]; bool snap = false; std::vector<V> v; std::vector<u32> idx; std::vector<CrowdInst> crowd_insts; std::vector<Draw> draws; std::vector<NewTex> fresh; std::vector<int> dead; bool in_match = false; bool uses_screen = false; std::vector<u32> video; int swaps = -1;
+struct Frame { std::vector<Xf> xf; Cam cam[2]; bool snap = false; std::vector<V> v; std::vector<u32> idx; std::vector<CrowdInst> crowd_insts; std::vector<Draw> draws; std::vector<NewTex> fresh; std::vector<int> dead; bool in_match = false; bool is_backstage = false; bool uses_screen = false; std::vector<u32> video; int swaps = -1;
                float eye[3] = { 0.0f, 320.0f, -680.0f }; float ent_light[3] = { 1.0f, 1.0f, 1.0f }; bool has_eye = false; int last_3d_draw = -1; ArenaLighting lighting{};
                float tron_bounce[4] = { 0.0f, 0.0f, 0.0f, 0.0f }; float tron_pos[3] = { 0.0f, 320.0f, 720.0f }; float sweat_level = 0.0f;
                uint64_t serial = 0, vi = 0, vi_prev = 0, vi_hand = 0, t_begin = 0, t_begin_prev = 0, t_hand = 0; double w_vi = 0, w_vi_prev = 0;

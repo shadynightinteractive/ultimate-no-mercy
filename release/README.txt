@@ -1,4 +1,4 @@
-Ultimate No Mercy 0.88.0 -- Native PC Port & Ultimate No Mercy Mod for WWF No Mercy (N64)
+Ultimate No Mercy 0.88.1 -- Native PC Port & Ultimate No Mercy Mod for WWF No Mercy (N64)
 ==========================================================================================
 
 READ THIS FIRST: what this download is
@@ -111,6 +111,27 @@ Playable in EVERY arena (visual mesh style configurable in F2 > GAME SETTINGS > 
       * Near a roof edge facing a grounded opponent at ringside or on an announce table within
         striking distance, press A or B (hold C-Up + A/B if someone else is also on the roof).
   - Camera Option: F2 > GAME SETTINGS > HIAC SPECIAL CAMS (OFF disables cinematic cuts/replays).
+
+What's New in 0.88.1 (Hotfix)
+-----------------------------
+  - Fixed F2 > Game Settings freezing on Launch 2+ when WWE '13 is installed.
+  - Fixed Superstar Select / Wrestler Pack Select soft-locking when scrolling off a row or
+    pressing L/R on a single-page Select Game grid, and fixed Royal Rumble / Multi Play
+    Superstar Select locking when backing out.
+  - Fixed Game Mode unexpectedly reverting to Arcade (which hid Career Mode and Regular menus)
+    and removed Arena Select scrolling / sound delay.
+  - Fixed WWE '12 / WWE '13 stage video walls (bundled FFmpeg Bink support), first-launch
+    visibility for WWE '12, WWE '13, World Tour, VPW64 and VPW2 arenas, World Tour WCW Arena
+    naming & turnbuckle connectors, and No Mercy Plus imported Titantron playback.
+  - Fixed Undertaker (and other remapped roster entries) playing the wrong entrance music,
+    The Rock's full-entrance corner pathing, opening-bell false "busted open" commentary calls,
+    and set World Tour & VPW arenas to no commentary by default.
+  - Fixed Hard Cam (2K view) on WWE '12/'13 and classic stages: stays active on the ramp and
+    stage, frames all active competing wrestlers across ring/ramp splits, and returns to
+    traditional camera only in backstage areas.
+  - Upgraded Enhanced Mode shading & blending in the Parking Lot and all backstage areas,
+    fixed the Parking Lot floor square bug, Bar bottle overlay bug, and classic-arena washed-out
+    crowd lighting. HD UI & Sprites now defaults to OFF (toggleable in F2 > PICTURE).
 
 What's New in 0.88.0 (Since 0.87.0)
 -----------------------------------

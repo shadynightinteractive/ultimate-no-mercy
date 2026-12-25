@@ -314,6 +314,23 @@ void ctrl_read_front_end(void) {
             static_cast<s32>(nm::addr::front_end_pad_record),
             0xC);
         nm::pad_repeat() = *P<u16>(nm::addr::front_end_pad_repeats + static_cast<u32>(active * 2));
+        // On Superstar Select (screens 26/27), if waiting for P2..P4 while that pad is
+        // completely idle (e.g., an extra/virtual controller is connected on PC), still
+        // allow P1 to press B (0x4000) to undo/back out instead of trapping the player.
+        const s16 scr = nm::menu_screen();
+        if (active > 0 && (scr == 26 || scr == 27) &&
+            nm::pad_held() == 0u && nm::pad_pressed() == 0u) {
+            constexpr u16 kBtnB = 0x4000u;
+            const u32 p1_rec = nm::addr::controller_records;
+            const u16 p1_held = static_cast<u16>(nm::view::ControllerRecordView(p1_rec).pressed() & kBtnB);
+            const u16 p1_pressed = static_cast<u16>(nm::view::ControllerRecordView(p1_rec).stick_x_u() & kBtnB);
+            const u16 p1_repeat = static_cast<u16>(*P<u16>(nm::addr::front_end_pad_repeats) & kBtnB);
+            if ((p1_held | p1_pressed | p1_repeat) != 0u) {
+                nm::pad_held() = static_cast<u16>(nm::pad_held() | p1_held);
+                nm::pad_pressed() = static_cast<u16>(nm::pad_pressed() | p1_pressed);
+                nm::pad_repeat() = static_cast<u16>(nm::pad_repeat() | p1_repeat);
+            }
+        }
     }
     *P<s16>(nm::addr::front_end_clear_flag) = 0;
 }

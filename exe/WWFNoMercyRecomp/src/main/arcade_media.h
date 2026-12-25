@@ -26,6 +26,7 @@ struct Picture {
     std::vector<uint8_t> rgba;
     double at = 0, lasts = 0;
     uint64_t serial = 0;        // (the player's: a new number for each picture handed to the renderer)
+    bool anamorphic_n64 = false; // true for N64 64x64 anamorphic video.bin frames (stretch full 0..1 across wide Titantron)
 };
 
 // How a video is opened and decoded.

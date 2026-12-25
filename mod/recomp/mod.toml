@@ -1,6 +1,6 @@
 [manifest]
 id = "nomercy_arcade"
-version = "0.88.0"
+version = "0.88.1"
 display_name = "Ultimate No Mercy"
 short_description = "Coin-op mode: credits, attract demos, continues; 1 player = Story Mode, 2 players = Versus."
 description = """

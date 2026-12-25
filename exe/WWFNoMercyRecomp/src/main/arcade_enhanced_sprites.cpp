@@ -1004,14 +1004,65 @@ bool lookup_tile(uint64_t tile_hash, uint32_t& out_w, uint32_t& out_h, std::vect
     return true;
 }
 
+namespace {
+struct Dyn2DCacheEntry {
+    uint32_t w = 0, h = 0;
+    uint64_t use = 0;
+    std::vector<uint8_t> rgba;
+};
+std::mutex g_dyn2d_mu;
+std::unordered_map<uint64_t, Dyn2DCacheEntry> g_dyn2d_cache;
+uint64_t g_dyn2d_use = 0;
+size_t g_dyn2d_bytes = 0;
+constexpr size_t kDyn2DCacheMaxBytes = 64u * 1024u * 1024u;
+}  // namespace
+
 bool upscale_dynamic_2d(uint32_t& w, uint32_t& h, std::vector<uint8_t>& rgba) {
     // Only upscale crisp small-to-medium 2D HUD/font/UI sprites (avoid full-screen framebuffer copies).
     if (w < 8u || h < 8u || w > 256u || h > 256u) return false;
-    if (size_t(w) * size_t(h) * 4u > rgba.size()) return false;
+    const size_t src_bytes = size_t(w) * size_t(h) * 4u;
+    if (src_bytes > rgba.size()) return false;
+
+    const uint64_t key = hash_rgba(rgba.data(), src_bytes, w, h);
+    {
+        std::lock_guard<std::mutex> lk(g_dyn2d_mu);
+        auto it = g_dyn2d_cache.find(key);
+        if (it != g_dyn2d_cache.end() && it->second.w == w * kScale && it->second.h == h * kScale) {
+            it->second.use = ++g_dyn2d_use;
+            w = it->second.w;
+            h = it->second.h;
+            rgba = it->second.rgba;
+            return true;
+        }
+    }
+
     std::vector<uint8_t> up;
     upscale_xbr_4x(rgba.data(), w, h, up);
-    w *= kScale;
-    h *= kScale;
+    const uint32_t uw = w * kScale;
+    const uint32_t uh = h * kScale;
+
+    {
+        std::lock_guard<std::mutex> lk(g_dyn2d_mu);
+        const size_t add_bytes = up.size();
+        while (g_dyn2d_bytes + add_bytes > kDyn2DCacheMaxBytes && !g_dyn2d_cache.empty()) {
+            auto victim = g_dyn2d_cache.begin();
+            for (auto it = g_dyn2d_cache.begin(); it != g_dyn2d_cache.end(); ++it) {
+                if (it->second.use < victim->second.use) victim = it;
+            }
+            g_dyn2d_bytes -= victim->second.rgba.size();
+            g_dyn2d_cache.erase(victim);
+        }
+        Dyn2DCacheEntry ent;
+        ent.w = uw;
+        ent.h = uh;
+        ent.use = ++g_dyn2d_use;
+        ent.rgba = up;
+        g_dyn2d_bytes += ent.rgba.size();
+        g_dyn2d_cache[key] = std::move(ent);
+    }
+
+    w = uw;
+    h = uh;
     rgba = std::move(up);
     return true;
 }

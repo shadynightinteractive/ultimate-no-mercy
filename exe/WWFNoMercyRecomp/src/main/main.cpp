@@ -341,6 +341,8 @@ bool arcade_commentary_will_build();   // (startup 2026-11-19: commentary/arcade
 void arcade_wwe13_media_build();      // ([wwe13 2026-11-28] wwe13/arcade_wwe13_media.cpp)
 void arcade_aki_arenas_build();       // (arcade_aki_arenas.cpp: VPW2 / World Tour / VPW64 arenas from player's ROMs)
 void arcade_arena_gfx_build();        // (arcade_arena_gfx.cpp: native HD thumbnails, VS backdrops, nameplates & show-open art)
+void arcade_arenas_rescan();          // (arcade_arenas.cpp: rescan arena folders after startup builders finish)
+namespace arcade_rice { void reload_arenas(); } // (arcade_rice_hires.cpp: re-index arena hires/ after startup builders)
 void arcade_wrestlers_pre_scan();     // (arcade_wrestlers.cpp: scan wrestler folders while startup_status is active)
 void arcade_wrestlers_shutdown();     // (arcade_wrestlers.cpp: cleanly stop background select prefetcher on exit)
 std::filesystem::path arcade_caw_root();  // (arcade_wrestlers.cpp: auto-harvest CAW parts while startup_status is active)
@@ -1849,6 +1851,10 @@ int main(int argc, char** argv) {
         arcade_arena_gfx_build();
         startup_status::status("Checking mods and texture packs");
         arcade_mod_importer_startup_check();
+        // Rescan arenas & arena hi-res index now that WWE '13/'12, AKI, arena_gfx, and mod builders
+        // have finished (prevents premature empty scan if wrestler warmup ran during wwe13_media_build).
+        arcade_arenas_rescan();
+        arcade_rice::reload_arenas();
         if (arcade_commentary_will_build())
             startup_status::say(startup_status::Kind::Making, "the commentary pack from the disc image in roms\\ -- in the background, while you play");
         if (const char* only = getenv("NM_FIRSTRUN_ONLY"); !(only && strcmp(only, "1") == 0)) {
@@ -2326,6 +2332,7 @@ int main(int argc, char** argv) {
     // then the crash, its report empty).
     arcade_wrestlers_shutdown();
     nm_replay_shutdown();
+    recomp::mods::flush_mod_configs();
     fflush(stdout);
     fflush(stderr);
     std::_Exit(0);

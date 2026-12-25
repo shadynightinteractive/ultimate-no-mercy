@@ -1038,7 +1038,8 @@ void recomp::mods::ModContext::dirty_mod_configuration_thread_process() {
             handle_variant(variant);
         }
 
-        if (active && !pending_mods.empty()) {
+        // Flush pending mod configs even when shutting down (active == false) so recent saves are never dropped.
+        if (!pending_mods.empty()) {
             {
                 std::unique_lock opened_mods_lock(opened_mods_mutex);
                 for (const std::string &id : pending_mods) {
@@ -1053,7 +1054,10 @@ void recomp::mods::ModContext::dirty_mod_configuration_thread_process() {
             }
 
             for (const std::string &id : pending_mods) {
-                pending_mod_configs[id]->save_config_json(pending_mod_storage_json[id]);
+                auto cfg_it = pending_mod_configs.find(id);
+                if (cfg_it != pending_mod_configs.end() && cfg_it->second != nullptr) {
+                    cfg_it->second->save_config_json(pending_mod_storage_json[id]);
+                }
             }
 
             pending_mods.clear();
@@ -1869,6 +1873,22 @@ void recomp::mods::ModContext::set_mod_config_value(const std::string &mod_id, c
     }
 
     set_mod_config_value(find_it->second, option_id, value);
+}
+
+void recomp::mods::ModContext::flush_mod_configs() {
+    std::vector<std::pair<const config::Config*, nlohmann::json>> to_save;
+    {
+        std::unique_lock opened_mods_lock(opened_mods_mutex);
+        std::unique_lock config_storage_lock(mod_config_storage_mutex);
+        for (const ModHandle &mod : opened_mods) {
+            if (!mod.config.get_config_schema().options.empty()) {
+                to_save.emplace_back(&mod.config, mod.config.get_json_config());
+            }
+        }
+    }
+    for (const auto &entry : to_save) {
+        entry.first->save_config_json(entry.second);
+    }
 }
 
 recomp::config::ConfigValueVariant recomp::mods::ModContext::get_mod_config_value(size_t mod_index, const std::string &option_id) const {

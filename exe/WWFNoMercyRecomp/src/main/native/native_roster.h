@@ -73,6 +73,7 @@ void roster_editor_moves_capture(int32_t sup_id, uint32_t slots_addr);
 bool roster_sel_packs_enabled();
 bool roster_sel_in_pack_grid();
 bool roster_sel_in_pack_wrestlers();
+bool roster_select_has_multiple_pages();
 int32_t roster_sel_pack_count();
 int32_t roster_sel_pack_page_count();
 int32_t roster_sel_pack_page_now();

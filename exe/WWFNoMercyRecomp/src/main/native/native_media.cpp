@@ -750,6 +750,24 @@ void install_native(u32 bank) {
         if (len) nm::ref<u8>(scr + static_cast<u8>(nm::ref<u8>(cs + 2u))) = static_cast<u8>(n_maps + static_cast<u8>(nm::ref<u8>(cs + 1u)));
         nm::ref<u32>(g_share.orig_sound_addr + 4u * i) = 0u;
     }
+    // Helper: write kThemeScript into a 24-byte slot with proper 1-byte (< 0x80) or 2-byte varint
+    // (>= 0x80) encoding for opcode 0x81 (eng_script_set_instrument). Prevents indices >= 0x80
+    // (folder_themes[17..63] and silent_sound) from consuming the following 0xA3 opcode as low byte!
+    auto write_theme_script = [](u32 scr, u32 inst_idx) {
+        u32 out = 0u;
+        for (u32 k = 0u; k < THEME_SCRIPT_LEN; k++) {
+            if (k == THEME_SCRIPT_AT) {
+                if (inst_idx >= 0x80u) {
+                    nm::ref<u8>(scr + out++) = static_cast<u8>(0x80u | ((inst_idx >> 8) & 0x7Fu));
+                    nm::ref<u8>(scr + out++) = static_cast<u8>(inst_idx & 0xFFu);
+                } else {
+                    nm::ref<u8>(scr + out++) = static_cast<u8>(inst_idx);
+                }
+            } else {
+                nm::ref<u8>(scr + out++) = kThemeScript[k];
+            }
+        }
+    };
     // Folder themes: one instrument, wave and script each, plus their song table entries.
     const u32 folder_song0 = g_share.songs_n;
     const u32 folder_sound0 = g_share.sound_ext0 + g_share.ext_slots_n;
@@ -767,8 +785,7 @@ void install_native(u32 bank) {
         nm::ref<u32>(g_share.waves_addr + 4u * (n + at)) = wave;
         nm::ref<u16>(g_share.map_addr + 2u * (n_maps + at)) = static_cast<u16>(n + at);
         const u32 scr = g_share.scripts_addr + (g_share.ct_songs + static_cast<u32>(j)) * 24u;
-        for (u32 k = 0; k < THEME_SCRIPT_LEN; k++) nm::ref<u8>(scr + k) = kThemeScript[k];
-        nm::ref<u8>(scr + THEME_SCRIPT_AT) = static_cast<u8>(n_maps + at);
+        write_theme_script(scr, n_maps + at);
         nm::ref<u16>(g_share.media_songs_addr + 2u * (folder_song0 + static_cast<u32>(j))) =
             static_cast<u16>(folder_sound0 + static_cast<u32>(j));
     }
@@ -792,8 +809,7 @@ void install_native(u32 bank) {
         nm::ref<u32>(g_share.waves_addr + 4u * (n + at)) = wave;
         nm::ref<u16>(g_share.map_addr + 2u * (n_maps + at)) = static_cast<u16>(n + at);
         const u32 scr = g_share.scripts_addr + (g_share.ct_songs + FOLDER_THEMES) * 24u;
-        for (u32 k = 0; k < THEME_SCRIPT_LEN; k++) nm::ref<u8>(scr + k) = kThemeScript[k];
-        nm::ref<u8>(scr + THEME_SCRIPT_AT) = static_cast<u8>(n_maps + at);
+        write_theme_script(scr, n_maps + at);
         nm::ref<u32>(g_share.silent_on_addr) = 1u;
     }
     // Remember the original tables, then switch the bank over.
@@ -1049,7 +1065,7 @@ s32 media_entrance_song(s32 id_arg, s32 c) {
         if (us >= 0) return us;
     }
     if (static_cast<s32>(nm::costume_records()) == 0) {
-        const s32 s = nm::ref<s8>(MATCH_RECS + 0x114u * match_entry_native(id, c));
+        const s32 s = static_cast<s32>(nm::ref<u8>(MATCH_RECS + 0x114u * match_entry_native(id, c)));
         return ready ? media_song_for_folder_native(id, s) : s;
     }
     const s32 ord = native::roster_id_to_ord(id);

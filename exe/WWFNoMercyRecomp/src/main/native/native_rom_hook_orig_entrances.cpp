@@ -569,20 +569,40 @@ s32 step_actor_along_path(s32 actor) {
                 }
                 move_angle = static_cast<s32>(rec.facing());
             } else if (target_angle >= 0) {
-                const s32 turned = native::math_turn_angle_toward_by(
-                    static_cast<s32>(rec.facing()), target_angle, 0x40);
-                rec.facing() = turned;
                 const f32 dist = native::math_sqrtf(static_cast<f32>((dx * dx) + (dz * dz)));
                 step = LIFT_TRUNC_W_S(dist);
                 if (step < static_cast<s32>(speed)) {
+                    // Already within arrival radius: snap cleanly onto the waypoint and stop translating
+                    // so multi-frame in-place turns (0x80 waypoints like The Rock's Corner 1 -> Corner 2
+                    // transition) never step past the waypoint and bounce back into arrived = 0!
                     arrived = 1;
+                    step = 0;
+                    rec.x() = static_cast<f32>(pt.x);
+                    rec.z() = static_cast<f32>(pt.z);
+                    move_angle = static_cast<s32>(rec.facing());
+                } else {
+                    if (static_cast<s32>(speed) < step) {
+                        step = static_cast<s32>(speed);
+                    }
+                    const s32 pre_delta = ((target_angle - static_cast<s32>(rec.facing()) + 0x800) & 0xFFF) - 0x800;
+                    const s32 abs_pre = (pre_delta < 0) ? -pre_delta : pre_delta;
+                    // When the waypoint is >90 deg behind the actor, turn in place instead of stepping
+                    // perpendicular along turned + ang_delta / 2 (prevents antipodal zig-zag limit cycles).
+                    if (abs_pre > 0x400) {
+                        const s32 turned = native::math_turn_angle_toward_by(
+                            static_cast<s32>(rec.facing()), target_angle, 0x80);
+                        rec.facing() = turned;
+                        step = 0;
+                        move_angle = turned;
+                    } else {
+                        const s32 turned = native::math_turn_angle_toward_by(
+                            static_cast<s32>(rec.facing()), target_angle, 0x40);
+                        rec.facing() = turned;
+                        // Signed 12-bit modular midpoint: avoids wrapping across 0x000/0x1000 to 0x800 (180-deg spin!).
+                        const s32 ang_delta = ((target_angle - turned + 0x800) & 0xFFF) - 0x800;
+                        move_angle = (turned + (ang_delta / 2)) & 0xFFF;
+                    }
                 }
-                if (static_cast<s32>(speed) < step) {
-                    step = static_cast<s32>(speed);
-                }
-                // Signed 12-bit modular midpoint: avoids wrapping across 0x000/0x1000 to 0x800 (180-deg spin!).
-                const s32 ang_delta = ((target_angle - turned + 0x800) & 0xFFF) - 0x800;
-                move_angle = (turned + (ang_delta / 2)) & 0xFFF;
             } else {
                 arrived = 1;
                 move_angle = static_cast<s32>(rec.facing());

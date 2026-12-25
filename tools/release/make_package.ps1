@@ -86,6 +86,10 @@ python "$S\tools\aot\aot.py" --check | Out-Host
 if ($LASTEXITCODE) { throw "the exe was not built from this mod: .\build_exe.ps1 first" }
 $ff = @(Get-ChildItem "$S\exe\build" -File | Where-Object { $_.Name -match '^(avcodec|avformat|avutil|swresample|swscale)-\d+\.dll$|^FFmpeg-.*\.txt$' })
 if ($ff.Count -lt 8) { throw "FFmpeg's DLLs and licences not all in exe\build ($($ff.Count) of 8): build the exe first" }
+$ffBuildTxt = "$S\exe\build\FFmpeg-BUILD.txt"
+if (-not (Test-Path $ffBuildTxt) -or -not ((Get-Content $ffBuildTxt -Raw) -match '--enable-demuxer=[^ ]*,bink' -and (Get-Content $ffBuildTxt -Raw) -match '--enable-decoder=[^ ]*,bink')) {
+    throw "FFmpeg DLLs in exe\build lack Bink (.bik) demuxer/decoder support (see $ffBuildTxt): rebuild or update third_party\ffmpeg first"
+}
 
 $files = [System.Collections.Generic.List[object]]::new()
 function add($from, $to) { $files.Add(@($from, $to)) }

@@ -1939,7 +1939,7 @@ static void run() {
             float asc[108] = {};
             asc[0]  = eye_now[0]; asc[1]  = eye_now[1]; asc[2]  = eye_now[2]; asc[3]  = f.in_match ? 1.0f : 0.0f;
             asc[4]  = f.ent_light[0]; asc[5] = f.ent_light[1]; asc[6] = f.ent_light[2]; asc[7] = f.lighting.shadow_dark;
-            asc[8]  = 1.0f; asc[9] = shadows_on ? 1.0f : 0.0f; asc[10] = (f.lighting.shadow_soft * 1.45f) / float(AAA_SHADOW_SZ); asc[11] = f.lighting.spot_inner;
+            asc[8]  = f.is_backstage ? 1.0f : 0.0f; asc[9] = shadows_on ? 1.0f : 0.0f; asc[10] = (f.lighting.shadow_soft * 1.45f) / float(AAA_SHADOW_SZ); asc[11] = f.lighting.spot_inner;
             asc[12] = f.lighting.key_color[0]; asc[13] = f.lighting.key_color[1]; asc[14] = f.lighting.key_color[2]; asc[15] = f.lighting.spot_outer;
             asc[16] = f.lighting.fill_color[0]; asc[17] = f.lighting.fill_color[1]; asc[18] = f.lighting.fill_color[2]; asc[19] = f.lighting.haze_strength;
             asc[20] = f.lighting.haze_color[0]; asc[21] = f.lighting.haze_color[1]; asc[22] = f.lighting.haze_color[2]; asc[23] = f.lighting.key_dir[0];
@@ -1960,9 +1960,12 @@ static void run() {
                 cl->SetGraphicsRootSignature(rs_aaa_ibl);
                 cl->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
                 float icb[20] = {
-                    f.lighting.key_color[0] * std::max(f.ent_light[0], 0.25f), f.lighting.key_color[1] * std::max(f.ent_light[1], 0.25f), f.lighting.key_color[2] * std::max(f.ent_light[2], 0.25f), f.in_match ? 1.0f : 0.0f,
+                    f.lighting.key_color[0] * std::max(f.ent_light[0], 0.25f), f.lighting.key_color[1] * std::max(f.ent_light[1], 0.25f), f.lighting.key_color[2] * std::max(f.ent_light[2], 0.25f), f.is_backstage ? 2.0f : (f.in_match ? 1.0f : 0.0f),
                     f.lighting.fill_color[0], f.lighting.fill_color[1], f.lighting.fill_color[2], 0.0f,
-                    f.tron_bounce[0] * f.tron_bounce[3] + f.lighting.stage_accent[0] * 0.45f, f.tron_bounce[1] * f.tron_bounce[3] + f.lighting.stage_accent[1] * 0.45f, f.tron_bounce[2] * f.tron_bounce[3] + f.lighting.stage_accent[2] * 0.45f, std::max(f.tron_bounce[3], f.lighting.bounce_strength),
+                    f.is_backstage ? f.lighting.fill_color[0] : (f.tron_bounce[0] * f.tron_bounce[3] + f.lighting.stage_accent[0] * 0.45f),
+                    f.is_backstage ? f.lighting.fill_color[1] : (f.tron_bounce[1] * f.tron_bounce[3] + f.lighting.stage_accent[1] * 0.45f),
+                    f.is_backstage ? f.lighting.fill_color[2] : (f.tron_bounce[2] * f.tron_bounce[3] + f.lighting.stage_accent[2] * 0.45f),
+                    f.is_backstage ? 0.0f : std::max(f.tron_bounce[3], f.lighting.bounce_strength),
                     f.lighting.key_dir[0], f.lighting.key_dir[1], f.lighting.key_dir[2], 0.0f,
                     f.lighting.haze_color[0], f.lighting.haze_color[1], f.lighting.haze_color[2], 24.0f
                 };
@@ -2062,7 +2065,7 @@ static void run() {
                 auto ds = cpu_of(heap_aaa_dsv, inc_dsv, 0);
                 static const float NRM0[4] = { 0, 1, 0, 0.9f };
                 cl->OMSetRenderTargets(4, rts, FALSE, &ds);
-                cl->ClearRenderTargetView(rts[0], BLACK, 0, nullptr);
+                cl->ClearRenderTargetView(rts[0], NOTHING, 0, nullptr);
                 cl->ClearRenderTargetView(rts[1], NRM0, 0, nullptr);
                 cl->ClearRenderTargetView(rts[2], NOTHING, 0, nullptr);
                 cl->ClearRenderTargetView(rts[3], NOTHING, 0, nullptr);

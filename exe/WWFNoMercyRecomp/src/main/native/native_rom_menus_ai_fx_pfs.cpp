@@ -1655,12 +1655,13 @@ void maf_reset_remembered_choices(s32 _a_which) {
         return;
     }
 
+    u32 mctx = 0xFFFFFFFFu;
     if (_a_which == 0) {
         native::sh_load_remembered_choices();
     } else {
         u32 mt = static_cast<u32>(nm::match_type());
         s32 slot = -1;
-        u32 mctx = (u32)nm_arg<s32>(native::ovl_menu_context());
+        mctx = (u32)nm_arg<s32>(native::ovl_menu_context());
         switch (mctx) {
         case 0:
             if (mt & 0x10u) slot = 4;
@@ -1698,8 +1699,14 @@ void maf_reset_remembered_choices(s32 _a_which) {
         }
     }
 
+    // All Multi Play / Royal Rumble sub-modes (mctx == 1: Battle Royal, All-Pick Royal Rumble,
+    // Team Battle Royal) share the exact same player_options_list_rumble table. Preserve
+    // remembered_player (index 1) when switching between them so Watch Mode / player count
+    // isn't silently wiped back to the 2P/4P default.
+    const bool keep_player = (_a_which == 2 && mctx == 1u);
     for (s32 i = 0; i < 6; ++i) {
         if (i == 2 && _a_which == 2) continue;
+        if (i == 1 && keep_player) continue;
         if (i == 4) {
             nm::remembered_title() = -2;
         } else {

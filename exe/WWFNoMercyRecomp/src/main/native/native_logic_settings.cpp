@@ -640,7 +640,7 @@ void wwe13_settings_save() {
 s32 g_opt_audio_48k      = 1;  // 48 kHz Hi-Fi host mixer output
 s32 g_opt_stereo_sfx     = 1;  // Camera-relative spatial stereo SFX panning
 s32 g_opt_custom_sfx     = 0;  // 64-voice host WAV/OGG SFX overrides (OFF = original No Mercy SFX)
-s32 g_opt_hd_sprites     = 1;  // 4x upscaled HUD, menus, logos & sprites in Enhanced mode
+s32 g_opt_hd_sprites     = 0;  // Optional 4x upscaled HUD, menus, logos & sprites in Enhanced mode (OFF by default)
 s32 g_opt_hd_overlays    = 1;  // Full-color RGBA8 HD VS backdrops / banners / nameplates
 s32 g_opt_smooth_normals = 1;  // Welded smooth wrestler normals & metallic belts
 s32 g_opt_texpacks       = 1;  // Drop-in PNG texture packs (texturepacks/)
@@ -660,6 +660,8 @@ s32 g_opt_always_special = 0;  // Always Special meter: 0=OFF, 1=PLAYERS ONLY, 2
 s32 g_opt_hiac_cell_style = 0; // Hell in a Cell style: 0=AUTO, 1=CLASSIC NM, 2=WWE '13 (forced regardless of arena)
 s32 g_opt_hiac_special_cams = 1; // Hell in a Cell special/cinematic camera cuts: 1=ON (default), 0=OFF (stock camera)
 s32 g_targeting_back_pg  = PG_GAME;
+s32 g_game_sub_sel       = 0;
+s32 g_game_sub_top       = 0;
 
 s32 g_sent_audio_48k      = -1;
 s32 g_sent_stereo_sfx     = -1;
@@ -709,7 +711,7 @@ void enhancements_send() {
 
 void enhancements_load() {
     g_opt_audio_48k = 1; g_opt_stereo_sfx = 1; g_opt_custom_sfx = 0;
-    g_opt_hd_sprites = 1; g_opt_hd_overlays = 1; g_opt_smooth_normals = 1; g_opt_texpacks = 1; g_opt_atmosphere = 1;
+    g_opt_hd_sprites = 0; g_opt_hd_overlays = 1; g_opt_smooth_normals = 1; g_opt_texpacks = 1; g_opt_atmosphere = 1;
     g_opt_pack_select = 1; g_opt_focus_nearest_4 = 0;
     g_opt_target_tri = 0; g_opt_target_solid = 0; g_opt_target_scope = 1;
     g_opt_target_style = 0; g_opt_aim_pad = 0; g_opt_aim_pad_scope = 1;
@@ -906,11 +908,6 @@ void settings_migrate() {
     const int sv = static_cast<int>(plat_config("settings_version", 0u));
     wS32(S_MODE_SV_SEEN, sv);
     if (sv < 2) plat_config_set("titantron", 0u);
-    if (sv >= 1 && sv < 5) {
-        const int arcade_was_on = static_cast<int>(plat_config("enabled", 1u)) != 0;
-        plat_config_set("game_mode", static_cast<u32>(arcade_was_on ? MODE_ARCADE : MODE_REGULAR));
-        wS32(S_MODE_MIGRATED, arcade_was_on ? 2 : 1);
-    }
     if (sv >= 1 && sv < 6) {
         plat_config_set("controls", 0u);
         wS32(S_CTL_MIGRATED, 1);
@@ -1340,6 +1337,7 @@ void save_settings_impl() {
     plat_config_set("commentary_talk", static_cast<u32>(rS32(S_COMM_TALK)));
     plat_config_set("commentary_splice", 1u);
     comm_booth_save();
+    recomp::mods::flush_mod_configs();
 }
 
 // Restores factory defaults in memory only (nothing is saved here). Mode-dependent options
@@ -1359,7 +1357,7 @@ void factory_settings_impl() {
     g_hard_cam_mode = 0;
     wwe13_settings_send();
     g_opt_audio_48k = 1; g_opt_stereo_sfx = 1; g_opt_custom_sfx = 0;
-    g_opt_hd_sprites = 1; g_opt_hd_overlays = 1; g_opt_smooth_normals = 1; g_opt_texpacks = 1; g_opt_atmosphere = 1;
+    g_opt_hd_sprites = 0; g_opt_hd_overlays = 1; g_opt_smooth_normals = 1; g_opt_texpacks = 1; g_opt_atmosphere = 1;
     g_opt_pack_select = 1; g_opt_focus_nearest_4 = 0;
     g_opt_target_tri = 0; g_opt_target_solid = 0; g_opt_target_scope = 1;
     g_opt_target_style = 0; g_opt_aim_pad = 0; g_opt_aim_pad_scope = 1;
@@ -1483,21 +1481,22 @@ inline constexpr u32 MC(int r, int g, int b) {
 
 // Fills `a` with the rows of operator menu page `page` and returns the row count. Every page
 // except the main one ends with BACK; some rows only appear in ARCADE mode.
+constexpr int kMaxMenuItems = 128;
 int page_items(int page, MI* a) {
     int n = 0;
     auto V = [&](const char* l, u32 addr, s16 mn, s16 mx, s16 st, const char* const* nm, u8 f,
                  const char* t1 = nullptr, const char* t2 = nullptr) {
-        a[n++] = MI{ l, MI_VAL, f, addr, mn, mx, st, nm, 0, nullptr, t1, t2 };
+        if (n < kMaxMenuItems - 1) a[n++] = MI{ l, MI_VAL, f, addr, mn, mx, st, nm, 0, nullptr, t1, t2 };
     };
     auto VN = [&](const char* l, s32* ptr, s16 mn, s16 mx, s16 st, const char* const* nm, u8 f,
                   const char* t1 = nullptr, const char* t2 = nullptr) {
-        a[n++] = MI{ l, MI_VAL, f, 0u, mn, mx, st, nm, 0, ptr, t1, t2 };
+        if (n < kMaxMenuItems - 1) a[n++] = MI{ l, MI_VAL, f, 0u, mn, mx, st, nm, 0, ptr, t1, t2 };
     };
     auto PG = [&](const char* l, s16 pg, const char* t1 = nullptr, const char* t2 = nullptr) {
-        a[n++] = MI{ l, MI_PAGE, 0, 0u, 0, 0, 0, nullptr, pg, nullptr, t1, t2 };
+        if (n < kMaxMenuItems - 1) a[n++] = MI{ l, MI_PAGE, 0, 0u, 0, 0, 0, nullptr, pg, nullptr, t1, t2 };
     };
     auto ACT = [&](const char* l, s16 id, const char* t1 = nullptr, const char* t2 = nullptr) {
-        a[n++] = MI{ l, MI_ACT, 0, 0u, 0, 0, 0, nullptr, id, nullptr, t1, t2 };
+        if (n < kMaxMenuItems - 1) a[n++] = MI{ l, MI_ACT, 0, 0u, 0, 0, 0, nullptr, id, nullptr, t1, t2 };
     };
     const int arc = nm_arcade_impl();
     switch (page) {
@@ -1702,7 +1701,7 @@ int page_items(int page, MI* a) {
         VN("GRAPHICS MODE", &g_pic_graphics, 0, 1, 1, pic_graphics_names, VF_PLAIN,
           "CLASSIC N64 OR ENHANCED PBR/IBL/SSR/PCSS PIPELINE");
         VN("HD UI & SPRITES", &g_opt_hd_sprites, 0, 1, 1, off_on, VF_PLAIN,
-          "4X UPSCALED HUD, MENUS & LOGOS IN ENHANCED MODE (OFF: ORIGINAL N64)");
+          "OPTIONAL 4X UPSCALED HUD, MENUS & LOGOS IN ENHANCED MODE (DEFAULT: OFF)");
         VN("HD ARENA OVERLAYS", &g_opt_hd_overlays, 0, 1, 1, off_on, VF_PLAIN,
           "HIGH-RES MATCHUP BACKDROPS, NAMEPLATES & SHOW-OPEN BANNERS");
         VN("SMOOTH WRESTLER NORMALS", &g_opt_smooth_normals, 0, 1, 1, off_on, VF_PLAIN,
@@ -1746,7 +1745,8 @@ int page_items(int page, MI* a) {
         for (int g = 0; g < kCommGameCount; ++g) {
             if (!has_cat[g]) continue;
             const char* tip = "SELECT AN INDIVIDUAL ARENA TO EDIT ITS COMMENTATORS (DEFAULT: JR & KING)";
-            if (g == 2 || g == 3) tip = "SELECT A WCW ARENA TO EDIT ITS COMMENTATORS (DEFAULT: TONY & BOBBY)";
+            if (g == 2) tip = "SELECT A WCW ARENA TO EDIT ITS COMMENTATORS (DEFAULT: TONY & BOBBY)";
+            else if (g == 3 || g == 4 || g == 5) tip = "SELECT AN ARENA TO EDIT ITS COMMENTATORS (DEFAULT: NONE)";
             else if (g == 6) tip = "ATTITUDE ARENAS: JR & KING | MODERN WWE '13 ARENAS: COLE & KING";
             else if (g == 7) tip = "WCW ARENAS: TONY & BOBBY | MODERN WWE '12 ARENAS: COLE & KING";
             ACT(comm_game_labels[g], static_cast<s16>(ACT_COMM_GAME_BASE + g), tip);
@@ -1876,14 +1876,16 @@ int menu_nav_raw() {
     if (arcade_key_down_native(SC_ESC) || arcade_key_down_native(SC_BACKSPACE)) n |= 32;
     const P<u16> pad_prev = nm::ptr<u16>(A(S_PAD_PREV));
     const P<s8> pad_stick = nm::ptr<s8>(A(S_PAD_STICK));
+    const int dz = std::clamp(rS32(S_HOST_DEADZONE), 15, 65);
+    const int stick_th = std::max(55, (dz * 127) / 100);
     for (int pl = 0; pl < 2; pl++) {
         const u16 b = pad_prev[pl];
         const s8 sx = pad_stick[2 * pl];
         const s8 sy = pad_stick[2 * pl + 1];
-        if ((b & BTN_DU) || sy > 40) n |= 1;
-        if ((b & BTN_DD) || sy < -40) n |= 2;
-        if ((b & BTN_DL) || sx < -40) n |= 4;
-        if ((b & BTN_DR) || sx > 40) n |= 8;
+        if ((b & BTN_DU) || sy > stick_th) n |= 1;
+        if ((b & BTN_DD) || sy < -stick_th) n |= 2;
+        if ((b & BTN_DL) || sx < -stick_th) n |= 4;
+        if ((b & BTN_DR) || sx > stick_th) n |= 8;
         if (b & (BTN_A | BTN_START)) n |= 16;
         if (b & BTN_B) n |= 32;
     }
@@ -1933,6 +1935,7 @@ void menu_open_impl() {
     controls_left();
     if (!rS32(S_ROSTER_OPT_LOADED)) roster_opts_load_impl();
     wS32(S_SPEED_PCT, rS32(S_ARCADE_SPEED) ? rS32(S_SPEED_BOOST) : 0);
+    g_nav_repeat = 0;
     g_nav_last = menu_nav_raw();
 }
 
@@ -2028,12 +2031,13 @@ void menu_action_impl(int act) {
             break;
         }
         if (mp == PG_TARGETING) {
-            wS32(S_MENU_PAGE, g_targeting_back_pg); wS32(S_MENU_TOP, 0);
-            wS32(S_MENU_SEL, g_targeting_back_pg == PG_MAIN ? 1 : 0);
+            wS32(S_MENU_PAGE, g_targeting_back_pg);
+            wS32(S_MENU_TOP, g_targeting_back_pg == PG_GAME ? g_game_sub_top : 0);
+            wS32(S_MENU_SEL, g_targeting_back_pg == PG_MAIN ? 1 : g_game_sub_sel);
             break;
         }
         if (mp == PG_WEAPONS) {
-            wS32(S_MENU_PAGE, PG_GAME); wS32(S_MENU_TOP, 0); wS32(S_MENU_SEL, 0);
+            wS32(S_MENU_PAGE, PG_GAME); wS32(S_MENU_TOP, g_game_sub_top); wS32(S_MENU_SEL, g_game_sub_sel);
             break;
         }
         if (mp >= PG_WEAPONS_NM && mp <= PG_WEAPONS_MODS) {
@@ -2052,7 +2056,14 @@ void menu_action_impl(int act) {
             wS32(S_MENU_PAGE, PG_COMM_ARENA_LIST); wS32(S_MENU_TOP, 0); wS32(S_MENU_SEL, 0);
             break;
         }
-        wS32(S_MENU_SEL, mp - 1);
+        // Find the matching PG_MAIN row index for `mp` instead of assuming `mp - 1` (breaks for enum IDs > 9).
+        MI main_items[kMaxMenuItems];
+        const int main_n = page_items(PG_MAIN, main_items);
+        int back_sel = 0;
+        for (int mi = 0; mi < main_n; ++mi) {
+            if (main_items[mi].type == MI_PAGE && main_items[mi].arg == mp) { back_sel = mi; break; }
+        }
+        wS32(S_MENU_SEL, back_sel);
         wS32(S_MENU_PAGE, PG_MAIN); wS32(S_MENU_TOP, 0);
         break;
     }
@@ -2249,7 +2260,7 @@ void wiz_stick_take(int at, const char* el) {
 // One frame of operator menu logic: services a pending manual bind, then the mapping wizard,
 // then normal navigation (move the selection, change values, open pages, run actions).
 void menu_tick() {
-    MI a[64];
+    MI a[kMaxMenuItems];
     const int n = page_items(rS32(S_MENU_PAGE), a);
     if (g_menu_note_frames > 0) g_menu_note_frames--;
     // Manual binding capture in progress: poll the host and report the outcome.
@@ -2317,7 +2328,7 @@ void menu_tick() {
         const P<u16> pad_prev = nm::ptr<u16>(A(S_PAD_PREV));
         const int st1 = arcade_key_down_native(SC_1) || ((static_cast<u16>(pad_prev[0]) & BTN_START) != 0);
         const int st2 = arcade_key_down_native(SC_2) || ((static_cast<u16>(pad_prev[1]) & BTN_START) != 0);
-        if (arcade_key_down_native(SC_ESC) || (st1 && st2)) {
+        if (arcade_key_down_native(SC_ESC) || (nav & 32) || (st1 && st2)) {
             if (!(g_nav_last & 0x80)) menu_action_impl(ACT_BACK);
             g_nav_last |= 0x80;
         }
@@ -2349,11 +2360,11 @@ void menu_tick() {
         arcade_pad_cycle_native(it->arg, (nav & 4) ? -1 : 1);
         return;
     }
-    // Value rows step and wrap; a few values have an immediate side effect.
-    if (it->type == MI_VAL && (nav & (4 | 8 | 16))) {
+    // Value rows step and wrap ONLY on LEFT/RIGHT (matches footer legend; prevents accidental ENTER/A/START flips).
+    if (it->type == MI_VAL && (nav & (4 | 8))) {
         const int cur = it->host_ptr ? *it->host_ptr : static_cast<s32>(nm::ref<s32>(it->p_addr));
         int v = cur + ((nav & 4) ? -it->step : it->step);
-        if (v < it->min) v = (nav & 16) ? it->min : it->max;
+        if (v < it->min) v = it->max;
         if (v > it->max) v = it->min;
         if (it->host_ptr) {
             *it->host_ptr = v;
@@ -2380,7 +2391,12 @@ void menu_tick() {
         }
     } else if (nav & 16) {
         if (it->type == MI_PAGE) {
-            if (it->arg == PG_TARGETING) g_targeting_back_pg = rS32(S_MENU_PAGE);
+            const int cur_pg = rS32(S_MENU_PAGE);
+            if (it->arg == PG_TARGETING) g_targeting_back_pg = cur_pg;
+            if (cur_pg == PG_GAME && (it->arg == PG_TARGETING || it->arg == PG_WEAPONS)) {
+                g_game_sub_sel = rS32(S_MENU_SEL);
+                g_game_sub_top = rS32(S_MENU_TOP);
+            }
             wS32(S_MENU_PAGE, it->arg); wS32(S_MENU_SEL, 0); wS32(S_MENU_TOP, 0);
         }
         else if (it->type == MI_ACT) menu_action_impl(it->arg);
@@ -2445,13 +2461,13 @@ void menu_draw_test() {
         }
     }
     native::draw_ptext("KEYBOARD: 5 / 6 COIN   1 / 2 START   F2 OPERATOR MENU", -1, 420, 1, MC(20, 20, 20));
-    native::draw_ptext("ESC OR 1P+2P START: BACK", -1, 450, 2, MC(31, 31, 31));
+    native::draw_ptext("ESC / B / 1P+2P START: BACK", -1, 450, 2, MC(31, 31, 31));
 }
 
 // Draws the operator menu for the current state: the bind-capture prompt, the mapping wizard
 // screen, the input test page, or the scrolling row list with its page-specific footer text.
 void menu_draw() {
-    MI a[64];
+    MI a[kMaxMenuItems];
     const int mpage = rS32(S_MENU_PAGE);
     const int n = page_items(mpage, a);
     int rows = 16;
@@ -2581,10 +2597,10 @@ void menu_draw() {
     // Page-specific footer notes and the key legend (below the tooltip bar, zero overlap).
     if (g_menu_note_frames > 0 && g_menu_note && !bind_page(mpage)) {
         native::draw_ptext(g_menu_note, -1, mpage == PG_CONTROLS ? 446 : 436, 1, MC(31, 31, 10));
-    } else if (mpage == PG_GAME) {
+    } else if (mpage == PG_GAME || (mpage == PG_MAIN && rS32(S_MODE_NEXT) != nm_mode_impl())) {
         const int mode_changed = rS32(S_MODE_NEXT) != nm_mode_impl() ? 1 : 0;
         const int mrun = rS32(S_MERGE_RUNNING);
-        const int merge_changed = (mrun >= 0 && rS32(S_MERGE_NEXT) != mrun) ? 1 : 0;
+        const int merge_changed = (mpage == PG_GAME && mrun >= 0 && rS32(S_MERGE_NEXT) != mrun) ? 1 : 0;
         if (mode_changed || merge_changed) {
             native::draw_ptext(mode_changed && merge_changed ? "GAME MODE & MERGE CHANGED: TAKE EFFECT AT THE NEXT START-UP"
                        : mode_changed ? "GAME MODE CHANGED: TAKES EFFECT AT THE NEXT START-UP"
@@ -2764,9 +2780,10 @@ uint32_t comm_resolve_booth_for_arena(int arena_choice, const char* arena_tag) {
     const int32_t jm = ::arcade_choice_json_comm_mask_native(arena_choice);
     if (jm >= 0) return static_cast<uint32_t>(jm) & 0x1Fu;
     // 2. Authentic per-arena default booth:
-    //      No Mercy / WM2000 / VPW / WWE '13 Attitude / Custom -> JR & King (0x03)
-    //      WCW Revenge / World Tour / WWE '12 WCW              -> Tony Schiavone & Bobby Heenan (0x18)
-    //      WWE '12 & WWE '13 Modern                            -> Michael Cole & Jerry Lawler (0x06)
+    //      No Mercy / WM2000 / WWE '13 Attitude / Custom -> JR & King (0x03)
+    //      WCW Revenge / WWE '12 WCW                     -> Tony Schiavone & Bobby Heenan (0x18)
+    //      WWE '12 & WWE '13 Modern                      -> Michael Cole & Jerry Lawler (0x06)
+    //      World Tour / VPW64 / VPW2                     -> None (0x00)
     const uint32_t def_m = ::arcade_choice_default_comm_mask_native(arena_choice);
     const int cat = ::arcade_choice_game_native(arena_choice);
     if (cat == 8) return 0x03u; // Custom arenas always default to JR & King unless edited in arena.json

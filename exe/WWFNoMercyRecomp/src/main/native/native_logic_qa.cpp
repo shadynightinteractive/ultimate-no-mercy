@@ -599,8 +599,13 @@ void qa_demo_setup(void) {
     }
     nm::match_flags() = static_cast<s32>(flags);
     // Arena: the configured one (a second choice after the first match) or a random one.
+    const char* qa_bs_env = std::getenv("WCW_QA_START_AREA");
+    const int qa_bs_area = (qa_bs_env && qa_bs_env[0]) ? std::atoi(qa_bs_env) : -1;
     const int qa_ar_n = (rS32(C_QA_DONE) >= 1 && rS32(C_QA_ARENA2) >= 1) ? rS32(C_QA_ARENA2) : rS32(C_QA_ARENA);
-    if (qa_ar_n >= 1 && qa_ar_n <= arcade_choice_count_native()) {
+    if (qa_bs_area >= 20 && qa_bs_area <= 25) {
+        arena_choose_direct(-1);
+        nm::match_venue() = static_cast<u8>(qa_bs_area);
+    } else if (qa_ar_n >= 1 && qa_ar_n <= arcade_choice_count_native()) {
         arena_choose_direct(qa_ar_n - 1);
         nm::match_venue() = static_cast<u8>(arcade_choice_venue_native(qa_ar_n - 1));
     } else {

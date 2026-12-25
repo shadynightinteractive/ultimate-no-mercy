@@ -10,6 +10,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -118,7 +119,7 @@ static u32 hd_pack_[HD_MEN];
 static const int HD_TEX_W = 64, HD_TEX_H = 32;
 static std::atomic<bool> smooth_normals_on_{ true };
 static std::atomic<bool> atmosphere_on_{ true };
-static std::atomic<bool> hd_sprites_on_{ env_int("WCW_HD_SPRITES", 1) != 0 };
+static std::atomic<bool> hd_sprites_on_{ env_int("WCW_HD_SPRITES", 0) != 0 };
 static std::atomic<bool> texpack_flush_pending_{ false };
 static uint64_t frame_no_;
 static std::unordered_map<uint64_t, int> tex_ids_; static int next_tex_ = HD_MEN * 6;     // (0 .. HD_MEN x 6 - 1: the full-detail men's pictures, their folders' pictures.pak)
@@ -327,16 +328,19 @@ static int texture_of(const Mem& m, const St& s) {
     // (the picture's row in memory: a tile load's from the image's own width, a block's from the tile's line)
     u32 lb;
     if (s.tex_by_tile && s.tex_imgw) lb = (s.tex_imgw * (4u << s.tex_siz)) / 8u;
+    else if (t.line == 1u && t.siz == 0u && w <= 8) lb = std::max<u32>(1u, (u32(w) * bpp) / 8u);
     else lb = t.line ? t.line * 8u : std::max<u32>(1u, (s.tex_imgw * bpp) / 8u);
     const u32 base = img + s.tex_oy * lb + (s.tex_ox * (4u << s.tex_siz)) / 8u;
     const u32 bytes = lb * h;
     if (base + bytes >= nm::host::mem_addr::readable_end || base < nm::host::mem_addr::rdram_base) return -2;
     const u32 img_ = base;
     // Scoped per-wrestler / per-costume / per-arena Rice hi-res isolation (zero overhead when neither has hires/).
+    // Never apply modded arena hires/ overrides while fighting inside a backstage room (camera_area/match_area >= 10).
+    const bool live_backstage = (nm::host::camera_area() >= 10) || (nm::host::match_area() >= 10);
     int wr_costume = -1;
     const int wr_id = active_wrestler_for_state(m, s, wr_costume);
     const bool wr_hires = (wr_id > 0) && arcade_rice::wrestler_has_hires(wr_id);
-    const int ar_idx = (!wr_hires && wr_id <= 0 && s.persp) ? arcade_arenas_in_play_index() : -1;
+    const int ar_idx = (!wr_hires && wr_id <= 0 && s.persp && !live_backstage) ? arcade_arenas_in_play_index() : -1;
     const bool ar_hires = (ar_idx >= 0) && arcade_rice::arena_has_hires(ar_idx);
     // (what it is: all of its texels, every time: an animated picture changes in place)
     const u32 tt_ = (s.other_h >> 14) & 3u;
@@ -1117,10 +1121,18 @@ static Draw& current_draw(const Mem& m, Frame& f, St& s, bool screen_space, bool
         const bool is_belt = (node >= SIX_80088278 && node < SIX_80088278 + SIX_SLOTS * 0xDCu);
         const u32 bone_addr = (node >= SIX_80091CC0 && node < SIX_80091CC0 + SIX_SLOTS * 0x1810u) ? node
                             : (key_lo >= SIX_80091CC0 && key_lo < SIX_80091CC0 + SIX_SLOTS * 0x1810u) ? key_lo : 0u;
+        const bool is_classic_crowd =
+            (node == 0x80077FACu || node == 0x80078088u || node == 0x80078240u ||
+             node == 0x8007831Cu || node == 0x800783F8u || node == 0x800784D4u ||
+             key_lo == 0x80077FACu || key_lo == 0x80078088u || key_lo == 0x80078240u ||
+             key_lo == 0x8007831Cu || key_lo == 0x800783F8u || key_lo == 0x800784D4u);
         s.is_ring_rope = is_ring_rope;
         if (is_ring_rope) {
             // Ring ropes: smooth continuous satin tape finish across all 6 segments (zero cross-ribbon facet cutoffs).
             cb.mat[0] = 2.0f; cb.mat[1] = 0.62f; cb.mat[2] = 0.04f; cb.mat[3] = 0.0f;
+        } else if (is_classic_crowd) {
+            // Classic N64 2D crowd tiers (stands + near/far rows): matte crowd material (kind=7 in Enhanced, no blackout lift).
+            cb.mat[0] = 2.0f; cb.mat[1] = 0.95f; cb.mat[2] = 0.0f; cb.mat[3] = 0.0f;
         } else if (is_belt && smooth_normals_on_.load(std::memory_order_relaxed)) {
             // Championship belt: dedicated metallic gold/silver material (kind 4).
             cb.mat[0] = 4.0f; cb.mat[1] = 0.24f; cb.mat[2] = 0.88f; cb.mat[3] = 0.65f;
@@ -1199,6 +1211,10 @@ static Draw& current_draw(const Mem& m, Frame& f, St& s, bool screen_space, bool
     (void)stock_rig_faded_draw;
     if (d.cb.mat[0] >= 1.0f && trace_shadow(d)) {
         d.cb.mat[0] = 5.0f; d.cb.mat[1] = 1.0f; d.cb.mat[2] = 0.0f; d.cb.mat[3] = 0.0f;
+    } else if (is_add != 0u && d.cb.mat[0] > 1.5f && d.cb.mat[0] < 2.5f) {
+        // Additive 3D light cones / headlights / neon halos / flares: render as emissive HDR
+        // instead of multiplying light beams by diffuse normals, cast shadows, and GTAO.
+        d.cb.mat[0] = 3.0f; d.cb.mat[1] = 0.4f; d.cb.mat[2] = 0.0f; d.cb.mat[3] = 1.18f;
     }
     f.draws.push_back(d);
     span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.5f / float(std::max(t.w, 1)), 0.5f / float(std::max(t.h, 1)), true });   // (2026-11-15: hold_edges)
@@ -1517,11 +1533,14 @@ static void walk(const Mem& m, Frame& f, St& s, u32 dl, u32 stop, int depth) {
             if (half >= 0 && arcade_media_video_on()) {
                 const Tile& t = s.tiles[s.tile];
                 const std::shared_ptr<const arcade_media::Picture> pic = arcade_media_video_picture();
-                const bool w13_split = pic && pic->width == 224 && pic->height == 192;
-                const float eff_aspect = w13_split ? (224.0f / 132.0f) : (pic && pic->height ? float(pic->width) / float(pic->height) : 0.0f);
-                float uv[4];
-                native_video_crop((x1 - x0) / std::max(0.01f, 2.0f * (y1 - y0)), eff_aspect, uv);
-                if (w13_split) { uv[1] *= 0.6875f; uv[3] *= 0.6875f; }
+                const bool anamorphic = pic && pic->anamorphic_n64;
+                const bool w13_split = !anamorphic && pic && pic->width == 224 && pic->height == 192;
+                float uv[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+                if (!anamorphic) {
+                    const float eff_aspect = w13_split ? (224.0f / 132.0f) : (pic && pic->height ? float(pic->width) / float(pic->height) : 0.0f);
+                    native_video_crop((x1 - x0) / std::max(0.01f, 2.0f * (y1 - y0)), eff_aspect, uv);
+                    if (w13_split) { uv[1] *= 0.6875f; uv[3] *= 0.6875f; }
+                }
                 const float tw = float(std::max(t.w, 1)), th = float(std::max(t.h, 1));
                 const auto across = [&](float s_) { return tw * (uv[0] + (s_ / tw) * (uv[2] - uv[0])); };
                 const auto down = [&](float t_) { return th * (uv[1] + ((t_ / th + float(half)) * 0.5f) * (uv[3] - uv[1])); };
@@ -1572,7 +1591,8 @@ static void read_list(const Mem& m, Frame& f, u32 head, u32 end) {
         }
         if (arcade_media_video_on()) {
             const auto pic = arcade_media_video_picture();
-            const float va = (pic && pic->height > 0) ? (float(pic->width) / float(pic->height)) : (4.0f / 3.0f);
+            const float va = (pic && pic->anamorphic_n64) ? (4.0f / 3.0f)
+                           : ((pic && pic->height > 0) ? (float(pic->width) / float(pic->height)) : (4.0f / 3.0f));
             const float ta = (W > 0.0f && H > 0.0f) ? (W / H) : (4.0f / 3.0f);
             float sx = 1.0f, sy = 1.0f;
             if (va > ta) sy = ta / va;
@@ -1857,10 +1877,10 @@ float crowd_fighters_xyz_[24]{};
 int crowd_fighters_n_ = 0;
 float crowd_fighters_snap_xyz_[24]{};
 int crowd_fighters_snap_n_ = 0;
-// ---- [Phase 1] Native Full-Color RGBA8 2D Overlay Ring & LRU GPU Texture Cache ----
+// ---- [Phase 1] Native Full-Color RGBA8 2D Overlay Ring, Async Background Decoder & LRU GPU Cache ----
 constexpr size_t HD_OV_RING_N = 256u;
-constexpr size_t HD_OV_CACHE_MAX = 48u;
-constexpr uint64_t HD_OV_CACHE_BYTES_MAX = 128ull << 20;
+constexpr size_t HD_OV_CACHE_MAX = 256u;
+constexpr uint64_t HD_OV_CACHE_BYTES_MAX = 256ull << 20;
 std::mutex hd_ov_mu_;
 std::array<arcade_hd::OverlayCmd, HD_OV_RING_N> hd_ov_ring_{};
 std::atomic<uint32_t> hd_ov_seq_{ 0u };
@@ -1870,8 +1890,76 @@ struct HdOvTexEntry {
     uint64_t bytes = 0;
     uint64_t last_frame = 0;
 };
+struct HdOvDecoded {
+    uint32_t w = 0, h = 0;
+    std::vector<unsigned char> rgba;
+    bool failed = false;
+};
 std::unordered_map<std::string, HdOvTexEntry> hd_ov_cache_;
 uint64_t hd_ov_cache_bytes_ = 0;
+std::mutex hd_ov_dec_mu_;
+std::condition_variable hd_ov_dec_cv_;
+std::deque<std::filesystem::path> hd_ov_dec_q_;
+std::unordered_set<std::string> hd_ov_dec_pending_;
+std::unordered_map<std::string, HdOvDecoded> hd_ov_dec_ready_;
+std::once_flag hd_ov_worker_once_;
+
+void hd_ov_start_worker() {
+    std::call_once(hd_ov_worker_once_, []() {
+        std::thread([]() {
+            for (;;) {
+                std::filesystem::path req;
+                {
+                    std::unique_lock<std::mutex> lk(hd_ov_dec_mu_);
+                    hd_ov_dec_cv_.wait(lk, []() { return !hd_ov_dec_q_.empty(); });
+                    req = std::move(hd_ov_dec_q_.front());
+                    hd_ov_dec_q_.pop_front();
+                }
+                HdOvDecoded out{};
+                std::ifstream in(req, std::ios::binary | std::ios::ate);
+                if (in) {
+                    const std::streampos sz = in.tellg();
+                    if (sz > 0 && sz <= 32 * 1024 * 1024) {
+                        std::vector<unsigned char> png(static_cast<size_t>(sz));
+                        in.seekg(0, std::ios::beg);
+                        if (in.read(reinterpret_cast<char*>(png.data()), sz)) {
+                            unsigned w = 0, h = 0;
+                            if (lodepng::decode(out.rgba, w, h, png) == 0 && w > 0 && h > 0) {
+                                out.w = w; out.h = h;
+                            } else {
+                                out.failed = true;
+                            }
+                        } else {
+                            out.failed = true;
+                        }
+                    } else {
+                        out.failed = true;
+                    }
+                } else {
+                    out.failed = true;
+                }
+                const std::string key = req.string();
+                std::lock_guard<std::mutex> lk(hd_ov_dec_mu_);
+                hd_ov_dec_pending_.erase(key);
+                if (hd_ov_dec_ready_.size() < 256u) {
+                    hd_ov_dec_ready_[key] = std::move(out);
+                }
+            }
+        }).detach();
+    });
+}
+
+void hd_ov_enqueue_decode(const std::filesystem::path& path, bool high_priority) {
+    if (path.empty()) return;
+    hd_ov_start_worker();
+    const std::string key = path.string();
+    std::lock_guard<std::mutex> lk(hd_ov_dec_mu_);
+    if (hd_ov_dec_pending_.count(key) || hd_ov_dec_ready_.count(key)) return;
+    hd_ov_dec_pending_.insert(key);
+    if (high_priority) hd_ov_dec_q_.push_front(path);
+    else hd_ov_dec_q_.push_back(path);
+    hd_ov_dec_cv_.notify_one();
+}
 
 int hd_ov_resolve_tex(const std::filesystem::path& path, uint32_t& out_w, uint32_t& out_h) {
     if (path.empty()) return 0;
@@ -1883,17 +1971,24 @@ int hd_ov_resolve_tex(const std::filesystem::path& path, uint32_t& out_w, uint32
         out_h = it->second.h;
         return it->second.tex_id;
     }
-    std::ifstream in(path, std::ios::binary | std::ios::ate);
-    if (!in) return 0;
-    const std::streampos sz = in.tellg();
-    if (sz <= 0 || sz > 32 * 1024 * 1024) return 0;
-    std::vector<unsigned char> png(static_cast<size_t>(sz));
-    in.seekg(0, std::ios::beg);
-    if (!in.read(reinterpret_cast<char*>(png.data()), sz)) return 0;
-    std::vector<unsigned char> rgba;
-    unsigned w = 0, h = 0;
-    if (lodepng::decode(rgba, w, h, png) != 0 || w == 0 || h == 0) return 0;
-    const uint64_t new_bytes = estimate_tex_bytes(w, h, true);
+    HdOvDecoded ready{};
+    bool have_ready = false;
+    {
+        std::lock_guard<std::mutex> lk(hd_ov_dec_mu_);
+        auto rit = hd_ov_dec_ready_.find(key);
+        if (rit != hd_ov_dec_ready_.end()) {
+            ready = std::move(rit->second);
+            hd_ov_dec_ready_.erase(rit);
+            have_ready = true;
+        }
+    }
+    if (!have_ready) {
+        hd_ov_enqueue_decode(path, true);
+        return 0;
+    }
+    if (ready.failed || ready.w == 0 || ready.h == 0) return 0;
+    const uint32_t w = ready.w, h = ready.h;
+    const uint64_t new_bytes = estimate_tex_bytes(w, h, false);
     while (!hd_ov_cache_.empty() &&
            (hd_ov_cache_.size() >= HD_OV_CACHE_MAX || hd_ov_cache_bytes_ + new_bytes > HD_OV_CACHE_BYTES_MAX)) {
         auto victim = hd_ov_cache_.begin();
@@ -1908,8 +2003,8 @@ int hd_ov_resolve_tex(const std::filesystem::path& path, uint32_t& out_w, uint32
     nt.id = alloc_tex_id();
     nt.w = w;
     nt.h = h;
-    nt.rgba = std::move(rgba);
-    nt.mips = true;
+    nt.rgba = std::move(ready.rgba);
+    nt.mips = false;
     const int tid = nt.id;
     fresh_tex_.push_back(std::move(nt));
     hd_ov_cache_[key] = HdOvTexEntry{ tid, w, h, new_bytes, frame_no_ };
@@ -3816,7 +3911,7 @@ void w13s_draw(Frame& f, St& s) {
     cb.vp[0] = s.vp_s[0] * 2.0f / W; cb.vp[1] = s.vp_s[1] * 2.0f / H; cb.vp[2] = s.vp_t[0] * 2.0f / W - 1.0f; cb.vp[3] = 1.0f - s.vp_t[1] * 2.0f / H;
     for (int k = 0; k < 4; k++) { cb.prim[k] = 1; cb.env[k] = 1; }
     cb.zx[0] = 128.0f / 255.0f;
-    cb.mat[0] = 2.0f; cb.mat[1] = 0.95f; cb.mat[2] = 0.0f; cb.mat[3] = 0.0f;
+    cb.mat[0] = 2.0f; cb.mat[1] = 0.95f; cb.mat[2] = 0.0f; cb.mat[3] = 1.0f;
     float sc[4]; scissor_of(s, sc);
     const float k_s = float(w13s_.scale());
     const auto& groups = w13s_.groups();
@@ -5477,7 +5572,7 @@ void w13_piece(const Mem& m, Frame& f, St& s, u32 piece) {
             if (pic && pic->width > 0 && pic->height > 0) {
                 screen_tex = -4;
                 tt_w13_split = (pic->width == 224 && pic->height == 192);
-                screen_aspect = tt_w13_split ? (224.0f / 132.0f) : (float(pic->width) / float(pic->height));
+                screen_aspect = tt_w13_split ? (224.0f / 132.0f) : (pic->anamorphic_n64 ? (4.0f / 3.0f) : (float(pic->width) / float(pic->height)));
                 screen_on = true;
             }
         } else if (const int t = w13_game_frame_tex(m, tron_video_.game_frame); t > 0) { screen_tex = t; screen_aspect = 4.0f / 3.0f; screen_on = true; }
@@ -5603,12 +5698,17 @@ void w13_piece(const Mem& m, Frame& f, St& s, u32 piece) {
         n.cms = u8((d.flags >> W13_CMS_SHIFT) & 3u); n.cmt = u8((d.flags >> W13_CMT_SHIFT) & 3u);
         n.target = u8(s.target); std::memcpy(n.sc, sc, sizeof sc); n.cb = cb; n.rm_l = s.other_l; n.rm_h = s.other_h; n.geom = s.geom;
         const bool is_outdoor_sky = arcade_arenas_outdoor_active() && d.piece == 0u && d.amb == 0xFFFFFFu;
+        const bool is_aki_2d_crowd = ((d.flags & (W13_CROWD_FRAME_A | W13_CROWD_FRAME_B)) != 0u) ||
+                                     (piece == wwe13_arena_piece_crowd && !w13s_.live());
         if (d.flags & 1u) {
             n.cb.mat[0] = 3.0f; n.cb.mat[1] = 0.4f; n.cb.mat[2] = 0.0f; n.cb.mat[3] = 0.85f;
         } else if (is_outdoor_sky) {
             // Outdoor daylight sky dome (e.g. Tribute to the Troops mb_sky): full-bright true sky colors
             // without indoor spotlight falloff, dark arena haze, or entrance dimming.
             n.cb.mat[0] = 3.0f; n.cb.mat[1] = 0.5f; n.cb.mat[2] = 0.0f; n.cb.mat[3] = 1.0f;
+        } else if (is_aki_2d_crowd) {
+            // Classic AKI 2D crowd tiers (World Tour / VPW64 / VPW2): matte crowd material (kind=7 in Enhanced, CPU ent_light_ applied).
+            n.cb.mat[0] = 2.0f; n.cb.mat[1] = 0.95f; n.cb.mat[2] = 0.0f; n.cb.mat[3] = 1.0f;
         } else {
             n.cb.mat[0] = 2.0f; n.cb.mat[1] = 0.78f; n.cb.mat[2] = 0.08f; n.cb.mat[3] = 0.0f;
         }
@@ -5956,7 +6056,7 @@ static void draw_arena_atmosphere(Frame& f) {
     const bool is_entrance = (fe_mode == 0 && mscr == 42);
     const bool is_match = (fe_mode == -2 || fe_mode == -6);
     if (!is_entrance && !is_match) return;
-    if (nm::host::match_venue() >= 10) return;  // arena bowls only (not backstage rooms)
+    if (nm::host::match_venue() >= 10 || nm::host::camera_area() >= 10 || nm::host::match_area() >= 10) return;  // arena bowls only (not backstage rooms)
 
     const Draw* ref_draw = nullptr;
     for (const Draw& d : f.draws) {
@@ -7537,7 +7637,7 @@ static bool seg_hits_aabb(const float e[3], const float tgt[3], const float b[6]
 
 static void update_overhead_rig_fade(const Frame& f) {
     w13_min_overhead_alpha_ = 1.0f;
-    if (!prev_cam_ || nm::host::match_venue() >= 10) {
+    if (!prev_cam_ || nm::host::match_venue() >= 10 || nm::host::camera_area() >= 10 || nm::host::match_area() >= 10) {
         stock_overhead_rig_blocked_ = false;
         stock_overhead_rig_alpha_ = 1.0f;
         if (w13_ && w13_->ok) {
@@ -7655,6 +7755,7 @@ void capture_frame(uint8_t* rdram, u32 end) {
         f.video.clear();
     }
     f.in_match = drew;
+    f.is_backstage = (nm::host::camera_area() >= 10) || (nm::host::match_area() >= 10);
     f.scene = nm::host::scene_word();     // [replayjit 2026-11-26] (the trace: the instant replay's scene word -- bits 2 and 8 while it plays)
     if (mode_ == 2 && drew) {
         *reinterpret_cast<u32*>(m.at(head)) = 0xE9000000u; *reinterpret_cast<u32*>(m.at(head + 4u)) = 0u;
@@ -7831,7 +7932,72 @@ void frame_begin() {
     if (w13s_eye_ok_) { building_.eye[0] = w13s_eye_[0]; building_.eye[1] = w13s_eye_[1]; building_.eye[2] = w13s_eye_[2]; }
     building_.ent_light[0] = ent_light_[0]; building_.ent_light[1] = ent_light_[1]; building_.ent_light[2] = ent_light_[2];
     building_.lighting = ArenaLighting{};
-    arcade_arenas_lighting_in_play(int(nm::host::match_venue()), building_.lighting);
+    if (!building_.is_backstage) {
+        arcade_arenas_lighting_in_play(int(nm::host::match_venue()), building_.lighting);
+    } else {
+        // Dedicated per-room backstage lighting presets (no ring spotlight pool or red Titantron bounce).
+        const int bs_area = (nm::host::camera_area() >= 10) ? nm::host::camera_area() : nm::host::match_area();
+        auto& L = building_.lighting;
+        L.spot_inner = 1.0f;
+        L.spot_outer = 1.0f;
+        L.bounce_strength = 0.0f;
+        if (bs_area == 22) {
+            // Parking Lot (0x16): cool moonlit night fill + warm sodium overhead streetlamp key
+            L.key_dir[0] = 0.24f; L.key_dir[1] = 0.88f; L.key_dir[2] = -0.38f;
+            L.key_color[0] = 0.96f; L.key_color[1] = 0.92f; L.key_color[2] = 0.82f;
+            L.fill_color[0] = 0.34f; L.fill_color[1] = 0.44f; L.fill_color[2] = 0.66f;
+            L.haze_color[0] = 0.014f; L.haze_color[1] = 0.020f; L.haze_color[2] = 0.036f;
+            L.haze_strength = 0.08f;
+            L.bloom_thresh = 1.04f; L.bloom_strength = 0.28f;
+            L.exposure = 1.08f; L.saturation = 1.07f;
+            L.shadow_dark = 0.38f; L.shadow_soft = 2.80f;
+            L.stage_accent[0] = 0.40f; L.stage_accent[1] = 0.48f; L.stage_accent[2] = 0.70f;
+        } else if (bs_area == 21) {
+            // Bar / Pool Hall (0x15): warm tavern overhead pendant lights + cozy amber wood/felt bounce
+            L.key_dir[0] = 0.18f; L.key_dir[1] = 0.90f; L.key_dir[2] = 0.36f;
+            L.key_color[0] = 1.00f; L.key_color[1] = 0.91f; L.key_color[2] = 0.78f;
+            L.fill_color[0] = 0.46f; L.fill_color[1] = 0.38f; L.fill_color[2] = 0.32f;
+            L.haze_color[0] = 0.024f; L.haze_color[1] = 0.017f; L.haze_color[2] = 0.012f;
+            L.haze_strength = 0.06f;
+            L.bloom_thresh = 1.02f; L.bloom_strength = 0.28f;
+            L.exposure = 1.08f; L.saturation = 1.08f;
+            L.shadow_dark = 0.40f; L.shadow_soft = 3.00f;
+            L.stage_accent[0] = 0.85f; L.stage_accent[1] = 0.52f; L.stage_accent[2] = 0.24f;
+        } else if (bs_area == 23) {
+            // Boiler Room (0x17): warm caged industrial lamps + cool slate-steel shadow fill
+            L.key_dir[0] = -0.26f; L.key_dir[1] = 0.86f; L.key_dir[2] = 0.42f;
+            L.key_color[0] = 1.00f; L.key_color[1] = 0.86f; L.key_color[2] = 0.70f;
+            L.fill_color[0] = 0.32f; L.fill_color[1] = 0.40f; L.fill_color[2] = 0.48f;
+            L.haze_color[0] = 0.022f; L.haze_color[1] = 0.017f; L.haze_color[2] = 0.015f;
+            L.haze_strength = 0.09f;
+            L.bloom_thresh = 1.08f; L.bloom_strength = 0.26f;
+            L.exposure = 1.06f; L.saturation = 1.08f;
+            L.shadow_dark = 0.36f; L.shadow_soft = 3.10f;
+            L.stage_accent[0] = 0.80f; L.stage_accent[1] = 0.42f; L.stage_accent[2] = 0.18f;
+        } else if (bs_area == 24) {
+            // Locker Room (0x18): crisp overhead fluorescent lighting + neutral tile/locker fill
+            L.key_dir[0] = 0.20f; L.key_dir[1] = 0.92f; L.key_dir[2] = 0.32f;
+            L.key_color[0] = 0.95f; L.key_color[1] = 0.97f; L.key_color[2] = 1.00f;
+            L.fill_color[0] = 0.46f; L.fill_color[1] = 0.50f; L.fill_color[2] = 0.56f;
+            L.haze_color[0] = 0.015f; L.haze_color[1] = 0.018f; L.haze_color[2] = 0.022f;
+            L.haze_strength = 0.04f;
+            L.bloom_thresh = 1.14f; L.bloom_strength = 0.22f;
+            L.exposure = 1.06f; L.saturation = 1.04f;
+            L.shadow_dark = 0.42f; L.shadow_soft = 2.80f;
+            L.stage_accent[0] = 0.65f; L.stage_accent[1] = 0.70f; L.stage_accent[2] = 0.78f;
+        } else {
+            // Backstage Hallway (0x14) & other backstage areas
+            L.key_dir[0] = 0.22f; L.key_dir[1] = 0.90f; L.key_dir[2] = 0.36f;
+            L.key_color[0] = 0.96f; L.key_color[1] = 0.94f; L.key_color[2] = 0.89f;
+            L.fill_color[0] = 0.42f; L.fill_color[1] = 0.46f; L.fill_color[2] = 0.54f;
+            L.haze_color[0] = 0.016f; L.haze_color[1] = 0.018f; L.haze_color[2] = 0.024f;
+            L.haze_strength = 0.05f;
+            L.bloom_thresh = 1.12f; L.bloom_strength = 0.24f;
+            L.exposure = 1.07f; L.saturation = 1.05f;
+            L.shadow_dark = 0.40f; L.shadow_soft = 2.90f;
+            L.stage_accent[0] = 0.55f; L.stage_accent[1] = 0.58f; L.stage_accent[2] = 0.65f;
+        }
+    }
     // Live Titantron & stage bounce light: sample active native MP4 or N64 Titantron video
     // across a fast 6x4 grid (24 texels), temporally smooth it, and blend with entrance lighting
     // and venue stage accent so wrestlers, ring canvas, and steel posts react dynamically.
@@ -8213,6 +8379,10 @@ uint32_t arcade_view_queue_hd_overlay(const arcade_hd::OverlayCmd& cmd) {
     arcade_view::hd_ov_ring_[slot] = cmd;
     return slot;
 }
+void arcade_view_prefetch_hd_overlay(const std::filesystem::path& path) {
+    if (path.empty()) return;
+    arcade_view::hd_ov_enqueue_decode(path, false);
+}
 // Whether the announcers' chair model file is there and is a W13A file.
 bool arcade_view_has_ann_chair() {
     const std::filesystem::path p = arcade_view::w13_chair_path();
@@ -8234,6 +8404,10 @@ void arcade_view_set_hd_sprites_native(int on) {
     }
 }
 void arcade_view_flush_texpacks_native() { arcade_view::texpack_flush_pending_.store(true, std::memory_order_release); }
+float arcade_view_aspect_native() {
+    const int idx = std::clamp(arcade_view::pic_shape.load(std::memory_order_relaxed), 0, 5);
+    return arcade_view::SHAPES[idx];
+}
 // Registers the renderer's functions under the names the mod imports them by.
 void arcade_view_register_exports() {
     recomp::overlays::register_base_export("recomp_arcade_view_frame", view_frame);

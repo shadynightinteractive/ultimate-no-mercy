@@ -28,7 +28,7 @@ namespace fs = std::filesystem;
 using json = nlohmann::json;
 using Bytes = std::vector<uint8_t>;
 
-constexpr int AKI_ARENAS_VERSION = 7;
+constexpr int AKI_ARENAS_VERSION = 9;
 const char* const RECORD_KEY = "aki_arenas";
 
 // Writes one line to the error log with the "[aki_arenas]" prefix and flushes
@@ -153,15 +153,14 @@ struct AkiPic {
     Bytes rgba;
 };
 
-// Decodes one AKI texture and its palette into a picture. The texture's
-// header gives width - 1, height - 1 and the pixel format; bw_mode asks for
-// the black-and-white rendering. Fails when the data is too short or the
-// format isn't one it knows.
+// Decodes one AKI texture and its palette into a picture. AKI's engine sizes
+// 3D textures from masks/maskt at bytes 6 and 7 (1 << masks, 1 << maskt);
+// bytes 0/1 can be 0x00 on 1997-era textures like WT 0x3F9 / VPW64 0x38A.
 bool decode_aki_tex(const Bytes& tex, const Bytes& pal, bool bw_mode, AkiPic& out) {
     out = AkiPic{};
     if (tex.size() < 8 || pal.size() < 2) return false;
-    const uint32_t w = uint32_t(tex[0]) + 1u;
-    const uint32_t h = uint32_t(tex[1]) + 1u;
+    const uint32_t w = (tex[6] <= 10u) ? (1u << tex[6]) : (uint32_t(tex[0]) + 1u);
+    const uint32_t h = (tex[7] <= 10u) ? (1u << tex[7]) : (uint32_t(tex[1]) + 1u);
     const uint8_t fmt = tex[2];
     out.w = w;
     out.h = h;
@@ -513,12 +512,14 @@ bool write_arena_folder(const fs::path& root, const std::string& folder, const j
         ok = ok && bool(o);
     }
     const bool had = fs::exists(dir, ec);
-    // Preserve existing HD overlay & nameplate sidecars (preview_hd.png, backdrop_hd.png, nameplate_*.png, *.bin) across version rebuilds.
+    // Preserve nameplate / show-open sidecars across version rebuilds, but drop 3D renders
+    // (preview_hd.png, backdrop_hd.png, backdrop.bin) so arcade_arena_gfx_build re-renders them from the updated arena.w13.
     if (ok && had) {
         for (const auto& entry : fs::directory_iterator(dir, ec)) {
             if (!entry.is_regular_file(ec)) continue;
             const std::string fn = entry.path().filename().string();
-            if (fn == "arena.json" || fn == "arena.w13" || fn == "preview.bin") continue;
+            if (fn == "arena.json" || fn == "arena.w13" || fn == "preview.bin" ||
+                fn == "preview_hd.png" || fn == "backdrop_hd.png" || fn == "backdrop.bin") continue;
             fs::copy_file(entry.path(), part / entry.path().filename(), fs::copy_options::overwrite_existing, ec);
         }
     }
@@ -1246,7 +1247,7 @@ void arcade_aki_arenas_build() {
             0x800E6370u, 0x800E6374u, 0x800E6384u, 0x800E6394u
         };
         static const std::vector<Aki97ArenaDef> WT_DEFS = {
-            { 0, "wt_01_wcw", "WCW MONDAY NITRO (WT)",  1, false },
+            { 0, "wt_01_wcw", "WCW ARENA (WT)",         1, false },
             { 1, "wt_02_nwo", "NWO ARENA (WT)",         1, false },
             { 2, "wt_03_doa", "DEAD OR ALIVE (WT)",     1, false },
             { 3, "wt_04_iu",  "INDEPENDENT UNION (WT)", 1, false },

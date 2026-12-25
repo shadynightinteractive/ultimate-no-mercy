@@ -61,6 +61,7 @@ extern "C" void func_800E30D8(uint8_t* rdram, recomp_context* ctx);   // the sta
 void arcade_arenas_take_in_play(int venue, int arcade);   // (src/main/arcade_arenas.cpp: the arena choice -- the folder arena or stock shell in play, at each build)
 bool arcade_arenas_no_stage();
 bool arcade_arenas_is_wwe12_or_wwe13();       // (src/main/arcade_arenas.cpp: ring-only arena without stage walk map)
+float arcade_view_aspect_native();             // (src/main/arcade_view.cpp: live output viewport aspect ratio)
 bool arcade_arenas_entrance_start(float* x, float* z); // (src/main/arcade_arenas.cpp: ringside spawn point)
 const nlohmann::json* arcade_arenas_walk_in_play();   // (src/main/arcade_arenas.cpp: active arena's walk params, null none)
 namespace wt_intro { void step(s32 paused_arg); void reset(); }  // (native_wt_intro.cpp: live-match World Tour / VPW64 intro)
@@ -318,6 +319,7 @@ bool hard_cam_should_run() {
     if (static_cast<u16>(nm::match_lock_bits()) != 0u) return false;
     if ((static_cast<u32>(nm::scene_word()) & 2u) != 0u) return false;
     if (static_cast<s16>(nm::camera_area()) >= static_cast<s16>(nm::consts::Area::kFirstBackstageArea)) return false;
+    if (static_cast<s32>(nm::match_area()) >= nm::consts::Area::kFirstBackstageArea) return false;
     if ((static_cast<u16>(static_cast<s16>(nm::camera_shot())) & 0x3Fu) >= 0x20u ||
         static_cast<s16>(nm::ref<s16>(nm::addr::camera_special_shot_mode)) == 1) {
         return false;
@@ -349,20 +351,33 @@ void hard_cam_step(s32 a) {
         }
         return;
     }
-    // Frame all active non-eliminated match slots (respecting Royal Rumble / Outside Focus framing mask).
+    // Frame ALL active competing wrestlers across the ring, ringside, ramp, and stage.
+    // (Only narrow to Royal Rumble Follow Players when in a Royal Rumble; otherwise keep every active
+    // competitor in frame even when one wrestler walks up the ramp while an opponent stays in the ring.)
     const u32 slot_limit = static_cast<u32>(nm_slot_count());
-    s32 slot_mask = 0;
+    s32 comp_mask = 0, fallback_mask = 0;
     for (u32 s = 0; s < slot_limit && s < 32u; ++s) {
         if (*P<s16>(nm::addr::match_slot_entrants + s * 2u) >= 0) {
             const nm::view::WrestlerView w = wrestler_of(s);
             if (!(static_cast<u16>(w.match_flags()) & nm::consts::WrestlerFlags::SlotMatchFlags::kEliminated)) {
-                slot_mask |= (1 << s);
+                fallback_mask |= (1 << s);
+                const u8 cf = static_cast<u8>(w.control_flags());
+                if ((cf & nm::consts::WrestlerFlags::ControlFlags::kManager) == 0u &&
+                    (cf & nm::consts::WrestlerFlags::ControlFlags::kInPlay) != 0u) {
+                    comp_mask |= (1 << s);
+                }
             }
         }
     }
+    s32 slot_mask = (comp_mask != 0) ? comp_mask : fallback_mask;
     if ((slot_mask & 0x3F) == 0) slot_mask |= 0x3F;
-    const s32 active_mask = native::rrcam_framing_mask(slot_mask);
+    const u32 mf = static_cast<u32>(static_cast<s32>(nm::match_flags()));
+    const bool is_rumble = (mf & nm::consts::MatchFlags::kEntrantRotation) != 0u &&
+                           (mf & nm::consts::MatchFlags::kSinglesOrTeamHigh) == 0u;
+    const s32 active_mask = is_rumble ? native::rrcam_framing_mask(slot_mask)
+                                      : native::orig_camera_framing_mask(slot_mask);
 
+    f32 pts[32][3]{};
     f32 min_x = 0.0f, max_x = 0.0f, min_z = 0.0f, max_z = 0.0f, sum_y = 0.0f;
     s32 count = 0;
     for (u32 s = 0; s < slot_limit && s < 32u; ++s) {
@@ -371,6 +386,9 @@ void hard_cam_step(s32 a) {
             const f32 px = *P<f32>(nm::addr::slot_place_x + off);
             const f32 py = *P<f32>(nm::addr::slot_place_y + off);
             const f32 pz = *P<f32>(nm::addr::slot_place_z + off);
+            pts[count][0] = px;
+            pts[count][1] = py;
+            pts[count][2] = pz;
             if (count == 0) {
                 min_x = max_x = px;
                 min_z = max_z = pz;
@@ -392,10 +410,14 @@ void hard_cam_step(s32 a) {
         span_x = max_x - min_x;
         span_z = max_z - min_z;
     }
-    // Gently anchor the ring in frame during in-ring action, smoothly releasing to full tracking outside/up the ramp.
+    // Gently anchor the ring in frame during tight in-ring action, smoothly releasing to exact midpoint
+    // tracking whenever wrestlers move outside/up the ramp or split across ring and ramp/stage.
     const f32 out_dist = std::max(abs_f(mid_x), abs_f(mid_z));
     const f32 out_t = std::clamp((out_dist - 130.0f) / 140.0f, 0.0f, 1.0f);
+    const f32 spread_t = std::clamp((std::max(span_z, span_x) - 260.0f) / 240.0f, 0.0f, 1.0f);
+    const f32 anchor_t = std::max(out_t, spread_t);
     f32 hc_crowd_t = 0.0f;
+    const f32 stage_front = active() ? static_cast<f32>(ra.front) : 1.0e6f;
     if (native::arena_crowd_brawl_active()) {
         const bool stk_cb = arcade_arenas_stock_shell_active();
         const f32 tx_thr = stk_cb ? 515.0f : 575.0f;
@@ -406,22 +428,57 @@ void hard_cam_step(s32 a) {
             if (*P<s16>(nm::addr::match_slot_entrants + s * 2u) < 0 || ((active_mask >> s) & 1) == 0) continue;
             const nm::view::WrestlerView wv = wrestler_of(s);
             const f32 px = wv.x(), pz = wv.z(), ax = abs_f(px);
+            if (pz >= stage_front) continue; // Stage deck is not crowd brawl; prevents false lift on wide WWE '13 stages.
             if (ax > tx_thr) hc_crowd_t = std::max(hc_crowd_t, std::clamp((ax - tx_thr) / 110.0f, 0.0f, 1.0f));
             if (pz < tz_lo)  hc_crowd_t = std::max(hc_crowd_t, std::clamp((tz_lo - pz) / 110.0f, 0.0f, 1.0f));
             if (pz > tz_hi && ax > tr_hx) hc_crowd_t = std::max(hc_crowd_t, std::clamp((pz - tz_hi) / 100.0f, 0.0f, 1.0f));
         }
     }
     const f32 hc_cs = hc_crowd_t * hc_crowd_t * (3.0f - 2.0f * hc_crowd_t);
-    const f32 at_x = mid_x * (0.55f + 0.45f * out_t);
+    const f32 at_x = mid_x * (0.55f + 0.45f * anchor_t);
     const f32 at_y = avg_y + 28.0f - 18.0f * hc_cs;
-    const f32 at_z = mid_z * (0.65f + 0.35f * out_t);
+    const f32 at_z = mid_z * (0.65f + 0.35f * anchor_t);
 
-    const f32 dist = std::clamp(585.0f + span_z * 0.62f + span_x * 0.65f, 640.0f, 1100.0f);
-    const f32 eye_x = std::max(at_x + dist, max_x + 410.0f);
+    // Smooth stage clearance: stays pure Hard Cam (+X side, controls never flip), gently angles ~19 deg
+    // forward (-Z) and lifts slightly on the stage so +X stage wings/pillars on WWE '12/'13 & classic
+    // sets stay completely clear of the camera eye.
+    const f32 stage_t_raw = active() ? std::clamp((at_z - (stage_front - 420.0f)) / 500.0f, 0.0f, 1.0f) : 0.0f;
+    const f32 stage_t = stage_t_raw * stage_t_raw * (3.0f - 2.0f * stage_t_raw);
+    const f32 z_tan = 0.34f * stage_t;
+    const f32 inv_h = 1.0f / std::sqrt(1.0f + z_tan * z_tan);
+    const f32 fwd_hx = -inv_h;
+    const f32 fwd_hz =  z_tan * inv_h;
+    const f32 right_x = -fwd_hz;
+    const f32 right_z =  fwd_hx;
+
+    // Exact per-wrestler 3D frustum distance so ALL active competing wrestlers fit cleanly in frame
+    // even when split across the ring and entrance ramp/stage (no 1100u crop ceiling).
+    constexpr f32 kTanHalfFovY = 0.2962135f; // tan(33 deg / 2), No Mercy vertical FOV
+    const f32 aspect = std::clamp(arcade_view_aspect_native(), 1.30f, 2.00f);
+    const f32 tan_hfov = kTanHalfFovY * aspect;
+    f32 req_dist = std::max(640.0f, 585.0f + span_z * 0.62f + span_x * 0.65f);
+    for (s32 i = 0; i < count; ++i) {
+        const f32 dx = pts[i][0] - at_x;
+        const f32 dy = (pts[i][1] + 55.0f) - at_y;
+        const f32 dz = pts[i][2] - at_z;
+        const f32 proj_f = dx * fwd_hx + dz * fwd_hz;
+        const f32 proj_r = abs_f(dx * right_x + dz * right_z);
+        const f32 dh = (proj_r + 115.0f) / (tan_hfov * 0.86f) - proj_f;
+        const f32 dv = (abs_f(dy) + 95.0f) / (kTanHalfFovY * 0.84f) - proj_f;
+        if (dh > req_dist) req_dist = dh;
+        if (dv > req_dist) req_dist = dv;
+    }
+    const f32 dist = std::clamp(req_dist, 640.0f, 2800.0f);
+    const f32 eye_x = std::max(at_x + dist * inv_h, max_x + 410.0f);
+    const f32 base_z_lag = std::clamp(at_z * 0.06f, -45.0f, 45.0f);
+    const f32 stage_z_shift = std::min(dist * z_tan * inv_h, 360.0f);
+    const f32 eye_z = at_z - base_z_lag * (1.0f - stage_t) - stage_z_shift;
     const f32 bowl_lift = (eye_x > 1350.0f) ? (eye_x - 1350.0f) * 0.35f : 0.0f;
     const f32 w13_sign_clear = arcade_arenas_is_wwe12_or_wwe13() ? 32.0f : 0.0f;
-    const f32 eye_y = at_y + 185.0f + w13_sign_clear + (dist - 640.0f) * 0.34f + bowl_lift + 65.0f * hc_cs;
-    const f32 eye_z = at_z * 0.90f;
+    const f32 stage_lift = (arcade_arenas_is_wwe12_or_wwe13() ? 95.0f : 55.0f) * stage_t;
+    const f32 eye_y = std::min(
+        at_y + 185.0f + w13_sign_clear + (dist - 640.0f) * 0.32f + bowl_lift + stage_lift + 65.0f * hc_cs,
+        at_y + 1180.0f);
 
     const f32 target[6] = { eye_x, eye_y, eye_z, at_x, at_y, at_z };
     if (!g_hard_cam_init) {
@@ -525,6 +582,7 @@ void cam_step(s32 a) {
         const f32 tz_lo  = stk_cb ? -670.0f : -800.0f;
         const f32 tz_hi  = stk_cb ? 520.0f : 610.0f;
         const f32 tr_hx  = stk_cb ? 185.0f : 250.0f;
+        const f32 stage_front = static_cast<f32>(ra.front);
         const u32 slot_limit = static_cast<u32>(nm_slot_count());
         for (u32 s = 0; s < slot_limit && s < 32u; ++s) {
             if (*P<s16>(nm::addr::match_slot_entrants + s * 2u) < 0) continue;
@@ -534,6 +592,7 @@ void cam_step(s32 a) {
             if ((wcf & nm::consts::WrestlerFlags::ControlFlags::kManager) != 0u ||
                 (wcf & nm::consts::WrestlerFlags::ControlFlags::kInPlay) == 0u) continue;
             const f32 px = wv.x(), pz = wv.z(), ax = abs_f(px);
+            if (pz >= stage_front) continue; // Stage deck is not crowd brawl; keeps wide WWE '13 stages clean.
             if (ax > tx_thr) crowd_t = std::max(crowd_t, std::clamp((ax - tx_thr) / 110.0f, 0.0f, 1.0f));
             if (pz < tz_lo)  crowd_t = std::max(crowd_t, std::clamp((tz_lo - pz) / 110.0f, 0.0f, 1.0f));
             if (pz > tz_hi && ax > tr_hx) crowd_t = std::max(crowd_t, std::clamp((pz - tz_hi) / 100.0f, 0.0f, 1.0f));
@@ -555,8 +614,9 @@ void cam_step(s32 a) {
     cam_copy_in(ring_state);
     const f32 d = t - cam_w;
     cam_w = d > CAM_BLEND_STEP ? cam_w + CAM_BLEND_STEP : d < -CAM_BLEND_STEP ? cam_w - CAM_BLEND_STEP : t;
-    const f32 w = ((static_cast<u16>(static_cast<s16>(nm::camera_shot())) & 0x3Fu) >= 0x20u ||
-                   static_cast<s16>(nm::ref<s16>(nm::addr::camera_special_shot_mode)) == 1) ? 0.0f : cam_w;
+    const bool special_shot = ((static_cast<u16>(static_cast<s16>(nm::camera_shot())) & 0x3Fu) >= 0x20u ||
+                               static_cast<s16>(nm::ref<s16>(nm::addr::camera_special_shot_mode)) == 1);
+    const f32 w = special_shot ? 0.0f : cam_w;
     for (s32 k = 0; k < 6; k++) cam_final[k] = ring_final[k] + (deck_final[k] - ring_final[k]) * w;
     hard_cam_step(a);
     dbg_cam[0] = (u32)(u16)(s16)cam_final[2] | (u32)(u16)(s16)cam_final[5] << 16;

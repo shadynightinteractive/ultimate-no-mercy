@@ -204,6 +204,14 @@ inline u8 match_venue() noexcept {
     return nm::state::tier1().match_setup.match_venue;
 }
 
+inline s16 camera_area() noexcept {
+    return nm::state::tier1().camera_mode.camera_area;
+}
+
+inline s32 match_area() noexcept {
+    return nm::state::tier1().match_progress.match_area;
+}
+
 inline s32 front_end_sequence() noexcept {
     return nm::state::tier1().menu.front_end_sequence;
 }

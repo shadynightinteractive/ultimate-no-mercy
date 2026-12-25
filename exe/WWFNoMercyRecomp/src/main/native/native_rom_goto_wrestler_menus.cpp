@@ -1154,6 +1154,9 @@ static void gwm_build_model_from_looks_host_ex(s32 slot, const u8 looks_in[0x40]
 
     s32 slot_s16 = (s32)(s16)slot;
     native::sh_reset_mesh_pool((s32)(nm::addr::model_slot_mesh_pools + (u32)(slot_s16 * 0x10)));
+    if ((s32)nm::model_build_area_change() == 0 && slot_s16 >= 0 && slot_s16 < 16) {
+        nm::ptr<u8>(nm::addr::model_slot_blood_level)[slot_s16] = 0u;
+    }
     s32 slot_off = slot_s16 * 0x270;
     native::parts_build_model_host(looks, (s32)(nm::addr::model_slot_records + (u32)slot_off));
     // [CAW-EXT B2] the chosen extended parts over the descriptor the game has just made, before the skeleton reads it

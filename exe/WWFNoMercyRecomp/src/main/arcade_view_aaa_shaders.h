@@ -64,6 +64,22 @@ float4 ps_ibl_env(VF i) : SV_Target {
     float up = saturate(d.y);
     float dn = saturate(-d.y);
     float horiz = exp(-abs(d.y) * 4.5);
+    bool is_bs_ibl = (key_col_ent.w > 1.5);
+    if (is_bs_ibl) {
+        // Backstage / Parking Lot HDRI: clean practical overhead lamps + room/night-sky dome (no stadium truss or Titantron!)
+        float3 bs_sky = lerp(fill_col * 0.22, fill_col * 0.14 + haze_col_pad.rgb * 0.85, up);
+        float3 bs_gnd = lerp(float3(0.05, 0.055, 0.06), float3(0.11, 0.11, 0.12) * key_col, dn * 0.55);
+        float3 env = (d.y >= 0.0) ? bs_sky : bs_gnd;
+        env += (fill_col * 0.16 + key_col * 0.06) * horiz;
+        // Soft overhead practical ceiling/streetlamp pools
+        float kdot = saturate(dot(d, key_dir));
+        env += key_col * (pow(kdot, 40.0) * 1.85 + pow(kdot, 6.0) * 0.24);
+        float3 opp_l = normalize(float3(-key_dir.x * 0.85, max(key_dir.y, 0.65), -key_dir.z * 0.85));
+        float odot = saturate(dot(d, opp_l));
+        env += lerp(key_col, fill_col, 0.45) * (pow(odot, 24.0) * 0.85 + pow(odot, 5.0) * 0.14);
+        return float4(max(env, 0.0), 1.0);
+    }
+
     float3 sky = lerp(fill_col * 0.14, fill_col * 0.07 + haze_col_pad.rgb * 0.45, up);
     float3 ground = lerp(float3(0.05, 0.055, 0.065), float3(0.14, 0.14, 0.15) * key_col, dn * 0.65);
     float3 env = (d.y >= 0.0) ? sky : ground;
@@ -160,7 +176,7 @@ cbuffer DrawCBuf : register(b1) {
 cbuffer AaaSceneCB : register(b2) {
     float4 eye_match;          // xyz = eye, w = in_match
     float4 ent_light;          // rgb = ent_light, w = shadow_dark
-    float4 enh_params;         // x = 1, y = shadows_on, z = shadow_soft / SHADOW_SZ, w = spot_inner
+    float4 enh_params;         // x = is_backstage, y = shadows_on, z = shadow_soft / SHADOW_SZ, w = spot_inner
     float4 key_col_spot;       // rgb = key_color, w = spot_outer
     float4 fill_col_haze;      // rgb = fill_color, w = haze_strength
     float4 haze_col_dirx;      // rgb = haze_color, w = key_dir.x
@@ -483,20 +499,22 @@ MRT_OUT ps_aaa(VOA i) {
     float spec_pow = lerp(64.0, 6.0, rough);
     float3 light_tint = max(ent_light.rgb, float3(0.22, 0.22, 0.26));
 
-    // Live directional Titantron & stage bounce light (stronger colored LED bounce on ramps/steel!)
+    bool is_backstage = (enh_params.x > 0.5);
+
+    // Live directional Titantron & stage bounce light (stronger colored LED bounce on ramps/steel; off in backstage rooms!)
     float3 to_stage = has_w > 0.5 ? (tron_pos_sweat.xyz - wpos) : float3(0.0, 220.0, 680.0);
     float stage_d2 = dot(to_stage, to_stage);
     float3 L_stage = to_stage * rsqrt(max(stage_d2, 1.0));
-    float stage_att = (has_w > 0.5 && in_match > 0.5) ? (1.0 / (1.0 + stage_d2 * 8.5e-7)) : 0.0;
+    float stage_att = (!is_backstage && has_w > 0.5 && in_match > 0.5) ? (1.0 / (1.0 + stage_d2 * 8.5e-7)) : 0.0;
     float3 stage_col = tron_bounce.rgb * (max(tron_bounce.w, 0.35) * stage_att * 1.45);
 
-    // True TV-Broadcast Overhead Ring Spotlight Hierarchy:
+    // True TV-Broadcast Overhead Ring Spotlight Hierarchy (ring/stage arenas only; backstage rooms stay evenly lit):
     //   - Bright luminous overhead rig pool over the ring (r < 280)
     //   - Rich, fully legible ring-spill over dark ringside mats (r = 280..480)
     //   - Dramatic moodier stadium falloff into the crowd bowl & rafters (r > 500)
     float spot_w = 1.0;
     float spot_a = 1.0;
-    if (has_w > 0.5 && in_match > 0.5) {
+    if (!is_backstage && has_w > 0.5 && in_match > 0.5) {
         float dist_xz = sqrt(dot(wpos.xz, wpos.xz));
         float ring_edge = max(dist_xz - 270.0, 0.0);
         float ring_f = exp(-(ring_edge * ring_edge) / (380.0 * 380.0));
@@ -603,11 +621,15 @@ MRT_OUT ps_aaa(VOA i) {
             refl_w = 0.0;
         }
     } else if (mat.y > 0.90) {
-        // Crowd billboard cards (exact Enhanced brightness + 4096 PCSS)
+        // Crowd billboard cards & classic 2D arena crowds (exact Enhanced brightness + 4096 PCSS, zero haze/GTAO/specular wash).
+        // Only CPU-ent_light-multiplied crowd draws (mat.w > 0.5) apply blackout lift.
         float sa = lerp(sh_dark, 1.0, shadow_vis);
-        float3 lift = pow(light_tint / max(ent_light.rgb, float3(0.08, 0.08, 0.08)), 2.2);
+        float3 lift = (mat.w > 0.5) ? pow(light_tint / max(ent_light.rgb, float3(0.08, 0.08, 0.08)), 2.2) : float3(1.0, 1.0, 1.0);
         lit = albedo * lift * (0.98 * spot_a * sa) * lerp(float3(1,1,1), key_col_spot.rgb, 0.25);
+        out_rough = 0.95;
+        out_metal = 0.0;
         refl_w = 0.0;
+        kind = 7;
     } else {
         // Arena, Ring Canvas, Ringside Mats, Ropes, Posts, Steel Steps, Ramp, Announce Table, HIAC!
         // Uses camera-facing Nv so CW double-sided stock NM / arena floors NEVER turn black!
@@ -615,24 +637,67 @@ MRT_OUT ps_aaa(VOA i) {
         float min_c = min(albedo.r, min(albedo.g, albedo.b));
         float sat_c = (max_c > 1e-4) ? ((max_c - min_c) / max_c) : 0.0;
 
-        bool on_canvas   = (has_w > 0.5 && Nv.y > 0.86 && abs(wpos.x) < 242.0 && abs(wpos.z) < 242.0 && wpos.y > 76.0 && wpos.y < 98.0);
-        bool on_ring_mat = (has_w > 0.5 && Nv.y > 0.84 && (abs(wpos.x) >= 205.0 || abs(wpos.z) >= 205.0) && wpos.y < 32.0);
+        // Ring-arena spatial heuristics run ONLY in ring/stage arenas (never in backstage rooms like Parking Lot or Bar!).
+        bool in_ring     = (!is_backstage && has_w > 0.5);
+        bool on_canvas   = (in_ring && Nv.y > 0.86 && abs(wpos.x) < 242.0 && abs(wpos.z) < 242.0 && wpos.y > 76.0 && wpos.y < 98.0);
+        bool on_ring_mat = (in_ring && Nv.y > 0.84 && (abs(wpos.x) >= 205.0 || abs(wpos.z) >= 205.0) && wpos.y < 32.0);
         // Entrance ramp: elevated/brighter stage ramp ONLY (never grabs dark charcoal ringside mats!)
-        bool on_ramp     = (has_w > 0.5 && Nv.y > 0.78 && wpos.z > 280.0 && abs(wpos.x) < 340.0 && (alb_l > 0.075 || wpos.y > 32.0) && !on_canvas && !on_ring_mat);
-        bool on_ann_desk = (has_w > 0.5 && Nv.y > 0.84 && wpos.z < -250.0 && abs(wpos.x) < 360.0 && wpos.y > 35.0 && wpos.y < 108.0);
+        bool on_ramp     = (in_ring && Nv.y > 0.78 && wpos.z > 280.0 && abs(wpos.x) < 340.0 && (alb_l > 0.075 || wpos.y > 32.0) && !on_canvas && !on_ring_mat);
+        bool on_ann_desk = (in_ring && Nv.y > 0.84 && wpos.z < -250.0 && abs(wpos.x) < 360.0 && wpos.y > 35.0 && wpos.y < 108.0);
         // Tight corner post cylinder ONLY (+-15u around corner posts, vertical normals ONLY -> NEVER hits ring ropes!)
-        bool on_post     = (has_w > 0.5 && abs(abs(wpos.x) - 216.0) < 16.0 && abs(abs(wpos.z) - 216.0) < 16.0 && wpos.y > 40.0 && wpos.y < 236.0 && abs(Nv.y) < 0.35);
+        bool on_post     = (in_ring && abs(abs(wpos.x) - 216.0) < 16.0 && abs(abs(wpos.z) - 216.0) < 16.0 && wpos.y > 40.0 && wpos.y < 236.0 && abs(Nv.y) < 0.35);
         // Ring ropes: horizontal wrapped-fabric cords spanning ring perimeter (NEVER metallic / NEVER white specular stripes!)
-        bool on_rope     = (has_w > 0.5 && !on_post && abs(wpos.x) < 228.0 && abs(wpos.z) < 228.0 && (abs(wpos.x) > 192.0 || abs(wpos.z) > 192.0) && wpos.y > 100.0 && wpos.y < 218.0);
-        bool on_steps    = (has_w > 0.5 && !on_canvas && !on_rope && (abs(wpos.x) > 220.0 || abs(wpos.z) > 220.0) && abs(wpos.x) < 360.0 && abs(wpos.z) < 360.0 && wpos.y > 1.5 && wpos.y < 76.0 && sat_c < 0.25 && alb_l > 0.045);
-        bool on_truss    = (has_w > 0.5 && wpos.y > 195.0 && sat_c < 0.32 && alb_l > 0.05 && metal < 0.40);
-        bool on_hiac     = (metal >= 0.40);
+        bool on_rope     = (in_ring && !on_post && abs(wpos.x) < 228.0 && abs(wpos.z) < 228.0 && (abs(wpos.x) > 192.0 || abs(wpos.z) > 192.0) && wpos.y > 100.0 && wpos.y < 218.0);
+        bool on_steps    = (in_ring && !on_canvas && !on_rope && (abs(wpos.x) > 220.0 || abs(wpos.z) > 220.0) && abs(wpos.x) < 360.0 && abs(wpos.z) < 360.0 && wpos.y > 1.5 && wpos.y < 76.0 && sat_c < 0.25 && alb_l > 0.045);
+        bool on_truss    = (in_ring && wpos.y > 260.0 && abs(wpos.x) < 420.0 && abs(wpos.z) < 420.0 && sat_c < 0.32 && alb_l > 0.05 && metal < 0.40);
+        bool on_hiac     = (in_ring && metal >= 0.40);
         bool post_painted = on_post && (sat_c >= 0.26);
 
         // Physically differentiate architectural arena metals & ramps from matte canvas/rubber mats/ropes!
         float eff_rough = rough;
         float eff_metal = metal;
-        if (on_rope) {
+        bool bs_floor = false;
+        bool bs_metal = false;
+        bool bs_gloss_prop = false;
+        bool bs_translucent = (is_backstage && a_ < 0.96);
+        if (is_backstage && has_w > 0.5) {
+            // Backstage & Parking Lot PBR: clean matte-first baseline (removes bogus 0.12 waxy default metalness
+            // on asphalt, brick, drywall & floor decals), with tactile normal relief and physically grounded
+            // specular/IBL on cars, chrome bumpers, steel lockers, boiler pipes, and varnished bar surfaces.
+            eff_rough = 0.82;
+            eff_metal = 0.0;
+            bs_floor = (Nv.y > 0.84 && wpos.y < 16.0);
+            if (!bs_translucent) {
+                bs_metal = (sat_c < 0.18 && alb_l > 0.20 && (!bs_floor || wpos.y > 12.0));
+                bs_gloss_prop = (!bs_metal && !bs_floor && sat_c >= 0.24 && alb_l > 0.075);
+                if (bs_metal) {
+                    eff_rough = 0.30;
+                    eff_metal = 0.62;
+                    out_N = synth_metal_normal(Nv, wpos, i.uv, 0.58, dist);
+                } else if (bs_gloss_prop) {
+                    eff_rough = 0.36;
+                    eff_metal = 0.08;
+                    out_N = synth_metal_normal(Nv, wpos, i.uv, 0.32, dist);
+                } else if (bs_floor) {
+                    eff_rough = 0.68;
+                    out_N = synth_metal_normal(Nv, wpos, i.uv, 0.34, dist);
+                } else {
+                    eff_rough = 0.80;
+                    out_N = synth_metal_normal(Nv, wpos, i.uv, 0.42, dist);
+                }
+            } else {
+                // Translucent decals, grime/oil stains, car glass & shadows: smooth unperturbed normals,
+                // and subtle linear-alpha compensation on dark shadow/oil decals so they match N64 richness.
+                out_N = Nv;
+                if (alb_l < 0.12) {
+                    a_ = saturate(pow(max(a_, 1e-4), 0.78));
+                } else if (alb_l > 0.24 && abs(Nv.y) < 0.78) {
+                    // Car windshields / bar glass / windows: crisp glass highlight
+                    eff_rough = 0.18;
+                    eff_metal = 0.05;
+                }
+            }
+        } else if (on_rope) {
             eff_rough = 0.80; eff_metal = 0.0;
         } else if (on_hiac) {
             eff_rough = 0.21; eff_metal = max(metal, 0.86);
@@ -665,8 +730,9 @@ MRT_OUT ps_aaa(VOA i) {
             out_N = synth_metal_normal(Nv, wpos, i.uv, 0.55, dist);
         }
 
-        // Grounded 4096 PCSS cast shadow contrast (deeper crisp contact umbra on ring canvas & ramp!)
-        float sh_floor_min = (on_canvas || on_ramp) ? (sh_dark * 0.52) : (sh_dark * 0.72);
+        // Grounded 4096 PCSS cast shadow contrast (deeper crisp contact umbra on ring canvas, ramp & backstage floors!)
+        float sh_floor_min = (on_canvas || on_ramp) ? (sh_dark * 0.52)
+                           : (bs_floor ? (sh_dark * 0.58) : (sh_dark * 0.72));
         float sa = lerp(sh_floor_min, 1.0, shadow_vis);
         float ao = lerp(0.86, 1.0, saturate(out_N.y * 0.45 + 0.75));
         float hemi_mod = lerp(0.84, 1.08, out_N.y * 0.5 + 0.5) * ao;
@@ -675,6 +741,7 @@ MRT_OUT ps_aaa(VOA i) {
         float eff_spec_pow = lerp(78.0, 6.0, eff_rough);
         float gloss = max(saturate((0.66 - eff_rough) / 0.30), saturate(eff_metal * 1.8));
         if (on_canvas || on_rope || on_ring_mat) gloss = 0.0;
+        if (bs_translucent && eff_rough > 0.50) gloss = 0.0;
 
         // Tactile canvas weave relief on ring mat (no clipped flat white!)
         float mat_mod = 1.0;
@@ -689,11 +756,15 @@ MRT_OUT ps_aaa(VOA i) {
             mat_mod = 0.88;
         }
 
-        // Detect vivid glowing stage LED panels, RAW IS WAR signage, & overhead lights (never triggers on white ring canvas or ropes!)
-        float stage_zone = (has_w > 0.5 && (wpos.z > 220.0 || wpos.y > 165.0) && !on_rope) ? 1.0 : 0.0;
+        // Detect vivid glowing stage LED panels, RAW IS WAR signage, overhead lights, & backstage practicals (lamps/neon/headlights)
+        float stage_zone = (in_ring && (wpos.z > 220.0 || wpos.y > 165.0) && !on_rope) ? 1.0 : 0.0;
         float led_glow = stage_zone * saturate((max_c - 0.34) * 2.5) * saturate((sat_c - 0.30) * 2.8);
         // Also pick up bright overhead stadium floodlights (high luma high up in rafters)
-        float lamp_glow = (has_w > 0.5 && wpos.y > 260.0) ? saturate((alb_l - 0.62) * 3.0) : 0.0;
+        float lamp_glow = (in_ring && wpos.y > 260.0) ? saturate((alb_l - 0.62) * 3.0) : 0.0;
+        if (is_backstage && has_w > 0.5 && wpos.y > 22.0) {
+            lamp_glow = saturate((alb_l - 0.72) * 3.2) * 0.90;
+            led_glow  = saturate((max_c - 0.52) * 2.4) * saturate((sat_c - 0.45) * 2.5) * 0.88;
+        }
 
         float3 H_key = normalize(L_key + V);
         float3 H_rim = normalize(L_rim + V);
@@ -701,33 +772,39 @@ MRT_OUT ps_aaa(VOA i) {
         float spec_k  = pow(saturate(dot(out_N, H_key)), eff_spec_pow) * lerp(0.68, 0.05, eff_rough);
         float spec_r  = pow(saturate(dot(out_N, H_rim)), max(eff_spec_pow * 0.55, 6.0)) * lerp(0.36, 0.03, eff_rough);
         float spec_st = pow(saturate(dot(out_N, H_st)),  max(eff_spec_pow * 0.60, 6.0)) * lerp(0.50, 0.04, eff_rough);
-        float3 spec_tint = post_painted ? float3(1.0, 0.99, 0.97)
+        float3 spec_tint = (post_painted || bs_gloss_prop) ? float3(1.0, 0.99, 0.97)
                          : lerp(key_col_spot.rgb * 1.12, max(albedo * 1.35, float3(0.45, 0.47, 0.52)), eff_metal);
         float ndl_st = saturate(dot(out_N, L_stage) * 0.55 + 0.45);
         float3 st_bounce = (on_ring_mat || on_ann_desk || on_rope) ? float3(0, 0, 0)
                          : stage_col * (ndl_st * (on_ramp ? 0.52 : (on_hiac || on_steps || on_post ? 0.48 : 0.20)) * dist_spec * max(spec_alb, 0.25));
 
-        // Crisp metallic Fresnel edge glint on steel HIAC bars/mesh, diamond-plate steps, ring posts & trusses!
-        float metal_fres = pow(1.0 - NdotV, 2.8) * (post_painted ? 0.45 : eff_metal) * dist_spec;
-        float3 metal_rim = (key_col_spot.rgb * 0.52 + stage_col * 0.55) * (metal_fres * (on_hiac ? 0.85 : (post_painted ? 0.55 : 0.42)));
+        // Crisp metallic Fresnel edge glint on steel HIAC bars/mesh, diamond-plate steps, ring posts, trusses & backstage chrome/cars!
+        float metal_fres = pow(1.0 - NdotV, 2.8) * (post_painted ? 0.45 : (bs_gloss_prop ? 0.28 : eff_metal)) * dist_spec;
+        float3 metal_rim = (key_col_spot.rgb * 0.52 + fill_col_haze.rgb * (is_backstage ? 0.35 : 0.0) + stage_col * 0.55)
+                         * (metal_fres * (on_hiac ? 0.85 : (post_painted ? 0.55 : (bs_metal ? 0.38 : (bs_gloss_prop ? 0.26 : 0.42)))));
+        // Uniform subtle grazing Fresnel sheen on backstage floors (damp parking asphalt / waxed bar & locker tile; NO spatial boxes!)
+        if (bs_floor && !bs_translucent) {
+            float fl_fres = pow(1.0 - NdotV, 4.0) * saturate(alb_l * 3.2 + 0.12) * dist_spec;
+            metal_rim += (key_col_spot.rgb * 0.45 + fill_col_haze.rgb * 0.55) * (fl_fres * 0.14 * lerp(0.45, 1.0, shadow_vis));
+        }
 
-        // Subtle overhead stadium directional accent + live HDRI arena color enrichment (suppressed on dark mats & desks!)
-        float irr_k = (on_ring_mat || on_ann_desk) ? 0.0 : (on_canvas ? 0.032 : 0.055);
-        float3 env_fill = lerp(float3(1, 1, 1), key_col_spot.rgb, 0.30) + hdri_irr * (irr_k * spot_a);
+        // Subtle overhead directional accent + live HDRI color enrichment (suppressed on dark mats & desks!)
+        float irr_k = (on_ring_mat || on_ann_desk) ? 0.0 : (on_canvas ? 0.032 : (is_backstage ? 0.075 : 0.055));
+        float3 env_fill = lerp(float3(1, 1, 1), key_col_spot.rgb, is_backstage ? 0.36 : 0.30) + hdri_irr * (irr_k * spot_a);
 
         // Ring canvas spotlight: luminous broadcast focal pool WITHOUT clipping center canvas to flat white!
         // Dark ringside mats & black announce desk follow natural broadcast falloff (ZERO forced grey lift!)
         float eff_spot_a = on_canvas ? min(spot_a * 0.91, 1.03)
                          : (on_ring_mat ? (spot_a * 0.86) : spot_a);
-        float spec_scale = on_ann_desk ? 0.24 : (on_hiac ? 1.18 : (post_painted ? 0.85 : 0.72));
-        float spec_floor = on_ann_desk ? 0.06 : 0.22;
+        float spec_scale = on_ann_desk ? 0.24 : (on_hiac ? 1.18 : (post_painted ? 0.85 : (bs_gloss_prop ? 0.52 : (bs_metal ? 0.68 : 0.72))));
+        float spec_floor = on_ann_desk ? 0.06 : (is_backstage ? 0.10 : 0.22);
         lit = albedo * ((hemi_mod * key_mod * eff_spot_a * sa * mat_mod) * env_fill + st_bounce)
             + albedo * (led_glow * 0.68 + lamp_glow * 0.55)
             + metal_rim
             + spec_tint * ((spec_k * spec_scale * shadow_vis + spec_r * (spec_scale * 0.50)) * dist_spec * gloss * max(spec_alb, spec_floor)) * light_tint
             + stage_col * (spec_st * (on_hiac ? 0.78 : (on_ann_desk ? 0.14 : 0.48)) * dist_spec * gloss * max(spec_alb, spec_floor));
 
-        // Physically grounded SSR + HDRI reflections STRICTLY on genuine metals, posts, steps & glossy ramps!
+        // Physically grounded SSR + HDRI reflections STRICTLY on genuine metals, posts, steps, glossy ramps & backstage cars/chrome!
         // Dark ringside safety mats, ring canvas, ring ropes & black announce desks stay ZERO-IBL-wash (refl_w = 0)!
         out_rough = eff_rough;
         out_metal = eff_metal;
@@ -735,6 +812,16 @@ MRT_OUT ps_aaa(VOA i) {
             out_rough = on_canvas ? 0.88 : (on_ann_desk ? 0.26 : 0.86);
             out_metal = 0.0;
             refl_w = 0.0;
+        } else if (is_backstage) {
+            if (bs_metal) {
+                refl_w = 0.44 * dist_spec;
+            } else if (bs_gloss_prop) {
+                refl_w = 0.22 * dist_spec;
+            } else if (bs_translucent && eff_rough < 0.25) {
+                refl_w = 0.32 * dist_spec;
+            } else {
+                refl_w = 0.0;
+            }
         } else if (on_ramp) {
             refl_w = 0.72 * dist_spec;
         } else if (on_hiac) {
@@ -750,7 +837,7 @@ MRT_OUT ps_aaa(VOA i) {
         }
         refl_atten = saturate(eff_spot_a * lerp(0.55, 1.0, shadow_vis));
 
-        // Translucent metallic draws (e.g. faded HIAC front wall, a_ < 0.98) evaluate crisp metallic IBL inline!
+        // Translucent metallic/glass draws (e.g. faded HIAC front wall or car windows, a_ < 0.98) evaluate crisp IBL inline!
         if (a_ < 0.98 && refl_w > 0.01) {
             float3 ibl_sp = hdri_ibl.SampleLevel(smp_lin, dir_to_uv(reflect(-V, out_N)), out_rough * 4.0).rgb;
             float2 brdf = env_brdf_approx(out_rough, NdotV);
@@ -1190,14 +1277,15 @@ float4 ps_aaa_composite(VF i) : SV_Target {
     float dist = max(length(to_eye), 1.0);
     float3 V = to_eye / dist;
 
-    // 1. Grounded Multi-Bounce Contact GTAO (grounds aprons, feet, turnbuckles, steps, announce desk — NEVER crushes dark mats!)
+    // 1. Grounded Multi-Bounce Contact GTAO (grounds aprons, feet, turnbuckles, steps, cars, bar counters — NEVER crushes dark mats!)
     if (kind != 3 && kind != 5 && kind != 7) {
-        float ao_str = (kind == 1 || kind == 6) ? 0.34 : 0.68;
-        float ao = max(lerp(1.0, ao_raw, ao_str), 0.44);
+        bool bs_comp = (enh_params.x > 0.5);
+        float ao_str = (kind == 1 || kind == 6) ? (bs_comp ? 0.32 : 0.34) : (bs_comp ? 0.58 : 0.68);
+        float ao = max(lerp(1.0, ao_raw, ao_str), bs_comp ? 0.48 : 0.44);
         float3 mb_ao = gtao_multibounce(ao, saturate(col * 0.65));
         col *= mb_ao;
 
-        // 2. Physically Accurate Reflections STRICTLY on refl_w > 0.02 (belts, metal posts/steps/HIAC, glossy ramps, desk)
+        // 2. Physically Accurate Reflections STRICTLY on refl_w > 0.02 (belts, metal posts/steps/HIAC, glossy ramps, backstage cars/chrome)
         if (refl_w > 0.02) {
             float NdotV = max(dot(N, V), 1e-4);
             float3 R = reflect(-V, N);
@@ -1211,9 +1299,20 @@ float4 ps_aaa_composite(VF i) : SV_Target {
         }
     }
 
+    // 3B. Backstage Dark-Preserving Atmospheric Depth (Parking Lot night air, Boiler Room steam, Bar depth — never veils dark corners or lights!)
+    if (eye_match.w > 0.5 && enh_params.x > 0.5 && kind != 0 && kind != 3 && dist > 480.0) {
+        float3 light_tint = max(ent_light.rgb, float3(0.22, 0.22, 0.26));
+        float bs_hz = saturate((dist - 480.0) / 1600.0) * clamp(fill_col_haze.w * 1.8, 0.04, 0.20);
+        float col_l = luma_(col);
+        float dark_guard = smoothstep(0.04, 0.18, col_l);
+        float3 room_atmo = haze_col_dirx.rgb * light_tint * 1.6;
+        col = lerp(col, col * lerp(float3(1, 1, 1), fill_col_haze.rgb * 1.8 + 0.30, 0.35), bs_hz * 0.45)
+            + room_atmo * (bs_hz * dark_guard);
+    }
+
     // 3. Atmospheric Depth: Dark-Preserving Broadcast Atmosphere + Tight Overhead Spotlight Shafts!
-    //    NEVER lifts dark upper-deck balconies/rafters to milky gray or washes out saturated Titantron banners!
-    if (eye_match.w > 0.5 && kind != 0) {
+    //    NEVER lifts dark upper-deck balconies/rafters to milky gray, washes out Titantrons, or runs in backstage rooms!
+    if (eye_match.w > 0.5 && enh_params.x < 0.5 && kind != 0) {
         float3 light_tint = max(ent_light.rgb, float3(0.22, 0.22, 0.26));
         float3 key_dir = normalize(float3(haze_col_dirx.w, key_dir_yz.x, key_dir_yz.y));
 
@@ -1234,9 +1333,10 @@ float4 ps_aaa_composite(VF i) : SV_Target {
                 + deep_atmo * (haze * 0.32 * dark_guard * sign_guard);
         }
 
-        // Focused Volumetric Overhead Ring & Stage Spotlight Shafts (confined strictly inside overhead light cones!)
+        // Focused Volumetric Overhead Ring & Stage Spotlight Shafts (confined strictly inside overhead light cones;
+        // skipped on crowd kind == 7 so stage_cone at z=660 never lays a milky fog veil over classic north crowds).
         float march_max = min(dist, 2400.0);
-        if (march_max > 240.0) {
+        if (march_max > 240.0 && kind != 7) {
             float n_j = ign_noise(i.pos.xy + 7.1);
             float3 rd = -V;
             float cos_th = dot(rd, key_dir);
