@@ -1,5 +1,5 @@
 """Ogg pages and packets, enough to compare two Vorbis files packet by packet and to write one back
-(2026-11-14, commentary agent). Lets a rebuild keep the reference pack's exact header text (the encoder tag differs
+(2026-11-14, commentary work). Lets a rebuild keep the reference pack's exact header text (the encoder tag differs
 between ffmpeg versions) while checking that the audio packets themselves are the same.
 """
 import struct

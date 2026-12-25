@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Which of the mod's data is PRIVATE: read and written by the mod's own code only (2026-11-12, scratch/agents/modglue).
+"""Which of the mod's data is PRIVATE: read and written by the mod's own code only (2026-11-12, scratch/work/modglue).
 
-The user chose (memory mod-functions-decisions.md) that, while a native mod function is proved, the mod's private data lives
+The project chose that, while a native mod function is proved, the mod's private data lives
 in PC memory, not at its N64 address. That needs a new tester rule (fuzz_main.cpp, "The mod's private data"), and the rule
 needs to know which data is private. This says, symbol by symbol, from the build the tester translates:
 

@@ -1,5 +1,5 @@
 {
-  "about": "2026-10-30, the user: dynamic pages, 'the game should not break': qa\\pages_test\tiny.json (THE ROCK and KANE, everyone else hidden) -- a Royal Rumble from it (THE ROCK picked): the select, the entrants drawn from a field of one, the match on",
+  "about": "2026-10-30: dynamic pages; the game must not break: qa\\pages_test\tiny.json (THE ROCK and KANE, everyone else hidden) -- a Royal Rumble from it (THE ROCK picked): the select, the entrants drawn from a field of one, the match on",
   "match": "rumble",
   "wrestlers": [
     "THE ROCK"

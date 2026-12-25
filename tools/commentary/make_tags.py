@@ -1,4 +1,4 @@
-"""The commentary recipe without the transcripts' text and without the game's move names (the user's decision,
+"""The commentary recipe without the transcripts' text and without the game's move names (a project decision,
 2026-11-18: tags only on GitHub; the standing rule: no extracted game material). Developer side, run once:
 
     python -I make_tags.py <lines.tsv with text> <out recipe dir> <out developer text file> <names_index.json>

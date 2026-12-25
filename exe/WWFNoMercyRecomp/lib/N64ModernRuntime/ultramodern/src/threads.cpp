@@ -182,7 +182,11 @@ static std::mutex all_mutex;
 static std::vector<UltraThreadContext*> all_threads;       // (only so shutdown can wake them)
 
 static void wait_for_resumed(RDRAM_ARG UltraThreadContext* context) {
+    // (whiteq 2026-11-30, lockstep only: where this thread's stack is while it waits -- lockstep.hpp WaitSp)
+    const bool note = ultramodern::lockstep::on();
+    if (note) ultramodern::lockstep::note_waiting((uint32_t)ultramodern::this_thread(), true);
     context->running.wait();
+    if (note) ultramodern::lockstep::note_waiting((uint32_t)ultramodern::this_thread(), false);
     ultramodern::park_game_thread_if_quitting();
     if (TO_PTR(OSThread, ultramodern::this_thread())->context != context) {
         throw ultramodern::thread_terminated{};

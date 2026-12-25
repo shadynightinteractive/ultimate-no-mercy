@@ -1,4 +1,4 @@
-"""Scenario match types without menus (the user, 2026-11-06: "choose a match needed, rules, wrestlers"): a QA match
+"""Scenario match types without menus (2026-11-06: a QA scenario chooses the match, rules and wrestlers it needs): a QA match
 takes the attract demo set of its format -- singles 1, tag 6, triple threat 7, handicap 8 (the game's demo routine
 func_800EF478 gives each set its set-up flags: 0x1, 0x2, 0x4, 0x8) -- with up to four Superstars, costumes and
 controllers. Applied by hand after 0.59.0 (python qa\\patch_match_types.py), then tried a run each.

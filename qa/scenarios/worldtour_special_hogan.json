@@ -1,0 +1,53 @@
+{
+  "wrestlers": [
+    "0x0420",
+    "0x0435"
+  ],
+  "costumes": [
+    0,
+    0
+  ],
+  "control": [
+    "cpu",
+    "pad2"
+  ],
+  "arena": "RAW IS WAR",
+  "matches": 2,
+  "seconds": 600,
+  "shots": 2,
+  "force": {
+    "slot": 0,
+    "entries": [
+      0,
+      291
+    ],
+    "as": 70
+  },
+  "about": "worldtour (2026-12-02): a play-test report on the first World Tour preview -- World Tour's Hulk Hogan's special (his front grapple special, entry 70: World Tour's lift into a choke) on Diamond Dallas Page counted as a PIN and won the match: the pair was played on No Mercy's 1430 Figure 4 Combo Pin, whose continuation is a pin. Now on 1210 Two Handed Choke Lift (its continuation a hold, starting where World Tour's choke loop starts). Every grab of Hogan's (the computer's, slot 0) is forced to entry 70 (qa_fsub 4), DDP an idle player 2: the special goes on into a HOLD (states 72 / 73), never straight into a pin (state.csv after each forced special: tools' analysis in the run's notes).",
+  "options": {
+    "qa_fsub": 4,
+    "qa_fas": 70
+  },
+  "expect": [
+    {
+      "name": "the match started",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    },
+    {
+      "name": "his special forced",
+      "when": "any",
+      "check": "forced >= 1 and (forced >> 16) == 70"
+    },
+    {
+      "name": "the special goes on into a hold: Hogan holding (72), DDP held (73)",
+      "when": "any",
+      "check": "(forced >> 16) == 70 and s0_phase == 72 and s1_phase == 73"
+    }
+  ]
+}

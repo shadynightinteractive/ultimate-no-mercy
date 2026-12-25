@@ -8,8 +8,8 @@
 param([switch]$Exe, [switch]$Commentary)
 # (newhome 2026-11-17: the game is the folder "game" beside this source tree -- ..\game -- or $env:UNM_GAME; it used to be
 #  the folder above Development)
-# (a hold: deploy.hold in this folder says why -- the user asked for no deploys for a while, 2026-11-07 "No need to deploy
-#  anything until tonight". Nothing is copied while it is there; delete it to deploy again.)
+# (a hold: deploy.hold in this folder says why -- no deploys for a while, as requested 2026-11-07, until that night.
+#  Nothing is copied while it is there; delete it to deploy again.)
 if (Test-Path "$PSScriptRoot\deploy.hold") { "deploy held: " + (Get-Content "$PSScriptRoot\deploy.hold" -Raw).Trim(); exit 0 }
 if ($Commentary) {
     $ErrorActionPreference = 'Stop'
@@ -97,7 +97,7 @@ if ($ed) {
     New-Item -ItemType Directory -Force "$game\data" | Out-Null
     foreach ($d in 'aliases.json', 'builtin_roster.json') { $pairs += , @("$ed\editor\data\$d", "$game\data\$d") }
 } else { Write-Host "  data\aliases.json: the roster editor's data isn't found (set UNM_PRIVATE): MERGE SAME WRESTLERS merges nothing" }
-# the Superstar Select's pages: mod\select_pages.json, only if the game hasn't one (one there may be the user's own)
+# the Superstar Select's pages: mod\select_pages.json, only if the game hasn't one (one there may be the player's own)
 if (-not (Test-Path "$game\select_pages.json")) { $pairs += , @("$PSScriptRoot\mod\select_pages.json", "$game\select_pages.json") }
 else { Write-Host "  select_pages.json: the game's own kept (mod\select_pages.json is the default)" }
 foreach ($p in $pairs) {
@@ -113,7 +113,7 @@ if ($Exe -and (Test-Path -LiteralPath "$game\NoMercy Arcade.exe")) {
     Remove-Item -LiteralPath "$game\NoMercy Arcade.exe" -Force
     Write-Host "  NoMercy Arcade.exe  removed (the program's old name; backed up in $bk)"
 }
-# Wrestlers from folders: only the template. The game's other folders in there are the user's own, and are left alone.
+# Wrestlers from folders: only the template. The game's other folders in there are the player's own, and are left alone.
 New-Item -ItemType Directory -Force "$game\wrestlers\_example" | Out-Null
 Copy-Item "$PSScriptRoot\mod\wrestlers\_example\wrestler.json" "$game\wrestlers\_example\wrestler.json" -Force
 Copy-Item "$PSScriptRoot\mod\wrestlers\README.txt" "$game\wrestlers\README.txt" -Force

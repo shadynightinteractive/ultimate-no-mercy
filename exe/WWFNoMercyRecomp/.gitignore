@@ -65,13 +65,8 @@ disasm/nomercy.d
 Thumbs.db
 .DS_Store
 
-# Agent instructions + planning docs — local-only, never publish
-CLAUDE.md
-AGENTS.md
+# Local-only planning docs
 docs/*-plan.md
-
-# Claude Code local (per-machine) settings
-.claude/settings.local.json
 
 # Machine-local toolchain overrides
 local-config.cmake

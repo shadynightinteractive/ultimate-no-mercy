@@ -21,6 +21,9 @@ uint32_t Pool::one(const Bytes& b) {
     return v;
 }
 
+// Adds a texture and its palette to the pool as a pair of file numbers
+// (reusing the pair if the same two were added before) and returns the
+// texture's number and the palette's.
 std::pair<uint32_t, uint32_t> Pool::pair(const Bytes& tex, const Bytes& pal) {
     auto key = std::make_pair(tex, pal);
     auto it = by_pair_.find(key);
@@ -33,6 +36,8 @@ std::pair<uint32_t, uint32_t> Pool::pair(const Bytes& tex, const Bytes& pal) {
     return { q + 1, q };
 }
 
+// The offsets, within a model description, of every field that holds a file
+// number (three per part), worked out once.
 const std::vector<int>& model_fields() {
     static std::vector<int> f = [] {
         std::vector<int> out;
@@ -42,6 +47,9 @@ const std::vector<int>& model_fields() {
     return f;
 }
 
+// Writes a wrestler folder's model files: every pooled file the descriptions
+// refer to, numbered in order of first use, plus the list that maps them.
+// Returns how many files were written.
 size_t model_write(const fs::path& folder, const std::vector<Bytes>& descs, const Pool& pool) {
     std::set<uint32_t> used, keep;
     for (auto& d : descs)
@@ -137,8 +145,11 @@ static void rgb_to_hsv(double r, double g, double b, double& h, double& s, doubl
 
 typedef std::array<double, 3> C3d;
 
+// A 5551 colour as 8-bit red, green and blue (the low three bits zero).
 std::array<int, 3> rgb5551(uint32_t v) { return { (int)((v >> 11) << 3), (int)(((v >> 6) & 31) << 3), (int)(((v >> 1) & 31) << 3) }; }
 
+// A texture's pixels as palette indices, for both the 8-bit and the 4-bit
+// formats.
 std::vector<int> tex_pixels(const Bytes& tex) {             // wmport._pix
     int w = tex[0] + 1, h = tex[1] + 1;
     std::vector<int> out;
@@ -147,12 +158,15 @@ std::vector<int> tex_pixels(const Bytes& tex) {             // wmport._pix
     return out;
 }
 
+// Whether a colour counts as skin by the simple hue, saturation and
+// brightness test.
 bool wm_skin(double r, double g, double b) {                // wmport._skin (and skintone.W_skin: the same test)
     double hh, ss, vv;
     rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0, hh, ss, vv);
     return (hh < 50.0 / 360 || hh > 345.0 / 360) && 0.15 <= ss && ss <= 0.78 && vv >= 0.22 && r > b + 25;
 }
 
+// A colour in CIE Lab.
 static C3d lab(const C3d& c) {                               // skintone._lab
     auto lin = [](double u) { u /= 255.0; return u <= 0.04045 ? u / 12.92 : std::pow((u + 0.055) / 1.055, 2.4); };
     double r = lin(c[0]), g = lin(c[1]), b = lin(c[2]);
@@ -163,12 +177,15 @@ static C3d lab(const C3d& c) {                               // skintone._lab
     return { 116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z)) };
 }
 
+// A colour as lightness, chroma and hue angle in degrees.
 static void lch(const C3d& c, double& L, double& C, double& h) {
     C3d l = lab(c);
     L = l[0]; C = py_hypot2(l[1], l[2]);
     h = std::atan2(l[2], l[1]) * (180.0 / 3.141592653589793);      // (math.degrees: x * radToDeg)
 }
 
+// A colour's HSV hue in degrees, with the top of the circle wrapped to just
+// below zero so reds near 0 compare as neighbours.
 static double hsv_hue(const C3d& c) {
     double h, s, v;
     rgb_to_hsv(c[0] / 255.0, c[1] / 255.0, c[2] / 255.0, h, s, v);
@@ -180,13 +197,19 @@ static constexpr double SKIN_HUE0 = 5.0, SKIN_HUE1 = 25.0, SKIN_DH = 12.0, SKIN_
 static constexpr double DEEP_DH = 6.0, FACE_DARKER = 25.0, FACE_FAR = 15.0;
 static constexpr int FACE_PIX = 150, WRIST_PIX = 200;
 
+// Whether a colour is close to the wrestler's own skin tone: hue within a
+// tolerance, enough chroma, and lightness within a band.
 static bool near_skin(const C3d& c, const C3d& own) {
     double L, C, h, L0, C0, h0;
     lch(c, L, C, h); lch(own, L0, C0, h0);
-    return std::fabs(pymod(h - h0 + 180.0, 360.0) - 180.0) <= SKIN_DH && C >= SKIN_C * C0 && L0 - SKIN_DL0 <= L && L <= L0 + SKIN_DL1;
+    const double dh = pymod(h - h0, 360.0);
+    const double hue_dist = dh > 180.0 ? 360.0 - dh : dh;
+    return hue_dist <= SKIN_DH && C >= SKIN_C * C0 && L0 - SKIN_DL0 <= L && L <= L0 + SKIN_DL1;
 }
 
-static bool deep_skin(const C3d& c, const C3d& own) {
+// Whether a colour is skin, including the deeply saturated skin tones the
+// simple test misses, as long as the hue is close to the wrestler's own.
+bool deep_skin(const C3d& c, const C3d& own) {
     if (wm_skin(c[0], c[1], c[2])) return true;
     double hh, ss, vv;
     rgb_to_hsv(c[0] / 255.0, c[1] / 255.0, c[2] / 255.0, hh, ss, vv);
@@ -194,18 +217,257 @@ static bool deep_skin(const C3d& c, const C3d& own) {
     return ss > 0.78 && vv >= 0.15 && c[0] > c[2] + 25 && SKIN_HUE0 <= h && h < SKIN_HUE1 && std::fabs(h - h0) <= DEEP_DH;
 }
 
+// Whether two colours are far apart in Lab (lightness counted at half
+// weight).
 static bool far_(const C3d& a, const C3d& b) {
     C3d la = lab(a), lb = lab(b);
     double d0 = 0.5 * (la[0] - lb[0]), d1 = la[1] - lb[1], d2 = la[2] - lb[2];
     return std::sqrt(d0 * d0 + d1 * d1 + d2 * d2) > FACE_FAR;
 }
+// Whether the face is clearly lighter than the body.
 static bool darker(const C3d& body, const C3d& face) { return lab(face)[0] - lab(body)[0] > FACE_DARKER; }
 
+// The share of a part's texture pixels that are skin coloured (by the
+// wrestler's own tone when it is known). An empty texture counts as all skin.
+double part_skin_frac(const Bytes& tex, const Bytes& pal, const std::optional<C3d>& own) {
+    auto px = tex_pixels(tex);
+    if (px.empty()) return 1.0;
+    std::vector<std::array<int, 3>> cs;
+    cs.reserve(pal.size() / 2);
+    for (size_t i = 0; i + 1 < pal.size(); i += 2) cs.push_back(rgb5551(be16(pal, i)));
+    std::vector<uint8_t> ok(cs.size(), 0);
+    for (size_t i = 0; i < cs.size(); i++) {
+        C3d c{ (double)cs[i][0], (double)cs[i][1], (double)cs[i][2] };
+        ok[i] = own ? deep_skin(c, *own) : wm_skin(c[0], c[1], c[2]);
+    }
+    size_t n = 0;
+    for (int i : px) if (i >= 0 && (size_t)i < ok.size() && ok[i]) n++;
+    return (double)n / (double)px.size();
+}
+
+// Estimates a wrestler's skin colour from his model: the average skin colour
+// over the parts that are mostly skin, leaving the hands out, falling back to
+// parts that are at least half skin. Returns nothing when no part qualifies.
+std::optional<C3d> estimate_desc_skin(const Bytes& d, const Pool& pool, const RomFiles& nm) {
+    auto data = [&](uint32_t i) -> const Bytes& { return i >= POOL0 ? pool.get(i) : nm(i); };
+    auto colours = [](const Bytes& pal) {
+        std::vector<std::array<int, 3>> cs;
+        for (size_t i = 0; i + 1 < pal.size(); i += 2) cs.push_back(rgb5551(be16(pal, i)));
+        return cs;
+    };
+    auto first = [](const C3d& c) {
+        if (!wm_skin(c[0], c[1], c[2])) return false;
+        double h = hsv_hue(c);
+        return SKIN_HUE0 <= h && h < SKIN_HUE1;
+    };
+    auto is_hand = [](int k) { return k == 9 || k == 10 || k == 17 || k == 18; };
+    auto scan = [&](bool strict) -> std::optional<C3d> {
+        double full_acc[3] = { 0, 0, 0 }, half_acc[3] = { 0, 0, 0 };
+        long full_n = 0, half_n = 0;
+        for (int k = 1; k < 20; k++) {
+            if (k == 4 || k == 5) continue;
+            uint32_t t = be16(d, 8 * k + 2), q = be16(d, 8 * k + 4);
+            if (!t || !q) continue;
+            auto cs = colours(data(q));
+            auto px = tex_pixels(data(t));
+            long n = 0; double acc[3] = { 0, 0, 0 };
+            for (int i : px) {
+                if (i < 0 || (size_t)i >= cs.size()) continue;
+                C3d c{ (double)cs[i][0], (double)cs[i][1], (double)cs[i][2] };
+                if (strict ? first(c) : wm_skin(c[0], c[1], c[2])) {
+                    for (int j = 0; j < 3; j++) acc[j] += cs[i][j];
+                    n++;
+                }
+            }
+            double frac = (double)n / (double)std::max<size_t>(1, px.size());
+            if (frac >= 0.95 && !is_hand(k)) { for (int j = 0; j < 3; j++) full_acc[j] += acc[j]; full_n += n; }
+            if (frac >= 0.5) { for (int j = 0; j < 3; j++) half_acc[j] += acc[j]; half_n += n; }
+        }
+        if (full_n) return C3d{ full_acc[0] / full_n, full_acc[1] / full_n, full_acc[2] / full_n };
+        if (half_n) return C3d{ half_acc[0] / half_n, half_acc[1] / half_n, half_acc[2] / half_n };
+        return std::nullopt;
+    };
+    std::optional<C3d> own = scan(true);
+    std::optional<C3d> face;
+    {
+        double acc[3] = { 0, 0, 0 }; long n = 0;
+        for (int k : { 4, 5, 20 }) {
+            uint32_t t = be16(d, 8 * k + 2), q = be16(d, 8 * k + 4);
+            if (!t || !q) continue;
+            auto cs = colours(data(q));
+            for (int i : tex_pixels(data(t)))
+                if (i >= 0 && (size_t)i < cs.size() && first({ (double)cs[i][0], (double)cs[i][1], (double)cs[i][2] })) {
+                    for (int j = 0; j < 3; j++) acc[j] += cs[i][j];
+                    n++;
+                }
+        }
+        if (n >= FACE_PIX) face = C3d{ acc[0] / n, acc[1] / n, acc[2] / n };
+    }
+    if (face && own && darker(*own, *face)) own = face;
+    if (!own && face) own = face;
+    if (!own) own = scan(false);
+    return own;
+}
+
+// Whether a wrestler wears gloves: one of his palm textures is less skin than
+// the threshold.
+bool palm_is_gloved(const Bytes& d, const Pool& pool, const RomFiles& nm, const std::optional<C3d>& fallback_own, double thresh) {
+    auto data = [&](uint32_t i) -> const Bytes& { return i >= POOL0 ? pool.get(i) : nm(i); };
+    std::optional<C3d> own = estimate_desc_skin(d, pool, nm);
+    if (!own) own = fallback_own;
+    for (int k : { 9, 17 }) {
+        uint32_t t = be16(d, 8 * k + 2), q = be16(d, 8 * k + 4);
+        if (!t || !q) continue;
+        if (part_skin_frac(data(t), data(q), own) < thresh) return true;
+    }
+    return false;
+}
+
+// Recolours No Mercy's finger texture to match the source game's hand: the
+// source's finger pixels are split into skin and non-skin, and the target's
+// palette indices, ordered by brightness, are given the matching colours.
+// Returns the new texture and palette.
+std::pair<Bytes, Bytes> rev_fingers_remap(const Bytes& wm_tex, const Bytes& wm_pal, const Bytes& src_tex, const Bytes& src_pal,
+                                          const std::optional<C3d>& own) {
+    auto read_colors = [](const Bytes& pal) {
+        std::vector<std::array<int, 3>> out;
+        out.reserve(pal.size() / 2);
+        for (size_t i = 0; i + 1 < pal.size(); i += 2) out.push_back(rgb5551(be16(pal, i)));
+        return out;
+    };
+    auto lum_of = [](const std::array<int, 3>& c) { return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; };
+    struct PL { double l; std::array<int, 3> c; };
+    auto pl_less = [](const PL& a, const PL& b) {
+        if (a.l != b.l) return a.l < b.l;
+        if (a.c[0] != b.c[0]) return a.c[0] < b.c[0];
+        if (a.c[1] != b.c[1]) return a.c[1] < b.c[1];
+        return a.c[2] < b.c[2];
+    };
+
+    const size_t w = (size_t)wm_tex[0] + 1, h = (size_t)wm_tex[1] + 1;
+    const size_t n_wpx = std::min(wm_tex.size() > 8 ? wm_tex.size() - 8 : (size_t)0, w * h);
+    auto wc = read_colors(wm_pal);
+    auto sc = read_colors(src_pal);
+
+    // Extract source finger pixels (supports CI8 and CI4) and separate skin vs non-skin
+    const size_t sw = (size_t)src_tex[0] + 1;
+    auto spx = tex_pixels(src_tex);
+    std::vector<uint8_t> sc_skin(sc.size(), 0);
+    for (size_t i = 0; i < sc.size(); i++) {
+        C3d c{ (double)sc[i][0], (double)sc[i][1], (double)sc[i][2] };
+        sc_skin[i] = own ? deep_skin(c, *own) : wm_skin(c[0], c[1], c[2]);
+    }
+    std::vector<PL> skin_px, nonskin_px;
+    skin_px.reserve(spx.size());
+    nonskin_px.reserve(spx.size());
+    size_t knuckle_nonskin = 0, knuckle_total = 0;
+    for (size_t idx = 0; idx < spx.size(); idx++) {
+        int pi = spx[idx];
+        if (pi < 0 || (size_t)pi >= sc.size()) continue;
+        const auto& c = sc[pi];
+        PL pl{ lum_of(c), c };
+        const size_t x = sw ? (idx % sw) : 0;
+        const bool in_knuckle = (x * 2 >= sw);
+        if (in_knuckle) knuckle_total++;
+        if (sc_skin[pi]) skin_px.push_back(pl);
+        else {
+            nonskin_px.push_back(pl);
+            if (in_knuckle) knuckle_nonskin++;
+        }
+    }
+    std::sort(skin_px.begin(), skin_px.end(), pl_less);
+    std::sort(nonskin_px.begin(), nonskin_px.end(), pl_less);
+    const size_t total_src = skin_px.size() + nonskin_px.size();
+    const double skin_frac = total_src ? (double)skin_px.size() / (double)total_src : 1.0;
+
+    // Order of unique palette indices in wm_tex sorted stably by luminance (ascending index tie-break)
+    std::map<int, long> total_count;
+    int max_idx = 0;
+    for (size_t i = 0; i < n_wpx; i++) {
+        int idx = wm_tex[8 + i];
+        total_count[idx]++;
+        if (idx > max_idx) max_idx = idx;
+    }
+    std::vector<int> order;
+    order.reserve(total_count.size());
+    for (auto& [i, cnt] : total_count) order.push_back(i);
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+        return lum_of(wc.at(a)) < lum_of(wc.at(b));
+    });
+
+    auto map_region = [&](Bytes& pal, int idx_off, const std::map<int, long>& cnts, long tot, const std::vector<PL>& src) {
+        if (src.empty()) return;
+        const double denom = (double)std::max<long>(1, tot);
+        long seen = 0;
+        for (int i : order) {
+            auto it = cnts.find(i);
+            long cn = it != cnts.end() ? it->second : 0;
+            double mid = ((double)seen + (double)cn / 2.0) / denom;
+            seen += cn;
+            size_t at = std::min(src.size() - 1, (size_t)(int64_t)(mid * (double)src.size()));
+            const auto& c = src[at].c;
+            size_t po = 2 * (size_t)(i + idx_off);
+            if (po + 1 < pal.size())
+                put_be16(&pal[po], (uint32_t)(((c[0] >> 3) << 11) | ((c[1] >> 3) << 6) | ((c[2] >> 3) << 1) | 1));
+        }
+    };
+
+    Bytes new_pal = wm_pal;
+    if (new_pal.size() < 512) new_pal.resize(512, 0);
+
+    // Regime 1: Solid glove (< 15% skin) -> 100% non-skin glove colors, zero skin blotches
+    if (skin_frac < 0.15 || skin_px.empty()) {
+        map_region(new_pal, 0, total_count, (long)n_wpx, nonskin_px.empty() ? skin_px : nonskin_px);
+        return { wm_tex, new_pal };
+    }
+    // Regime 2: Bare fingers (> 85% skin) -> 100% clean skin colors
+    if (skin_frac > 0.85 || nonskin_px.empty()) {
+        map_region(new_pal, 0, total_count, (long)n_wpx, skin_px);
+        return { wm_tex, new_pal };
+    }
+    // Regime 3: Two-tone fingerless / half-taped gloves (15%..85% skin)
+    // WM2000 32x64 finger UV space (verified on WM2000 Undertaker & Shamrock parts 10 & 18):
+    //   x = 0..7  is the knuckle band (proximal phalanx)
+    //   x = 8..31 is the exposed fingers (proximal-to-distal)
+    // For fingerless gloves (non-skin concentrated in knuckle half of source), put glove on x=0..7.
+    // For mid-finger tape (e.g. VPW64 FINGERS_ONLY where knuckles are bare skin), put tape on x=12..19.
+    const bool knuckle_glove = (knuckle_nonskin * 2 >= knuckle_total);
+    const size_t band_x0 = knuckle_glove ? 0 : (w * 3) / 8;
+    const size_t band_x1 = knuckle_glove ? std::min<size_t>(w, w / 4) : std::min<size_t>(w, (w * 5) / 8);
+    const int off = (max_idx < 16) ? 16 : 128;
+    if (max_idx + off >= 256) {
+        // Fallback if a custom WM2000 finger texture uses high CI8 indices
+        map_region(new_pal, 0, total_count, (long)n_wpx, skin_px);
+        return { wm_tex, new_pal };
+    }
+    Bytes new_tex = wm_tex;
+    std::map<int, long> skin_cnts, band_cnts;
+    long skin_tot = 0, band_tot = 0;
+    for (size_t i = 0; i < n_wpx; i++) {
+        const size_t x = w ? (i % w) : 0;
+        const int idx = wm_tex[8 + i];
+        if (x >= band_x0 && x < band_x1) {
+            new_tex[8 + i] = (uint8_t)(idx + off);
+            band_cnts[idx]++;
+            band_tot++;
+        } else {
+            skin_cnts[idx]++;
+            skin_tot++;
+        }
+    }
+    map_region(new_pal, 0, skin_cnts, skin_tot, skin_px);
+    map_region(new_pal, off, band_cnts, band_tot, nonskin_px);
+    return { new_tex, new_pal };
+}
+
+// Packs a colour into 5551 with the given alpha bit, each channel rounded to
+// 5 bits.
 static uint32_t pack5551(const C3d& c, uint32_t alpha) {       // skintone._pack
     auto q = [](double x) { return (uint32_t)std::min(31, std::max(0, (int)(x / 8.0 + 0.5))); };
     return (q(c[0]) << 11) | (q(c[1]) << 6) | (q(c[2]) << 1) | alpha;
 }
 
+// A copy of a palette with one of its 16-colour rows moved to the top.
 static Bytes bake(const Bytes& pal, int row) {               // wmport._bake: palette row `row` copied to the top
     Bytes b = pal;
     std::memcpy(b.data(), pal.data() + 0x20 * row, 0x20);
@@ -216,10 +478,12 @@ static Bytes bake(const Bytes& pal, int row) {               // wmport._bake: pa
 static constexpr uint32_t SKEL_WM_FLAGS = 0x264, SKEL_WM_NMHANDS = 0x40000000;
 static const int SKIN_KEEP[3] = { 4, 5, 20 };                  // wmport.SKIN_KEEP: the head, its own
 
+// The hand meshes and picture No Mercy's own builder uses for a man.
 const HandKit& man_kit() {        // wmport.NM_HAND_MESH / NM_HAND_PIC: No Mercy's builder's hands for a man of body type 3
     static HandKit k{ { { 9, 0x1112 }, { 10, 0x1113 }, { 17, 0x1119 }, { 18, 0x111A } }, 0x296E, 0x296D, false };
     return k;
 }
+// The hand meshes and picture used for a woman.
 const HandKit& woman_kit() {      // skintone.WOMAN_KIT: No Mercy's women's palms and picture, the straight finger meshes
     static HandKit k{ { { 9, 0x118A }, { 10, 0x145D }, { 17, 0x1191 }, { 18, 0x145E } }, 0x2A96, 0x2A95, true };
     return k;
@@ -230,8 +494,12 @@ struct Pic { std::vector<std::array<int, 3>> cs; std::vector<int> px; };
 struct Measure { double frac; long n; C3d avg; };
 }
 
+// Gives an imported model No Mercy's hands: swaps in the hand kit's meshes
+// and recolours the hand picture to the wrestler's skin tone (estimated from
+// his model, or remembered from an earlier costume), keeping gloves when he
+// wears them. Returns the changed model description.
 Bytes nm_hands(const Bytes& model, Pool& pool, const RomFiles& nm, Skins& skins, const std::string& who, const HandKit& kit,
-               bool rev_ported) {
+               bool rev_ported, bool keep_source_hands) {
     Bytes d = model;
     auto data = [&](uint32_t i) -> const Bytes& { return i >= POOL0 ? pool.get(i) : nm(i); };
     auto colours = [](const Bytes& pal) {
@@ -306,7 +574,10 @@ Bytes nm_hands(const Bytes& model, Pool& pool, const RomFiles& nm, Skins& skins,
     if (ref && own && darker(*own, *ref)) { own = ref; from_face = true; }
     if (!own && skins.tone.count(who)) own = skins.tone[who];
     if (!own) own = mean_of(measure([](const C3d& c) { return wm_skin(c[0], c[1], c[2]); }));
-    if (!own) throw NoSkin(who + ": no bare skin in any costume so far (its skin tone unknown)");
+    if (!own) {
+        if (keep_source_hands) return d;
+        throw NoSkin(who + ": no bare skin in any costume so far (its skin tone unknown)");
+    }
     C3d o = *own;
     auto parts = measure([&](const C3d& c) { return wm_skin(c[0], c[1], c[2]) && near_skin(c, o); });
     std::vector<int> full;
@@ -329,7 +600,11 @@ Bytes nm_hands(const Bytes& model, Pool& pool, const RomFiles& nm, Skins& skins,
     else if (skins.tone.count(who) && face && far_(*face, skins.tone[who])) have = *face;
     else if (skins.tone.count(who)) have = skins.tone[who];
     else if (from_face) { have = o; skins.tone[who] = have; }
-    else throw NoSkin(who + ": no bare skin in any costume so far (its skin tone unknown)");
+    else {
+        if (keep_source_hands) return d;
+        throw NoSkin(who + ": no bare skin in any costume so far (its skin tone unknown)");
+    }
+    if (keep_source_hands) return d;
     // the hands: the skin at his wrists (his forearms', parts 11 and 16, when they show enough of it), else his skin's
     auto wparts = measure([&](const C3d& c) { return deep_skin(c, o) && near_skin(c, o); });
     std::vector<int> fore;
@@ -376,6 +651,8 @@ Bytes nm_hands(const Bytes& model, Pool& pool, const RomFiles& nm, Skins& skins,
 // ==== handlers\aki\handfit.py ================================================================================================
 static int s8(int v) { return v > 127 ? v - 256 : v; }
 
+// A mesh's vertices in model units (the stored values scaled and offset as
+// the mesh header says).
 static std::vector<std::array<int, 3>> mesh_verts(const Bytes& m) {
     int sc = (m[0] & 0x7F) + 1, nv = m[1] & 0x7F;
     int off[3] = { s8(m[4]) * 16, s8(m[5]) * 16, s8(m[6]) * 16 };
@@ -388,36 +665,51 @@ static std::vector<std::array<int, 3>> mesh_verts(const Bytes& m) {
     return out;
 }
 
+// Moves each palm so that it meets the end of its forearm, for models whose
+// forearms came from another game's skeleton. Returns the adjusted
+// descriptions.
 std::vector<Bytes> fit_wrists(const std::vector<Bytes>& descs, Pool& pool, const RomFiles& nm) {
     static const int PAIRS[2][2] = { { 11, 9 }, { 16, 17 } };   // (forearm, palm): right, left
+    static constexpr uint32_t SKEL_WM_REV = 0x80000000u;
     std::vector<Bytes> out;
     for (auto d : descs) {
-        if (be32(d, SKEL_WM_FLAGS) & SKEL_WM_NMHANDS) {
+        if (be32(d, SKEL_WM_FLAGS) & (SKEL_WM_NMHANDS | SKEL_WM_REV)) {
             for (auto& pr : PAIRS) {
                 uint32_t fm = be16(d, 8 * pr[0]), pm = be16(d, 8 * pr[1]);
                 if (!fm || !pm || !pool.ours(fm)) continue;
                 Bytes fore = pool.get(fm);
                 const Bytes& palm = pool.ours(pm) ? pool.get(pm) : nm(pm);
-                // gap(): the palm's top ring centre less the forearm's wrist group centre, rounded
-                int g1 = fore[3] >> 4, g2 = fore[3] & 15;
-                if (!g2) continue;
                 auto vf = mesh_verts(fore), vp = mesh_verts(palm);
+                if (vf.empty() || vp.empty()) continue;
+                int g1 = fore[3] >> 4, g2 = fore[3] & 15;
+                std::vector<int> idxs;
+                if (g2 > 0 && g1 + g2 <= (int)vf.size()) {
+                    for (int j = g1; j < g1 + g2; j++) idxs.push_back(j);
+                } else {
+                    int min_y = INT32_MAX;
+                    for (auto& v : vf) min_y = std::min(min_y, v[1]);
+                    for (int j = 0; j < (int)vf.size(); j++) if (vf[j][1] <= min_y + 2) idxs.push_back(j);
+                }
+                if (idxs.empty()) continue;
                 int top_y = INT32_MIN;
                 for (auto& v : vp) top_y = std::max(top_y, v[1]);
-                std::vector<std::array<int, 3>> top, w(vf.begin() + g1, vf.begin() + g1 + g2);
+                std::vector<std::array<int, 3>> top, w;
+                for (int j : idxs) w.push_back(vf[j]);
                 for (auto& v : vp) if (v[1] >= top_y - 2) top.push_back(v);
                 auto mean = [](const std::vector<std::array<int, 3>>& vs, int q) {
                     long long s = 0; for (auto& v : vs) s += v[q]; return (double)s / (double)vs.size();
                 };
-                int dx = (int)py_round_int(mean(top, 0) - mean(w, 0)), dz = (int)py_round_int(mean(top, 2) - mean(w, 2));
-                if (std::max(std::abs(dx), std::abs(dz)) < 2) continue;      // (MIN_GAP)
-                // moved(): the wrist group by (dx, dz), when the format can hold it
+                int sc = (fore[0] & 0x7F) + 1;
+                int dx = (int)py_round_int((mean(top, 0) - mean(w, 0)) / (double)sc) * sc;
+                int dy = (int)py_round_int((mean(top, 1) - mean(w, 1)) / (double)sc) * sc;
+                int dz = (int)py_round_int((mean(top, 2) - mean(w, 2)) / (double)sc) * sc;
+                if (std::max({ std::abs(dx), std::abs(dy), std::abs(dz) }) < 1) continue;   // (MIN_GAP = 1)
                 Bytes nw = fore;
-                int sc = (nw[0] & 0x7F) + 1;
-                bool ok = dx % sc == 0 && dz % sc == 0;
-                for (int j = g1; ok && j < g1 + g2; j++) {
+                bool ok = dx % sc == 0 && dy % sc == 0 && dz % sc == 0;
+                for (int j : idxs) {
+                    if (!ok) break;
                     int o = 8 + 8 * j;
-                    for (auto [qq, dv] : { std::pair<int, int>{ 0, dx }, std::pair<int, int>{ 2, dz } }) {
+                    for (auto [qq, dv] : { std::pair<int, int>{ 0, dx }, std::pair<int, int>{ 1, dy }, std::pair<int, int>{ 2, dz } }) {
                         int v = s8(nw[o + qq]) + dv / sc;
                         if (v < -128 || v > 127) { ok = false; break; }
                         nw[o + qq] = (uint8_t)(v & 0xFF);
@@ -435,22 +727,32 @@ std::vector<Bytes> fit_wrists(const std::vector<Bytes>& descs, Pool& pool, const
 // ==== tools\romrender\rr_model.py ==============================================================================================
 namespace {
 typedef long long i64;
+// Integer division rounding toward minus infinity.
 i64 fdiv(i64 a, i64 b) { i64 q = a / b; if ((a % b != 0) && ((a < 0) != (b < 0))) q--; return q; }
+// Integer division rounded to nearest.
 i64 rdiv(i64 a, i64 b) { return fdiv(2 * a + b, 2 * b); }
+// Cosine in the renderer's fixed-point angle units (the sine a quarter turn
+// on).
 i64 icos(i64 a) { return rr::isin(a + 0x4000); }
+// Degrees as 65536ths of a turn.
 i64 deg(i64 d) { return rdiv(d * 65536, 360); }
+// A vector scaled to length 65536 (fixed-point unit length).
 std::array<i64, 3> norm16(const std::array<i64, 3>& v) {
     i64 n = rr::isqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     std::array<i64, 3> o;
     for (int k = 0; k < 3; k++) o[k] = v[k] >= 0 ? fdiv(v[k] * 65536, n) : -fdiv(-v[k] * 65536, n);
     return o;
 }
+// The cross product of two integer vectors.
 std::array<i64, 3> cross(const std::array<i64, 3>& a, const std::array<i64, 3>& b) {
     return { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
 }
 struct Pt { i64 x, y, z, s, t, nx, ny, nz; };
 struct Part { int k; std::vector<Pt> pts; std::vector<std::array<int, 3>> tris; bool nrm; rr::Texture tex; };
 
+// Makes a renderer texture from a game texture and its palette, using palette
+// row "group" when it is above zero, with the texture's wrap and mirror
+// flags.
 rr::Texture texture_from_tex(const Bytes& tex, const Bytes& pal0, int group) {
     i64 w = tex[0] + 1, h = tex[1] + 1;
     Bytes pal = pal0;
@@ -467,6 +769,9 @@ rr::Texture texture_from_tex(const Bytes& tex, const Bytes& pal0, int group) {
     return t;
 }
 
+// Collects the drawable parts of a model description: each part's mesh,
+// texture and palette, joined to its parent the way the model's skeleton
+// says, and with the right palette row for parts that use one.
 std::vector<Part> model_parts(const Bytes& desc, const FieldGetter& get) {
     bool wm = be32(desc, 0x268) == 0x574D324B;                 // (drawn_parts: joined WrestleMania 2000's way)
     std::vector<int> ks;
@@ -514,6 +819,8 @@ std::vector<Part> model_parts(const Bytes& desc, const FieldGetter& get) {
 
 constexpr i64 AMBIENT = 150, DIFFUSE = 150, DIST = 600;
 
+// The bounding box of the named parts. Returns false if none of them is
+// present.
 bool bounds(const std::vector<Part>& parts, std::initializer_list<int> ks, i64 b[6]) {
     bool any = false;
     for (auto& p : parts) {
@@ -533,6 +840,10 @@ bool bounds(const std::vector<Part>& parts, std::initializer_list<int> ks, i64 b
 const char* const PHOTO_HOW = "rendered by tools\\romrender (our renderer) from his model as this folder has it (costume 1): "
                               "head and shoulders, turned 15 degrees, lit from the left";
 
+// Renders a wrestler's select-screen photo from his model with the software
+// renderer: a three-quarter portrait framed on the head and shoulders, lit
+// from over the camera's left shoulder, then reduced to 15 colours plus a
+// clear one.
 Bytes photo_from_model(const Bytes& desc, const FieldGetter& get) {
     std::vector<Part> parts = model_parts(desc, get);
     const i64 W = 64, H = 64, SS = 4;
@@ -601,6 +912,8 @@ Bytes photo_from_model(const Bytes& desc, const FieldGetter& get) {
     return out;
 }
 
+// Renders the photo for a model whose files are in the pool or in No Mercy's
+// own ROM.
 Bytes photo_from_pool(const Bytes& desc, const Pool& pool, const RomFiles& nm) {
     return photo_from_model(desc, [&](int o) -> std::optional<Bytes> {
         uint32_t v = be16(desc, o);
@@ -615,6 +928,8 @@ Bytes photo_from_pool(const Bytes& desc, const Pool& pool, const RomFiles& nm) {
 // ==== Python number forms ======================================================================================================
 long long py_round_int(double x) { return (long long)std::nearbyint(x); }   // (the default rounding: to nearest, ties to even)
 
+// Rounds to nd decimal places exactly as Python's round() does: on the exact
+// decimal value of the double, ties to even.
 double py_round(double x, int nd) {
     // CPython's float round(x, n): the exact decimal value rounded to n places, ties to even, read back. The C runtime's
     // printf gives the exact digits of the double (it has at most 1074 of them; 40 places are past any tie these values have

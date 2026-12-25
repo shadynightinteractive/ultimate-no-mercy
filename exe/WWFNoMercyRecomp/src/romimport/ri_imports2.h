@@ -11,7 +11,9 @@
 
 namespace ri {
 
+// The moveset pieces Vader's folder takes: moves.json's text, the packed moveset as hex, and the fell count.
 struct VaderMoves { std::string moves_json, packed_hex; int fell = 0; };
+// The plug-in that makes them from the ROMs, Vader's record and a reference ordinal (nullopt: none).
 typedef std::function<std::optional<VaderMoves>(Roms&, const WmRecord&, int reference_ordinal)> VaderMoveset;
 
 // <out>\vader\ (out: the "Imported" collection folder). Error when the Badd Blood ROM isn't there.

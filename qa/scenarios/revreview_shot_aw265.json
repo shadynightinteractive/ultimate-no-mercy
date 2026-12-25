@@ -1,0 +1,45 @@
+{
+ "about": "revreview (2026-11-29): the audit's flag on Alex Wright's entry 265 (revenge:1c37_1c38@12540, Revenge's baseball slide): the attacker lying (79) after it where its animation ends standing. His entry 265 forced where the game picks a move of its place (qa_fsub 4); shots while he slides (113) and lies after it (79).",
+ "match": "singles",
+ "wrestlers": [
+  "0x0378",
+  "THE ROCK"
+ ],
+ "costumes": [
+  0,
+  0
+ ],
+ "control": [
+  "cpu",
+  "cpu"
+ ],
+ "arena": "RAW IS WAR",
+ "matches": 0,
+ "seconds": 420,
+ "speed": 8,
+ "shots": 0,
+ "force": {
+  "slot": 0,
+  "entries": [
+   0,
+   291
+  ],
+  "as": 265
+ },
+ "options": {
+  "qa_fsub": 4
+ },
+ "expect": [
+  {
+   "name": "the match started",
+   "when": "any",
+   "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+  },
+  {
+   "name": "his entry 265 was forced",
+   "when": "end",
+   "check": "(forced & 0xFFFF) >= 1"
+  }
+ ],
+ "shot_when": "$c.s0_phase -eq 79 -or $c.s0_phase -eq 113"
+}

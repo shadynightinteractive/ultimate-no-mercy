@@ -8,7 +8,7 @@ moves, music, Titantron). Families live beside the wrestlers, never inside a wre
 
   <wrestlers>\families.json                 the wrestlers folder's own (read first)
   <wrestlers>\<collection...>\families.json  any collection folder's (not a wrestler's folder, not one starting _ or .),
-                                             read after it, in case-insensitive path order (the user's D2)
+                                             read after it, in case-insensitive path order (decision D2)
 
   {
    "about": "anything (not read)",
@@ -22,8 +22,8 @@ moves, music, Titantron). Families live beside the wrestlers, never inside a wre
    "hidden": [{"wrestler": "kane"}, {"wrestler": "undertaker", "variant": 2}]     optional (H1-H3)
   }
 
-  "wrestler" may also be a PAIR, {"id": "aki_man", "game_number": "0x0379"} (startup 2026-11-19; the user's approval of
-  2026-11-19, "Approve, with a review" -- this checker learns that form and nothing else; review: the project's private
+  "wrestler" may also be a PAIR, {"id": "aki_man", "game_number": "0x0379"} (startup 2026-11-19; approved
+  2026-11-19 with a review -- this checker learns that form and nothing else; review: the project's private
   notes, REVIEW_STARTUP_CHECKERS): his string ID when a wrestler has it, whatever number that wrestler has now (an import
   renumbered by an ID clash is still found); else the game number, read as a plain "wrestler" value is. As the exe's
   families_read who. Its other keys aren't read (a warning), and a clash ID in its "id" is warned of as a plain one.
@@ -64,7 +64,7 @@ What the game does (exe arcade_wrestlers.cpp "families", mod variants.c), rule f
   G1  A wrestler off the roster (an option off, no folder) or removed is left out of the family while he is; with only
       one wrestler left he has his own box again, as with no family.
   G2  A REMOVED first wrestler (a stock man whose folder is deleted): the family STAYS in his box's place, headed by the
-      next variant in play (the user, 2026-11-14). Members in folders of their own are not removed with him; folders
+      next variant in play (a project decision, 2026-11-14). Members in folders of their own are not removed with him; folders
       nested in his are deleted with it, so they are gone.
   G3  big_show (0x0201) is in play only with the Big Show option on: off, that number is Chris Benoit's box.
   G4  The select's "Type N" is the variant's own look (1-4); beside it the game shows its place in the family, "7 / 12".
@@ -105,7 +105,7 @@ DEFAULT = [
     ("undertaker", [("undertaker", v) for v in _FOUR] + [("undertaker_1999", v) for v in _FOUR]),
     ("big_show", [("big_show", v) for v in _FOUR] + [("the_giant", v) for v in _FOUR]),
 ]
-# (2026-11-15, revfix -- the user: the Revenge ports get exactly Revenge's own variants) The six second looks' families are
+# (2026-11-15, revfix -- rule: the Revenge ports get exactly Revenge's own variants) The six second looks' families are
 # gone from the default data, and the looks are hidden by the game whatever a file says (exe DROPPED_LOOKS).
 DEFAULT_UNLISTED_OFF = set()
 DROPPED_LOOKS = ("bret_hart_b", "randy_savage_b", "scott_steiner_b", "booker_t_b", "stevie_ray_b", "rey_mysterio_b")
@@ -198,7 +198,7 @@ class Known:
 
     def who(self, v):
         """The "wrestler" value -> his game number (0: nobody), as the exe's families_read who. (startup 2026-11-19, the
-        user's approval of 2026-11-19, "Approve, with a review": the PAIR form, and only it, is new.) A pair {"id": "aki_man",
+        project's approval of 2026-11-19, with a review: the PAIR form, and only it, is new.) A pair {"id": "aki_man",
         "game_number": "0x0379"}: his string ID when a wrestler has it (whatever number that wrestler has now), else the
         game number as a plain value is read; anything not an object reads as it always did."""
         if not isinstance(v, dict): return self.who_one(v)

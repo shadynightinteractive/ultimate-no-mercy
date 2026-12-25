@@ -5,7 +5,7 @@
                       [--manifest <provenance.json>] [--report <out.txt>] [--json <out.json>]
   python cleanroom.py manifest-check <package folder> <provenance.json>
 
-(2026-11-15, the user's rule of 2026-11-14: "No game data shipped, rom(s) needed.")
+(2026-11-15, the project rule of 2026-11-14: no game data shipped, ROMs needed)
 
 How it looks. Every 32-byte window of every ROM given (--rom; .z64/.v64/.n64 or a .zip holding one, in any byte order: all
 are turned to the ROM's own order first) and of every forbidden file given (--forbid: the files the game makes from ROMs on
@@ -186,8 +186,8 @@ class Corpus:
     """every source's windows in one sorted table (one look-up a chunk, however many sources), then each source's own
     arrays dropped: the bytes stay, for the byte-for-byte check of a hit.
 
-    (relcheck 2026-11-19, approved by the user on 2026-11-19: "I looked at your list you needed from me and I concur with
-    your recommendations"; independent review: notes REVIEW_RELCHECK.txt) The table keeps ONE entry per (window hash, source)
+    (relcheck 2026-11-19, approved on 2026-11-19
+    as recommended; independent review: notes REVIEW_RELCHECK.txt) The table keeps ONE entry per (window hash, source)
     -- that source's first place with the window -- and a look-up gives EVERY source a window is in (lookup_all), not just
     the first one in the table's order. A report used to name one source per window: whichever ROM was given first, so the
     same file got a different verdict from a different set or order of ROMs (REVIEW_ALLOWANCES.txt finding 0)."""

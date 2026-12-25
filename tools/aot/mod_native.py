@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The native mod: Ultimate No Mercy's own functions proved native, linked into the game in place of Stage 1's translation of them
 (the release step of the native mod, as `lift.py release` is the game functions'. modnative7, 2026-11-14, from modnative5/6's
-step E prototype, scratch/agents/modnative6/stepE_glue.py).
+step E prototype, scratch/work/modnative6/stepE_glue.py).
 
     python tools/aot/mod_native.py release     src/game/mod_native.cpp and src/game/mod_native.json from the proved candidates:
                                                tools/lift/candidates.json, each modrep_nat_<A> whose line in the tester's report
@@ -19,7 +19,7 @@ step E prototype, scratch/agents/modnative6/stepE_glue.py).
              --also <report> (any number): a function DIFFERENT in any of these runs is not proved
              --both <report> (any number): a function must also meet the bar in each of these (the second seed's run)
              --cands <candidates.json>: the proved tier's candidates (default: <lift>/candidates.json)
-             --whole <candidates.json> (2026-11-14, modwhole; the user's "B now, C later"): release also makes the GAMEPLAY TIER,
+             --whole <candidates.json> (2026-11-14, modwhole; option B now, option C later): release also makes the GAMEPLAY TIER,
                      src/game/mod_native_whole.cpp -- every other candidate there that compiles and links in the game, NOT
                      proved, listed in mod_native.json's "gameplay" (check verifies it as it verifies the proved tier; apply
                      renames their Stage 1 definitions only under ARCADE_MOD_NATIVE_WHOLE, which CMake sets when it links the
@@ -43,7 +43,7 @@ nm_aot_nomercy_arcade_<A>_translated, still linked: the native-off switches fall
   - Its way in is lift.py's own adapter (registers -> parameters -> v0), the one the tester ran.
   - Not shipped (said in mod_native.json, "refused"): a function with private data of more than one field (an array or a
     structure: the proof kept it as a PC object with its own layout; the game would need a view of its N64 place).
-Switches (the user's, 2026-11-14): the build's ARCADE_MOD_NATIVE (CMake, on) links none of it when off; at run time
+Switches (2026-11-14): the build's ARCADE_MOD_NATIVE (CMake, on) links none of it when off; at run time
 NM_NATIVE_OFF=all (every native function falls back to Stage 1's translation) or NM_NATIVE_OFF=<file>,<file>,... (only those
 mod source files' functions do: draw, logic, media, roster, ... as in mod/src). The log says "[native] ..." once per function
 that runs native, and once at start how many are linked and which files are off.
@@ -74,7 +74,7 @@ def args():
     # (--both <report>, any number: runs of the same candidates under another seed (FUZZ_SEED) -- a function must meet the bar in
     #  each of them too: the native step proves under two seeds as standard, 2026-11-14)
     a['both'] = [argv[k + 1] for k in range(len(argv) - 1) if argv[k] == '--both']
-    # (2026-11-14, modwhole: the user's "B now, C later") --whole [<candidates.json>]: also every other candidate that compiles in the
+    # (2026-11-14, modwhole: option B now, option C later) --whole [<candidates.json>]: also every other candidate that compiles in the
     #  game -- the GAMEPLAY tier, src/game/mod_native_whole.cpp, kept apart from the proved one (default: tools/lift/candidates.json);
     #  --verdicts <report> (any number): runs whose lines are written beside each gameplay function (its random test's verdict)
     a['whole'] = None
@@ -86,7 +86,7 @@ def args():
     #  gameplay tier's come from another: modwhole, 2026-11-14)
     a['cands'] = argv[argv.index('--cands') + 1] if '--cands' in argv else os.path.join(a['lift'], 'candidates.json')
     # (--whole-only <file>: the gameplay tier only these -- names modrep_nat_<A> or addresses, e.g. whole_ab.py's gameplay-verified
-    #  list: the user's rule (3), a function no scenario has run stays translated)
+    #  list: project rule (3), a function no scenario has run stays translated)
     a['whole_only'] = None
     if '--whole-only' in argv:
         a['whole_only'] = {x[len('modrep_nat_'):] if x.startswith('modrep_nat_') else x for x in open(argv[argv.index('--whole-only') + 1]).read().split()}
@@ -376,7 +376,7 @@ def build_text(a):
             '};',
             '// The mod source files with native functions, in the order nm_native_on numbers them.',
             'static const char* const nm_native_files[] = {%s};' % ', '.join('"%s"' % f for f in files),
-            '// The native-off switches (the user\'s, 2026-11-14): NM_NATIVE_OFF=all, or a list of those files (any separator): their',
+            '// The native-off switches (2026-11-14): NM_NATIVE_OFF=all, or a list of those files (any separator): their',
             '// functions run Stage 1\'s translation instead. Read once, at the first call of any native function.',
             'static bool nm_native_on(int file) {',
             '    static const unsigned long long off = [] {',
@@ -411,11 +411,11 @@ def build_text(a):
     return text, manifest
 
 
-# ---- The gameplay tier (2026-11-14, modwhole; the user's decision "B now, C later") ----
+# ---- The gameplay tier (2026-11-14, modwhole; the decision: option B now, option C later) ----
 # Every other candidate of the mod that compiles natively -- those the random tester has not proved (DIFFERENT, short, partly
 # reached, or made only for this tier) -- goes in src/game/mod_native_whole.cpp, apart from the proved mod_native.cpp, and is
 # always reported apart from it: mod_native.json's "gameplay" (each with its random test's lines, if it had any). Such a function
-# counts as GAMEPLAY-VERIFIED only by the user's rule: it compiles under the same flags, the QA runs log it running native, and
+# counts as GAMEPLAY-VERIFIED only by the project's rule: it compiles under the same flags, the QA runs log it running native, and
 # every recorded scenario gives the same results native and translated (tools/modnative/whole_ab.py). Linked only with CMake's
 # ARCADE_MOD_NATIVE_WHOLE (off by default) and only for the mod build it was made from (the hash, as the proved tier).
 # Switches at run time, besides NM_NATIVE_OFF=all / <files>: NM_NATIVE_OFF=gameplay (this tier off, the proved one on) and

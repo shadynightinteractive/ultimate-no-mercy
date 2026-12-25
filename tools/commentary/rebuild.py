@@ -3,7 +3,7 @@ first time it finds the WWE '13 image in roms\ (exe src/main/commentary/arcade_c
 byte for byte this script's chain: see README.md). Kept to check the native builder against FFmpeg/vgmstream and to finish
 the recipe with trace_disc.py once the disc is here.
 
-Make commentary.pak from the player's own WWE '13 (Wii) disc (2026-11-14, commentary agent; PROTOTYPE, not yet run
+Make commentary.pak from the player's own WWE '13 (Wii) disc (2026-11-14, commentary work; PROTOTYPE, not yet run
 on a disc). The pack doesn't ship: it is Jim Ross and Jerry Lawler from another game. What ships is recipe/ (the
 director's index and, per clip, where it is on the disc -- no audio); this finds each clip on the player's disc,
 decodes it, trims and encodes it the way mkcommentary.py did, and writes the pack.
@@ -15,7 +15,7 @@ decodes it, trims and encodes it the way mkcommentary.py did, and writes the pac
 <disc>      a folder of the disc's files (Dolphin: right-click the game, Properties, Filesystem, Extract Entire Disc),
             or a disc image (.rvz .iso .wbfs .gcz .wia .ciso): its files are pulled out with DolphinTool
             (Dolphin's command-line tool; on PATH or in the DOLPHIN_TOOL environment variable)
-(WWE '13 only: the user, 2026-11-14. The Legends of WrestleMania analysis is kept in legends/ as notes, unused.)
+(WWE '13 only: a project decision, 2026-11-14. The Legends of WrestleMania analysis is kept in legends/ as notes, unused.)
 --work      where the decoded files go (default: a folder beside the output); deleted afterwards unless --keep-work
 
 Tools (found on PATH, or the environment variable named): ffmpeg (FFMPEG), vgmstream-cli (VGMSTREAM_CLI: it decodes

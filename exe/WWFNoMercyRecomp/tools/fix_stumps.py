@@ -11,7 +11,7 @@ boot84 saved-s0 corruption).
 For every RECOMP_FUNC body whose END is REACHABLE (control flow can fall off
 the closing brace), look up the same-section function starting at (last decoded
 address + 4) and append a tail-call to it. Run after every tools/recomp_loop.py
-invocation (see CLAUDE.md build loop).
+invocation (see the bring-up notes' build loop).
 
 Reachability, not "does the tail contain a return": the match-exit -0x18 stack
 leak (boot91, session 7) was func_80009B7C, whose truncated fall-off sits right

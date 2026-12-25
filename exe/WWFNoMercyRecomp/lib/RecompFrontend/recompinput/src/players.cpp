@@ -1,3 +1,4 @@
+#include <cstring>
 #include "recompinput/recompinput.h"
 #include "recompinput/players.h"
 #include "recompinput/profiles.h"
@@ -133,11 +134,29 @@ void players::auto_assign_controller(SDL_GameController* controller) {
         return;
     }
 
+    SDL_Joystick* new_joy = SDL_GameControllerGetJoystick(controller);
+    const SDL_JoystickID new_id = new_joy ? SDL_JoystickInstanceID(new_joy) : -1;
+    const char* new_path = new_joy ? SDL_JoystickPath(new_joy) : nullptr;
+
     int free_slot = -1;
     for (size_t i = 0; i < PlayerState.players.get_count(); i++) {
         Player& player = PlayerState.players[i];
         if (player.controller == controller) {
             return; // already assigned
+        }
+        if (player.controller != nullptr && new_joy != nullptr) {
+            SDL_Joystick* pjoy = SDL_GameControllerGetJoystick(player.controller);
+            if (pjoy != nullptr) {
+                if (SDL_JoystickInstanceID(pjoy) == new_id) return;
+                const char* ppath = SDL_JoystickPath(pjoy);
+                if (new_path && new_path[0] && ppath && ppath[0]) {
+#ifdef _WIN32
+                    if (_stricmp(new_path, ppath) == 0) return;
+#else
+                    if (strcmp(new_path, ppath) == 0) return;
+#endif
+                }
+            }
         }
         if (free_slot < 0 && player.controller == nullptr && !player.keyboard_enabled) {
             free_slot = (int)i; // vacated slot (controller was unplugged)
@@ -196,6 +215,32 @@ void players::swap_first_two() {
             if (cont_profile_index >= 0) {
                 profiles::set_input_profile_for_player(i, cont_profile_index, InputDevice::Controller);
             }
+        }
+    }
+}
+
+void players::assign_controller_to_player(int player_index, SDL_GameController* controller) {
+    if (PlayerState.single_player_mode || player_index < 0 ||
+        static_cast<size_t>(player_index) >= players::get_max_number_of_players()) {
+        return;
+    }
+    while (PlayerState.players.get_count() <= static_cast<size_t>(player_index)) {
+        PlayerState.players.add_controller_player(nullptr);
+    }
+    if (controller != nullptr) {
+        // Ensure a physical controller is never assigned to two player slots at once.
+        for (size_t i = 0; i < PlayerState.players.get_count(); i++) {
+            if (static_cast<int>(i) != player_index && PlayerState.players[i].controller == controller) {
+                PlayerState.players[i].controller = nullptr;
+            }
+        }
+    }
+    PlayerState.players[static_cast<size_t>(player_index)].controller = controller;
+    if (controller != nullptr) {
+        PlayerState.players[static_cast<size_t>(player_index)].button_pressed();
+        int cont_profile_index = profiles::get_controller_profile_index_from_sdl_controller(controller);
+        if (cont_profile_index >= 0) {
+            profiles::set_input_profile_for_player(player_index, cont_profile_index, InputDevice::Controller);
         }
     }
 }

@@ -4,7 +4,7 @@ The scripts were written in a Linux sandbox and name their files by sandbox-styl
 (/home/devbox/work/..., /home/devbox/src/..., /home/devbox/nmplus/..., /tmp/devbox-0/...).
 They keep those names; nmp() turns one into the real place here, so this table is the only
 thing that knows the folder layout. (2026-11-24: the scripts' prefixes were renamed to /home/devbox
-and /tmp/devbox-0, the same length. A name under the sandbox user's earlier name, as the sandbox's
+and /tmp/devbox-0, the same length. A name under the sandbox account's earlier name, as the sandbox's
 own data files still hold, means the same place: /home/<any user>/ is /home/devbox/ and
 /tmp/<any user>-0/ is /tmp/devbox-0/.)
 
@@ -85,7 +85,7 @@ class SPath(str):
         if isinstance(other, str): return nmp(self.sandbox + other)
         return NotImplemented
 
-# The sandbox's own files (keep.json, the candidate lists, ...) still hold its paths under the sandbox user's earlier
+# The sandbox's own files (keep.json, the candidate lists, ...) still hold its paths under the sandbox account's earlier
 # name: any user name in /home/<name>/... or /tmp/<name>-0/... means the same folders as devbox's.
 _HOME = re.compile(r"^/home/[^/]+(?=/|$)")
 _TMP = re.compile(r"^/tmp/[^/]+-0(?=/|$)")

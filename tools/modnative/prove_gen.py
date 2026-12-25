@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Tester entries for the mod's functions made native (scratch/agents/modnative1, 2026-11-12): step 2 of making the mod native.
+"""Tester entries for the mod's functions made native (scratch/work/modnative1, 2026-11-12): step 2 of making the mod native.
 
 For each chosen function of the mod (by its address A in the mod's build):
-  ORIGINAL   Stage 1's linked translation, nm_aot_nomercy_arcade_<A> (scratch/agents/final081/aot/mod_aot: the live mod's
+  ORIGINAL   Stage 1's linked translation, nm_aot_nomercy_arcade_<A> (scratch/work/final081/aot/mod_aot: the live mod's
              build of 12:49), under the name modrep_nat_<A>, its calls named as modrep's translation names them (modfn_<A'>,
              func_X): written to tools/lift/modrep/out/nat_originals.c, read through LIFT_EXTRA_ORIGINALS (modglue's
              switch). The modrep_ prefix makes the tester place and fill the mod's memory for it as for the mod's copies.
@@ -38,14 +38,14 @@ INT_TYPES = {'int': 's32', 'unsigned int': 'u32', 'unsigned': 'u32', 's32': 's32
 
 
 PRIVATE_ROWS = json.load(open(os.path.join(LIFT, 'private_data.json')))
-# (2026-11-13, modnative5) The user's rules of 2026-11-13, each with a switch here as in the tester (NM_NO_<rule>=1: as before):
+# (2026-11-13, modnative5) The project rules of 2026-11-13, each with a switch here as in the tester (NM_NO_<rule>=1: as before):
 #   (2) shrunk booleans -- NShrunk bindings (NM_NO_SHRUNK)      (1) narrow parameters -- the entry's list (NM_NO_NARROW)
 #   (3) fastcc callees' stubs and the function's own fastcc registers (NM_NO_FAST), loop ticks (NM_NO_LOOPS)
 use_shrunk = lambda: os.environ.get('NM_NO_SHRUNK') != '1'
 use_narrow = lambda: os.environ.get('NM_NO_NARROW') != '1'
 use_fast = lambda: os.environ.get('NM_NO_FAST') != '1'
 use_loops = lambda: os.environ.get('NM_NO_LOOPS') != '1'
-# (2026-11-14, modnative7) The rules the user approved on 2026-11-14 for the native mod, each with a switch (all tester-side
+# (2026-11-14, modnative7) The rules approved on 2026-11-14 for the native mod, each with a switch (all tester-side
 #  changes apply to native-mod candidates only):
 #   memcpy        (on; NM_NO_MEMCPY=1 off) a structure copy the mod's compiler made into a call to memcpy runs through its caller
 #   narrow args   (on; NM_NO_LOWBITS=1 off) a stand-in compares only the low 8 / 16 bits of a callee's narrow argument -- ONLY
@@ -280,7 +280,7 @@ def is_internal(base, name):
     return False
 
 
-# ---- The interface the mod's compiler really gave a function (2026-11-13, scratch/agents/modnative3) ----
+# ---- The interface the mod's compiler really gave a function (2026-11-13, scratch/work/modnative3) ----
 # For an internal (static) function LLVM may change the interface its C declares: dead-argument elimination drops a parameter
 # every caller passes the same constant for (after interprocedural constant propagation put that constant in the body) or that
 # nothing reads, and the parameters after it move up a register; a result no caller uses goes (v0 is then whatever it was).
@@ -381,8 +381,8 @@ def compiled_interface(base, name, c_params):
     return out
 
 
-# ---- Narrow parameters (2026-11-13, modnative5: the user's rule (1) of 2026-11-13) ----
-# "Narrow C-typed parameters get only properly extended values." A parameter the C declares u8 / s8 / u16 / s16 / bool comes in
+# ---- Narrow parameters (2026-11-13, modnative5: project rule (1) of 2026-11-13) ----
+# Narrow C-typed parameters get only properly extended values. A parameter the C declares u8 / s8 / u16 / s16 / bool comes in
 # a 32-bit register (or stack word), and the mod's compiler takes it as the calling rules say the caller left it: extended from
 # its own width, zero- or sign- as its type is (LLVM's zeroext / signext on the parameter in the mod's IR), never with other
 # high bits. variant_base_of compares a0 with 0x10A whole; a random 0xDA0817DC there is no call the game can make. So the
@@ -435,7 +435,7 @@ _PORT_MASKS = None
 
 
 def port_import_masks():
-    """(2026-11-14, NM_DECLARED_PARAMS -- APPROVED by the user for 0.84, and by the independent review (scratch/agents/reviewnm084,
+    """(2026-11-14, NM_DECLARED_PARAMS -- APPROVED for 0.84, and by the independent review (scratch/work/reviewnm084,
     2026-11-15; REVIEW_declared_params.txt)) {import name: a0-a3 mask} for each host import the port implements -- the name it registers
     (register_base_export("<name>", <fn>)) and the parameters its C++ reads (_arg<k, T>(rdram, ctx)). Left out (so the stand-in
     keeps the analysis's mask): one that reads a register or a stack parameter any other way, passes rdram/ctx on to another
@@ -590,7 +590,7 @@ def narrow_args(base, calls):
     whose callee the file's IR declares or defines with a narrow, extended parameter (zeroext / signext i8, i16, i1) among its
     first four, in a0-a3 by o32 (every parameter before it an integer or a pointer; not a fast-convention callee, whose
     registers fast_stub gives) AND whose own code ignores the bits above them (narrow_proof.callee_ignores_high): the tester's
-    stand-in compares only that argument's low 8 / 16 bits (lift.py stand_in). (Approved by the user 2026-11-14, strict form.)"""
+    stand-in compares only that argument's low 8 / 16 bits (lift.py stand_in). (Approved 2026-11-14, strict form.)"""
     import narrow_proof
     text, _ = _ir_defines(os.path.join(IR_DIR, base + '.ll'))
     out = {}
@@ -689,8 +689,8 @@ def strip_attributes(ret):
 FLOAT = ('float', 'f32')
 
 
-# ---- Internal functions tested through their callers (2026-11-13, modnative5: the user's rule (5) of 2026-11-13) ----
-# "Test internal functions through their callers." An internal (static) function of the mod whose behaviour is only defined
+# ---- Internal functions tested through their callers (2026-11-13, modnative5: project rule (5) of 2026-11-13) ----
+# Test internal functions through their callers. An internal (static) function of the mod whose behaviour is only defined
 # for what its callers give it -- or whose result its callers rely on being in range -- is not tested alone with random
 # parameters, nor replaced by a stand-in with random results in its callers' tests: in a caller's test it runs for real on both
 # sides, the native function in the native code (no stub: the file's code calls it as written) and its own Stage 1 original
@@ -700,7 +700,7 @@ FLOAT = ('float', 'f32')
 THRU = {
     # (not ext_of_id: run for real in its callers' tests it walks folder_n -- private data the tester gives any value, the game
     #  at most FOLDER_MAX -- so most tests ran past the access limit and roster_id_to_ord's took 5 minutes. Its callers' use of
-    #  its result is made well-defined in roster.c instead, the user's rule (5)'s other way: mod_src_roster.c.diff)
+    #  its result is made well-defined in roster.c instead, project rule (5)'s other way: mod_src_roster.c.diff)
     'moves_whose': 'roster.c: its result is a WHOSE_ value, which cells_on compares unsigned',
     'ext_whose': 'roster.c: as moves_whose',
     'walls_take': 'arena.c: every caller passes an arena in range, and the compiler left out the test of it',
@@ -714,7 +714,7 @@ THRU = {
     #  survival_open it made both DIFFERENT, calls@7, in run m6d: not understood yet)
 }
 use_thru = lambda: os.environ.get('NM_NO_THRU') != '1'
-# (2026-11-14: APPROVED by the user for 0.84, from the Linux part 2's proposal -- but NOTHING COUNTS from it until an
+# (2026-11-14: APPROVED for 0.84, from the Linux part 2's proposal -- but NOTHING COUNTS from it until an
 #  independent review approves it: REVIEW_pure_thru.txt. Off unless NM_PURE_THRU=1.) Rule (5) extended to an internal function
 #  the mod's compiler proved PURE (no memory, no calls: Newton's square roots) and relied on in a caller, or inlined at some of a
 #  caller's call sites only: hc_camera's first hc_sqrt call has constant operands, so it was worked out at compile time and is
@@ -737,7 +737,7 @@ def thru_calls(a, r, inv, seen=None):
         return calls, thru
     seen = set() if seen is None else seen
     for cname, (sym, kind) in list(calls.items()):
-        # (2026-11-14, modnative7, approved by the user 2026-11-14, NM_NO_MEMCPY=1 off: a call to memcpy the C never makes -- the compiler's way of
+        # (2026-11-14, modnative7, approved 2026-11-14, NM_NO_MEMCPY=1 off: a call to memcpy the C never makes -- the compiler's way of
         #  copying a structure, so memcpy is not declared in the caller's file -- runs through the caller as rule (5)'s do,
         #  though memcpy is util.c's: the native code copies the structure itself, with no call)
         made_copy = rule_memcpy() and kind == 'mod' and cname == 'memcpy' and declared_signature(r['object'], cname) is None
@@ -821,7 +821,7 @@ def why_not_callee(base, cname):
         if iface:
             params = [(t, n) for t, n in params if n in iface['params']]
     if internal and (any(t in FLOAT for t, _ in params) or len(params) > 4):
-        # (2026-11-13, modnative5: the user's rule (3) -- the stub puts them in the fast convention's registers, and the tester's
+        # (2026-11-13, modnative5: project rule (3) -- the stub puts them in the fast convention's registers, and the tester's
         #  stand-in notes those registers: fast_stub. Only while they all fit in registers: 14 integer ones, 10 float ones.)
         ints = [t for t, _ in params if t not in FLOAT]
         if not use_fast() or len(ints) > 14 or len(params) - len(ints) > 10:
@@ -988,7 +988,7 @@ def constant_pools(cache=[]):
     return cache[0]
 
 
-# (2026-11-14, modwhole: the user's decision of 2026-11-14, "B now, C later" -- the whole mod native, a GAMEPLAY tier beside the
+# (2026-11-14, modwhole: the decision of 2026-11-14, option B now, option C later -- the whole mod native, a GAMEPLAY tier beside the
 #  proved one) NM_WHOLE=1: `list` and `put` make an entry also for a function refused only for the tester's sake, so the game can
 #  link it natively and the gameplay A/B runs can verify it (tools/aot/mod_native.py release --whole). Each such refusal is noted
 #  in the entry (native.whole_refusals) and the work goes on; the entry is still compiled alone by `check`, and an entry the
@@ -1025,7 +1025,7 @@ def why_not_tester(a, r, inv, census, data, private, let=()):
         return None if why in let else why
     base = r['object']
     if use_thru() and r['name'] in THRU and is_internal(base, r['name']) and refuse('tested through its callers (rule (5))'):
-        # (2026-11-13, modnative5: the user's rule (5) -- tested through its callers, never alone: its parameters are what its
+        # (2026-11-13, modnative5: project rule (5) -- tested through its callers, never alone: its parameters are what its
         #  callers give it. It counts as proved with a caller's proof that runs it: m5_analyse.py.)
         return 'tested through its callers (rule (5))'
     if r['other_calls']:
@@ -1197,7 +1197,7 @@ COMPOUND_PADS = json.load(open(os.path.join(HERE, 'compound_pads.json'))) if os.
 
 
 def compound_padding(fname, text):
-    """(2026-11-13, modnative5: the user's rule (6)) The function's compound-literal assignments `x = (T){ ... };`, in order:
+    """(2026-11-13, modnative5: project rule (6)) The function's compound-literal assignments `x = (T){ ... };`, in order:
     each one compound_pads.json says the original stores whole (its padding as zeros) becomes `nm_assign_whole(x, (T){ ... });`
     (nm_native.h); the others stay as they are. Only for a function the file lists; refused (SystemExit) if the count differs."""
     info = COMPOUND_PADS.get(fname)
@@ -1236,7 +1236,7 @@ def compound_padding(fname, text):
 
 
 def loop_ticks(text):
-    """(2026-11-13, modnative5: the user's rule (3), the register-only-loop budget) Each loop condition of a native function
+    """(2026-11-13, modnative5: project rule (3), the register-only-loop budget) Each loop condition of a native function
     counts one pass: `while (c)` -> `while ((NM_TICK(), (c)))`, the same for do ... while, and `for (a; c; b)` ->
     `for (a; (NM_TICK(), (c)); b)` (an empty c: true). nm_native.h's NM_TICK is the tester's count in the test build and
     nothing in the game's. The conditions are evaluated as before, once per pass, in the same order."""
@@ -1273,7 +1273,7 @@ def loop_ticks(text):
     return native.untokenize(toks) if changed else text
 
 
-# ---- Calls with the mod compiler's fast convention (2026-11-13, modnative5: the user's rule (3) of 2026-11-13) ----
+# ---- Calls with the mod compiler's fast convention (2026-11-13, modnative5: project rule (3) of 2026-11-13) ----
 # An internal function the mod's compiler gave its fast convention (fastcc: compiled_interface) takes integers in a0-a3, t0-t7,
 # t8, v1 and floats in f0, f2, ... f18 (nooddspreg), where o32 puts the fifth on the stack and floats after an integer in
 # integer registers. lift_call only knows o32, so a call to such a function with a float or more than four parameters is made
@@ -1564,7 +1564,7 @@ def converted(a, r, census, private_names, inv):
                         pieces.append('static %s (&%s)%s = *reinterpret_cast<%s(*)%s>(lift_mod_private_%s); static_assert(sizeof(%s) == %d, "%s");' % (
                             t, nm, d, t, d, c, nm, size, nm))
                     elif nm in native.SHRUNK and size == 1 and use_shrunk():
-                        # (2026-11-13, modnative5: the user's rule (2)) the mod's compiler shrank it to a byte holding 0 for its
+                        # (2026-11-13, modnative5: project rule (2)) the mod's compiler shrank it to a byte holding 0 for its
                         #  initial value and 1 for the other (shrunk.py): the native code reads and writes that byte so
                         sh = native.SHRUNK[nm]
                         pieces.append('static NShrunk<%s, %d, %d> %s(lift_mod_private_%s);   // (shrunk to one byte by the mod compiler)' % (
@@ -1609,7 +1609,7 @@ def converted(a, r, census, private_names, inv):
     if wide_entry:
         regs = ['r%d' % reg for _, reg in wide_entry]      # (2026-11-14, modwhole, K: o32's slots, a pair for each 64-bit one)
     narrow = narrow_inputs(base, r['name'], params, regs) if use_narrow() and not wide_entry else []
-    # (2026-11-13, modnative5: the user's rule (3) -- a function of the mod compiler's fast convention with a float or more than
+    # (2026-11-13, modnative5: project rule (3) -- a function of the mod compiler's fast convention with a float or more than
     #  four parameters takes them in other registers than o32's: the tester learns each one's register and kind)
     fast_params = []
     if use_fast() and iface and iface['fastcc'] and (any(t in FLOAT for t, _ in params) or len(params) > 4):
@@ -1684,7 +1684,7 @@ def converted(a, r, census, private_names, inv):
     if calls or frame:
         # (The frame the original makes -- the same size, so a stand-in's stack parameters are where the original's are -- with
         #  its saved registers kept where the original keeps them, so that if the code overruns into its own frame the
-        #  registers come back as the original's epilogue gives them (lift_call.h LiftFrame, the user's rule of 2026-11-11);
+        #  registers come back as the original's epilogue gives them (lift_call.h LiftFrame, the rule of 2026-11-11);
         #  and the context its calls go through, nm_ctx.)
         # (2026-11-13, modnative2: and where the frame is, for the locals the native code keeps there -- native.py frame_locals,
         #  and modnative3's prove_gen.py frame_arrays)
@@ -1700,7 +1700,7 @@ def converted(a, r, census, private_names, inv):
     #  back, with NM_SELF naming the structure's namespace meanwhile.)
     body = '\n'.join(out).replace('/*NMVIEW*/', '\n}  }  // (a structure\'s view: at file scope)\n#undef NM_SELF\n#define NM_SELF game::%s\n' % ns).replace(
         '/*NMVIEW_END*/', '\n#undef NM_SELF\n#define NM_SELF\nnamespace game { namespace %s {\n' % ns)
-    cpp += ('// The mod\'s %s (%s, %s), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)\n'
+    cpp += ('// The mod\'s %s (%s, %s), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)\n'
             'namespace %s {\n%s\n}  // namespace %s' % (r['name'], source_path(r), a, ns, body, ns))
     if frame_report.get('moved') and not frame:
         raise SystemExit('%s: local arrays moved into a frame the original does not make' % a)
@@ -1722,7 +1722,7 @@ def converted(a, r, census, private_names, inv):
             kinds[str(i)] = 'w' if al and al >= 4 else 'h' if al == 2 else 'b'
     if kinds:
         entry['native']['pointer_kinds'] = kinds
-    # (2026-11-13, modnative5: what the user's rules of 2026-11-13 need the tester to know, each only where it applies)
+    # (2026-11-13, modnative5: what the project rules of 2026-11-13 need the tester to know, each only where it applies)
     shrunk = sorted(p for p in private_names if re.search(r'NShrunk<[^>]*> \w+\(lift_mod_private_%s\)' % re.escape(re.sub(r'\W', '_', p)), cpp)
                     or (native.SHRUNK.get(p, {}).get('split') and use_shrunk()))
     if shrunk:
@@ -1741,7 +1741,7 @@ def converted(a, r, census, private_names, inv):
     # (PROPOSED, not approved: a callee whose result the mod's IR declares narrow -- `declare zeroext i16 @variant_base_of` --
     #  as the stand-in's result kind; lift.py extends the stand-in's v0 so only with LIFT_NM_NARROW_RESULTS=1. Recorded always.)
     nres = narrow_results(r['object'], calls)
-    # (2026-11-14, modnative7: the STRICT form the user approved -- a callee's narrow result is taken by its low bits only where
+    # (2026-11-14, modnative7: the approved STRICT form -- a callee's narrow result is taken by its low bits only where
     #  this function's own code is proved to ignore the bits above after every call to it; the others are listed as unproved,
     #  and lift.py then compares all of that callee's bits in the whole run)
     import narrow_proof
@@ -1785,7 +1785,7 @@ def converted(a, r, census, private_names, inv):
     return entry
 
 
-# ---- Local arrays in the original's frame (2026-11-13, scratch/agents/modnative3) ----
+# ---- Local arrays in the original's frame (2026-11-13, scratch/work/modnative3) ----
 # A local array the C indexes by data can be run past its end: on the N64 the store lands in the function's own frame -- another
 # local, or a saved register's slot, which the epilogue then loads back (LiftFrame keeps those) -- where on the PC a host
 # array would overrun the host stack. resolve_slots' `u16 used[4]` takes up to eight (`used[nu++]` in two loops): the
@@ -2119,7 +2119,7 @@ MUTANTS = [
      'plat_config_set(NPtr<char>(lift_mod_address(0, {OFF+1})), 0);'),
     # (2026-11-14, modwhole: the 0.83 mod's variant_random_pick has no frame array f -- its frame view now is variant_family_at's
     #  `out`; the same mistake there)
-    # (2026-11-18, negfix, approved by the user: 0.84's variant_random_pick is DIFFERENT itself -- that very `out` is handed on
+    # (2026-11-18, negfix, approved: 0.84's variant_random_pick is DIFFERENT itself -- that very `out` is handed on
     #  0x14 off in its frame, a conversion bug of its own. The same mutation on variant_family_at, where `out` is its own frame
     #  view and which is proved.)
     ('variant_family_at', 'variant_family_at: a frame view 4 bytes off (frame_locals)', 'NVar<u16> out(nm_frame_base + 0x10);',
@@ -2143,19 +2143,19 @@ MUTANTS = [
      'NArr<s32> w(nm_frame_base + 0x24);', 'NArr<s32> w(nm_frame_base + 0x28);'),
     ('mtx_mul', "mtx_mul: its local array 4 bytes off the original's place, into f20's slot (frame_arrays)",
      'NArr<float> t(nm_frame_base + 0x30);', 'NArr<float> t(nm_frame_base + 0x34);'),
-    # (2026-11-18, negfix, approved by the user: variant_random_pick is DIFFERENT itself in 0.84. The same mutation on
+    # (2026-11-18, negfix, approved: variant_random_pick is DIFFERENT itself in 0.84. The same mutation on
     #  roster_folder_id_at, a proved base with the same division: a random number's unsigned remainder by a count.)
     ('roster_folder_id_at', "roster_folder_id_at: a remainder made a quotient (n64_divisions' rewrite)",
      'nm_rem(r, (u32)folder_total)', 'nm_div(r, (u32)folder_total)'),
     ('skel_textures', "skel_textures: a frame array placed by DWARF alone (handed on through a cast: no call's vote), 4 bytes off",
      'NArr<u8> colors(nm_frame_base + 0x24);', 'NArr<u8> colors(nm_frame_base + 0x28);'),
-    # (2026-11-13, modnative5: one for each of the user's rules of 2026-11-13 and each new binding -- each must come out
+    # (2026-11-13, modnative5: one for each of the project rules of 2026-11-13 and each new binding -- each must come out
     #  DIFFERENT: what each rule lets through is only what it says)
     ('draw_menu_frame', "a shrunk byte read the other way round (rule (2), NShrunk)",
      'static NShrunk<int, 0, 1> menu_frame(', 'static NShrunk<int, 1, 0> menu_frame('),
     # (2026-11-15, the review of 0.84 (reviewnm084): this control and natneg24 sat on bases that are DIFFERENT themselves --
     #  variant_same_man, story_stop -- so they showed nothing. Each is now on a proved base, the same rule.)
-    # (2026-11-18, negfix, approved by the user: variant_listed_base is gone from the build -- nothing calls it since 11-14 and
+    # (2026-11-18, negfix, approved: variant_listed_base is gone from the build -- nothing calls it since 11-14 and
     #  the linker drops it. The same mutation on variant_family_n, a proved base in 0.84 (variant_base_of, its closer twin, is
     #  DIFFERENT itself there): the same fam_of(id) test of its u16 parameter first (id && id < 0x1000), then the family looked
     #  up, its answer or 0.)
@@ -2177,16 +2177,16 @@ MUTANTS = [
     #  array, sv_anim[k] for k < 5: swapped, each write lands in the other element.)
     ('story_install', "a split array's elements 1 and 2 swapped (NSplit)",
      'lift_mod_private_sv_anim_1, lift_mod_private_sv_anim_2', 'lift_mod_private_sv_anim_2, lift_mod_private_sv_anim_1'),
-    # (2026-11-14, modnative7: one for each rule the user approved on 2026-11-14 -- each must come out DIFFERENT)
+    # (2026-11-14, modnative7: one for each rule approved on 2026-11-14 -- each must come out DIFFERENT)
     # (2026-11-15: the memcpy rule's only user is tron_scene_end, not proved, so this control cannot sit on a proved base -- and
     #  the rule counts nothing in 0.84. Kept: it still must be DIFFERENT.)
     ('tron_scene_end', "a structure copy (the compiler's memcpy, run through its caller) taken from the element before (memcpy rule)",
      'else { patch[i] = patch[--n_patch]; i--; }', 'else { --n_patch; patch[i] = patch[n_patch > 0 ? n_patch - 1 : n_patch]; i--; }'),
     # (2026-11-14, modwhole: the 0.83 mod's variant_random_pick has no two-parameter stub left: its u16 one, variant_family_n's)
-    # (2026-11-18, negfix, approved by the user: 0.84's variant_random_pick is DIFFERENT itself -- variant_family_at's `out`, in
+    # (2026-11-18, negfix, approved: 0.84's variant_random_pick is DIFFERENT itself -- variant_family_at's `out`, in
     #  its frame, is handed on 0x14 off -- and so is every caller of variant_family_n's stub. The same mutation on first_free, a
     #  proved base: its u16 stub sel_family's, a callee not proved to ignore the bits above, as variant_family_n was.)
-    # (2026-11-18, negfix3, approved by the user: the stub by its name, {STUB:sel_family} -- negatives() puts in the address the
+    # (2026-11-18, negfix3, approved: the stub by its name, {STUB:sel_family} -- negatives() puts in the address the
     #  build's stub calls; a rebuild moved it from modfn_810D57DC to modfn_810D5B78 and the literal went stale)
     ('first_free', "a narrow (u16) argument given a high bit, to a callee not proved to ignore it (strict narrow arguments)",
      '::{STUB:sel_family})(p0); }   // (the original calls it', '::{STUB:sel_family})((u32)p0 | 0x10000u); }   // (the original calls it'),
@@ -2194,7 +2194,7 @@ MUTANTS = [
     #  DO give the variable (arcade_speed: 0 or 1) must still be DIFFERENT under it)
     ('arcade_match_step', "its private arcade_speed tested the other way round, 1 for 0 (private values: a value the mod writes)",
      'if (!arcade_speed) { step_acc = 0; return; }', 'if (arcade_speed == 1) { step_acc = 0; return; }'),
-    # (2026-11-14, modnative7: the private-object guard, approved by the user 2026-11-14 -- each must come out DIFFERENT with it on)
+    # (2026-11-14, modnative7: the private-object guard, approved 2026-11-14 -- each must come out DIFFERENT with it on)
     ('say', "an extra call whenever a callee's stand-in changed the private n_slots during the call (guard A: mirrored writes)",
      'plat_comm_event(ev, fa, fb, (int)((u32)(arg & 0xFF) | ((fa >= 0 && female((s16)fa)) ? 0x100u : 0u) | (m << 16)));',
      '{ const int nm_before = n_slots; plat_comm_event(ev, fa, fb, (int)((u32)(arg & 0xFF) | ((fa >= 0 && female((s16)fa)) ? 0x100u : 0u) | (m << 16))); '
@@ -2221,7 +2221,7 @@ RULE1_MUTANTS = [
 
 
 
-# (2026-11-14, modnative7) One deliberately wrong control for each of 0.84's three new rules (approved by the user, each pending
+# (2026-11-14, modnative7) One deliberately wrong control for each of 0.84's three new rules (approved, each pending
 # its own review: REVIEW_pure_thru.txt, REVIEW_declared_params.txt, REVIEW_frame_words.txt), made only with that rule on
 # (negatives() adds them after MUTANTS). Each must come out DIFFERENT under its rule.
 FIXES084_MUTANTS = [
@@ -2237,7 +2237,7 @@ FIXES084_MUTANTS = [
      "every declared parameter is still compared)",
      'plat_comm_event(ev, fa, fb, (int)((u32)(arg & 0xFF) | ((fa >= 0 && female((s16)fa)) ? 0x100u : 0u) | (m << 16)));',
      'plat_comm_event(ev, fa, fb, (int)((u32)(arg & 0xFF) | ((fa >= 0 && female((s16)fa)) ? 0x100u : 0u) | (m << 16)) ^ 1);'),
-    # (2026-11-18, negfix, approved by the user, the edit placed as the review asked: 0.84's variant_pick_member has no
+    # (2026-11-18, negfix, approved, the edit placed as the review asked: 0.84's variant_pick_member has no
     #  `member_n(f[i])` and is DIFFERENT itself -- variant_family_at's `out` handed on 0x14 off in its frame. The same control on
     #  fam_head, a proved base: in its family loop the stub roster_id_on (modfn_810C3418, declared mask 1) is given the next id,
     #  as member_n's stub was -- only that stub's declared a0 changes, no branch and no other call.)
@@ -2277,7 +2277,7 @@ def negatives(mutants=None, prefix='natneg'):
             assert m, (a, old)
             old, new = old.replace('{OFF}', m.group(1)), new.replace('{OFF+1}', '0x%X' % (int(m.group(1), 16) + 1)).replace('{OFF}', m.group(1))
         for stub in sorted(set(re.findall(r'\{STUB:(\w+)\}', old + new))):
-            # (2026-11-18, negfix3, approved by the user: a mod callee's stub is named by its address, modfn_<A>, which moves with
+            # (2026-11-18, negfix3, approved: a mod callee's stub is named by its address, modfn_<A>, which moves with
             #  every mod build -- natneg26 went stale so on 11-18. {STUB:<name>} is the address the base's own stub for <name>
             #  calls now: its one line `static ... <name>(...) { return lift_call<...>(nm_ctx, ::modfn_<A>)...`. Not exactly one
             #  such line: the control can't be made -- it stops here, saying which.)
@@ -2423,8 +2423,8 @@ def main():
                 originals.append(text)
             cands['modrep_nat_%s' % a] = entry
         open(OUT_ORIGINALS, 'w', newline='\n').write(
-            "// The mod's own functions as Stage 1 translates them (scratch/agents/final081/aot/mod_aot, nm_aot_nomercy_arcade_<A>), as\n"
-            "// modrep_nat_<A>: the originals the native mod is proved against (scratch/agents/modnative1 prove_gen.py, 2026-11-12).\n\n" +
+            "// The mod's own functions as Stage 1 translates them (scratch/work/final081/aot/mod_aot, nm_aot_nomercy_arcade_<A>), as\n"
+            "// modrep_nat_<A>: the originals the native mod is proved against (scratch/work/modnative1 prove_gen.py, 2026-11-12).\n\n" +
             '\n'.join(originals + list(thru_written.values())))
         json.dump(cands, open(OUT_CANDIDATES, 'w'))
         # (2026-11-13: which local arrays went into the original's frame, and which could not: frame_arrays)

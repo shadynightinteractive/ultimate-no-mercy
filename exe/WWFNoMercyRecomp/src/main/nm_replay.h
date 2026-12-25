@@ -5,5 +5,6 @@
 #include "ultramodern/ultra64.h"
 
 void nm_replay_init();                    // main(), before the game starts: reads the NM_REPLAY_* settings
+void nm_replay_shutdown();                // main(), before std::_Exit(0): drains writer and flushes/closes replay files
 void nm_replay_pads(OSContPad* pads);     // arcade_cont.cpp: the four pads just read -- recorded, or replaced by the recording's
 bool nm_headless();                       // NM_HEADLESS=1: no picture is drawn (the game's logic and its frame lists as ever)

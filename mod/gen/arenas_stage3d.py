@@ -27,9 +27,9 @@ STAGE3D = {0: ("nitro", 0x3F), 4: ("havoc", 0x47), 3: ("bash", 0x3D),
            1: ("souledout", 0x43), 2: ("superbrawl", 0x45), 5: ("starrcade", 0x41)}   # Revenge's arena -> (its scene, its picture file)
 SCALE = 0.3
 AISLE_END = 1230.0                  # the match: the 3D floor's front edge where the old set's aisle ends (Revenge's aisle
-                                    # rails 0x319-0x31E: x +-170, z 530..1230) -- the user: "the closeup stage needs to
-                                    # start at the end of that aisle" (the aisle as it was)
-# Changed for new features (Ultimate No Mercy): the stagescale agent, 2026-11-20. The close scene is placed as Revenge's own
+                                    # rails 0x319-0x31E: x +-170, z 530..1230) -- requirement: the close-up stage is to
+                                    # start at the end of that aisle (the aisle as it was)
+# Changed for new features (Ultimate No Mercy): the stagescale work, 2026-11-20. The close scene is placed as Revenge's own
 # entrance places the set (data/arenaport/STAGE3D.md 5; read again per venue from Revenge's entrances in the rig, all six
 # alike: world = set x 0.3 turned 2 degrees about y + (16.2, 11.5, -57.4)), its Superstars' pose spot (-511.5) moved onto No
 # Mercy's (-515: the vanilla game's close shots, its entrant at z -530 / -500 in steps 5 / 11, the camera at (0, 75, -998)
@@ -57,7 +57,7 @@ def place(p, move):
 RING_PARTS = {0: [[0], [1, 3], [2, 4], [5, 6, 7, 8, 9, 10], [11, 12, 13, 14, 15, 16], [17], [18],
                   [19, 20, 21], [24, 25, 26], [22, 27], [23, 28]]}
 RING_SKIP = {}                      # (none: Bash's small plant panel, model 15, left out while the set had 15 places, is back)
-# the old set's aisle floor, under the stage (the user: "the aisle retained"): Nitro's / Havoc's light beams (x +-170,
+# the old set's aisle floor, under the stage (requirement: the aisle kept): Nitro's / Havoc's light beams (x +-170,
 # z 500..1240), Bash's sand (x +-550, z 540..1340), Souled Out's / Starrcade's light beams, SuperBrawl's red carpet
 # (0x382: x +-170, z 500..1240) -- one mesh, the arena's picture
 AISLE = {0: [0x314], 4: [0x314], 3: [0x3B2, 0x3B3], 1: [0x314], 2: [0x382], 5: [0x314]}

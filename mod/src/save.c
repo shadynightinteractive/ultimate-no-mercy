@@ -26,6 +26,60 @@
 #include "arcade.h"
 #include "gamefn.h"     // (2026-11-13, removal: func_80004EE8 for the QA set-up)
 
+#ifndef ARCADE_TEST
+// On PC, save.c runs natively in exe/WWFNoMercyRecomp/src/main/native/native_save.cpp.
+int roster_folder_of_ord(u32 ord);
+s32 roster_ord_of_folder(int f);
+u32 roster_ord_to_id(s32 ord);
+s32 roster_id_to_ord(u32 id);
+int roster_removed_n(void);
+int roster_removed_qa(void);
+int roster_id_removed(u32 id);
+u16 roster_stand_in(u32 id, int nth);
+extern void plat_save_share(u32 ptrs);
+extern void plat_save_removal_report(void);
+extern void plat_save_removal_frame(void);
+extern void plat_save_sanitize(void);
+extern void plat_save_restore(void);
+extern void plat_save_sidecar_loaded(void);
+extern int plat_save_sidecar_read(void);
+extern int plat_save_vacate_due(void);
+extern void plat_save_sidecar_frame(void);
+
+u32 dbg_save_writes, dbg_save_cleaned, dbg_sidecar_out, dbg_sidecar_in;
+static u8 save_qa_names[0x40] __attribute__((aligned(8)));
+static u32 save_share_ptrs[15] __attribute__((aligned(8)));
+static int save_shared;
+static void save_ensure_shared(void) {
+    if (save_shared) return;
+    save_shared = 1;
+    save_share_ptrs[0]  = (u32)&dbg_save_writes;
+    save_share_ptrs[1]  = (u32)&dbg_save_cleaned;
+    save_share_ptrs[2]  = (u32)&dbg_sidecar_out;
+    save_share_ptrs[3]  = (u32)&dbg_sidecar_in;
+    save_share_ptrs[4]  = (u32)save_qa_names;
+    save_share_ptrs[5]  = 0u;   // (roster_ord_is_new is native in native_roster.cpp)
+    save_share_ptrs[6]  = 0u;   // (roster_folder_of_ord is native in native_roster.cpp)
+    save_share_ptrs[7]  = 0u;   // (roster_ord_of_folder is native in native_roster.cpp)
+    save_share_ptrs[8]  = 0u;   // (roster_ord_to_id is native in native_roster.cpp)
+    save_share_ptrs[9]  = 0u;   // (roster_id_to_ord is native in native_roster.cpp)
+    save_share_ptrs[10] = 0u;   // (roster_removed_n is native in native_roster.cpp)
+    save_share_ptrs[11] = 0u;   // (roster_removed_qa is native in native_roster.cpp)
+    save_share_ptrs[12] = 0u;   // (roster_id_removed is native in native_roster.cpp)
+    save_share_ptrs[13] = 0u;   // (roster_stand_in is native in native_roster.cpp)
+    save_share_ptrs[14] = 0u;   // (story_save_swap is native in native_story_rt.cpp)
+    plat_save_share((u32)save_share_ptrs);
+}
+void save_share(void) { save_ensure_shared(); }
+void save_removal_report(void) { save_ensure_shared(); plat_save_removal_report(); }
+void save_removal_frame(void) { save_ensure_shared(); plat_save_removal_frame(); }
+void save_sanitize(void) { save_ensure_shared(); plat_save_sanitize(); }
+void save_restore(void) { save_ensure_shared(); plat_save_restore(); }
+void save_sidecar_loaded(void) { save_ensure_shared(); plat_save_sidecar_loaded(); }
+int save_sidecar_read(void) { save_ensure_shared(); return plat_save_sidecar_read(); }
+int save_vacate_due(void) { save_ensure_shared(); return plat_save_vacate_due(); }
+void save_sidecar_frame(void) { save_ensure_shared(); plat_save_sidecar_frame(); }
+#else
 #define SAVE_IMAGE_PTR 0x80062C20u
 #define TITLES         0x7018    // 7 x 0x26: 6 x 6 bytes (champions, the current first), u8
 #define TITLE_SIZE     0x26
@@ -111,9 +165,9 @@ static void clean_story(u32 img) {
     dbg_save_cleaned++;
 }
 
-// ---- removed stock Superstars in the save (2026-11-13, removal; the user's decisions of 2026-11-13) --------------------
+// ---- removed stock Superstars in the save (2026-11-13, removal; the decisions of 2026-11-13) --------------------
 // A stock man whose folder is deleted is removed from the game (roster.c "removed"). What the save names of him:
-//   - a title he holds (or holds with a partner: the Tag Team title) is VACATED at once (the user's R3, 2026-11-13: EMPTY,
+//   - a title he holds (or holds with a partner: the Tag Team title) is VACATED at once (decision R3, 2026-11-13: EMPTY,
 //     no champion, until someone wins it -- not the champion before him): in the game's own title table an empty reign
 //     goes in front of his, so his is a former one (R4: history isn't rewritten), and the game packs the titles and writes
 //     the save then and there (func_800E37D4). His return doesn't give it back.
@@ -398,7 +452,7 @@ int save_sidecar_read(void) { return sc_read; }
 #define SC_FRAMES 120
 // (no2k15, 2026-11-23) A sidecar champion the exe says was taken out of the game for good (FF FD <his old game number>: mod
 // gen/retired_ids.json -- the two WWE 2K15 test slots, 0x011A and 0x011B, removed): his title is VACATED, the rule for a
-// removed wrestler's title (vacate_titles above, the user's R3 of 2026-11-13) -- an empty reign in front, the reigns before
+// removed wrestler's title (vacate_titles above, decision R3 of 2026-11-13) -- an empty reign in front, the reigns before
 // it kept, no champion until someone wins it -- and the save is written so in the menus (save_removal_frame). His own reign
 // can't be kept among the former ones: the save never held it (clean_titles), and he has no ordinal now.
 static u8 sc_vacated;               // (the titles vacated so, a bit each: once per load)
@@ -449,3 +503,4 @@ void save_sidecar_frame(void) {
         dbg_sidecar_in++;
     }
 }
+#endif

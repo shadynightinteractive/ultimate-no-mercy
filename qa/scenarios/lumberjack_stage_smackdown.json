@@ -1,5 +1,5 @@
 {
-  "about": "ljround10 (the user 2026-11-24: on the ramp or the stage the lumberjacks should 'irish whip them back to the ring area'; and 'Lumberjacks shouldn't be idle when a wrestler is out of the ring in striking distance ever'): a Lumberjack match on SMACKDOWN (a ramp and a stage) -- player 1 (Steve Austin) at his controller (qa_lj_p1 3), The Rock the CPU; every 15 s The Rock is put on the ramp's middle or the stage's front by turns (logic.c qa_outfight_step, qa_of_stage). The roll-in there is the game's whip toward the ring; no lumberjack stands idle within striking distance of a man out there.",
+  "about": "ljround10 (2026-11-24: on the ramp or the stage the lumberjacks Irish-whip the man back toward the ring; and a lumberjack is never idle when a wrestler is out of the ring in striking distance): a Lumberjack match on SMACKDOWN (a ramp and a stage) -- player 1 (Steve Austin) at his controller (qa_lj_p1 3), The Rock the CPU; every 15 s The Rock is put on the ramp's middle or the stage's front by turns (logic.c qa_outfight_step, qa_of_stage). The roll-in there is the game's whip toward the ring; no lumberjack stands idle within striking distance of a man out there.",
   "match": "singles",
   "wrestlers": [
     "STEVE AUSTIN",
@@ -47,12 +47,12 @@
       "check": "((lj_z >> 16) & 0xFF) >= 1"
     },
     {
-      "name": "ljround10 (at every match's end): no lumberjack idle within striking distance of a competitor out there -- no spell of 2 s on his feet within 85 of him, not on him (the user 2026-11-24: 'never'; then: 'Half a second is ok.. I just meant extended idle')",
+      "name": "ljround10 (at every match's end): no lumberjack idle within striking distance of a competitor out there -- no spell of 2 s on his feet within 85 of him, not on him (2026-11-24: never; half a second is fine, only a long idle counts)",
       "when": "always",
       "check": "match_state != 4 or (lj_z & 0xFF) == 0"
     },
     {
-      "name": "no competitor ever with both his recorded place and his drawn body off the ring at ring height (the user 2026-11-25: \"Both must be out\")",
+      "name": "no competitor ever with both his recorded place and his drawn body off the ring at ring height (2026-11-25: both must be out)",
       "when": "always",
       "check": "(lj_o & 0xFF) == 0"
     },

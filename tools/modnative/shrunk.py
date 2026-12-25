@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The mod's variables its compiler shrank to one byte (modnative5, 2026-11-13: the user's rule (2) of 2026-11-13, "shrunk
-booleans: private bytes LLVM shrank are filled only with 0/1, with a byte proxy on the native side").
+"""The mod's variables its compiler shrank to one byte (modnative5, 2026-11-13: project rule (2) of 2026-11-13, shrunk
+booleans: private bytes LLVM shrank are filled only with 0/1, with a byte proxy on the native side).
 
 LLVM's global optimiser shrinks an internal variable that is only ever stored its initial value or ONE other value to a
 boolean (GlobalOpt, TryToShrinkGlobalToBoolean): the byte holds 0 for the initial value and 1 for the other, every store

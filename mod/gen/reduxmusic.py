@@ -1,5 +1,5 @@
 """reduxmusic.py (reduxthemes, 2026-11-18): WCW/nWo Revenge Redux's entrance themes, built from the player's own Redux patch
-(the user's decision C) -- no longer the MP3s the project once rendered from it, which can't ship.
+(project decision C) -- no longer the MP3s the project once rendered from it, which can't ship.
 
 Revenge Redux is a third-party patch over WCW/nWo Revenge (USA) (version 05/20/2026: tools\\romimport\\roms.py knows it by
 fingerprint -- the patched ROM itself, or Revenge plus the patch's xdelta, alone or in the release's .zip). It gives every
@@ -13,7 +13,7 @@ character an entrance theme:
   * its music bank, the bank's samples and the file table moved past vanilla's 16 MB (its boot code says where:
     gen/revplay.py reads them there).
 
-THE SOUND (the user, 2026-11-18: "like the old MP3s"): each theme is Redux's clip itself, at its own speed and pitch -- not
+THE SOUND (requirement 2026-11-18: as the old MP3s were): each theme is Redux's clip itself, at its own speed and pitch -- not
 as the N64 plays it (Redux's note and tuning play the 11025 Hz clips at 10,790 a second: 2.1 % slower, 37 cents lower) --
 and as loud as the old MP3-made themes (gen/mp3theme.py's level: No Mercy Plus's median 0.4 s RMS of 8800, peaks held under
 31000 by a look-ahead limiter). Made by clip_theme(), integer arithmetic only (the C++ twin, revplay.cpp clip_theme, gives

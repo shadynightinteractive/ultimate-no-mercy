@@ -1,6 +1,6 @@
 """Read the commentary pack (format: mod/gen/compak.py's, version 4) without importing anything from mod/.
 
-2026-11-14 (commentary agent): read-only; the same layout compak.read_pack reads.
+2026-11-14 (commentary work): read-only; the same layout compak.read_pack reads.
 """
 import os, struct, hashlib
 

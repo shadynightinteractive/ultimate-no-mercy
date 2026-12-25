@@ -1,5 +1,5 @@
 {
-  "about": "ctrlsave 2026-11-25: a new install's first start -- no settings file at all (set aside), CONTROL MODE not written by the scenario (keep_options: none there, so none): it must come up N64, mod.toml's default (the user: 'N64 should be default'). Before the fix it came up 6-BUTTON (the continue timer read for it).",
+  "about": "ctrlsave 2026-11-25: a new install's first start -- no settings file at all (set aside), CONTROL MODE not written by the scenario (keep_options: none there, so none): it must come up N64, mod.toml's default (N64 is the default). Before the fix it came up 6-BUTTON (the continue timer read for it).",
   "match": "arcade",
   "matches": 0,
   "seconds": 35,

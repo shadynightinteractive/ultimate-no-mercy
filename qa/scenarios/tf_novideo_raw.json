@@ -1,5 +1,5 @@
 {
-  "about": "tronflicker 2026-11-21, the user: 'the titantron is clipping to black again every couple of seconds briefly' (their Arcade: La Parka vs Ultimo Dragon, Revenge imports with no video of their own). vis_match_trace's way: a CPU vs CPU singles match with the live Titantron, the game's own cameras, at the real pace; the runner sets WCW_VIEW_TRACE to count what the Titantron shows picture by picture (camera / kept / cleared / the video in memory -- in native-only mode nothing writes that memory: black). La Parka (0x0370) vs Ultimo Dragon (0x0376), neither with a video, at RAW IS WAR.",
+  "about": "tronflicker 2026-11-21, a play-test report: the Titantron briefly cut to black every couple of seconds again (an Arcade match: La Parka vs Ultimo Dragon, Revenge imports with no video of their own). vis_match_trace's way: a CPU vs CPU singles match with the live Titantron, the game's own cameras, at the real pace; the runner sets WCW_VIEW_TRACE to count what the Titantron shows picture by picture (camera / kept / cleared / the video in memory -- in native-only mode nothing writes that memory: black). La Parka (0x0370) vs Ultimo Dragon (0x0376), neither with a video, at RAW IS WAR.",
   "wrestlers": [
     "0x0370",
     "0x0376"

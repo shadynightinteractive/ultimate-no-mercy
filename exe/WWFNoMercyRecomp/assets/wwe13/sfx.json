@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "pck": "sound/Game.pck",
+  "bank": 879099381,
+  "sfx": [
+    { "nm_id": "0001", "wem": 279782437,  "gain": 0.85, "note": "Ring bell (Play_Bgn_match_bell_5001_0_0, 28 kHz)" },
+    { "nm_id": "0017", "wem": 225347328,  "gain": 0.82, "note": "Ring mat bounce 0 (Play_pound_from_shoulder_weak, 28 kHz)" },
+    { "nm_id": "0018", "wem": 176893259,  "gain": 0.84, "note": "Ring mat bounce 1 (Play_pound_from_body_wide_weak, 28 kHz)" },
+    { "nm_id": "0019", "wem": 775697135,  "gain": 0.86, "note": "Ring mat bounce 2 (Play_pound_from_shoulder, 28 kHz)" },
+    { "nm_id": "001A", "wem": 1013613754, "gain": 0.88, "note": "Ring mat bounce 3 (Play_pound_from_head_nrw, 28 kHz)" },
+    { "nm_id": "001B", "wem": 401040643,  "gain": 0.90, "note": "Ring mat bounce 4 (Play_pound_from_body_wide, 28 kHz)" },
+    { "nm_id": "001C", "wem": 7169545,    "gain": 0.88, "note": "Ring mat bounce 5 (Play_land_high_place ring mat, 28 kHz)" },
+    { "nm_id": "0026", "wem": 379959612,  "gain": 0.92, "note": "Heavy arena-shake slam 1 (Play_pound_from_body_wide, 28 kHz)" },
+    { "nm_id": "0027", "wem": 7169545,    "gain": 0.95, "note": "Heavy arena-shake slam 2 (Play_land_high_place, 28 kHz)" },
+    { "nm_id": "0033", "bank": 879099381,  "wem": 153856502,  "gain": 0.95, "note": "Announce table break (Play_4121_announce_table_breaking)" },
+    { "nm_id": "00F0", "bank": 4217467928, "wem": 233652166,  "gain": 0.98, "note": "HIAC wall break (Play_SE_Cell_Break)" },
+    { "nm_id": "00F1", "bank": 2124722954, "wem": 852854108,  "gain": 0.98, "note": "HIAC door smash impact (Play_cage_door_impact_1410_3_0)" },
+    { "nm_id": "00F2", "bank": 2124722954, "wem": 162096413,  "gain": 0.96, "note": "HIAC door blast open (Play_cage_opening_1413_3_0)" },
+    { "nm_id": "00F3", "bank": 2124722954, "wem": 1010000660, "gain": 0.95, "note": "HIAC torn wall panel floor crash (Play_cage_part_impacts_1411_3_0)" },
+    { "nm_id": "00F4", "bank": 3511648534, "wem": 521492259,  "gain": 0.98, "note": "HIAC roof panel break/fall (Play_cage_ceiling_fall_1412_3_0)" },
+    { "nm_id": "00F5", "bank": 2997069544, "wem": 138152520,  "gain": 0.94, "note": "HIAC padlock & chain snap (Play_Crash_chain_lrg_1406_5_0)" },
+    { "nm_id": "00F6", "bank": 4217467928, "wem": 191211404,  "gain": 0.95, "note": "HIAC strong cage wall/roof slam (Play_crash_to_cage_strong_1403_3_0)" }
+  ]
+}

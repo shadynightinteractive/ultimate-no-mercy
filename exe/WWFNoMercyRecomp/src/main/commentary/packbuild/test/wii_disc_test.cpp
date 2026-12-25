@@ -30,6 +30,8 @@ bool extract(comm_disc::Disc& disc, const comm_disc::File& f, const std::filesys
 
 }  // namespace
 
+// Test program for the disc reader: lists an image's files, extracts one
+// file, or extracts them all into a folder.
 int main(int argc, char** argv) {
   if (argc < 3) {
     std::fprintf(stderr, "usage: wii_disc_test <image> list | extract <path> <out> | extractall <dir>\n");

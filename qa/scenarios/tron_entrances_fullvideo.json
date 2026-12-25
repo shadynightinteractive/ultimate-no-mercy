@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-18 (valetfix): tron_entrances with FULL SCREEN TITANTRONS on (option titantron): each entrance opens with its full-screen video, then the stage -- the regression for the other setting of the option. The original: the RAW IS WAR Titantron during the entrances (2026-10-28: the user saw the stage wall vanish in the entrances and with the entrance videos, after the screen's picture became an inset over the arena's own): a Royal Rumble's first two entrances, at RAW IS WAR (qa_arena in a QA Rumble), the game's own cameras -- screenshots through them",
+  "about": "2026-11-18 (valetfix): tron_entrances with FULL SCREEN TITANTRONS on (option titantron): each entrance opens with its full-screen video, then the stage -- the regression for the other setting of the option. The original: the RAW IS WAR Titantron during the entrances (2026-10-28: a play test saw the stage wall vanish in the entrances and with the entrance videos, after the screen's picture became an inset over the arena's own): a Royal Rumble's first two entrances, at RAW IS WAR (qa_arena in a QA Rumble), the game's own cameras -- screenshots through them",
   "match": "rumble",
   "wrestlers": [
     "STEVE AUSTIN"

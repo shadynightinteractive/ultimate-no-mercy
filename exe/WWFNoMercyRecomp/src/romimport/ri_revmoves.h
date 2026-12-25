@@ -22,6 +22,7 @@
 
 namespace ri {
 
+// The Revenge moveset maker: reads its inputs once (Impl), then gives each man's pieces.
 class RevMoves {
 public:
     // ri_data_dir: tools\romimport (loadmaps\, frozen\); rev_handler_dir: tools\handlers\handlers\revenge.

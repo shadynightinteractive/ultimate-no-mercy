@@ -9,6 +9,11 @@
 
 #include "../comm_encode.h"
 
+// Test program: encodes raw samples to an Ogg file with a given rate, stream
+// serial and comment packet, with or without trimming silence, so the output
+// can be compared byte for byte with a reference. Non-zero exit codes are 2
+// for bad usage, 3 an unreadable input, 4 an empty result, 5 an unwritable
+// output.
 int main(int argc, char** argv) {
     if (argc < 6) {
         std::fprintf(stderr, "usage: comm_encode_test <in.raw> <rate> <serial> <comment hex> <out.ogg> [notrim]\n");

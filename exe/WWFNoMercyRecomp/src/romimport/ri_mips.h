@@ -19,8 +19,10 @@
 
 namespace ri {
 
+// The interpreter stopped: an unknown instruction, too many steps, a break (see above).
 struct MipsStop : Error { using Error::Error; };
 
+// The interpreter: the CPU's registers, the hooks, and its own 8 MB of memory filled from the image.
 class Emu {
 public:
     static constexpr uint32_t SIZE = 0x800000;
@@ -29,6 +31,8 @@ public:
     explicit Emu(const Bytes& ram);
     explicit Emu(const uint8_t* ram, size_t n);
 
+    // The CPU's state: general registers, hi / lo, the FPU's registers and condition flag, pc and the next pc,
+    // the instructions run so far.
     uint32_t r[32] = {};
     uint32_t hi = 0, lo = 0;
     uint32_t f[32] = {};          // FPU registers: raw 32-bit words (a double is a pair: the odd register holds the high word)
@@ -54,10 +58,20 @@ public:
     // Runs the function at fn with the arguments in a0..a3 (and stack_args at sp + 0x10 ...) until it returns; -> v0.
     uint32_t call(uint32_t fn, const std::vector<uint32_t>& args = {}, const std::vector<uint32_t>& stack_args = {},
                   uint32_t sp = 0x807FF000, uint64_t max_steps = 5'000'000);
+    // Runs one instruction.
     void step();
 
 private:
     std::vector<uint8_t> m_;      // SIZE + a few bytes of slack (a word read at the very end)
 };
+
+// Changed for new features (Ultimate No Mercy) -- worldtour, 2026-12-01: libultra's long-long helpers (ll.c, llcvt.c) as
+// hooks -- the twin of mipsemu.py ll_hooks. The interpreter is 32-bit; the games' compiler calls these helpers for 64-bit
+// arithmetic (doubleword instructions). Each takes its arguments as the o32 ABI passes them (a long long in a register pair,
+// high word first: a0:a1, a2:a3), first stores them in their home slots at sp as the game's helper does, and leaves the
+// result in v0:v1 (high, low) or f0 (a single; a double in f0/f1). A division by zero stops, as the game's break 7 would.
+// Names: __ull_div __ull_rem __ll_rem __ll_div __ll_mul __ll_lshift __ull_rshift __ll_rshift __ll_to_f __ull_to_f
+// __ll_to_d __ull_to_d; where each is is per game (MipsStop for an unknown name).
+void add_ll_hooks(Emu& e, const std::vector<std::pair<std::string, uint32_t>>& addrs);
 
 }  // namespace ri

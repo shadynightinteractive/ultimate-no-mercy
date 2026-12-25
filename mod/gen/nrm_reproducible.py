@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""nrm_reproducible.py (2026-11-17, the user's decision: reproducible builds): rewrites a built .nrm (a zip) so the same mod
+"""nrm_reproducible.py (2026-11-17, a project decision: reproducible builds): rewrites a built .nrm (a zip) so the same mod
 builds the same file byte for byte. RecompModTool stamps each zip entry with the time it was written; here every entry gets
 the zip format's first date (1980-01-01 00:00), the members keep their order and bytes, each deflated again the same way.
 The mod loader and tools\\aot hash the members, not the zip, so nothing that reads the mod changes.

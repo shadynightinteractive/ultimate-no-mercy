@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The mod's C, compiled for the PC (scratch/agents/modnative1, 2026-11-12): step 1 of making the mod native.
+"""The mod's C, compiled for the PC (scratch/work/modnative1, 2026-11-12): step 1 of making the mod native.
 
     python native.py census      preprocess the mod's 25 sources as the mod build does, rewrite every pointer type into
                                  nm_native.h's NPtr<T> (so every access to game memory goes through lift_mem.h), compile each
@@ -17,7 +17,7 @@ What the rewrite does, token by token (rewrite_pointers):
     type (in C the star binds to the name, not the type).
   - nothing else: a function pointer `T (*f)(...)` is left as it is (counted, not rewritten).
 
-Added 2026-11-13 (scratch/agents/modnative2; modnative1's plan, steps A and B), each a pass of census() in this order:
+Added 2026-11-13 (scratch/work/modnative2; modnative1's plan, steps A and B), each a pass of census() in this order:
   name_anonymous_structs  `static struct { ... } x[N];` gets a type name (NMAnon_x), so x can be a view like any global
   array_parameters        `u16 pr[2]` as a parameter of one of the mod's functions is the pointer C makes it: NPtr<u16> pr
   bind_globals            (modnative1's) now also multi-dimensional arrays: NArr<T[N]>, rows that are array views themselves
@@ -462,12 +462,12 @@ def remove_block_externs(toks, bound):
 
 
 VIEW_TYPES = {}
-# (2026-11-13, modnative5) The variables the mod's compiler shrank to a byte, with their two values (shrunk.py, the user's rule (2))
+# (2026-11-13, modnative5) The variables the mod's compiler shrank to a byte, with their two values (shrunk.py, project rule (2))
 SHRUNK = json.load(open(os.path.join(HERE, 'shrunk.json')))['shrunk'] if os.path.exists(os.path.join(HERE, 'shrunk.json')) else {}
 
 
 def array_size(entry, dims):
-    """(2026-11-13, modnative5: the user's rule (4)) An array view's second argument, its size in bytes as mod.map has it, so
+    """(2026-11-13, modnative5: project rule (4)) An array view's second argument, its size in bytes as mod.map has it, so
     an index past its end is told to the tester (nm_native.h NArr, nm_outside); '' for a scalar or a size the map doesn't give."""
     if not dims or len(entry) < 2 or not entry[1]:
         return ''
@@ -889,7 +889,7 @@ def statement_starts(ts, a, b):
 def bind_local_statics(toks, data, private, stats):
     """(2026-11-13, modnative2) A function's own static variable -- `static int wait;` inside qa_table_input -- is, on the N64,
     the mod's data at a place of its own, which mod.map names `qa_table_input.wait`. As the file's globals (bind_globals): a
-    PRIVATE one becomes a reference to the tester's PC object for it (lift_mod_private_<function>_<name>, the table the user
+    PRIVATE one becomes a reference to the tester's PC object for it (lift_mod_private_<function>_<name>, the table that was
     confirmed, which gives it its N64 value and compares it), its size checked against the N64 symbol's; every other one a view
     at its N64 place (NVar / NArr), its initializer dropped (its contents are the mod's image or the test's memory, as the
     original sees them). A static the map doesn't name (the compiler folded it away, or it is in a helper the compiler
@@ -954,7 +954,7 @@ def bind_local_statics(toks, data, private, stats):
                     continue        # (an array sized by its initializer: its type isn't known without it)
                 new = ('static %s (&%s)%s = *reinterpret_cast<%s(*)%s>(lift_mod_private_%s); static_assert(sizeof(%s) == %d); /* %s: the N64 size */' % (
                     t, nm, d, t, d, c, nm, size, key)) if dims else (
-                    # (2026-11-13, modnative5: the user's rule (2) -- one the mod's compiler shrank to a byte: shrunk.py, NShrunk)
+                    # (2026-11-13, modnative5: project rule (2) -- one the mod's compiler shrank to a byte: shrunk.py, NShrunk)
                     'static NShrunk<%s, %d, %d> %s(lift_mod_private_%s);   /* %s: shrunk to one byte by the mod compiler */' % (
                         t, SHRUNK[key]['initial'], SHRUNK[key]['other'], nm, c, key)) if key in SHRUNK and size == 1 and os.environ.get('NM_NO_SHRUNK') != '1' else (
                     'static %s& %s = *reinterpret_cast<%s*>(lift_mod_private_%s); static_assert(sizeof(%s) == %d); /* %s: the N64 size */' % (
@@ -1514,7 +1514,7 @@ DATA = None
 
 IMAGE, PLACES, STRING_SYMBOLS, NAMED_PLACES = b'', {}, set(), set()
 INVENTORY, ROWS, FRAME_REPORT = {}, {}, {}
-# ---- The N64's integer division (2026-11-13, scratch/agents/modnative3) ----
+# ---- The N64's integer division (2026-11-13, scratch/work/modnative3) ----
 # The mod's compiler puts no check after a div or divu, so on the N64 dividing by zero goes on (the quotient -1, the remainder the
 # number itself) where C++'s / and % stop the PC: emit_char's `(8u << 10) / (u32)cw` with cw 0 stopped the native build in half
 # its tests, the original none. Each integer / % /= %= whose divisor is not a non-zero integer literal becomes nm_div(a, b),

@@ -14,6 +14,7 @@
 
 #include "QuantTypes.h"
 
+/* A heap of pointers ordered by the caller's comparison function. */
 typedef struct _Heap Heap;
 
 typedef int (*HeapCmpFunc)(const Heap *, const void *, const void *);

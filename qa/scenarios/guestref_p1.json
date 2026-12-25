@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-22 guestref: a Guest Referee match PLAYED -- player 1 (slot 0, Steve Austin) at his controller (qa_gr_p1 1: after his opponent in and out of the ring, striking, grappling, struggling when down), The Rock the computer's, Mankind the computer's guest referee, on RAW IS WAR. The playability check (the user's rule: no test build without a player-1 check): he hits his opponent in the ring and outside, the camera follows (qa_camprobe: lj_a .. lj_c, measured by guestref_cam.py), and the match ends with a decision.",
+  "about": "2026-11-22 guestref: a Guest Referee match PLAYED -- player 1 (slot 0, Steve Austin) at his controller (qa_gr_p1 1: after his opponent in and out of the ring, striking, grappling, struggling when down), The Rock the computer's, Mankind the computer's guest referee, on RAW IS WAR. The playability check (project rule: no test build without a player-1 check): he hits his opponent in the ring and outside, the camera follows (qa_camprobe: lj_a .. lj_c, measured by guestref_cam.py), and the match ends with a decision.",
   "match": "triple",
   "setup_flags": 129,
   "wrestlers": [

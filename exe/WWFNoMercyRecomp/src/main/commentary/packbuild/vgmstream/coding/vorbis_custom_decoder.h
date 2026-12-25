@@ -12,9 +12,11 @@
 extern "C" {
 #endif
 
+/* The custom Vorbis subtype kept (Wwise), and the Wwise Vorbis versions. */
 typedef enum { VORBIS_WWISE = 1 } vorbis_custom_t;
 typedef enum { WWVORBIS_V34, WWVORBIS_V38, WWVORBIS_V44, WWVORBIS_V48, WWVORBIS_V52, WWVORBIS_V53, WWVORBIS_V56, WWVORBIS_V62, } wwise_version_t;
 
+/* What the caller says about a stream before it is decoded. */
 typedef struct {
     /* to reconstruct init packets */
     int channels;
@@ -32,6 +34,7 @@ typedef struct {
     int64_t last_granule;
 } vorbis_custom_config;
 
+/* How a Wwise stream keeps its setup, its header and its packets. */
 typedef enum { WWV_HEADER_TRIAD, WWV_FULL_SETUP, WWV_INLINE_CODEBOOKS, WWV_EXTERNAL_CODEBOOKS, WWV_AOTUV603_CODEBOOKS } wwise_setup_t;
 typedef enum { WWV_TYPE_8, WWV_TYPE_6, WWV_TYPE_2 } wwise_header_t;
 typedef enum { WWV_STANDARD, WWV_MODIFIED } wwise_packet_t;
@@ -70,6 +73,7 @@ typedef struct {
     off_t offset;
 } VGMSTREAMCHANNEL;
 
+/* Wwise Vorbis: the setup read from start_offset; then one packet parsed at the channel's position. */
 int vorbis_custom_setup_init_wwise(STREAMFILE* sf, off_t start_offset, vorbis_custom_codec_data* data);
 int vorbis_custom_parse_packet_wwise(VGMSTREAMCHANNEL* stream, vorbis_custom_codec_data* data);
 

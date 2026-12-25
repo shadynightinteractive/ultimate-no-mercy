@@ -8,7 +8,7 @@
 # "[native] <name> (<address>) in use" the game printed. tools\modnative\whole_ab.py reads them. Waits while the pipeline is in its game
 # tests or near them (the last "== " line of its newest log: native mod, build exe, tests at 6x, start-up) or any other game runs.
 #   .\ab_queue.ps1 -Exe <folder with "Ultimate No Mercy.exe"> -Tag <name> [-Modes native,translated] [-Speed 6] <scenario> ...
-#   -Replay <recording>: the replay hook (agent "replay"'s exe changes: NM_REPLAY_PLAY / NM_REPLAY_HASH) -- each run replays that
+#   -Replay <recording>: the replay hook (work item "replay"'s exe changes: NM_REPLAY_PLAY / NM_REPLAY_HASH) -- each run replays that
 #                        recording and writes its per-retrace hashes to ab_hashes\<tag>_<mode>_<scenario>\hashes.csv, which
 #                        tools\modnative\whole_ab.py compares mode against mode (every structure column; not the same-build "ram" one)
 [CmdletBinding(PositionalBinding = $false)]
@@ -36,7 +36,7 @@ foreach ($s in $Scenarios) {
             if ($last -notmatch 'native mod|build exe|tests at 6x|start-up') { break }   # (and from its native step on: its QA follows, and qa.ps1 refuses while another copy's game runs)
             Start-Sleep 60
         }
-        # (and no other game: waited for, then a random few seconds and looked again -- another agent's queue may have seen the
+        # (and no other game: waited for, then a random few seconds and looked again -- another job's queue may have seen the
         #  same free moment)
         do {
             while (Get-Process 'Ultimate No Mercy', 'NoMercy Arcade' -ErrorAction SilentlyContinue) { Start-Sleep 20 }

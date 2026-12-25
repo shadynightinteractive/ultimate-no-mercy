@@ -1,0 +1,364 @@
+{
+ "about": "revreview 2026-11-29: the rows library_ids.json had in the Revenge importer's formats 2 and 3 (revdive / revdive2) that revreview's rule removed (entries 131 / 133 / 135 / 137). Laid over library_ids.json they make each man's moves.json as an importer of format 3 made it (ri_revmoves.cpp, aki_import.py --format 3); with library_ids_format1.json over them too, as format 1 made it.",
+ "aki_man": {
+  "ids": {
+   "131": "revenge:172a_172c@4182",
+   "133": "revenge:172a_172c@4182",
+   "135": "revenge:12ed_12f0@4192",
+   "137": "revenge:12ed_12f0@4192"
+  }
+ },
+ "alex_wright": {
+  "ids": {
+   "131": "revenge:171e_171f@4182",
+   "133": "revenge:171e_171f@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "barbarian": {
+  "ids": {
+   "131": "revenge:1742_1743@4182",
+   "133": "revenge:1742_1743@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "brian_adams": {
+  "ids": {
+   "131": "revenge:16ec_16ed@4182",
+   "133": "revenge:16ec_16ed@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "brickowski": {
+  "ids": {
+   "131": "revenge:1745_1746@4182",
+   "133": "revenge:1745_1746@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "british_bulldog": {
+  "ids": {
+   "131": "revenge:171e_171f@4182",
+   "133": "revenge:171e_171f@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "buff_bagwell": {
+  "ids": {
+   "131": "revenge:1742_1743@4182",
+   "133": "revenge:1742_1743@4182",
+   "135": "revenge:1277_1279@4192",
+   "137": "revenge:1277_1279@4192"
+  }
+ },
+ "chavo_guerrero_jr": {
+  "ids": {
+   "131": "revenge:172a_172c@4182",
+   "133": "revenge:172a_172c@4182",
+   "135": "revenge:1277_1279@4192",
+   "137": "revenge:1277_1279@4192"
+  }
+ },
+ "chris_benoit": {
+  "ids": {
+   "131": "revenge:174b_174e@4182",
+   "133": "revenge:174b_174e@4182",
+   "135": "revenge:1277_1279@4192",
+   "137": "revenge:1277_1279@4192"
+  }
+ },
+ "chris_jericho": {
+  "ids": {
+   "131": "revenge:174b_174e@4182",
+   "133": "revenge:174b_174e@4182",
+   "135": "revenge:12e1_12e4@4192",
+   "137": "revenge:12e1_12e4@4192"
+  }
+ },
+ "dake_ken": {
+  "ids": {
+   "131": "revenge:1742_1743@4182",
+   "133": "revenge:1742_1743@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "dean_malenko": {
+  "ids": {
+   "131": "revenge:174b_174e@4182",
+   "133": "revenge:174b_174e@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "diamond_dallas_page": {
+  "ids": {
+   "29": "revenge:1274_1275@16368",
+   "131": "revenge:1736_1737@4182",
+   "133": "revenge:1736_1737@4182",
+   "135": "revenge:1351_1353@4192",
+   "137": "revenge:1351_1353@4192"
+  }
+ },
+ "disco_inferno": {
+  "ids": {
+   "131": "revenge:1742_1743@4182",
+   "133": "revenge:1742_1743@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "dr_frank": {
+  "ids": {
+   "131": "revenge:16ec_16ed@4182",
+   "133": "revenge:16ec_16ed@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "eddy_guerrero": {
+  "ids": {
+   "131": "revenge:16ec_16ed@4182",
+   "133": "revenge:16ec_16ed@4182",
+   "135": "revenge:1277_1279@4192",
+   "137": "revenge:1277_1279@4192"
+  }
+ },
+ "executioner": {
+  "ids": {
+   "131": "revenge:172f_1732@4182",
+   "133": "revenge:172f_1732@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "fit_finley": {
+  "ids": {
+   "131": "revenge:16ec_16ed@4182",
+   "133": "revenge:16ec_16ed@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "glacier": {
+  "ids": {
+   "131": "revenge:1742_1743@4182",
+   "133": "revenge:1742_1743@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "han_zo_mon": {
+  "ids": {
+   "131": "revenge:172a_172c@4182",
+   "133": "revenge:172a_172c@4182",
+   "135": "revenge:132a_132c@4192",
+   "137": "revenge:132a_132c@4192"
+  }
+ },
+ "hawk_hana": {
+  "ids": {
+   "131": "revenge:16ec_16ed@4182",
+   "133": "revenge:16ec_16ed@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "jekel": {
+  "ids": {
+   "131": "revenge:1742_1743@4182",
+   "133": "revenge:1742_1743@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "juventud_guerrera": {
+  "ids": {
+   "131": "revenge:172a_172c@4182",
+   "133": "revenge:172a_172c@4182",
+   "135": "revenge:12ed_12f0@4192",
+   "137": "revenge:12ed_12f0@4192"
+  }
+ },
+ "kanyon": {
+  "ids": {
+   "131": "revenge:174b_174e@4182",
+   "133": "revenge:174b_174e@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "kidman": {
+  "ids": {
+   "131": "revenge:1745_1746@4182",
+   "133": "revenge:1745_1746@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "kim_chee": {
+  "ids": {
+   "131": "revenge:173c_173d@4182",
+   "133": "revenge:173c_173d@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "konnan": {
+  "ids": {
+   "131": "revenge:174b_174e@4182",
+   "133": "revenge:174b_174e@4182",
+   "135": "revenge:1277_1279@4192",
+   "137": "revenge:1277_1279@4192"
+  }
+ },
+ "la_parka": {
+  "ids": {
+   "131": "revenge:171e_171f@4182",
+   "133": "revenge:171e_171f@4182",
+   "135": "revenge:1277_1279@4192",
+   "137": "revenge:1277_1279@4192"
+  }
+ },
+ "larry_zbysko": {
+  "ids": {
+   "131": "revenge:16ec_16ed@4182",
+   "133": "revenge:16ec_16ed@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "lodi": {
+  "ids": {
+   "131": "revenge:1745_1746@4182",
+   "133": "revenge:1745_1746@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "maya_inca_boy": {
+  "ids": {
+   "131": "revenge:16ec_16ed@4182",
+   "133": "revenge:16ec_16ed@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "meng": {
+  "ids": {
+   "131": "revenge:1745_1746@4182",
+   "133": "revenge:1745_1746@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "ming_chee": {
+  "ids": {
+   "131": "revenge:1745_1746@4182",
+   "133": "revenge:1745_1746@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "psychosis": {
+  "ids": {
+   "131": "revenge:172a_172c@4182",
+   "133": "revenge:172a_172c@4182",
+   "135": "revenge:1277_1279@4192",
+   "137": "revenge:1277_1279@4192"
+  }
+ },
+ "raven": {
+  "ids": {
+   "131": "revenge:1724_1725@4182",
+   "133": "revenge:1724_1725@4182",
+   "135": "revenge:1277_1279@4192",
+   "137": "revenge:1277_1279@4192"
+  }
+ },
+ "reese": {
+  "ids": {
+   "131": "revenge:173c_173d@4182",
+   "133": "revenge:173c_173d@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "riggs": {
+  "ids": {
+   "131": "revenge:1745_1746@4182",
+   "133": "revenge:1745_1746@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "saturn": {
+  "ids": {
+   "131": "revenge:1748_1749@4182",
+   "133": "revenge:1748_1749@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "scott_norton": {
+  "ids": {
+   "131": "revenge:1724_1725@4182",
+   "133": "revenge:1724_1725@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "shogun": {
+  "ids": {
+   "131": "revenge:16ec_16ed@4182",
+   "133": "revenge:16ec_16ed@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "sick_boy": {
+  "ids": {
+   "131": "revenge:171e_171f@4182",
+   "133": "revenge:171e_171f@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "ultimo_dragon": {
+  "ids": {
+   "131": "revenge:174b_174e@4182",
+   "133": "revenge:174b_174e@4182",
+   "135": "revenge:1277_1279@4192",
+   "137": "revenge:1277_1279@4192"
+  }
+ },
+ "van_hammer": {
+  "ids": {
+   "131": "revenge:171e_171f@4182",
+   "133": "revenge:171e_171f@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "wrath": {
+  "ids": {
+   "131": "revenge:1752_1754@4182",
+   "133": "revenge:1752_1754@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ },
+ "yugi_nagata": {
+  "ids": {
+   "131": "revenge:1748_1749@4182",
+   "133": "revenge:1748_1749@4182",
+   "135": "revenge:126d_1271@4192",
+   "137": "revenge:126d_1271@4192"
+  }
+ }
+}

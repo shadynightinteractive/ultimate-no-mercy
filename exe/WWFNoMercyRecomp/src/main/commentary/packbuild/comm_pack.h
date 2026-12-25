@@ -11,10 +11,12 @@
 
 namespace comm_build {
 
+// A SHA-1 digest, its computation, and bytes as hex text.
 using Sha1 = std::array<uint8_t, 20>;
 Sha1 sha1(const uint8_t* p, size_t n);
 std::string hex(const uint8_t* p, size_t n);
 
+// One clip of the recipe: the line of the disc it comes from, how it is cut, and what it must come out as.
 struct RecipeClip {
     int clip = 0;               // its number in the recipe (lines.tsv's first column)
     bool cut = false;           // false: a whole line of the disc ("w13"); true: a piece of one ("cut")
@@ -28,12 +30,13 @@ struct RecipeClip {
     uint32_t serial = 0;        // its Ogg stream serial number
     Sha1 sha{};                 // the clip's SHA-1 as the developer's tools made it
     // [commdisc 2026-11-18] the clip's SHA-1 as this builder makes it from the WWE '13 disc (clips.tsv "disc_sha1"): the
-    // canonical clip since the user's decision of 2026-11-18 (the developer's old pack is reference only); "identical"
+    // canonical clip since the project decision of 2026-11-18 (the developer's old pack is reference only); "identical"
     // means these bytes when the recipe has them
     Sha1 disc_sha{};
     bool has_disc_sha = false;
 };
 
+// A whole recipe, as load_recipe reads it from its folder.
 struct Recipe {
     std::string name, source, pack;  // "WWE '13 (Wii)", "wwe13", "wwe13.pak"
     std::vector<uint8_t> comment;    // the Vorbis comment packet every clip carries
@@ -47,6 +50,7 @@ struct Recipe {
     std::vector<RecipeClip> clips;
 };
 
+// Reads the recipe in dir. False, and why, if it can't.
 bool load_recipe(const std::filesystem::path& dir, Recipe& r, std::string& why);
 
 // The pack: rows (lines.tsv's, each ending "\n"), the moves table, the clips in order (row i's first column = index).

@@ -2,7 +2,7 @@
 // select's pages read it, and the one rule every wrestler reference follows when it carries both a game number and a
 // string ID.
 //
-// The user, 2026-11-19: "Wrestler references also check the name, as a fallback to the ID" -- and "name" is the wrestler's
+// Decision 2026-11-19: a wrestler reference also checks the name, as a fallback to the ID -- and the name is the wrestler's
 // STRING ID (his folder's name, or wrestler.json's "id" when it is a string: aki_man), NEVER the name on screen, which can
 // change freely without changing anything. So a reference may carry
 //   {"id": "aki_man", "game_number": "0x0379"}
@@ -31,9 +31,12 @@ struct Roster : std::unordered_map<std::string, int64_t> {
     std::map<int64_t, std::map<int, std::vector<std::string>>> voices;
     // (2026-11-13, removal) The stock Superstars removed from the game (his folder deleted: arcade_wrestlers.cpp), by game
     // number -> string ID. A list of men for a role passes him over; a story that names him by himself compiles as it is and
-    // the mod casts his stand-in in his place when it runs (mod story.c -- the user's R8, 2026-11-13: a stand-in, never a
+    // the mod casts his stand-in in his place when it runs (mod story.c -- decision R8, 2026-11-13: a stand-in, never a
     // story greyed out). Empty when nobody is removed, and then every pack is the same bytes as without this.
     std::map<int64_t, std::string> removed;
+    // Ordered list of all active valid wrestlers (sid, game_id) for deterministic next-available substitution.
+    std::vector<std::pair<std::string, int64_t>> ordered_roster;
+    std::set<int64_t> valid_ids;
 };
 
 // A string ID as the roster keys it: lower case, a space or '-' as '_' (as the select's pages and the stories have always
@@ -68,6 +71,7 @@ inline int64_t retired_stand_in(const Roster& R, const std::string& s) {
     auto i = R.find("@RETIRED:" + (a == std::string::npos ? std::string() : u.substr(a, b - a + 1)));
     return i != R.end() ? i->second : 0;
 }
+// The same by game number: only when no wrestler has that number now (see above).
 inline int64_t retired_stand_in(const Roster& R, int64_t number) {
     if (number <= 0 || number >= 0x1000) return 0;
     char h[16];

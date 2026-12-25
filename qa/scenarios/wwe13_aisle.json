@@ -1,0 +1,34 @@
+{
+  "about": "wwe13 (2026-11-28): RAW IS WAR '98 (WWE '13), the folder arena made from the player's own disc (arena 24, as picked on the ARENA page), the aisle: a Royal Rumble's entrants coming down the aisle every 10 s (RAW IS WAR, CPU), shots every 2 s for the match's first 60 s (the men on WWE '13's ramp, fitted onto No Mercy's walk: flat to z 1500, the ramp to 160 at z 2300).",
+  "match": "rumble",
+  "wrestlers": [
+    "0x0001"
+  ],
+  "control": [
+    "cpu"
+  ],
+  "arena": 24,
+  "options": {
+    "rumble_entrants": 6,
+    "rumble_interval": 10,
+    "titantron_screens": true,
+    "titantron_live": true,
+    "qa_rr_first": 2
+  },
+  "matches": 1,
+  "seconds": 150,
+  "shots": 30,
+  "expect": [
+    {
+      "name": "the Rumble started",
+      "when": "any",
+      "check": "stage == 2 and mode == -2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z, s2_x, s2_y, s2_z)"
+    }
+  ],
+  "shot_when": "$c.mode -eq -2 -and $c.match_frames -gt 30 -and $c.match_frames -lt 1800"
+}

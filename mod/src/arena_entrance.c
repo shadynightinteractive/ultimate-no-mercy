@@ -22,6 +22,15 @@
 #define O_CLOSE_N      0x2334u   // s16[]
 #define O_CLOSE_PLACE  0x0690u   // float[4] per scene: x, y, z, the turn
 
+void arena_entrance_share_fill(u32* ptrs) {
+    ptrs[108] = (u32)xclose_mesh;
+    ptrs[109] = (u32)xclose_pal;
+    ptrs[110] = (u32)xclose_n;
+    ptrs[111] = (u32)xclose_place;
+    ptrs[112] = (u32)sizeof(xclose_mesh[0]);
+}
+
+#ifdef ARCADE_TEST
 void arena_entrance_fill(u8* b, int k) {         // k: the arcade's arena (0..XARENA_N - 1)
     if (k < 0 || k >= XARENA_N) return;
     for (u32 i = 0; i < 10; i++) {
@@ -33,3 +42,4 @@ void arena_entrance_fill(u8* b, int k) {         // k: the arcade's arena (0..XA
     }
     // (the extra list's pointer, the animated / single models' counts, their rates and biases: 0, the block's own zeros)
 }
+#endif

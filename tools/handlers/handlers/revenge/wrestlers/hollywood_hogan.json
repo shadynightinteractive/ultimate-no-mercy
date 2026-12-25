@@ -35,7 +35,7 @@
   "no_struggling_slam": true,
   "extra": [
    {
-    "about": "his leg drop, his finisher (the user, 2026-10-30): No Mercy's Leg Drop (7980, his Revenge drop byte for byte) with a finisher's record, past the moveset's entries, as the built-in port has it (mod movex.c LEGDROP_MOVE); his ground strike at a lying man's head with SPECIAL takes it",
+    "about": "his leg drop, his finisher (play test, 2026-10-30): No Mercy's Leg Drop (7980, his Revenge drop byte for byte) with a finisher's record, past the moveset's entries, as the built-in port has it (mod movex.c LEGDROP_MOVE); his ground strike at a lying man's head with SPECIAL takes it",
     "move": 7980,
     "use": "legdrop",
     "special": true,

@@ -1,0 +1,64 @@
+{
+  "about": "wwe13 step 3c (2026-11-29): a match played by player 1 in RAW IS WAR '98 (WWE '13), the folder arena made from the player's own disc, picked as arena 24 the way the ARENA page picks one; no WCW_ variable. Player 1 (slot 0) at his controller (qa_gr_p1 4: after his opponent, striking, grappling), the CPU his opponent; qa_outfight puts the two outside by the barricade every 300 match frames. qa_walls: state.csv bs_tries = the -z barricade's least z as the match's collision walks it (u16: -690 0xFD4E the game's, -855 0xFCA9 Raw '98's since its ring area is fitted round No Mercy's ring, 2026-12-01; -893 0xFC83 at the true scale before, -811 0xFCD5 before that).",
+  "match": "singles",
+  "wrestlers": [
+    "STEVE AUSTIN",
+    "THE ROCK"
+  ],
+  "costumes": [
+    0,
+    0
+  ],
+  "control": [
+    "pad1",
+    "cpu"
+  ],
+  "arena": 24,
+  "options": {
+    "qa_camprobe": 1,
+    "qa_gr_p1": 4,
+    "qa_walls": 1,
+    "qa_outfight": 300
+  },
+  "matches": 1,
+  "seconds": 900,
+  "speed": 4,
+  "shots": 30,
+  "expect": [
+    {
+      "name": "the match started",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "in Raw '98 playing as RAW IS WAR (venue 0)",
+      "when": "match",
+      "check": "venue == 0"
+    },
+    {
+      "name": "player 1 on controller 1, the other the computer's",
+      "when": "match",
+      "check": "s0_pad == 1 and s1_pad == 0"
+    },
+    {
+      "name": "player 1 played: his controller pressed for at least 60 steps",
+      "when": "match",
+      "check": "(lj_g & 0xFFFF) >= 60"
+    },
+    {
+      "name": "the collision walks Raw '98's barricade (the -z side at -855)",
+      "when": "any",
+      "check": "venue == 0 and mode == -6 and (bs_tries & 0xFFFF) == 0xFCA9"
+    },
+    {
+      "name": "nobody past Raw '98's barricade on a side (|x| under 667 by the ring's middle: its barricade's inner face at 627 since the ring area's fit, 2026-12-01 (665 before), a man walking into it stops at about 598. Only a striker gets past that line: a strike's placement slide sets him at the strike's distance from his target with no wall test, then the strike states' own wall push (push_out_of_walls_striking, softness 2) moves him back -- 2026-11-30 run 123641: The Rock, Elbow Strike 4790 at player 1 68 away, carried to -694 for one sample, back to -634; the game's code, not the arena's walls. the 40 margin as approved at 665 / 705)",
+      "when": "always",
+      "check": "not (stage == 2 and ((abs(s0_x) > 667 and abs(s0_z) < 400) or (abs(s1_x) > 667 and abs(s1_z) < 400)))"
+    },
+    {
+      "name": "no position ever went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ]
+}

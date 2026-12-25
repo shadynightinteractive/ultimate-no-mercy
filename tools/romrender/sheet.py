@@ -1,11 +1,11 @@
 """sheet.py (romrender, 2026-11-18): a contact sheet of the pictures the renderer replaced -- the old (made from emulator
-screenshots) beside the new (rendered), for the user to look at. A developer's tool: reads two builds, writes one PNG.
+screenshots) beside the new (rendered), for review by eye. A developer's tool: reads two builds, writes one PNG.
 
     python sheet.py <old wrestlers> <new wrestlers> <old wmport.bin> <new wmport.bin> <wmport_files.h> <arena_files.h> <out.png>
                     [<old src folder> <new src folder>]     (+ the built-in ports' photos: rev_photos.h, jarrett_ / meanie_photo.h)
 
 Rows: every imported wrestler's photo (old | new, 2x); every arena's VS backdrop and ARENA page (old | new); Bret's and
-Neidhart's old Titantron frames (every 6th), marked REMOVED (the user's decision, 2026-11-18: their files are empty now).
+Neidhart's old Titantron frames (every 6th), marked REMOVED (a project decision, 2026-11-18: their files are empty now).
 The old pack is read with the old src folder's wmport_files.h when one is given."""
 import os, re, struct, sys
 from PIL import Image, ImageDraw

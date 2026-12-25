@@ -27,7 +27,7 @@ Revenge handler's (revlib.py, movelib2), and every slot that played a No Mercy m
     values (damage, timing ...) where the two games' records line up (bytes 0 .. 0x11: equal on 99%+ of the moves both games
     have, or a sure value of the value table -- 4 moves or more, 90% of them one No Mercy value: movelib2's rule for
     Revenge's damage; record_map below) and No Mercy's move there says otherwise: moves.json "records".
-  - its animations come from the user's own ROM (read in place): a file No Mercy has byte for byte keeps No Mercy's own
+  - its animations come from the player's own ROM (read in place): a file No Mercy has byte for byte keeps No Mercy's own
     header and record for it (the game's file 0x2BF); (2026-11-20, revmoves2) so does a file No Mercy has but for its first
     byte -- the header's end pose and turn, which the games number differently (33 files: WrestleMania 2000's kind 11, 17,
     18 ... where No Mercy's file has 0) -- its bytes and record No Mercy's (the lowest-numbered such file, as for one the
@@ -59,7 +59,7 @@ a derived entry's, the game's own).
 import collections, hashlib, json, os, struct, sys
 sys.dont_write_bytecode = True                # (the imports below include the live mod\\gen's: no __pycache__ written there)
 HERE = os.path.dirname(os.path.abspath(__file__))
-# (tools\\handlers in the project, beside this file; in an agent's folder, its copy of tools\\handlers)
+# (tools\\handlers in the project, beside this file; in a working folder, its copy of tools\\handlers)
 H = HERE if os.path.isdir(os.path.join(HERE, "handlers")) else os.path.join(os.path.dirname(HERE), "tools", "handlers")
 sys.path.insert(0, H)
 from handlers.wm2000 import game as G
@@ -187,12 +187,20 @@ class Anims:
     def get(self, f):
         """(bytes, header, record) of WM2000 file f, as No Mercy plays it"""
         if f not in self.cache:
+            g = None
             if f in self.nm_of or f in self.tail_of:   # (No Mercy has it byte for byte, or but for byte 0: its own header and record)
-                g = self.nm_of.get(f, self.tail_of.get(f))
-                # (ringfall, 2026-11-28) of the No Mercy files with that motion, the lowest whose record ends where WrestleMania
-                # 2000's own does (byte 0's low half, the end level), else the lowest: the end level is the use's (ri_wmmoves.cpp)
-                lv = self.wm_rec(f)[0] & 15
-                if self.nm_rec(g)[0] & 15 != lv: g = next((h for h in self.same_motion.get(f, []) if self.nm_rec(h)[0] & 15 == lv), g)
+                g0 = self.nm_of.get(f, self.tail_of.get(f))
+                wr = self.wm_rec(f)
+                src_nz = any(wr)
+                cands = self.same_motion.get(f) or [g0]
+                best = None
+                for h in cands:
+                    nr = self.nm_rec(h)
+                    if src_nz and not any(nr): continue
+                    s = ((nr[0] & 15) == (wr[0] & 15), (nr[1] & 0x80) == (wr[1] & 0x80), sum(a == b for a, b in zip(nr, wr)))
+                    if best is None or s > best[0]: best = (s, h)
+                if best is not None: g = best[1]
+            if g is not None:
                 d = nm_file(g)
                 self.cache[f] = (d, d[:4], self.nm_rec(g))
             else:
@@ -214,11 +222,27 @@ class Moves:
     def nm_flags(self, m):
         r = wmanim.NM2[m] if 0 <= m < len(wmanim.NM2) else 0
         return struct.unpack_from(">I", self.nrec, 36 * r + 0x20)[0] if r > 0 else 0
+    def wm_kind(self, m):
+        f = self.wm_flags(m)
+        if f & 0x1000: return 5
+        if f & 0x0800: return 4
+        if f & 0x0200: return 1
+        if f & 0x0400: return 2 if (self.wm_rec(m + 1) is not None and (self.wm_flags(m + 1) & 0x0080)) else 3
+        return 0
+    def nm_kind(self, m):
+        f = self.nm_flags(m)
+        if f & 0x1000: return 5
+        if f & 0x0800: return 4
+        if f & 0x0200: return 1
+        if f & 0x0400: return 2 if (self.nm_rec(m + 1) is not None and (self.nm_flags(m + 1) & 0x0080)) else 3
+        return 0
     def wm_shape(self, b):
-        """how WrestleMania 2000's move b goes on: (step 0 goes on, step 1 goes on)"""
-        return (bool(self.wm_flags(b) & GOES_ON), bool(wmanim.WM1[b + 1] > 0 and self.wm_flags(b) & GOES_ON and self.wm_flags(b + 1) & GOES_ON))
+        """how WrestleMania 2000's move b goes on: (exact 6-way MoveKind, step 1 goes on)"""
+        k0 = self.wm_kind(b)
+        return (k0, bool(k0 and wmanim.WM1[b + 1] > 0 and (self.wm_flags(b + 1) & GOES_ON)))
     def nm_shape(self, m):
-        return (bool(self.nm_flags(m) & GOES_ON), bool(self.nm_flags(m) & GOES_ON and self.nm_flags(m + 1) & GOES_ON))
+        k0 = self.nm_kind(m)
+        return (k0, bool(k0 and (self.nm_flags(m + 1) & GOES_ON)))
     # (2026-11-13, movesteps: a move's whole record -- None for a move with none)
     def wm_rec(self, m):
         r = wmanim.WM2[m] if 0 <= m < len(wmanim.WM2) else 0
@@ -340,16 +364,17 @@ class Library:
         fa = v0 + 0x19DB
         if v0 <= 0 or not (AN.ok(fa) and AN.ok(fa + 1)):
             self.none.append((b, "its first step has no animation pair (value %d)" % v0)); self.of_base[b] = None; return None
-        go0, go1 = MV.wm_shape(b)
+        k0, go1 = MV.wm_shape(b)
         cont = None
-        if go0 and wmanim.WM1[b + 1] > 0:
+        if k0 and wmanim.WM1[b + 1] > 0:
             f1 = wmanim.WM1[b + 1] + 0x19DB
-            if all(AN.ok(f1 + k) for k in range(8)): cont = [f1 + k for k in range(8)]
+            n_need = 4 if k0 >= 4 else 8
+            if all(AN.ok(f1 + k) for k in range(n_need)): cont = [f1 + k for k in range(n_need)]
             else: self.none.append((b, "its next step's files aren't all there: played without them"))
         key = ((AN.get(fa), AN.get(fa + 1)), tuple(AN.get(x) for x in cont) if cont else None)
         if key in self.by_key:
             self.by_key[key]["same_as"].append(b); self.of_base[b] = self.by_key[key]; return self.of_base[b]
-        x = dict(id="wm2000:%d" % b, b=b, fa=fa, cont=cont, key=key, shape=(go0, go1), same_as=[], who=set(), use=collections.Counter())
+        x = dict(id="wm2000:%d" % b, b=b, fa=fa, cont=cont, key=key, shape=(k0, go1), same_as=[], who=set(), use=collections.Counter())
         self.lib.append(x); self.by_key[key] = x; self.of_base[b] = x
         return x
 
@@ -375,7 +400,7 @@ class Library:
                 #  move of his own; WrestleMania 2000's engine move there is kept out)
                 kept[i] = "the slot holds one move for everyone in No Mercy (%d): an engine move, kept" % v; continue
             on, why = v, h
-            want = x["shape"] if x["cont"] else (False, False)      # (a library move with no next step: on a move that ends)
+            want = x["shape"] if x["cont"] else (0, False)      # (a library move with no next step: on a move that ends)
             if MV.nm_shape(v) != want:
                 # (No Mercy's move goes on otherwise than WrestleMania 2000's: the slot's kind's move that goes on the same way,
                 #  most like it in its later steps -- in the slot's own lists first, then the nearest)
@@ -421,7 +446,7 @@ class Library:
                 x = self.lib_move(wv)
                 if x is None:
                     r["why"] = "WrestleMania 2000's %d: %s" % (wv, dict(self.none).get(wv, "no library move")); continue
-                want = x["shape"] if x["cont"] else (False, False)
+                want = x["shape"] if x["cont"] else (0, False)
                 on = nv
                 if not (0 <= nv < len(wmanim.NM1)) or wmanim.NM1[nv] <= 0 or MV.nm_rec(nv) is None or MV.nm_shape(nv) != want:
                     # (No Mercy's step there has no animation, or goes on otherwise: the same step of a move of the slot's kind
@@ -502,7 +527,7 @@ class Library:
                 x["pair_ix"] = len(anims); anims += [pk[0], pk[1]]
             if bk:
                 ix = [anim_ix.get(a) for a in bk]
-                if all(k is not None for k in ix) and ix == list(range(ix[0], ix[0] + 8)): x["block_ix"] = ix[0]
+                if all(k is not None for k in ix) and ix == list(range(ix[0], ix[0] + len(bk))): x["block_ix"] = ix[0]
                 else: x["block_ix"] = len(anims); anims += list(bk)
             else: x["block_ix"] = 0xFFFFFFFF
             x["base"] = x["use"].most_common(1)[0][0] if x["use"] else 0
@@ -525,6 +550,8 @@ class Library:
         stamp = int(hashlib.md5(bytes(mv) + bytes(strings)).hexdigest()[:8], 16)
         blob = b"NMMOVLIB" + struct.pack("<IIIIII", 1, len(lib), len(anims), stamp, len(strings), len(data)) + mv + an + strings + data
         if more: blob += b"NMLIBX01" + struct.pack("<I", len(more)) + b"".join(struct.pack("<III", *m) for m in more)
+        short_blocks = [(k, len(x["cont"])) for k, x in enumerate(lib) if x["cont"] and len(x["cont"]) != 8]
+        if short_blocks: blob += b"NMLIBX02" + struct.pack("<I", len(short_blocks)) + b"".join(struct.pack("<II", *s) for s in short_blocks)
         os.makedirs(out, exist_ok=True)
         open(os.path.join(out, "movelib_wm2000.bin"), "wb").write(blob)
         files = set(); new_files = set()

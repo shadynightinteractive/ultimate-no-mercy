@@ -1,6 +1,6 @@
 """The commentary pack's writer: the same bytes mod/gen/compak.py's build() and pack() make (version 4: "NMCP", the
 index, the clip table, the clips; split in 20 MB parts), copied here so the rebuild needs nothing from mod/.
-2026-11-14, commentary agent."""
+2026-11-14, commentary work."""
 import os, struct, hashlib
 
 PART = 20 * 1024 * 1024

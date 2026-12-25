@@ -7,9 +7,11 @@
 
 namespace comm_disc {
 
+// One key, expanded once; blocks are 16 bytes.
 class Aes128 {
 public:
     explicit Aes128(const uint8_t key[16]);
+    // One block encrypted / decrypted.
     void encrypt_block(const uint8_t in[16], uint8_t out[16]) const;
     void decrypt_block(const uint8_t in[16], uint8_t out[16]) const;
     // CBC decryption of n bytes (a multiple of 16) in place; iv is the 16 bytes before the first block

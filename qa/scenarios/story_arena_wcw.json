@@ -1,5 +1,5 @@
 {
-  "about": "2026-10-30, the user: arenas unlimited -- a story's arena of ours (storyc / arcade_stories: the node's venue the base, the arena in the pack's arena list; story.c story_xarena, logic.c chooses it): qa\\stories_test\u0002_arena_wcw.json -- Monday Nitro (arena 10), Halloween Havoc (11), then WrestleMania (7, the game's own again); the CPU plays (qa_story 3). The state's venue column is arena.c's arena_current()",
+  "about": "2026-10-30, request: arenas unlimited -- a story's arena of ours (storyc / arcade_stories: the node's venue the base, the arena in the pack's arena list; story.c story_xarena, logic.c chooses it): qa\\stories_test\u0002_arena_wcw.json -- Monday Nitro (arena 10), Halloween Havoc (11), then WrestleMania (7, the game's own again); the CPU plays (qa_story 3). The state's venue column is arena.c's arena_current()",
   "match": "arcade",
   "wrestlers": [
     "STEVE AUSTIN",

@@ -1,0 +1,49 @@
+{
+  "about": "wwe13 step 3c (2026-11-29): WRESTLEMANIA itself (venue 7), CPU against CPU, the fight put outside by the barricade every 600 match frames (qa_outfight), qa_walls; lockstep, hashed every retrace -- the comparison for WRESTLEMANIA XV (WWE '13), origuse_wm15: a folder arena on venue 7 without walls of its own must play exactly as venue 7 does",
+  "wrestlers": [
+    "THE ROCK",
+    "STEVE AUSTIN"
+  ],
+  "costumes": [
+    0,
+    0
+  ],
+  "arena": "WRESTLEMANIA",
+  "control": [
+    "cpu",
+    "cpu"
+  ],
+  "special": [
+    true,
+    false
+  ],
+  "matches": 1,
+  "seconds": 420,
+  "shots": 4,
+  "options": {
+    "qa_outfight": 600,
+    "qa_walls": 1
+  },
+  "expect": [
+    {
+      "name": "the match started",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "the fight put outside by the barricade (qa_outfight)",
+      "when": "match",
+      "check": "abs(s0_x) > 380 or abs(s0_z) > 380"
+    },
+    {
+      "name": "no position ever went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    },
+    {
+      "name": "in venue 7",
+      "when": "match",
+      "check": "venue == 7"
+    }
+  ]
+}

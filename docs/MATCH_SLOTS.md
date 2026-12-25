@@ -2,7 +2,7 @@
 
 (any32, 2026-11-18. Code: `mod/src/slots.c`; QA scenarios `qa/scenarios/any32_*.json`.)
 
-The user's requirement: no limits. Every match type -- one on one, tag, triple threat, handicap, cage, ladder, special
+The requirement: no limits. Every match type -- one on one, tag, triple threat, handicap, cage, ladder, special
 and story matches -- must be able to have more than four wrestlers present, up to 32, as the Royal Rumble does, and
 new match types (the Lumberjack match, Survivor Series elimination, 3-on-3 tag ...) are built on that, NOT on the
 Royal Rumble's machinery. Rumble pieces may be reused where they help (said below which and how); each match type
@@ -158,13 +158,13 @@ marked so):
   (the RULES page's stands), but he is back in long before the referee's count (beaten 5 s, or out 10 s in all).
 - Lumberjacks may not interfere inside the ring (it may cost a DQ). -> A lumberjack never goes in nor onto the apron:
   one who ends up there goes straight out (a QA check: under 5 s in all, all lumberjacks together).
-- A competitor may get back in by himself at any time (the user's rule, as in the real matches). -> the lumberjacks never
+- A competitor may get back in by himself at any time (project rule, as in the real matches). -> the lumberjacks never
   stop him: once he is climbing or sliding in, on the apron, or at the apron facing in, they stand off.
 - Lumberjacks are often split into faces and heels, each side attacking the other's man; a brawl among the lumberjacks
   is common. -> brawls, between rivals only (below). Faces / heels: the face and heel lists exist only as the stories'
   compiled roster (mod/gen/roster_groups.json -> stories\_roster.json, read by the exe for story conditions), not in the
-  match: not used (the user: rivals only).
-- Lumberjill matches (women) and Canadian (straps) / Extreme (no DQ) variants exist; not built (the user: no).
+  match: not used (decision: rivals only).
+- Lumberjill matches (women) and Canadian (straps) / Extreme (no DQ) variants exist; not built (decision: no).
 - Tornado tag: all four in the ring at once, no tags needed. -> The game's own tag rule "tornado" (the RULES page's tag
   row 10 = 5: rules 0x40).
 
@@ -185,11 +185,11 @@ match (0x2000, with rules 0x40) are the game's own types; no Rumble flag or mach
    overlay loads). Only the competitors get them: the front end plays entrants 0..3 of the type only (a one on one's 2
    and 3 skipped), and a lumberjack is never put in slot k + 2 when he is competitor k's "Accompanied by" (the front end
    walks that man out with k as a valet: func_80109A34) -- swapped with a later lumberjack.
-2. THE LUMBERJACKS' INTRO (lumberjack5; the user, after playing build 33: "The lumberjack entrances is too long. Can we
-   show a side angle of the ramp (not the stage entrance) where we seem them walking down the ramp in one shot? One after
-   the other."): the lumberjacks are match slots, so they do not exist during the front end's entrances -- their intro is
-   in the match, after the competitors' entrances and before the bell (the user, 2026-11-21: "It's ok that it comes after,
-   before the match"). At the match's set-up each is hidden (show_model off) and parked out of sight; the lead-in
+2. THE LUMBERJACKS' INTRO (lumberjack5; a play test of build 33: the lumberjacks' entrances were too long; wanted: a
+   side angle of the ramp (not the stage entrance), all of them walking down the ramp in one shot, one after
+   the other): the lumberjacks are match slots, so they do not exist during the front end's entrances -- their intro is
+   in the match, after the competitors' entrances and before the bell (decided 2026-11-21: after the entrances,
+   before the match is fine). At the match's set-up each is hidden (show_model off) and parked out of sight; the lead-in
    (func_80114514 state 1, its count 0x801591E0) is held at 27 while ONE camera, at the side of the ramp (330 to the side,
    300 above it, a little toward the ring), looks at the stretch of the ramp from about 120 to 720 up from its foot by the
    ring (z 530: every arena's ramp runs up the aisle from there; its height the arena's map, ringstage_ground_at). The
@@ -206,13 +206,13 @@ match (0x2000, with rules 0x40) are the game's own types; no Rumble flag or mach
    never changed.) QA: lj_a's high half, the closest two lumberjacks walking down the ramp.
 3. POSTS: evenly round the ring on the floor (the square 400 out from the middle, clear of the ring steps; the apron ends
    about 310), facing in. Each lumberjack starts the match as a fresh man: stamina 255, every body part whole (50), not
-   hurt, and FULL spirit (the user) -- set at the set-up and again as the intro ends, so it is 100 at the bell.
-   (Why they looked hurt before -- the user's question: an extra slot's start comes from the slot's 8 bytes at 0x8051BFC0
+   hurt, and FULL spirit (decision) -- set at the set-up and again as the intro ends, so it is 100 at the bell.
+   (Why they looked hurt before -- a question from the play test: an extra slot's start comes from the slot's 8 bytes at 0x8051BFC0
    + 8 x slot (set_up_wrestler_slot, func_80114DBC), which the menus fill only for slots 0..3; slots 4 on started from
    whatever those bytes held: stamina anywhere from 5 to 240 and EVERY body part at 0 -- the game's hurt walk and stance --
    and spirit 50 drifting low. slots.c now writes the game's own reset values there for every extra slot: any match with
    extras gets them.)
-3a. NO DAMAGE BETWEEN LUMBERJACKS (the user, 2026-11-21): a lumberjack's move on another lumberjack -- a brawl, or two of
+3a. NO DAMAGE BETWEEN LUMBERJACKS (decided 2026-11-21): a lumberjack's move on another lumberjack -- a brawl, or two of
    the swarm round a man -- plays in full (the move, the bump, the sell), but does him no damage. After each step a
    lumberjack whose damage went up gets back what he had (stamina and its cap, the five body parts, the hurt walk's part,
    his time down, his spirit) when the man who did it was a lumberjack; a competitor's hit stands. Who did it (lumberjack5):
@@ -221,11 +221,11 @@ match (0x2000, with rules 0x40) are the game's own types; no Rumble flag or mach
    (lumberjack3 / 4 took the nearest man alone; in a crowd of lumberjacks round the player one of them was often nearer and
    the player's own hit would have been put back.) (A hook on apply_move_damage itself never ran: the converted move
    states call it directly and it has no compiled hook place.)
-3b. STILL AT THE POST (the user: "shaking like they're out in the freezing cold"; after build 33: "We need to solve the issue
-   with the lumberjacks twitching in place. It looks odd and unpresentable"): a lumberjack at his post is truly idle -- no
+3b. STILL AT THE POST (play tests: the lumberjacks shook at their posts as if cold; after build 33 the twitching in place
+   still looked wrong): a lumberjack at his post is truly idle -- no
    stick, no buttons, no position or facing writes -- until a push takes him 80 off it (he arrives within 28); the ring turn
    is made once, on arrival. The man he watches -- his target (+0x08) -- is the lumberjack whose post is across the ring
-   (lumberjack4): the game turns a standing man to his target every step, and the man across stands still. What the user
+   (lumberjack4): the game turns a standing man to his target every step, and the man across stands still. What the play test
    saw (lumberjack5, b1's trace of every step at the posts): the lumberjacks TAUNTING -- the computer player taunts by its
    analog stick (the AI record's +0x12 / +0x13, handed on as the slot's stick: a flick past 0x28 is the standing state's
    taunt input, read_slot_controls), which the job never held: state 27's gestures every few seconds, the computer's D-pad
@@ -233,14 +233,14 @@ match (0x2000, with rules 0x40) are the game's own types; no Rumble flag or mach
    lumberjack-seconds). Now a lumberjack has the stick only in a fight of his own (the swarm, a brawl), and a taunt is
    never walked or run about in. QA lj_l: steps at a post in any state but standing | taunts begun there << 16; lj_m:
    lumberjack-seconds | moves over a unit << 16 (lumberjack3's reversed-turn count saw 0.003 a second and missed it).
-3c. STILL ANYWHERE OUTSIDE THE RING (ljtwitch, 2026-11-23; the user after the 12:18 build: "There's still some twitching",
-   "Its not just when they're at posts", "Check when they're idle outside the ring, thats where I notice most"). A per-step
+3c. STILL ANYWHERE OUTSIDE THE RING (ljtwitch, 2026-11-23; a play test of the 12:18 build: still some twitching,
+   not only at the posts, most of it when they are idle outside the ring). A per-step
    trace of every man (QA qa_lj_trace 4, the game's log's "ljf" lines; scratch jit.py) found what the posts-only measure
    never looked at -- and every cause was this code's walk fighting itself or the game's computer player:
    - THE STEP IN TO THE POST: a post is reached from the walkway's point (470 out) by a 70-long step in, but a man counted
      as on it only within 30 of either end; a step in, he was sent back out to the walkway, then in again -- his D-pad
      turned round every step, the walk files switching each step. Lumberjacks stood twitching by their posts for seconds to
-     the rest of the match: 236 of 1287 lumberjack-seconds in the user's line-up's first match, 1725 of 4300 in its third.
+     the rest of the match: 236 of 1287 lumberjack-seconds in the play-test line-up's first match, 1725 of 4300 in its third.
      Now the whole stretch (on_post_leg) is the step in.
    - THE WALK: the D-pad keeps last step's way while it is within 39 degrees of the way wanted (walk_dpad: no zigzag
      between two of the eight ways); a walk that makes no headway for 12 steps stands 1.5 s (unblocked) -- the walkway
@@ -290,7 +290,7 @@ match (0x2000, with rules 0x40) are the game's own types; no Rumble flag or mach
    or more), walk / stand files switched back within 2/3 s or restarted, states switched back, steps reversing the last one's
    way. lj_p idle outside the ring (at the post, anywhere on the floor in no job, walking back to the post) | lumberjack-
    seconds << 16; lj_q the intro's walk; lj_r on a man / brawling / leaving / busy / whipped; lj_s the competitors out
-   (report-only: mostly the game's own). Scenario lumberjack_twitch (the user's twelve, qa_lj_set 1; three matches) and
+   (report-only: mostly the game's own). Scenario lumberjack_twitch (the play test's twelve, qa_lj_set 1; three matches) and
    lumberjack_p1: at every match's end idle at most 1 a 5 lumberjack-seconds, the intro 1 a second, on a man 4 a second.
    937b34d: idle 6-11 a lumberjack-second.
 4. SWARM: a competitor on the floor (+0x82 & 4), not on his way back in, has the nearest lumberjacks go for him -- 2, or 3
@@ -298,10 +298,10 @@ match (0x2000, with rules 0x40) are the game's own types; no Rumble flag or mach
    lumberjack's C-up is held off (he never climbs in) and his C-right (he keeps his man).
 5. BACK IN BY HIMSELF: at any time, player or computer. A competitor climbing in (111), sliding in (155), walking in
    (126), on the apron, or at the apron facing in is left alone: the swarm stands off.
-6. THE ROLL BACK IN (lumberjack4; the user, 2026-11-21: "There is a way, CPU grapples and rolls the player in" and "We
-   shouldn't have to set where a lumberjack can roll the player (or CPU) in.. The CPU typically will grapple the player,
-   walk (while in grapple) towards the ring, and then roll them in"; and "they should know to throw them in more often
-   (but after getting some attacks in)"). WHEN is ours: a short beating -- LJ_BEAT_HITS (3) of their hits landed on him
+6. THE ROLL BACK IN (lumberjack4; requirement 2026-11-21: the game's own way -- the CPU grapples the man, walks him to
+   the ring in the grapple and rolls him in -- with no set places for the roll-in, the player or a CPU alike;
+   and more throws in,
+   but after some attacks). WHEN is ours: a short beating -- LJ_BEAT_HITS (3) of their hits landed on him
    outside, or LJ_BEAT_TIME (4 s) out, whichever comes first; then the nearest lumberjack (LJ_ROLLERS 1 -- with two the game made
    it its own double-team move) goes for the grab, and stays on it from attempt to attempt (pick_rollers); a failed attempt (no grip, the hold broken,
    the grapple gone into another move) is followed by the next one at once (LJ_RETRY, a third of a second), without
@@ -320,19 +320,19 @@ match (0x2000, with rules 0x40) are the game's own types; no Rumble flag or mach
    buttons, plan -- is ever written; the game's own move carries him in, and he is free the moment it ends.
    If the hold ends on the floor all the same (he breaks it, the tie-up runs out), they try again (above). Rounds 2-3 forced the game's walk to the ring (126) and the slide under the
    bottom rope (155) on him: the slide took its way in from the wrong wall record mid-climb and carried Triple H along
-   the apron at ring height (the user's "my opponent went off the ring while staying at ring level"), and the forced walk
-   took the player's controls ("I can't attack anymore"). A man's target is only ever written while he is free
+   the apron at ring height (a play-test report: the opponent went off the ring while staying at ring level), and the forced walk
+   took the player's controls (no attacks any more). A man's target is only ever written while he is free
    (standing, walking, running): in a hold or a move it is the other man of the pair, and b13, writing every
    lumberjack's each step, broke pairs -- two competitors held for good, one carried off through the walls. Any other
    lumberjack holding a man 4 s ends it with his own grapple move.
-   FROM BEHIND (lumberjack5; the user, after build 33: "Lumberjacks, when they grapple from behind, try to roll the
-   opponent into the ring from the back grapple. This actually makes them try to put the opponent on their shoulders (for
-   like a Doomsday Device top-rope move). They should know that if they're in a back grapple, they need to flip the
-   opponent to a front grapple first."): a grab of a man facing away is a rear grapple (the grabber's +0x78 | 0x80,
+   FROM BEHIND (lumberjack5; a play test of build 33: a lumberjack's roll-in from a back grapple put the man on his
+   shoulders instead (as for
+   a Doomsday Device top-rope move); from a back grapple they must turn the
+   opponent to a front grapple first): a grab of a man facing away is a rear grapple (the grabber's +0x78 | 0x80,
    pick_grab_outcome), and there C-up is the shoulder lift for a top-rope team move (129 / 130, the CPU's plan 112), not
    the throw; the game's own computer player never takes plan 103 from behind (ai_try_grapple_c_up_plan skips +0x78 &
-   0x780). The game's way to turn a rear grapple to the front is R, the pick-up button (the user: "I believe it's the
-   same button to pick them up from the ground"; the tie-up reads R alone, count_down_grapple_tie_up: its break-off plays
+   0x780). The game's way to turn a rear grapple to the front is R, the pick-up button (the same button as the pick-up from
+   the ground; the tie-up reads R alone, count_down_grapple_tie_up: its break-off plays
    the man round to FACE the grabber and lets him go -- b15: the two 2048 apart, face to face). So a roller who has his
    man from behind presses R, then grabs him again at once from the front, and the roll goes on (plan 103, the throw). The grab plan is given only from in front of the man (within
    67 degrees of the way he faces; else the roller goes round to his front, by his side first), and a computer-played
@@ -352,7 +352,7 @@ match (0x2000, with rules 0x40) are the game's own types; no Rumble flag or mach
 9. The competitors: in the ring a computer-played competitor's target is an opponent (a lumberjack picked from inside is
    put back to the nearest competitor of the other side); on the floor, alone, he may fight the lumberjacks back; with his
    opponent out there too he goes on fighting him. The player's man: his own, always (lumberjack4).
-10. STRIKING A LUMBERJACK (lumberjack5; the user, after build 33: "I can't seem to land striking attacks on lumberjacks"):
+10. STRIKING A LUMBERJACK (lumberjack5; a play test of build 33: strikes did not land on lumberjacks):
    the cause was the lumberjacks' body-part radii (0x80188950 + 0x70 a slot), which the strike and grab tests read -- a
    blow lands when a striking point comes within the two men's radii. The game computes them in state 0 and the Rumble's
    walk-in (compute_body_part_radii, func_80120560) from the model's bounds; for a lumberjack that ran before his model
@@ -363,8 +363,8 @@ match (0x2000, with rules 0x40) are the game's own types; no Rumble flag or mach
    a lumberjack who hits him, and C-right moves his focus (retarget_nearest_wrestler: every man in the match, lumberjacks
    too). This code never writes the player's target (lumberjack4). The lumberjacks defend as any computer player does.
    QA lj_l's top byte: player 1's hits on lumberjacks kept.
-11. THE ROLE (ljrole, ROUND 7, 2026-11-23; the user: "What if you integrate it into the CPU AI, their role.. but only in
-   Lumberjack matches so it doesn't leak out elsewhere"). Rounds 2-6 steered each lumberjack every step -- his D-pad,
+11. THE ROLE (ljrole, ROUND 7, 2026-11-23; the plan: build it into the CPU AI as their role, but only in
+   Lumberjack matches, so nothing of it reaches other matches). Rounds 2-6 steered each lumberjack every step -- his D-pad,
    facing, target, plan -- on top of his computer player, which went on choosing (mostly plan 33, back to the ring for the
    count); every boundary of that steering flipped step to step, and ljtwitch / ljtwitch2 patched them one by one. Now a
    lumberjack is a ROLE of the game's own computer player, as its other men outside the match are: the run-in man after his
@@ -411,9 +411,9 @@ ONE, TRIPLE THREAT or TORNADO TAG (the match the Lumberjack Match row plays). F2
   type's set-up takes picks 0..c-1, the lumberjacks are picks c..c+N-1 from its records 0x800A95A0). Anyone the player
   picks may be a lumberjack, women and announcers too.
 
-**Menu flow** -- (ljround8, 2026-11-23; the user: "How do we select triple threat? Tornado Tag? How do I select
-lumberjacks? ... its ok if Lumberjack match goes on the previous screen (with Ladder match in regular mode). In arcade it
-would just stay in Versus.") Regular: **Multi Play**, the row **Lumberjack Match** under Ironman Match, as Ladder Match is
+**Menu flow** -- (ljround8, 2026-11-23; wanted: a way to select triple threat, tornado tag and the
+lumberjacks; the Lumberjack match may go on the previous screen (with Ladder match in regular mode); in arcade it
+stays in Versus.) Regular: **Multi Play**, the row **Lumberjack Match** under Ironman Match, as Ladder Match is
 there (the page's definitions copied into the mod's memory with one more row: logic.c `multiplay_lj_defs`; DOWN from
 Ironman Match reaches it, and from it round to Exhibition). A on it brings up the **Lumberjack MATCH page**: the game's MATCH
 page (screen 7) built by the game's own page set-up (init_exhibition_page) from a row list of its own, as the game builds
@@ -429,8 +429,8 @@ before. The row's picture: "Lumberjack Match" in the labels' own lettering -- le
 the i of Exhibition with a tail), squeezed to 114 columns as the game's long rows are drawn narrower. Being made from
 the ROM, it is shipped zeroed and made again by the first start from the player's ROM (exe arcade_firstrun_labels.cpp,
 mkplan's labels port, as Custom Story's) -- until that port had it the installed game showed the row's glow with no letters. (Rounds 1-7 drew it with the
-game's text maker, condensed and smaller -- the user: "text is too small", "looks odd".) The settings rows' pictures
-(ljmenu10, the user: the text "needs to match the text of the other menu items exactly") are made the same way, in the
+game's text maker, condensed and smaller -- too small in a play test, and odd-looking.) The settings rows' pictures
+(ljmenu10: the text must match the other menu items' text exactly) are made the same way, in the
 labels' own lettering: P from Pay Per View, i from Exhibition, d from Ladder, s from Guest Referee, the colon and its space
 from "Ladder: Single", "Random" and "Select" the ROM's own labels whole; the labels have no figures, so the count's are the
 game's NUMBER page's (file 0x4588) at the labels' capital height; on Single Match's palette (gen/labeltex.py
@@ -445,9 +445,9 @@ card's text ids 0xF0F0 / 0xF0F2 / 0xF0F1, through the text lookup the mod alread
 results screens (28, 29) show no match type in the stock game: nothing to change there. A rematch keeps the Lumberjack
 match and its lumberjacks; choosing another row of MATCH, or leaving the page, ends it.
 
-**Round 8** (ljround8, 2026-11-23; the user after playing the role build: "Lumberjacks are working much better, but ...
-They don't attack enough. They attack the player more than the CPU. They should try to throw them into the ring 60% of the
-time, but about 40% of the time should try to do a grapple move to cause damage", the escape loop, and the intro's pauses):
+**Round 8** (ljround8, 2026-11-23; a play test of the role build: much better, but they did not attack enough,
+attacked the player more than the CPU; wanted: a throw into the ring 60% of the
+time and a damaging grapple move about 40% of the time; also the escape loop and the intro's pauses):
 - AGGRESSION: the swarm (2, or 3 with ten or more lumberjacks, as before -- r3's 3 / 4 walked into each other) stays on a
   man while his roller goes for the grab (it stood off as soon as the roll began). The game's own attack choice is asked
   as before, but on a competitor its passive answers -- guard, back off, sidestep, taunt, wait, walk about, run
@@ -466,7 +466,7 @@ time, but about 40% of the time should try to do a grapple move to cause damage"
   grab is a rear grapple, and a man on his way in elbowed out of it, again and again. Behind him, a strike instead (the
   game turns a man to whoever hits him, or he goes down to be pulled up face to face); a grab plan under way whose man
   has meanwhile turned his back is ended the same way. A hold from behind that happens all the same -- any lumberjack's,
-  not only the roller's -- is turned at once with R (the user's rear grapple -> R turn -> front; pressed the hold's first
+  not only the roller's -- is turned at once with R (the play test's rear grapple -> R turn -> front; pressed the hold's first
   step). And the real rule as the boundary: a roller still going for the grab lets the man go once he is on his way in by
   himself (`escaping`: climbing, on the apron, at it facing in), as the swarm already did. QA lj_v: holds from behind a
   man heading back in got out of (not turned to face), and spells with two of them -- the loop.
@@ -474,7 +474,7 @@ time, but about 40% of the time should try to do a grapple move to cause damage"
   area still the ring's, and the leave-the-ring plan walked him about the floor (r5's trace, 21 jitter events a second):
   the EXIT job only within the apron's footprint (330).
 - THE INTRO: men walk at their own pace (round 8's log: 5.2, 5.9, 6.7 a step -- not the model's size: Big Show 5.2), so a
-  faster man set off 90 behind a slower one closed on him and stood, and the men behind him in turn -- the user's pauses.
+  faster man set off 90 behind a slower one closed on him and stood, and the men behind him in turn -- the pauses seen in the play test.
   They walk down now in TWO FILES (36 either side of the aisle's middle line), setting off into them in turn, still one
   after another 90 apart; a man sets off only once the man ahead in his own file is far enough down that not even the
   fastest walk (7.0) could close on him before he leaves the shot -- his pace measured as he walks (5 a step for his
@@ -483,10 +483,10 @@ time, but about 40% of the time should try to do a grapple move to cause damage"
 - QA lj_t / lj_u: the lumberjacks' hits on competitor 0 / 1 outside, his seconds out; the log's "aggression" lines add the
   lumberjack-seconds on each man and the rates.
 
-**Round 9** (ljround9, 2026-11-24; the user rejected round 8's ways round the float: "all I wanted was just regular back
-grapple functionality ... if they're fighting a player on the outside, they might want to back grapple. That's just regular
-game behavior that needs to stay"; "If that doesn't happen in a regular match when they're outside the ring, it shouldn't be
-happening here. It's just regular fighting outside the ring. CPUs can do whatever moves they want"):
+**Round 9** (ljround9, 2026-11-24; round 8's ways round the float were rejected: the requirement is the regular back
+grapple -- fighting a player on the outside, a back grapple is regular
+game behaviour and stays; what doesn't happen in a regular match outside the ring shouldn't
+happen here either; regular fighting outside the ring, the CPUs free to use any move):
 - REMOVED (round 8 and before): grabs only from in front of the man, a strike instead of a grab from behind, a grab under
   way ended when the man turned his back; the grapple-move zone (370-450 out, not the aisle's side) and the throws it
   forced; the let-go with R of a hold out of the zone, of a hold with a man's place bits "stale", of a hold on no job; the
@@ -531,9 +531,9 @@ happening here. It's just regular fighting outside the ring. CPUs can do whateve
   in 57 lumberjack-seconds, the player 21 in 135; the run's whole: 7 in 87 against 42 in 484).
 
 **Round 10** (ljround10, 2026-11-24; the installed real-time lumberjack_p1 had 5.1 / 5.3 hits a minute on player 1 out
-against 6, and no grapple move by the barricade or aisle; then the user: "Lumberjacks shouldn't be idle when a wrestler is out
-of the ring in striking distance ever", and on the ramp or stage "they should rather try to irish whip them back to the ring
-area"):
+against 6, and no grapple move by the barricade or aisle; then the requirement: lumberjacks are never idle while a wrestler is out
+of the ring in striking distance, and on the ramp or stage they Irish-whip him back toward the ring
+area):
 - WHY THE RATE WAS LOW (QA "on a man" breakdown in the log, every match): not real time against lockstep -- the match's logic
   steps over the game's frames is 1.14-1.15 in both, and real time is only another, non-deterministic replay (one build's real
   time matches ranged 3.0 to 11.9 a minute). The lumberjacks on a man spent 31-44% of their steps down or hit themselves,
@@ -549,8 +549,8 @@ area"):
   whatever he was doing (his post, the way home, another man out of his reach); the swarm keeps a man in reach though he
   escapes or walks in (only the roll's own hold and throw, a move in progress, are left alone); the roller strikes a man he
   can't grab, and another man in reach meanwhile. QA lj_z: spells of 2 s a lumberjack stood within 85 of a man out there who
-  could be hit, not on him -- checked 0 at every match's end (half a second at first; the user: "Half a second is ok.. I
-  just meant extended idle", b143c55). A running lumberjack with no plan gets the blow too (90f9823).
+  could be hit, not on him -- checked 0 at every match's end (half a second at first; half a second is fine, only an
+  extended idle was the problem, b143c55). A running lumberjack with no plan gets the blow too (90f9823).
 - THE RAMP AND THE STAGE: the roll-in there is the game's whip toward the ring -- in the hold the stick toward the ring's
   middle and C-up, what the game's own whip plan (103) presses once lined up, without its walk to the apron; the man runs off
   down the aisle and the floor's roll-in takes over. Up the aisle past its mouth counts as the ramp (RAW's aisle is floor-high
@@ -579,13 +579,13 @@ NOT its flag, entrances, eliminations, HUD, results or AI.
 only (the six-man engine's), so a man in slot 6+ on a raised stage or ramp walked at y 0 inside it -- now every slot the
 engine has (32; the stage door's test still looks at the first six, as before).
 
-**Decided by the user (2026-11-21), the round-1 questions:** 1 back in by himself any time + rolled in by them (the
+**Decided (2026-11-21), the round-1 questions:** 1 back in by himself any time + rolled in by them (the
 game's own move if any: none -- built from its pieces, above); 2 RANDOM or SELECT; 3 the real rules (above); 4 brawls 10%,
 rivals only, from existing data; 5 no women / announcers unless picked; 6 Arcade: after Ladder Match; 7 default 12, in
 F2; 8 triple threat and tornado tag too, past four natively; 9 the card's caption; 10 one group walk-out, only the
 competitors' own entrances.
 
-**Decided by the user (2026-11-21), round 2:** faces / heels: no -- rivals only; Lumberjill / Canadian / Extreme: no;
+**Decided (2026-11-21), round 2:** faces / heels: no -- rivals only; Lumberjill / Canadian / Extreme: no;
 the walk-out after the competitors' entrances, before the bell, stays (no rework); rivals for imports: wrestlers\rivals.json
 and a shared rivals API, with a class for every import (woman, valet, manager, announcer, referee, official) that every
 random pool keeps out -- roster-tags' work, in use here since lumberjack3 (`roster_rivals`, `roster_not_drawn`); no damage between lumberjacks (their moves still play); full spirit at the start.

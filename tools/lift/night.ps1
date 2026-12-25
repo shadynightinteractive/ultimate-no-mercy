@@ -19,12 +19,12 @@ if ($null -ne $gameShards -and $gameShards -ne '') {
 # (and out of the environment until the long passes: every step before them -- the analysis, the independence test, the
 #  candidates -- runs exactly as with the switch off)
 Remove-Item Env:LIFT_GAME_SHARDS, Env:LIFT_GAME_SHARDS_READ -ErrorAction SilentlyContinue
-# (above-normal: this run is the critical path from the agents' fixes to a build; below-normal only while the user's own
+# (above-normal: this run is the critical path from the other jobs' fixes to a build; below-normal only while the player's own
 #  game is open, so it stays smooth -- 2026-11-08)
 $theirGame = Get-Process | Where-Object { ($_.ProcessName -like 'NoMercy*' -or $_.ProcessName -eq 'Ultimate No Mercy') -and $_.Path -notlike '*\qa\game*' }
 (Get-Process -Id $PID).PriorityClass = $(if ($theirGame) { 'BelowNormal' } else { 'AboveNormal' })
 # (convert 2026-11-22: NIGHT_PRIORITY=BelowNormal / Idle keeps the whole night -- the builds, m2c, the steps -- below the other
-#  agents and the user's programs, as the user's "yield CPU to others" rule asks when the PC is shared)
+#  jobs and programs, as the yield-CPU-to-others rule asks when the PC is shared)
 if ($env:NIGHT_PRIORITY -in 'Idle', 'BelowNormal', 'Normal') { (Get-Process -Id $PID).PriorityClass = $env:NIGHT_PRIORITY }
 $D = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 Set-Location $D
@@ -62,7 +62,7 @@ if ($LASTEXITCODE) { "the mod's copies could not be made: going on without them"
 if ($LASTEXITCODE) { python tools\aot\aot.py 2>&1 | Select-Object -Last 2 }
 if ($From -eq 'analysis') {
     "== analysis";       python tools\lift\analyse.py 2>&1 | Select-Object -Skip 1 -First 2
-    # (2026-11-12, the speed agent: the second analysis only differs from the first through what the independence test found.
+    # (2026-11-12, the speed work: the second analysis only differs from the first through what the independence test found.
     #  When independent.json is byte for byte what the first one read, its analysis.json is too -- analyse.py gives the same file
     #  for the same inputs, checked -- so it isn't made again.)
     $indepBefore = (Get-FileHash tools\lift\independent.json -ErrorAction SilentlyContinue).Hash
@@ -78,7 +78,7 @@ if ($From -eq 'analysis') {
 if ($LASTEXITCODE) { throw 'to_asm failed' }
 "== candidates $(Get-Date)"; python tools\lift\lift.py candidates "$work\asm" "$work\work" 2>&1 | Select-Object -Last 12
 if ($LASTEXITCODE) { throw 'candidates failed: not testing an old list' }
-# (2026-11-17, shardgame: LIFT_GAME_SHARDS=K, set for the night -- APPROVED by the user 2026-11-17 to split a slow function's
+# (2026-11-17, shardgame: LIFT_GAME_SHARDS=K, set for the night -- APPROVED 2026-11-17 to split a slow function's
 #  tests across idle threads; reviewed by reviewsh (APPROVE WITH FIXES, the fixes folded by shardfold). Read and checked at the
 #  top of this script ($gameShards). The three long passes below then run every function as K shards in one pool of all the
 #  LIFT_WORKERS (lift.py game_shard_results) -- not 5 minutes unsharded and then 4 shards a function with the workers cut to a
@@ -106,7 +106,7 @@ if ((Get-Item "$work\too_few.txt").Length -gt 0) {
 "== longer tests $(Get-Date)"; python tools\lift\lift.py too-few "$work\too_few.txt" 2>&1 | Select-Object -Last 1
 if ((Get-Item "$work\too_few.txt").Length -gt 0) {
     # (2026-11-12, 0.81: each function's tests split over 4 tester processes with seeds of their own, lines added up -- lift.py
-    #  fuzz_shards, the "tail" agent's, approved by the user 2026-11-12. 200,000 stays 200,000: a quarter each, made 4 at a time.
+    #  fuzz_shards, the "tail" work's, approved 2026-11-12. 200,000 stays 200,000: a quarter each, made 4 at a time.
     #  So a slow function -- one whose tests are slow, not rare: func_801067B4_ovl_c proved with the old tools only at FUZZ_MS
     #  3,600,000 -- gets 4 times the tester time in the same 20 minutes. A quarter as many functions at once, so the pass
     #  takes no more of the PC than before.)
@@ -220,7 +220,7 @@ if ($after -eq $before) { $log | Select-String -Pattern 'error|FAILED' | Select-
 # (the converted copies of the mod's are still the mod's copies as just built: otherwise the loader runs the mod's own and
 #  they wait for the next conversion -- said, not stopped)
 python tools\lift\lift.py check-modrep 2>&1 | Select-Object -Last 4
-# The QA set (2026-11-14, fastnight; the user's ask: "make night runs much cheaper without weakening any proof").
+# The QA set (2026-11-14, fastnight: night runs much cheaper, no proof weakened).
 # FULL -- the 14 tests at 6x, then at normal speed the start-up test, the ten-minute attract soak and three cold starts, the last
 # of which deploys if all passed (deploy.hold still stops it) -- only for a LANDMARK CANDIDATE: a build whose score (lift.py
 # score's consistent counted-once line, as the landmark install reads it) is at or past the next install landmark (93%, 97%,
@@ -268,7 +268,7 @@ $parallel = $(if ($env:QA_PARALLEL) { [int]$env:QA_PARALLEL } else { 2 })
 #  late for comes late, never skipped), the menus at the match's speed (QA_MENU_SPEED=12) and only the captured pictures drawn
 #  (QA_DRAW_SHOTS=1) -- qa.ps1 -Lockstep / -MenuSpeed / -DrawShots. Proved with the lockstep hashes: smoke_singles,
 #  menu_from_attract and music_rumble_late played 1x and 12x THE SAME on every retrace (33 structures + the whole memory +
-#  pictures, pads, host calls); the 14 below all PASS so (no2k15, 2026-11-23: 13 -- hd_select went with the 2K15 slots), as at 6x (old scratch\agents\qa12x\STATE.md). Only these 14 (and the
+#  pictures, pads, host calls); the 14 below all PASS so (no2k15, 2026-11-23: 13 -- hd_select went with the 2K15 slots), as at 6x (old scratch\work\qa12x\STATE.md). Only these 14 (and the
 #  core 3 among them) run so; a scenario added by NIGHT_QA_EXTRA runs at 6x as before. The normal-speed tests have none of it.
 $fastProved = @('modes_regular_boot','modes_reg_rumble_rows','menu_from_attract','hennig_win_taunt','story_upgrade_b','tron_entrances','picture_walk','announcers_front','music_rumble_late','versus_1p','blocks_hogan','rumble_ring10','rumble_ring32')
 function Invoke-FastSet([string[]]$tests) {

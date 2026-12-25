@@ -41,6 +41,8 @@ struct Tex {
     std::vector<uint8_t> px;           // (one index a pixel, row by row)
     std::vector<uint8_t> head;         // (the header and palette as they are: 16 + 2 x the palette's size)
 };
+// Reads one of the game's "TEX" picture files: size, palette and 4-bit
+// pixels. Returns false for anything that isn't one or is cut short.
 bool load(const std::vector<uint8_t>& b, Tex& t) {
     if (b.size() < 16 || memcmp(b.data(), "TEX\0", 4)) return false;
     t.w = b[4] << 8 | b[5]; t.h = b[6] << 8 | b[7];
@@ -53,8 +55,12 @@ bool load(const std::vector<uint8_t>& b, Tex& t) {
     for (size_t i = 0; i < t.px.size(); i += 2) { t.px[i] = b[at + i / 2] >> 4; t.px[i + 1] = b[at + i / 2] & 15; }
     return true;
 }
+// The brightness of a 5551 colour: the sum of its three 5-bit channels.
 int lum(uint16_t c) { return ((c >> 11) & 31) + ((c >> 6) & 31) + ((c >> 1) & 31); }
+// The square of a number.
 int sq(int v) { return v * v; }
+// How far apart two 5551 colours are: the sum of the squared channel
+// differences.
 int rgb_distance(uint16_t a, uint16_t b) { return sq(((a >> 11) & 31) - ((b >> 11) & 31)) + sq(((a >> 6) & 31) - ((b >> 6) & 31)) + sq(((a >> 1) & 31) - ((b >> 1) & 31)); }
 
 // ---- labeltex.py make(text): 128 x 32, "World Heavyweight"'s palette (file 0x4617)
@@ -64,6 +70,11 @@ const Glyph GLYPHS[] = { { 'C', 0x448E, 5, 15 }, { 'm', 0x448E, 36, 50 }, { 'o',
                          { 'y', 0x4488, 28, 38 }, { 'V', 0x4489, 79, 90 }, { 'e', 0x448B, 28, 37 } };
 constexpr int SPACE = 5, LW = 128, LH = 32;
 
+// Makes a menu label spelling the given text from the letters of the game's
+// own labels, with the colours of label file 0x4617: each letter's body is
+// copied, its colours mapped, and an outline drawn round the whole word.
+// Fails with a reason if a letter isn't where it should be or the word is too
+// wide.
 bool make_label(const Rom& rom, const char* text, std::vector<uint8_t>& out, std::string& why) {
     Tex base;
     if (!load(rom.file(0x4617), base) || base.pal.size() < 16) { why = "file 0x4617 isn't the label it should be"; return false; }
@@ -152,6 +163,8 @@ bool piece_cols(const Rom& rom, uint32_t file, int x0, int x1, const std::array<
 // the old pixels it takes in), shown from a quarter, its brightness the cover of the palette's white (the nearest, 2..15)
 constexpr uint32_t FIGURES = 0x4588;
 constexpr int FIG_CAP = 16, FIG_TOP = 7;
+// Cuts one digit (0..9) out of the NUMBER page's figures and resamples it
+// into label columns in the target palette.
 bool figure_cols(const Rom& rom, int d, const std::array<int, 16>& target, std::vector<Col>& out) {
     Tex t;
     if (d < 0 || d > 9 || !load(rom.file(FIGURES), t) || t.w != 32 || t.h != 480) return false;
@@ -184,6 +197,9 @@ bool figure_cols(const Rom& rom, int d, const std::array<int, 16>& target, std::
         }
     return true;
 }
+// Makes a label from pieces (letters, whole words, digits) squeezed to fit
+// the label's width, using the palette of the given file; "up" shifts the
+// baseline. Used for the longer labels that wouldn't fit letter by letter.
 bool make_squeezed(const Rom& rom, const std::vector<std::string>& parts, uint32_t pal_file, int up, std::vector<uint8_t>& out, std::string& why) {
     Tex base;
     if (!load(rom.file(pal_file), base) || base.pal.size() < 16) { why = "a label's palette file isn't the label it should be"; return false; }
@@ -274,11 +290,14 @@ bool make_squeezed(const Rom& rom, const std::vector<std::string>& parts, uint32
     for (size_t i = 0; i < a.size(); i += 2) out.push_back(uint8_t(a[i] << 4 | a[i + 1]));
     return true;
 }
+// Makes the "Lumberjack Match" label.
 bool make_lumberjack(const Rom& rom, std::vector<uint8_t>& out, std::string& why) {
     return make_squeezed(rom, { "L", "u", "m", "b", "e", "r", "j", "a", "c", "k", " ", "Match" }, 0x4617, 1, out, why);
 }
 // (ljmenu10) labeltex.py's label_lj_count / label_lj_pick: the pictures one after another, on Single Match's palette, not moved up
 constexpr int LJ_COUNT_MIN = 2, LJ_COUNT_MAX = 30;
+// Makes the "Lumberjacks: N" labels, one for each count in range, one after
+// another in the output.
 bool make_lj_count(const Rom& rom, std::vector<uint8_t>& out, std::string& why) {
     out.clear();
     for (int n = LJ_COUNT_MIN; n <= LJ_COUNT_MAX; n++) {
@@ -290,6 +309,7 @@ bool make_lj_count(const Rom& rom, std::vector<uint8_t>& out, std::string& why) 
     }
     return true;
 }
+// Makes the two "Picked: Random" / "Picked: Select" labels.
 bool make_lj_pick(const Rom& rom, std::vector<uint8_t>& out, std::string& why) {
     out.clear();
     for (const char* w : { "Random", "Select" }) {
@@ -316,6 +336,7 @@ bool make_sv_pick(const Rom& rom, std::vector<uint8_t>& out, std::string& why) {
         }
     return true;
 }
+// Makes the "Teams: N on N" labels for each team size in range.
 bool make_sv_size(const Rom& rom, std::vector<uint8_t>& out, std::string& why) {
     out.clear();
     for (int n = SV_SIZE_MIN; n <= SV_SIZE_MAX; n++) {
@@ -334,6 +355,9 @@ struct Seam { int x; uint16_t second, blank; };               // where two block
 const Seam SEAMS[] = { { 15, 0x1C80, 0 }, { 32, 0xF800, 0 }, { 42, 0x1ED0, 0x0020 }, { 50, 0x1000, 0 }, { 51, 0x1600, 0 } };
 constexpr int HW = 96, HH = 16;
 
+// Makes the "Versus" sub-header from letters of two of the game's own
+// sub-headers, their colours mapped to the nearest of the "exhibition"
+// sub-header's palette.
 bool make_versus(const Rom& rom, std::vector<uint8_t>& out, std::string& why) {
     Tex ex;
     if (!load(rom.file(0x4496), ex) || ex.pal.size() < 16 || ex.w != HW || ex.h != HH) { why = "file 0x4496 isn't the sub-header it should be"; return false; }
@@ -375,6 +399,9 @@ bool make_versus(const Rom& rom, std::vector<uint8_t>& out, std::string& why) {
 
 }  // namespace
 
+// The "labels" port: makes each label table the plan lists and writes it into
+// the mod's image at the table's address. A table this port doesn't know, or
+// one that comes out the wrong size, is an error.
 bool port_labels(const Rom& rom, const std::vector<Table>& mine, std::vector<uint8_t>& image, std::string& why) {
     for (const Table& t : mine) {
         std::vector<uint8_t> b;

@@ -4,7 +4,7 @@
 //        before the trim) times gain, linear fades at the ends, truncated to 16 bits (see make_clip), encoded without
 //        a trim.
 // and judged: identical (the SHA-1 of the canonical clip: clips.tsv's disc_sha1, what this builder makes from the real
-// disc -- the user's decision 2026-11-18; the developer's old clip, sha1, when a recipe has no disc_sha1), equivalent
+// disc -- a project decision 2026-11-18; the developer's old clip, sha1, when a recipe has no disc_sha1), equivalent
 // (rebuild.py's judge on the decoded clip: length within 4096 samples and loudness within 1 dB of the old clip), else
 // wrong. The pack takes the identical and equivalent ones (rebuild.py cmd_build).
 #include "comm_builder.h"
@@ -36,6 +36,7 @@ struct Where {
     bool in_bank = false;    // a sound bank's own media (DIDX/DATA): offset/size are the bank's, the id picks inside
 };
 
+// Reads a 32-bit value in the byte order asked for.
 uint32_t rd32(const uint8_t* p, bool be) {
     return be ? (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]
               : (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
@@ -105,6 +106,10 @@ public:
     }
 
 private:
+    // Indexes one Wwise package file (AKPK): works out its byte order from
+    // the version field, reads its tables, and notes where each bank and
+    // stream is, including the media held inside its banks. A file that isn't
+    // a well-formed package is skipped.
     void index_package(int f, const uint8_t* h) {
         // "AKPK", u32 header size, u32 version 1 (tells the byte order), u32 language map size, bank table size, stream
         // table size, [u32 externals table size: newer Wwise]
@@ -187,6 +192,9 @@ public:
 
 }  // namespace
 
+// Opens the source of the commentary's sound: a folder of the disc's files or
+// a disc image. Returns null with the reason when it holds no Wwise packages
+// or can't be read.
 std::unique_ptr<Media> Media::open(const fs::path& source, std::string& why) {
     std::error_code ec;
     if (fs::is_directory(source, ec)) {
@@ -218,6 +226,8 @@ std::unique_ptr<Media> Media::open(const fs::path& source, std::string& why) {
     return m;
 }
 
+// How many of the recipe's distinct sound lines the source has, and (in
+// "needed") how many the recipe uses. Used to recognise the right disc.
 size_t recipe_media_found(const Recipe& r, const Media& m, size_t& needed) {
     std::vector<uint32_t> ids;
     for (const RecipeClip& c : r.clips) if (c.media) ids.push_back(c.media);
@@ -238,6 +248,7 @@ bool line_samples(const Media& media, uint32_t id, std::vector<int16_t>& s, int&
     return wem_decode(wem.data(), wem.size(), s, rate, why);
 }
 
+// The RMS level of a block of samples in decibels.
 double rms_db(const float* x, size_t n) {
     double acc = 0;
     for (size_t i = 0; i < n; i++) acc += (double)x[i] * x[i];
@@ -246,6 +257,10 @@ double rms_db(const float* x, size_t n) {
 
 }  // namespace
 
+// Makes one clip of the pack from its line on the disc: decodes it, cuts and
+// fades it as the recipe says, trims and levels it, and encodes it. The
+// returned word says how it compares with the reference clip (identical,
+// equivalent, wrong or missing), with details in "note".
 std::string make_clip(const Media& media, const Recipe& r, const RecipeClip& c, std::vector<uint8_t>& out, std::string& note) {
     out.clear();
     if (c.cut && !c.placed) { note = "clip " + std::to_string(c.clip) + ": a piece not yet placed in the recipe (its place on the disc is found once with the disc: tools/commentary/trace_disc.py)"; return "missing"; }
@@ -305,6 +320,10 @@ std::string make_clip(const Media& media, const Recipe& r, const RecipeClip& c, 
     return "wrong";
 }
 
+// Builds the whole pack on several threads, one clip at a time each,
+// reporting progress and stopping early if asked. Clips that couldn't be made
+// right are left out and listed in the report. Fails if no clip at all could
+// be made from this disc.
 bool build_pack(const Media& media, const Recipe& r, std::vector<uint8_t>& pack, BuildReport& rep, std::string& why,
                 int threads, const std::function<void(size_t, size_t)>& progress, const std::atomic<bool>* stop,
                 void (*thread_start)()) {

@@ -181,6 +181,18 @@ u32 plat_move_lib_stamp(void) { return 0; }
 int plat_wrestler_edit(int i, int k, u32 dst) { (void)i; (void)k; (void)dst; return 0; }
 int plat_anim_meta(u32 file, u32 dst) { (void)file; (void)dst; return 0; }
 u32 plat_anim_rom(u32 file) { (void)file; return 0; }
+// (wwe13crowd step 10 S5: JR and King are the exe's -- none in the rig)
+void plat_announce_frame(void) {}
+u32 plat_announce_file(u32 file, u32 dest) { (void)file; (void)dest; return 0; }
+int plat_announce_where(float* xyz) { (void)xyz; return 0; }
+u32 plat_announce_owner(u32 node) { (void)node; return 0; }
+int plat_announce_free(void) { return 0; }
+int plat_arena_has_screens(void) { return 0; }
+int plat_announce_zbuf_wanted(void) { return 0; }
+u32 plat_announce_zdl_orig(u32 dl) { return dl; }
+void plat_announce_qa(u32 out) { (void)out; }
+u32 plat_announce_listed(void) { return 0; }
+void plat_announce_table_qa(u32 out) { (void)out; }
 void plat_anim_read(u32 rom, u32 dst, u32 len) { (void)rom; (void)dst; (void)len; }
 void plat_movex_where(u32 files, u32 slots_entries, u32 players, u32 players_stride) { (void)files; (void)slots_entries; (void)players; (void)players_stride; }
 u32 plat_wmport_rom(u32 off) { return dbg_pack_copy ? 0 : WMPORT_ROM + off; }
@@ -284,7 +296,6 @@ float dbg_view[16], dbg_proj[16];
 void test_camera_mul(float* view, float* proj, float* out) {
     for (int i = 0; i < 16; i++) { dbg_view[i] = view[i]; dbg_proj[i] = proj[i]; }
     ((mtx_mul_fn)0x80001E08u)(view, proj, out);
-    arcade_camera(proj, out);
     if (dbg_rot[0] != 0.0f || dbg_rot[1] != 0.0f) {
         // v' = v x M, M = T(-p) Ry T(p): x' = c x + s z + px - c px - s pz, z' = -s x + c z + pz + s px - c pz
         float sn = dbg_rot[0], cs = dbg_rot[1], px = dbg_rot[2], pz = dbg_rot[3];
@@ -387,3 +398,24 @@ int plat_comm_tick(int in_match) { return 0; }
 void plat_comm_config(int on, int volume, int talk) { dbg_comm_cfg = (u32)on | (u32)volume << 8 | (u32)talk << 16; }
 void plat_comm_reset(void) { CommLog* e = &dbg_comm_log[dbg_comm_n++ & 1023]; e->vi = RD32(NM_VI_COUNT); e->ev = -1; e->a = e->b = e->arg = 0; }
 int plat_comm_available(void) { return 1; }
+void plat_gameplay_fast_getup(int on) { (void)on; }
+void plat_gameplay_share(u32 ptrs) { (void)ptrs; }
+void plat_skel_set_slot_size(s32 slot, s32 size_plus_one) { (void)slot; (void)size_plus_one; }
+void plat_skel_pal_share(u32 ptrs) { (void)ptrs; }
+void plat_hands_share(u32 ptrs) { (void)ptrs; }
+void plat_teams_share(u32 ptrs) { (void)ptrs; }
+void plat_teams_eliminate(s32 slot, u32 how) { (void)slot; (void)how; }
+void plat_movex_share(u32 ptrs) { (void)ptrs; }
+void plat_audio_dma_share(u32 ptrs) { (void)ptrs; }
+void plat_rumble_share(u32 ptrs) { (void)ptrs; }
+void plat_parts_share(u32 ptrs) { (void)ptrs; }
+void plat_roster_share(u32 ptrs) { (void)ptrs; }
+void plat_roster_ext_build_all(void) {}
+int plat_roster_seat_take(int f) { (void)f; return -1; }
+void plat_media_share(u32 ptrs) { (void)ptrs; }
+void plat_media_video_picked(s32 v) { (void)v; }
+void plat_bigshow_share(u32 ptrs) { (void)ptrs; }
+void plat_bigshow_story_tables(void) {}
+void plat_files_share(u32 ptrs) { (void)ptrs; }
+void plat_files_media_post(void) {}
+void plat_story_share(u32 ptrs) { (void)ptrs; }

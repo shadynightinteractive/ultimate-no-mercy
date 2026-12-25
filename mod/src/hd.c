@@ -3,8 +3,8 @@
 // (no2k15, 2026-11-23) Whose: a wrestler folder's own full-detail model (hd.bin + hd.json + pictures.pak: exe
 // src/main/arcade_wrestlers.cpp read_hd, tools/wrestler_folder.py), up to HD_MODELS_MAX of them. The two built in -- the
 // WWE 2K15 Stone Cold and Rock test slots (0x011A, 0x011B), whose models were third-party rips (hd.bin, hd_rock.bin,
-// hd_index.h, hd_index_rock.h) -- are removed: the user, 2026-11-14, "the HD / 2K15 models can be REMOVED from what ships
-// (they were only for testing)". The machinery below is kept whole, so a player can build and load his own: model k here is
+// hd_index.h, hd_index_rock.h) -- are removed: decided 2026-11-14, the HD / 2K15 models are REMOVED from what ships
+// (they were only for testing). The machinery below is kept whole, so a player can build and load his own: model k here is
 // the k-th folder's (parts.c puts k in the descriptor's SKEL_WM_HD_MODEL bits).
 //
 // The game's mesh is at most 127 points and 127 triangles a part, in whole units, with no depth buffer. This model is 25,000+ points, so it's drawn by its own lists, one a bone:
@@ -19,6 +19,19 @@
 //  - Its lists and points are past the first 8 MB (mod memory), which the renderer reaches in its extended mode (gEXSetRDRAMExtended), switched on and off in the wrapper, which is below 8 MB
 //    because the game's call of an item's list is a physical address.
 #include "arcade.h"
+
+#ifndef ARCADE_TEST
+// On PC, HD folder model rendering runs natively in
+// exe/WWFNoMercyRecomp/src/main/native/native_hd.cpp.
+u32 dbg_hd_frames, dbg_hd_blends;
+extern int plat_hd_zbuf_wanted(void);
+extern u32 plat_hd_zdl_orig(u32 dl);
+extern u32 plat_hd_dbg_pose(void);
+
+int hd_zbuf_wanted(void) { return plat_hd_zbuf_wanted(); }
+u32 hd_zdl_orig(u32 dl) { return plat_hd_zdl_orig(dl); }
+u32 hd_dbg_pose(void) { return plat_hd_dbg_pose(); }
+#else
 #include "gamefn.h"
 #include "skel.h"
 typedef struct { u32 dl, dln, vtx, vtxn, bl, bln; } HdBone;
@@ -150,7 +163,7 @@ static void build(int s, const HdModel* M) {
         u32 list = M->bones[k].dln ? (u32)hd_dl(s) + M->bones[k].dl : 0;
         if (!list) continue;
         stub(HD_STUB(s, k, 0), list, 1);
-        stub(HD_STUB(s, k, 1), list, 0);      // (the Titantron's hard camera: him whole. The user: no lower quality on it)
+        stub(HD_STUB(s, k, 1), list, 0);      // (the Titantron's hard camera: him whole. Decided: no lower quality on it)
     }
 }
 
@@ -325,3 +338,4 @@ void hd_frame_done(void) {
         }
     }
 }
+#endif

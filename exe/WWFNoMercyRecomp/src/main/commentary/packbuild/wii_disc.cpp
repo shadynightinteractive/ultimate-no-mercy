@@ -23,8 +23,11 @@
 namespace comm_disc {
 namespace {
 
+// Reads a big-endian 16-bit value.
 uint16_t be16(const uint8_t* p) { return uint16_t(p[0] << 8 | p[1]); }
+// Reads a big-endian 32-bit value.
 uint32_t be32(const uint8_t* p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
+// Reads a big-endian 64-bit value.
 uint64_t be64(const uint8_t* p) { return uint64_t(be32(p)) << 32 | be32(p + 4); }
 
 const char* const kConvert = " Convert it to RVZ in Dolphin (right-click the game > Convert File... > RVZ).";
@@ -63,6 +66,7 @@ std::array<uint8_t, 20> sha1(const uint8_t* data, size_t n) {
   return out;
 }
 
+// Whether a block's SHA-1 is the expected one.
 bool hash_ok(const uint8_t* data, size_t n, const uint8_t* expected) {
   return std::memcmp(sha1(data, n).data(), expected, 20) == 0;
 }
@@ -70,6 +74,7 @@ bool hash_ok(const uint8_t* data, size_t n, const uint8_t* expected) {
 // The image file, read at any offset.
 class ImageFile {
 public:
+  // Opens the image file and notes its size.
   bool open(const std::filesystem::path& p) {
     std::error_code ec;
     size_ = std::filesystem::file_size(p, ec);
@@ -94,8 +99,11 @@ private:
 // "PRNG algorithm" section describes. RVZ stores a 68-byte seed instead of the junk itself.
 class JunkGenerator {
 public:
+  // Seeds the lagged Fibonacci generator used for junk data from 17 words,
+  // expands them to the full state and runs it forward four rounds.
   void seed(const uint8_t* s) {
     for (int i = 0; i < 17; ++i) w_[i] = be32(s + i * 4);
+    // Expand the 17 seed words to the generator's full state of 521 words.
     for (int i = 17; i < 521; ++i) w_[i] = (w_[i - 17] << 23) ^ (w_[i - 16] >> 9) ^ w_[i - 1];
     for (int i = 0; i < 4; ++i) advance();
     pos_ = 0;
@@ -133,6 +141,8 @@ struct Range {
 // A plain, unencrypted GameCube image: the disc is the file.
 class PlainDisc final : public Disc {
 public:
+  // Opens a plain GameCube-style image: reads the game ID and the file
+  // system.
   bool init(const std::filesystem::path& p, std::string& why) {
     if (!file_.open(p)) { why = "cannot open the file"; return false; }
     char id[6];
@@ -141,6 +151,8 @@ public:
     return load_file_system(0, why);
   }
 protected:
+  // Reads plain data from the image; a read past its end fails with a hint
+  // that the image may be cut short.
   bool read_data(uint64_t off, uint8_t* dst, size_t n, std::string& why) override {
     if (file_.read_at(off, dst, n)) return true;
     why = "read past the end of the image (is it cut short?)";
@@ -158,6 +170,9 @@ private:
 // title key, the data's IV being bytes 0x3D0-0x3DF of the (encrypted) hash block. The keys are never logged or kept.
 class EncryptedWiiDisc final : public Disc {
 public:
+  // Opens a Wii image (.iso, or .wbfs when "wbfs" is set): finds the game
+  // partition through the partition tables, gets its title key with one of
+  // the given common keys, and loads the file system from the decrypted data.
   bool init(const std::filesystem::path& p, bool wbfs, const std::vector<WiiKey>& keys, std::string& why) {
     if (!file_.open(p)) { why = "cannot open the file"; return false; }
     if (wbfs && !init_wbfs(why)) return false;
@@ -182,6 +197,14 @@ public:
     if (!read_disc(part, ph, sizeof ph)) { why = "damaged image (partition header)"; return false; }
     data_ = part + (uint64_t(be32(ph + 0x2B8)) << 2);
     data_size_ = uint64_t(be32(ph + 0x2BC)) << 2;
+    // Unencrypted / NKit Wii partition: data begins directly with the Wii boot header (no 0x400 hash blocks or AES).
+    {
+      uint8_t boot[0x20] = {};
+      if (read_disc(data_, boot, sizeof boot) && be32(boot + 0x18) == 0x5D1C9EA3) {
+        plaintext_ = true;
+        return load_file_system(2, why);
+      }
+    }
     uint8_t iv[16] = {};
     std::memcpy(iv, ph + 0x1DC, 8);                                   // the title ID
     for (const WiiKey& k : keys) {
@@ -204,7 +227,15 @@ public:
   }
 
 protected:
+  // Reads from the game partition's decrypted data: each sector the read
+  // touches is read whole, decrypted with the title key, and the wanted part
+  // copied out.
   bool read_data(uint64_t off, uint8_t* dst, size_t n, std::string& why) override {
+    if (plaintext_) {
+      if (off + n > data_size_) { why = "read past the end of the game partition"; return false; }
+      if (!read_disc(data_ + off, dst, n)) { why = "read past the end of the image (is it cut short?)"; return false; }
+      return true;
+    }
     while (n) {
       const uint64_t sector = off / kSectorData, in = off % kSectorData;
       if ((sector + 1) * kSector > data_size_) { why = "read past the end of the game partition"; return false; }
@@ -222,6 +253,8 @@ protected:
   }
 
 private:
+  // Reads a .wbfs file's header and block table, so that disc offsets can be
+  // mapped to offsets in the file.
   bool init_wbfs(std::string& why) {
     uint8_t h[12];
     if (!file_.read_at(0, h, sizeof h)) { why = "damaged .wbfs file"; return false; }
@@ -252,6 +285,7 @@ private:
   std::vector<uint16_t> wlba_;
   int wbfs_shift_ = 0;
   uint64_t data_ = 0, data_size_ = 0;
+  bool plaintext_ = false;
   std::unique_ptr<Aes128> aes_;
   uint64_t cached_ = UINT64_MAX;
   uint8_t raw_[kSector];
@@ -262,10 +296,13 @@ private:
 // An RVZ or WIA image.
 class WiaDisc final : public Disc {
 public:
+  // A reader for WIA images, or for RVZ when the flag is set.
   explicit WiaDisc(bool rvz) : rvz_(rvz) {}
   ~WiaDisc() override { ZSTD_freeDCtx(zstd_); }
   bool init(const std::filesystem::path& p, std::string& why);
 protected:
+  // Reads the disc's data: through the partition's ranges for a Wii disc,
+  // straight from the disc's own ranges otherwise.
   bool read_data(uint64_t off, uint8_t* dst, size_t n, std::string& why) override {
     return wii_ ? read_ranges(partition_, off, dst, n, why) : read_disc(off, dst, n, why);
   }
@@ -289,6 +326,9 @@ private:
   std::vector<uint8_t> cache_;
 };
 
+// Opens a WIA or RVZ image: checks the header's hashes, versions and size,
+// then reads the disc description, the partition and raw-data tables and the
+// group table. Each kind of damage is reported by name.
 bool WiaDisc::init(const std::filesystem::path& p, std::string& why) {
   const char* kind = rvz_ ? "RVZ" : "WIA";
   auto damaged = [&](const char* what) { why = std::string("damaged ") + kind + " file (" + what + ")"; return false; };
@@ -463,6 +503,10 @@ bool WiaDisc::read_disc(uint64_t off, uint8_t* dst, size_t n, std::string& why) 
   return read_ranges(raw_, off, dst, n, why);
 }
 
+// Reads data that lies in a list of ranges: finds the range holding the
+// offset, works out which group of the range it falls in, has that group
+// decompressed, and copies from it, range by range until the read is
+// satisfied.
 bool WiaDisc::read_ranges(const std::vector<Range>& ranges, uint64_t off, uint8_t* dst, size_t n, std::string& why) {
   while (n > 0) {
     // The first range ending after `off` (ranges are sorted by end); it must also start at or before it.
@@ -605,6 +649,8 @@ std::vector<WiiKey> find_wii_keys(const std::filesystem::path& folder) {
   return out;
 }
 
+// Reads part of one of the disc's files. A read past the file's end fails
+// with the file's name.
 bool Disc::read(const File& f, uint64_t at, void* dst, size_t n, std::string& why) {
   if (at > f.size || n > f.size - at) { why = "read past the end of " + f.path; return false; }
   try {
@@ -621,7 +667,27 @@ bool Disc::read(const File& f, uint64_t at, void* dst, size_t n, std::string& wh
 // the root (its size field = entry count), then the names. Each entry: u8 is-directory, u24 name
 // offset, then for a file u32 offset (>> shift) and size; for a directory its parent and the index
 // just past its last child.
+bool Disc::main_dol(File& f, std::string& why) {
+  File boot{"(boot header)", 0, 0x440};
+  uint8_t h[0x440];
+  if (!read(boot, 0, h, sizeof h, why)) return false;
+  const uint64_t at = uint64_t(be32(h + 0x420)) << shift_;
+  uint8_t d[0x100];
+  if (!read(File{"sys/main.dol", at, sizeof d}, 0, d, sizeof d, why)) return false;
+  uint64_t size = sizeof d;
+  for (int i = 0; i < 18; ++i)        // (7 text and 11 data sections: file offsets at 0, sizes at 0x90)
+    if (be32(d + 0x90 + 4 * i)) size = std::max<uint64_t>(size, uint64_t(be32(d + 4 * i)) + be32(d + 0x90 + 4 * i));
+  if (size > 0x4000000) { why = "damaged program header"; return false; }
+  f = File{"sys/main.dol", at, size};
+  return true;
+}
+
+// Loads the disc's file system table: reads the boot header to find it,
+// checks its size and entry count, and walks the entries to build the full
+// path, offset and size of every file. "shift" is how far offsets are shifted
+// on this kind of disc (2 for Wii).
 bool Disc::load_file_system(int shift, std::string& why) {
+  shift_ = shift;
   File boot{"(boot header)", 0, 0x440};
   uint8_t h[0x440];
   if (!read(boot, 0, h, sizeof h, why)) return false;
@@ -653,6 +719,9 @@ bool Disc::load_file_system(int shift, std::string& why) {
   return true;
 }
 
+// Opens a disc image of whichever kind it is, told by its first bytes: WIA or
+// RVZ, WBFS, a Wii disc or a GameCube one. Kinds that aren't supported are
+// refused with a message saying so.
 std::unique_ptr<Disc> Disc::open(const std::filesystem::path& image, std::string& why, const std::vector<WiiKey>& keys) {
   try {
     ImageFile f;
@@ -666,7 +735,7 @@ std::unique_ptr<Disc> Disc::open(const std::filesystem::path& image, std::string
       return d;
     }
     const bool wii = be32(h + 0x18) == 0x5D1C9EA3, gamecube = be32(h + 0x1C) == 0xC2339F3D;
-    if (std::memcmp(h + 0x200, "NKIT", 4) == 0) { why = std::string("NKit images are not supported.") + kConvert; return nullptr; }
+    if (!wii && std::memcmp(h + 0x200, "NKIT", 4) == 0) { why = std::string("NKit images are not supported.") + kConvert; return nullptr; }
     if (magic == "WBFS" || wii) {
       // (commentary2: with the player's key file -- or the reason to add one / convert)
       auto d = std::make_unique<EncryptedWiiDisc>();

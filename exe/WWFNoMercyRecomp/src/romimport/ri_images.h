@@ -13,6 +13,7 @@
 
 namespace ri {
 
+// A RAM image's size: 8 MB.
 constexpr uint32_t IMAGE_SIZE = 0x800000;
 
 // The image of a load map (its JSON text), from the game's ROM: Error if the ROM isn't there.
@@ -20,6 +21,7 @@ Bytes image_from_map(const std::string& map_json, Roms& R);
 
 // A game's music bank as its sound start-up leaves it in RAM (banks.py place): -> (B, C), the header's and the ctl's address.
 struct BankAt { uint32_t B, C; };
+BankAt bank_place_at(Bytes& img, const Bytes& rom, uint32_t hdr, uint32_t ctl, uint32_t smp, uint32_t B, uint32_t C);
 BankAt bank_place(Bytes& img, const Bytes& rom, const std::string& game);
 
 // The named image (make_data.py IMAGES: the map's name in loadmaps\), with its extras, as make_data.py writes it.

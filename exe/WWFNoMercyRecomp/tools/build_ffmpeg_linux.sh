@@ -27,8 +27,9 @@ if [ ! -d ffmpeg-8.1.3 ]; then
 fi
 grep -q '^8\.1\.3' ffmpeg-8.1.3/RELEASE || { echo "not FFmpeg 8.1.3: stopped"; exit 1; }
 mkdir -p build && cd build
-DEMUXERS=mov,matroska,avi,asf,ogg,mp3,flac,wav,mpegps,mpegts,aac,ac3,mpegvideo,m4v,h264,hevc
-VIDEO=h264,hevc,vp8,vp9,av1,mpeg4,msmpeg4v1,msmpeg4v2,msmpeg4v3,h263,wmv1,wmv2,wmv3,vc1,mpeg1video,mpeg2video,mjpeg
+# (wwe13 2026-11-28: bink in both lists, as in the Windows build -- WWE '13's Titantron videos)
+DEMUXERS=mov,matroska,avi,asf,ogg,mp3,flac,wav,mpegps,mpegts,aac,ac3,mpegvideo,m4v,h264,hevc,bink
+VIDEO=h264,hevc,vp8,vp9,av1,mpeg4,msmpeg4v1,msmpeg4v2,msmpeg4v3,h263,wmv1,wmv2,wmv3,vc1,mpeg1video,mpeg2video,mjpeg,bink
 AUDIO=aac,aac_latm,mp3float,mp3,mp2float,opus,vorbis,flac,ac3,eac3,wmav1,wmav2,wmapro,wmalossless
 PCM=pcm_s16le,pcm_s16be,pcm_u8,pcm_s8,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_alaw,pcm_mulaw,adpcm_ms,adpcm_ima_wav,adpcm_ima_qt
 PARSERS=h264,hevc,vp8,vp9,av1,mpeg4video,h263,vc1,mpegvideo,mjpeg,aac,aac_latm,mpegaudio,opus,vorbis,flac,ac3
@@ -58,7 +59,7 @@ if [ -n "$NV" ] && [ "$(printf '2.15\n%s\n' "$NV" | sort -V | head -1)" != 2.15 
 grep -q "License: LGPL version 2.1 or later" configure.out || { echo "not LGPL 2.1+: stopped"; grep License configure.out; exit 1; }
 grep -E "^(License|External libraries|Enabled hwaccels|hwaccels)" -A2 configure.out | head -12
 # (privacy 2026-11-13) __FILE__ in FFmpeg's asserts and messages: from the source's folder on ("ffmpeg-8.1.3/libavcodec/..."), not
-# from / down (a home folder has the user's name in it). In config.mak, not configure's line, which is kept in libavutil.
+# from / down (a home folder has the account's name in it). In config.mak, not configure's line, which is kept in libavutil.
 SRC_ABS=$(cd ../ffmpeg-8.1.3 && pwd)
 echo "CFLAGS += -ffile-prefix-map=$SRC_ABS/=ffmpeg-8.1.3/" >> ffbuild/config.mak
 nice -n 19 make -j"${JOBS:-1}" > make.out 2>&1 || { tail -30 make.out; exit 1; }

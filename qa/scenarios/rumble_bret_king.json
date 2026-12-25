@@ -1,5 +1,5 @@
 {
-  "about": "the announcer King's model goes bad in a Royal Rumble (drawn out of place near the camera, a black head, the match slowing down; 1540 bad matrices in the user's log, 2026-10-27): Bret Hart the player (slot 0), the CPU fighting for him, entrants coming in fast; Bret's moves (entries 0-69) forced to his back suplex (entry 73, his Revenge animation)",
+  "about": "the announcer King's model goes bad in a Royal Rumble (drawn out of place near the camera, a black head, the match slowing down; 1540 bad matrices in the play test's log, 2026-10-27): Bret Hart the player (slot 0), the CPU fighting for him, entrants coming in fast; Bret's moves (entries 0-69) forced to his back suplex (entry 73, his Revenge animation)",
   "match": "rumble",
   "wrestlers": [
     "BRET HART"

@@ -95,9 +95,12 @@ def build_model(bb, k, caps, report, key):
         descs.append(bytes(nm))
     F = _PoolAsFiles(pool)
     skins = {}
+    looks = bb.roster()[k]["looks"]
     # (2026-11-16, skintone2: aki/skintone.py nm_hands -- No Mercy's hands in his own skin; his skin, every part of it,
-    #  as Badd Blood draws it: the user's rule, imports keep their source game's skin tone)
-    descs = [ST.nm_hands(W, d, F, "%s %d" % (key, c), report, skins, key) for c, d in enumerate(descs)]
+    #  as Badd Blood draws it: the project's rule, imports keep their source game's skin tone; preserve source gloves via looks[c][16])
+    descs = [ST.nm_hands(W, d, F, "%s %d" % (key, c), report, skins, key,
+                         keep_source_hands=(len(looks[c]) > 16 and looks[c][16] != 0))
+             for c, d in enumerate(descs)]
     descs = HF.fit_wrists(descs, pool, report, key, W.nmf)    # (2026-11-16, womenfix2 round 2: aki/handfit.py -- the wrists onto the hands)
     pals = set()
     for d in descs:                                       # (No Mercy's palettes are 0x200 bytes: gen/wmport.py NM_PAL_SIZE)
@@ -155,11 +158,13 @@ def pack_moveset(slots, ab, ref_ord):
 def _ram32(ram, a): return struct.unpack_from(">I", ram, a & 0x7FFFFF)[0]
 def _ram16(ram, a): return struct.unpack_from(">H", ram, a & 0x7FFFFF)[0]
 
-def theme(rom, ram, sound):
+BANK_WORD = 0x800571EC        # (WrestleMania 2000's and Badd Blood's word pointing at the music bank; No Mercy's is 0x80062BFC)
+def theme(rom, ram, sound, bank_word=BANK_WORD):
     """sound `sound` of its music bank (the bank's records in `ram`, the samples in `rom`) -> (theme.bin, theme.meta,
     about): as gen/mkcontent.py wm_theme takes WrestleMania 2000's, its instrument's VADPCM samples and wave record
-    (0xD0: header, codebook at 0x18, loop at 0xA0), then the level, loop and tuning bytes tools/wrestler_theme.py writes"""
-    WB = _ram32(ram, 0x800571EC); WC = _ram32(ram, WB + 0x10)
+    (0xD0: header, codebook at 0x18, loop at 0xA0), then the level, loop and tuning bytes tools/wrestler_theme.py writes.
+    bank_word: where `ram` holds the bank's address (worldtour, 2026-12-01: No Mercy's own songs too)"""
+    WB = _ram32(ram, bank_word); WC = _ram32(ram, WB + 0x10)
     wp = _ram32(ram, WB + 0x18 + 8 * sound); sc = ram[wp & 0x7FFFFF:(wp & 0x7FFFFF) + 24]
     ni = _ram16(ram, _ram32(ram, WB + 0x14) + 2 * sc[sc.index(0x81) + 1])
     e = _ram32(ram, _ram32(ram, WC + 0x2C) + 4 * ni); base, ln = _ram32(ram, e), _ram32(ram, e + 4)
@@ -177,7 +182,7 @@ def theme(rom, ram, sound):
     return data, meta, dict(sound=sound, instrument=ni, rom_offset="0x%X" % base, bytes=ln, loops=bool(loops))
 
 # (2026-11-13, themefix2) Which sound, and at what rate -- both read from Badd Blood itself playing an entrance in the rig
-# (scratch\agents\themefix2: rig_rec.py recordings, allvoices.py reading the sound voices out of RAM snapshots, snap_phat.py):
+# (scratch\work\themefix2: rig_rec.py recordings, allvoices.py reading the sound voices out of RAM snapshots, snap_phat.py):
 #  - the sound: a record's music byte is a SLOT of the entrance table (0x8010206C, 12 bytes a slot), and the slot's s16 at
 #    +8 is the music bank's sound. The table shuffles them: Vader's slot 14 plays sound 25, Goldust's slot 38 sound 43 (in
 #    the rig his entrance's two voices -- a pair, 138 samples apart, one left, one right -- read instrument 25's samples, and
@@ -207,14 +212,18 @@ def theme_rate(tune):
 def theme_folder(rom, ram, slot):
     """-> (theme.bin, theme.meta, about, (source pcm, its rate)): the theme of music slot `slot` (a record's music byte), as a
     folder theme the game plays at its own rate"""
+    return sound_folder(rom, ram, theme_sound(ram, slot), dict(slot=slot))
+def sound_folder(rom, ram, sound, extra, bank_word=BANK_WORD):
+    """(worldtour, 2026-12-01: theme_folder's steps for any sound of a music bank -- No Mercy's own songs too, whose theme
+    scripts are this engine's: note 0x30, no transpose, so the same measured rate) -> theme_folder's four; extra: the about's
+    keys after the sound's own"""
     import numpy as np
     from fractions import Fraction
     from scipy import signal
     sys.path.insert(0, os.path.join(DEV, "mod", "gen"))
     import vadpcm, mp3theme
-    sound = theme_sound(ram, slot)
-    data, meta, about = theme(rom, ram, sound)
-    about = dict(about, slot=slot)
+    data, meta, about = theme(rom, ram, sound, bank_word)
+    about = dict(about, **extra)
     tune = struct.unpack(">f", meta[0xD4:0xD8])[0]
     src_rate = theme_rate(tune)
     order, npred = struct.unpack_from(">ii", meta, 0x18)

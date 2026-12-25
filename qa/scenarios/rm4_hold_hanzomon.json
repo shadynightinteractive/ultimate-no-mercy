@@ -1,5 +1,5 @@
 {
- "about": "revmoves3 round 4 (2026-11-21, the user: 'whatever Revenge does'): Han Zo Mon (0x0384, Revenge import, slot 0, CPU) against The Rock (CPU), singles; his entry 288 -- 'revenge:14a4_14a5@16512 -> @512' -- forced wherever the game picks a move of the same place (qa_fsub 4). Revenge: goes on into a hold (block 240); 16512 ends; No Mercy's 512 (its animations byte for byte; its hold 513 = that block byte for byte). qa\\move_audit.py analyze reads the run.",
+ "about": "revmoves3 round 4 (2026-11-21: whatever Revenge does): Han Zo Mon (0x0384, Revenge import, slot 0, CPU) against The Rock (CPU), singles; his entry 288 -- 'revenge:14a4_14a5@16512 -> @512' -- forced wherever the game picks a move of the same place (qa_fsub 4). Revenge: goes on into a hold (block 240); 16512 ends; No Mercy's 512 (its animations byte for byte; its hold 513 = that block byte for byte). qa\\move_audit.py analyze reads the run.",
  "match": "singles",
  "wrestlers": [
   "0x0384",

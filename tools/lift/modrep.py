@@ -239,10 +239,10 @@ def why_not(name, records, f, text, mod_own=(), hooked=None):
         if why:
             return why
     if c_patch(rec):
-        # (2026-11-12, scratch/agents/modglue) One of the mod's C patches (RECOMP_PATCH: kind B of scratch/agents/modnative's
+        # (2026-11-12, scratch/work/modglue) One of the mod's C patches (RECOMP_PATCH: kind B of scratch/work/modnative's
         #  plan). Its whole job is to call the mod's own code or the port's (57 of the 62 are one such call), so those calls are
         #  what it is made of: the converted copy is its glue, which makes the same calls by the same names. In the tester they
-        #  are stand-ins on both sides, as every callee is (the user's decision of 2026-11-12: such a function counts once this
+        #  are stand-ins on both sides, as every callee is (the decision of 2026-11-12: such a function counts once this
         #  glue is proved against the mod's translated copy). In the game the names are bound to Stage 1's linked translation of
         #  the mod (nm_aot_nomercy_arcade_<address>, at the same address as modfn_<address>) and to the port's registered
         #  exports -- release's business, not yet written. The check for a number in the mod's range below still applies.
@@ -250,11 +250,11 @@ def why_not(name, records, f, text, mod_own=(), hooked=None):
     else:
         imports = set(rec.get('imports', []))
     # (in the callees' order by name, 2026-11-12: a set's order changes from run to run, and with it which reason a copy that
-    #  calls both kinds was given -- the speed agent's unchanged checks saw modrep_func_80034618's reason change so)
+    #  calls both kinds was given -- the speed work's unchanged checks saw modrep_func_80034618's reason change so)
     for callee in sorted(set(f['calls'].values())) if not c_patch(rec) else []:     # (a C patch: none of these, modglue above)
         # (Until 2026-11-12 any call to one of the mod's own functions was refused here. Since then (modcopies) a copy may call
-        #  one analyse.py has read: the tester stands in for it on both sides, as for a game function (the user's approval:
-        #  "calls between mod functions rewritten to stand-ins in the test build"), and in the game the converted copy calls it
+        #  one analyse.py has read: the tester stands in for it on both sides, as for a game function (approved:
+        #  calls between mod functions rewritten to stand-ins in the test build), and in the game the converted copy calls it
         #  through the loader's own translation of it (release_mod_calls).)
         if is_mod_own(callee) and callee not in mod_own:
             return "calls the mod's own code"

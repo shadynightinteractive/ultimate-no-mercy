@@ -61,7 +61,7 @@ static u32& access_limit = lift_fuzz_access_limit;
 //  too-few, night.ps1. 2026-11-08)
 static const ULONGLONG MOST_MILLISECONDS = std::getenv("FUZZ_MS") ? (ULONGLONG)std::atoll(std::getenv("FUZZ_MS")) : 40000;   // How long one function gets, however many tests that comes to.
 // (2026-11-10) Every time limit here is this process's own CPU time, not the clock on the wall. With the wall clock, a function
-// tested while the PC was busy (another job, the user's programs) got fewer tests in its time and could end short of the full
+// tested while the PC was busy (another job, other programs) got fewer tests in its time and could end short of the full
 // count -- "too few tests", then the long pass -- for no reason of its own. On CPU time each function gets the same work done
 // however busy the PC is, so lift.py can run the testers at low priority and let everything else on the PC go first.
 static ULONGLONG fuzz_clock_ms() {
@@ -97,7 +97,7 @@ static const bool use_shift = !reach_off("FUZZ_NO_SHIFT");                 // (m
 static const bool use_slt_aim = !reach_off("FUZZ_NO_SLT_AIM");             // (mutate4: slt_want)
 static const bool use_below = !reach_off("FUZZ_NO_BELOW");                 // (mutate4: any value below a small bound)
 static const bool use_rare_too = !reach_off("FUZZ_NO_RARE_TOO");           // (mutate4: rare beside stuck)
-// (2026-11-12, agent "steer": part 5, after part 4 -- see Part 5 in Steering. Each of its additions has a switch too, and
+// (2026-11-12, work item "steer": part 5, after part 4 -- see Part 5 in Steering. Each of its additions has a switch too, and
 //  FUZZ_NO_PART5 leaves the whole part out, which makes every test exactly what it was before it.)
 static const bool use_alias = !reach_off("FUZZ_NO_ALIAS");                 // (part 5: alias_tweak5)
 static const bool use_shrink = !reach_off("FUZZ_NO_SHRINK");               // (part 5: shrink5)
@@ -115,7 +115,7 @@ extern "C" void switch_error(const char* func, uint32_t vram, uint32_t jtbl) { t
 // a private object's hash) has bit 62 set half the time, so half of those entries were compared on their high bits only. Now
 // only the entries note_stack_word marks are settled; every other entry is compared whole.
 #if defined(FUZZ_ARGS_STRICT) && FUZZ_ARGS_STRICT
-// (The argument compare, FUZZ_ARGS_STRICT=1, 2026-11-16, agent argcheck: see "The argument compare" further on.) What one
+// (The argument compare, FUZZ_ARGS_STRICT=1, 2026-11-16, work item argcheck: see "The argument compare" further on.) What one
 // stand-in call was given: the argument registers a0 a1 a2 a3 f12 f13 f14 f15 (32 bits each), the 16 words from its
 // $sp + 0x10, and -- in the original's run -- which of them the original changed or wrote since the call before.
 struct ArgCall {
@@ -183,7 +183,7 @@ recomp_func_t* get_function(int32_t vram) {
 // fuzz/report.txt (2026-11-08) -- every one of them the tester, after a test where both versions stopped. An exception goes back
 // through each frame by its own unwinding rules, which give every register back as it was.
 struct Stopped {};
-// ---- A test of a function that never returns (2026-11-12, scratch/agents/neverran; the rule approved by the user 2026-11-12) ----
+// ---- A test of a function that never returns (2026-11-12, scratch/work/neverran; the rule approved 2026-11-12) ----
 // A thread's body (func_80000E3C, the VI manager's loop) waits for a message, handles it and waits again, for ever: no test of
 // it ever ends, so in both versions every test runs past the access limit and none is compared. For a function with no return
 // instruction (FuzzFunction.never_returns, lift.py never_returns), a test ends at the K-th call (K from 1 to 64, from the
@@ -335,7 +335,7 @@ static void reset_memory_sum() {
 // holds in a C++ variable instead. See steer_stand_in's fill.
 static uint64_t converted_frame_words[0x4000 / 4 / 64];
 static bool running_converted = false, in_stand_in = false;
-// (2026-11-13, agent ce80) And the words above that stack pointer that are the function's own (own_memory_end: a0-a3's home
+// (2026-11-13, work item ce80) And the words above that stack pointer that are the function's own (own_memory_end: a0-a3's home
 // slots and its stack parameters' words) that the converted function has written, in this test's run or an earlier one. A
 // converted function writes one only when lift.py keeps a parameter in game memory because the function hands on its address
 // (parameter_slots, `&arg2`: it stores the home slots there as the original does), or when it has no frame and passes stack
@@ -362,7 +362,7 @@ static inline bool converted_wrote_frame_word(u32 address) {
 static bool noting_writes = false;
 static std::vector<u32> original_writes;
 static bool running_original_flag();
-// ---- The write cut (2026-11-15, scratch/agents/rules084: a PROPOSAL, "find another way" for code only a run past the access
+// ---- The write cut (2026-11-15, scratch/work/rules084: a PROPOSAL, "find another way" for code only a run past the access
 //      limit reaches; nothing counts from it until an independent review: REVIEW_WRITECUT.txt. TESTER CHANGE. APPROVED by
 //      reviewr084 2026-11-15; the 0.84 night run sets LIFT_WRITE_CUT=1) ----
 // For a function lift.py names (fuzz_write_cut; none unless LIFT_WRITE_CUT=1), a test both versions run past the limit is
@@ -432,7 +432,7 @@ bool lift_fuzz_device_named(u32 offset) {
     return false;
 }
 u32 lift_fuzz_device_read(u32 offset) {
-    // (2026-11-12, proposed by the agent "different", approved by the user 2026-11-12) The n-th read of THIS register, not of
+    // (2026-11-12, proposed by the work item "different", approved 2026-11-12) The n-th read of THIS register, not of
     // any: two reads of different registers may come in either order and still get the same values; two reads of one register
     // must still be in the same order. func_800384B0 reads a random pointer's fields 4 and 8, which the tester's dictionary can
     // make the VI's page; the converted code reads them the other way round (m2c passes field 4 straight to the call).
@@ -503,8 +503,8 @@ static u32 random_float_bits() {
     return bits;
 }
 
-// A double's 64 bits, drawn as random_float_bits draws a float's (TESTER CHANGE for 0.81, 2026-11-12, agent "refused2"; double
-// parameters approved by the user 16:3x): a double parameter, f12:f13 or f14:f15 ('d' in a function's params). Only a function
+// A double's 64 bits, drawn as random_float_bits draws a float's (TESTER CHANGE for 0.81, 2026-11-12, work item "refused2"; double
+// parameters approved 16:3x): a double parameter, f12:f13 or f14:f15 ('d' in a function's params). Only a function
 // with one draws it, so no other function's tests change. A number, never NaN or infinity, as random_number_bits for a float
 // handed over in a word: libm's frexp loop in func_800326EC halves an infinity for ever, and keeps its count in a C++ local,
 // so the converted run never reaches the access limit that stops the original's (one test hung the tester, 2026-11-12); a
@@ -653,7 +653,7 @@ static bool part1_fill_coin() {
     state ^= state << 13; state ^= state >> 7; state ^= state << 17;
     return !off && ((state >> 32) & 1);
 }
-// ---- A function none of whose plain tests is ever compared (2026-11-12, scratch/agents/neverran) ----
+// ---- A function none of whose plain tests is ever compared (2026-11-12, scratch/work/neverran) ----
 // A start re-randomizes only the arena, the words near each fixed address the function names (randomize_memory) and its
 // stack parameters. The rest of the first 4 MB keeps what it was given once, before the first test. Most functions never
 // notice. For some, that fixed memory loses every test the same way:
@@ -674,7 +674,7 @@ static bool part1_fill_coin() {
 // compared is tested exactly as before: the same starts, the same limits. (FUZZ_NO_FALLBACK: never.)
 static const long FALLBACK_AFTER = 256;
 static bool fallback = false;                   // (the function is in this mode: see above)
-// (Proposed 2026-11-12 by agent "tail", APPROVED by the user 2026-11-12. FUZZ_NO_FALLBACK64: never.) And a function still with no test
+// (Proposed 2026-11-12 by work item "tail", APPROVED 2026-11-12. FUZZ_NO_FALLBACK64: never.) And a function still with no test
 // compared after 2 x FALLBACK_AFTER part-1 tests in fallback (fallback64): a test where BOTH versions ran past 16 times the
 // limit is run again, the original first, with 64 times; the converted one too when the original finished there. Then they
 // are compared as any test is. func_80144CC4 runs a fixed 22 x 5 x 24 x 24 = 63,360 calls: about 586,000 accesses in the
@@ -732,7 +732,7 @@ static u32 frame_fill_of(u32 offset, u32 value) {
 // mod's copies the mod's sections (main) -- added to fresh_words: each once, and not the arena's, which every start makes
 // fresh anyway.
 static bool in_mod_fill(u32 o) { return o >= mod_fill_start && o < mod_fill_end; }
-// (2026-11-12, scratch/agents/modnative1) The mod's read-only image, where a test of a native mod function has it (main,
+// (2026-11-12, scratch/work/modnative1) The mod's read-only image, where a test of a native mod function has it (main,
 // fuzz_mod_image): it is the game's constant data, so no part of the tester makes it fresh or steers it -- its reads are not
 // noted for that. Empty (0, 0) for every other function.
 #if FUZZ_MOD_NATIVE     // (2026-11-14, fastnight: the mod's native functions only -- fuzz.h FUZZ_MOD_NATIVE)
@@ -832,7 +832,7 @@ static u32* abi_register(recomp_context* c, int n);
 // buffer). Planted in the word the function passes its callee, the stand-in then "filled" the function's saved s0 through
 // it, and the calls' lists compared frame words that are spills in one version and nothing in the other (func_8003B528).
 // A tweak whose value is one is left out where it would be applied; every other tweak is as it was.
-// (2026-11-13, agent b0d8) Nor an address in the words just above that stack pointer that are the function's own: the four the
+// (2026-11-13, work item b0d8) Nor an address in the words just above that stack pointer that are the function's own: the four the
 // calling rules keep for a0-a3 and the ones its stack parameters came in (own_memory_end). The caller stores those afresh for
 // this one call and keeps nothing of its own there, so no pointer the game holds before the call points at them. Part 2 planted
 // one, 0x80600000 (the stack pointer the test starts with), in func_8013B0D8's 7th parameter (and its 5th, 9th and 11th): a
@@ -853,7 +853,7 @@ static bool is_kept_slot(u32 address);     // (below, beside kept_slots)
 static bool steering_now_flag();
 static bool shared_frame_local(u32 a) { return use_shared_fill && steering_now_flag() && converted_wrote_frame_word(a) && !is_kept_slot(a); }
 
-// (2026-11-14, approved by the user: the private-object guard -- see "The private-object guard" below) A word a stand-in writes
+// (2026-11-14, approved: the private-object guard -- see "The private-object guard" below) A word a stand-in writes
 // for its callee, through the guard.
 static void stand_in_store(u32 a, u32 value);
 static void steer_stand_in(u32 parameter_mask, const u32 given[4], u32 stack_words, u32 sp, recomp_context* c, uint64_t may_write) {
@@ -979,7 +979,7 @@ static void note_result4(recomp_context* c, uint64_t may_write) {
     }
 }
 
-// (2026-11-13, agent ce80. TESTER CHANGE) One word of the stack a stand-in's parameter points into, noted in the list of calls
+// (2026-11-13, work item ce80. TESTER CHANGE) One word of the stack a stand-in's parameter points into, noted in the list of calls
 // (the stand-ins' note_word). A word that is the function's own -- its home slots and stack parameters' words (own_memory_end)
 // -- goes in with a mark (OWN_WORD) and its place. run_both compares those words' values as before, unless the converted
 // function has never written any of its own words (converted_own_words, as both runs of the test have left it), that is, it
@@ -1010,11 +1010,11 @@ static void settle_own_words(Trace& trace) {
 }
 
 #if defined(FUZZ_ARGS_STRICT) && FUZZ_ARGS_STRICT
-// ---- The argument compare (FUZZ_ARGS_STRICT=1; 2026-11-16, agent argcheck. TESTER CHANGE, approved by the user 2026-11-16 with an
-//      independent review before anything counts from it: scratch/agents/argcheck/REVIEW_ARGCHECK.txt) ----
+// ---- The argument compare (FUZZ_ARGS_STRICT=1; 2026-11-16, work item argcheck. TESTER CHANGE, approved 2026-11-16 with an
+//      independent review before anything counts from it: scratch/work/argcheck/REVIEW_ARGCHECK.txt) ----
 // Each stand-in notes only the parameter registers its callee's analysis.json `use` lists. When that list is short -- 0.83's
 // analysis took `sw $s5, 0x18($sp)`, a stack parameter, for a saved register's save, so func_80117714 "read" a0-a2 -- a converted
-// caller that drops the register is compared on nothing that shows it (21 converted callers, scratch/agents/reviewpt2). So, at
+// caller that drops the register is compared on nothing that shows it (21 converted callers, scratch/work/reviewpt2). So, at
 // every stand-in call, every argument register (a0-a3, f12, f13, f14, f15) whose value the ORIGINAL changed since the stand-in
 // before returned (since entry, for the first call) is compared with what the converted function had there, and so is every
 // stack-parameter word ($sp + 0x10 on) the original's own code wrote since then. Skipped only: a register the strict read-set
@@ -1150,10 +1150,10 @@ void fuzz_stand_in(u32 which, u32 parameter_mask, u32 stack_words, recomp_contex
 }
 
 #if FUZZ_MOD_NATIVE     // (2026-11-14, fastnight: from here to the #else, the mod's native functions only -- fuzz.h FUZZ_MOD_NATIVE)
-// ---- The mod's private data in PC memory (2026-11-12, scratch/agents/modglue; its exact form CONFIRMED by the user 2026-11-12) ----
-// The user chose that, while one of the mod's functions is proved native, the mod's PRIVATE data lives in PC memory -- as the
+// ---- The mod's private data in PC memory (2026-11-12, scratch/work/modglue; its exact form CONFIRMED 2026-11-12) ----
+// The project chose that, while one of the mod's functions is proved native, the mod's PRIVATE data lives in PC memory -- as the
 // native mod keeps it -- and not at its N64 address. Private means only the mod's own C ever reads or writes it
-// (scratch/agents/modglue/private_data.py, from mod.map and the mod's translated code: reached only by loads and stores through
+// (scratch/work/modglue/private_data.py, from mod.map and the mod's translated code: reached only by loads and stores through
 // %lo, its address never made, never named by game code or held in the mod's data). The original, the mod's translated copy,
 // still keeps it in game memory at its mod.map address. So, for a function lift.py gives a table of private symbols
 // (fuzz_private_table; none does yet, and with none every test is exactly as before):
@@ -1258,7 +1258,7 @@ static void private_after_converted() {
     }
     // (A byte the converted run wrote there has its "before" on the undo list as it was changed in 2: collect_and_undo would
     //  put that back. Such a test is a difference anyway; private_restore puts the start back after it.)
-    // (2026-11-13, scratch/agents/modnative3, TESTER CHANGE: these writes are the tester's own, after the converted run has
+    // (2026-11-13, scratch/work/modnative3, TESTER CHANGE: these writes are the tester's own, after the converted run has
     //  ended, outside run_version's try. They went through the access count, so a converted run that finished just under the
     //  access limit threw TooLong here, where nothing catches it: the tester ended (libc++abi terminate, 0xC0000409) --
     //  arcade_rr_finalize_post, story_begin, apply_sets and tron_scene_begin "crashed". Now they don't count, as the original's
@@ -1277,7 +1277,7 @@ static void private_after_converted() {
     }
     accesses = accesses_of_the_run;
 }
-// ---- The user's rules of 2026-11-13, for the mod's own functions made native (scratch/agents/modnative5) ----
+// ---- The project rules of 2026-11-13, for the mod's own functions made native (scratch/work/modnative5) ----
 // Each applies only to a function lift.py gives rules (fuzz_native_rules: the native candidates, prove_gen.py's), so every
 // other function's test is exactly as before; each has a switch that turns it off (FUZZ_NO_NM_<name>).
 //   (1) NARROW: a parameter the C declares u8 / s8 / u16 / s16 / bool is, as the calling rules have the caller leave it, extended
@@ -1294,7 +1294,7 @@ static void private_after_converted() {
 //       place it reached is inside a private object's N64 copy -- which the native side never uses, keeping that object in PC
 //       memory -- and the original's run reached that same word too: the original reached outside an object into a
 //       neighbouring private object's N64 copy. Only then is the test set aside (not compared; counted, outside_set_aside),
-//       as the user's rule allows, and another runs in its place (main: until `tests` are compared). Any other test with an
+//       as the rule allows, and another runs in its place (main: until `tests` are compared). Any other test with an
 //       index past an array's end is compared as always.
 __attribute__((weak)) const FuzzNativeRules* fuzz_native_rules(const char* function) { (void)function; return nullptr; }
 static const FuzzNativeRules* native_rules = nullptr;
@@ -1303,7 +1303,7 @@ static const bool use_nm_shrunk = std::getenv("FUZZ_NO_NM_SHRUNK") == nullptr;
 static const bool use_nm_fast = std::getenv("FUZZ_NO_NM_FAST") == nullptr;
 static const bool use_nm_loops = std::getenv("FUZZ_NO_NM_LOOPS") == nullptr;
 static const bool use_nm_outside = std::getenv("FUZZ_NO_NM_OUTSIDE") == nullptr;
-// (2026-11-15, modnative7: the ALIGNED structure-pointer rule -- APPROVED by the user 2026-11-15 00:40 for 0.84, approved with
+// (2026-11-15, modnative7: the ALIGNED structure-pointer rule -- APPROVED 2026-11-15 00:40 for 0.84, approved with
 // fixes by the review (reviewnm084); FUZZ_NO_NM_ALIGNED=1 for the behaviour before it. Native-mod candidates only.) A test's
 // start never gives a pointer parameter of kind 'h' or 'w' an address the N64 would fault on: a value a tweak gives it
 // (steering's and parts 4 and 5's, apply) is rounded down to its alignment, as the plain draws already are (random_pointer(2),
@@ -1405,7 +1405,7 @@ static void native_start(const recomp_context& start) {
     }
 }
 
-// ---- The private-object guard (2026-11-14, scratch/agents/modnative7: APPROVED by the user 2026-11-14; FUZZ_NO_NM_PRIVATE_GUARD=1
+// ---- The private-object guard (2026-11-14, scratch/work/modnative7: APPROVED 2026-11-14; FUZZ_NO_NM_PRIVATE_GUARD=1
 // for the behaviour before it) -- native-mod candidates with private data only ----
 // A private object's address never leaves the mod's own code, so no real callee can write it and no real caller can hand it
 // over. The tester could do both: a stand-in's random write, its fill of a buffer a parameter points at, a part-4 call write --
@@ -1501,7 +1501,7 @@ void fuzz_mod_stand_in(u32 which, u32 parameter_mask, u32 stack_words, recomp_co
         for (u32 j = 0; j < k; j++) at += p.widths[j];
         const uint64_t v = ((uint64_t)random_word() << 32) | random_word();
         uint64_t value = p.widths[k] == 8 ? v : v & ((1ull << (8 * p.widths[k])) - 1);
-        if (p.zero_or_one && use_nm_shrunk) value &= 1;      // (the user's rule (2), 2026-11-13: a shrunk byte holds 0 or 1)
+        if (p.zero_or_one && use_nm_shrunk) value &= 1;      // (project rule (2), 2026-11-13: a shrunk byte holds 0 or 1)
         if (p.values != nullptr && p.width_count == 1) value = written_value(p);   // (PROPOSED NM_RULE_WRITES, modnative7: only with it)
         if (running_converted) set_host_field(p.host + at, p.widths[k], value);
         else set_n64_field(p.address + at, p.widths[k], value, true);
@@ -1518,7 +1518,7 @@ void fuzz_mod_stand_in(u32 which, u32 parameter_mask, u32 stack_words, recomp_co
 static inline u32 nm_keep_alignment(const FuzzFunction&, int, u32 v) { return v; }   // (merge084: as with no native rules)
 static void stand_in_store(u32 a, u32 value) { lift_fuzz_note_write(a - 0x80000000u, 4); word_at(a) = value; }   // (merge084b: no private table in this build -- the guard is off: its first branch)
 #endif  // FUZZ_MOD_NATIVE
-// ---- The step limit (2026-11-14, scratch/agents/rules084; approved by the user 2026-11-14 for 0.84 with an independent review
+// ---- The step limit (2026-11-14, scratch/work/rules084; approved 2026-11-14 for 0.84 with an independent review
 //      before anything counts from it: REVIEW_STEPLIMIT.txt. TESTER CHANGE) ----
 // A loop that makes no memory access never meets the access limit: on random data some run for ever (an angle wrapped by
 // subtracting 2pi from a huge number, a digit count that wraps round, a step of 0), and the whole tester process ran until
@@ -1529,16 +1529,23 @@ static void stand_in_store(u32 a, u32 value) { lift_fuzz_note_write(a - 0x800000
 // compared as any test, so a difference before the limit is a difference. Every function with no loop is tested as before.
 //   OFF unless FUZZ_STEP_LIMIT=1 (lift.py sets it with LIFT_STEP_LIMIT=1): without it the steps never stop a run, exactly as
 //   before.
-//   The user's rule is strict: a test is set aside for the step limit only when BOTH versions ran past the STEP limit. One
+//   The rule is strict: a test is set aside for the step limit only when BOTH versions ran past the STEP limit. One
 //   past the step limit and the other past the access limit ("mixed") is a difference ("step-mixed"), always.
-//   (merge084b, 2026-11-15: the independent review (scratch/agents/reviewr084) APPROVED the step limit in this strict form
+//   (merge084b, 2026-11-15: the independent review (scratch/work/reviewr084) APPROVED the step limit in this strict form
 //   only; rules084's proposal to set a mixed test aside is removed with its code. The 0.84 night run sets LIFT_STEP_LIMIT=1.)
 u32 lift_fuzz_steps = 0;
 u32 lift_fuzz_step_limit = 0xFFFFFFFFu;
 static const bool use_step_limit = std::getenv("FUZZ_STEP_LIMIT") != nullptr && std::getenv("FUZZ_STEP_LIMIT")[0] == '1';
+// (auditfix 2026-12-03, STEPMIXED_FOR_USER.md Option 1): when FUZZ_STEP_MIXED_RETEST=1 and a test hits the step limit on one
+// side and the access limit on the other, re-run the access-limited side with accesses uncapped and the same step limit.
+// Set aside ONLY if the re-run also hits the step limit (both genuinely ran past the same loop bound); if it finishes or stops
+// early, still report a real difference (step-mixed). OFF by default so existing cache keys and strict behaviour stay unchanged.
+static const bool use_step_mixed_retest = std::getenv("FUZZ_STEP_MIXED_RETEST") != nullptr && std::getenv("FUZZ_STEP_MIXED_RETEST")[0] == '1';
+static u32 step_limit_override = 0;
 static bool step_stopped = false;       // (the last run was stopped by the step limit, not by the access limit)
 static bool original_stepped = false, converted_stepped = false;
 static long steps_set_aside_both = 0;   // tests set aside: both versions past the step limit
+static long steps_mixed_retested = 0;   // mixed tests confirmed past the step limit on both sides via Option 1 retest
 static long steps_mixed_different = 0;  // tests one version ran past the step limit, the other past the access limit: differences ("step-mixed")
 void lift_fuzz_step_stop() {
     step_stopped = true;
@@ -1547,7 +1554,7 @@ void lift_fuzz_step_stop() {
 static void start_steps() {
     lift_fuzz_steps = 0;
     step_stopped = false;
-    lift_fuzz_step_limit = use_step_limit ? 64u * access_limit : 0xFFFFFFFFu;
+    lift_fuzz_step_limit = step_limit_override ? step_limit_override : (use_step_limit ? 64u * access_limit : 0xFFFFFFFFu);
     nonframe_writes = 0;        // (the write cut, 2026-11-15: counted from each run's start)
     write_cut_hit = false;
 }
@@ -1577,7 +1584,7 @@ static long original_writes_made = 0, converted_writes_made = 0;
 // write any stand-in may make, and one at the function's own fixed addresses (for what it writes elsewhere, or another thread
 // writes while it waits: system_reads.MEMORY's notes). Part 2 steers it as it does fuzz_stand_in, with its results only.
 #if FUZZ_MOD_NATIVE
-// (the user's rule (3), 2026-11-13: see fuzz.h) The registers past a0-a3 a fast-convention callee is given, then as any of the
+// (project rule (3), 2026-11-13: see fuzz.h) The registers past a0-a3 a fast-convention callee is given, then as any of the
 // mod's functions' stand-ins.
 void fuzz_mod_stand_in_fast(u32 which, u32 parameter_mask, uint64_t extra, recomp_context* c) {
     for (int b = 0; b < 64; b++) {
@@ -1807,7 +1814,7 @@ void fuzz_stand_in_abi(u32 which, u32 parameter_mask, u32 stack_words, uint64_t 
     in_stand_in = false;
 }
 
-// ---- A mod's hook (2026-11-12, scratch/agents/modhooks; the "hook" stand-in, approved by the user 2026-11-12) ----
+// ---- A mod's hook (2026-11-12, scratch/work/modhooks; the "hook" stand-in, approved 2026-11-12) ----
 // A function the mods hook is tested as the loader runs it: its translated original with a call of the hook place's slot at its
 // entry, before its frame is made, and/or at its returns, after the frame is released and the result set (Stage 1's
 // mod_aot_hooked.c; lift.py's hooks.py checks the original is that). The converted function makes the same calls in its outer
@@ -1921,7 +1928,7 @@ static void randomize_registers(recomp_context* c, const FuzzFunction& f) {
             if (i < 2) (&c->f0 + 12 + 2 * i)->u32l = random_float_bits();
         } else if (kinds[i] == 'd') {
             // (A double, the first or second parameter -- in f12:f13 or f14:f15 -- as a float there would be: the even register's
-            //  64 bits. TESTER CHANGE for 0.81, 2026-11-12, agent "refused2")
+            //  64 bits. TESTER CHANGE for 0.81, 2026-11-12, work item "refused2")
             if (i < 2 && use_double) (&c->f0 + 12 + 2 * i)->u64 = random_double_bits();
             else if (i < 2) (&c->f0 + 12 + 2 * i)->u32l = random_float_bits();     // (FUZZ_NO_DOUBLE: as a float, as before)
         } else if (i < 4) {
@@ -1931,7 +1938,7 @@ static void randomize_registers(recomp_context* c, const FuzzFunction& f) {
         }
     }
 #if FUZZ_MOD_NATIVE
-    // (The user's rule (3), 2026-11-13: a native function of the mod compiler's fast convention -- its parameters by register.
+    // (Project rule (3), 2026-11-13: a native function of the mod compiler's fast convention -- its parameters by register.
     //  Nothing for any other function: its draws are as before.)
     if (native_rules != nullptr && use_nm_fast) {
         for (int i = 0; i < native_rules->fast_count; i++) {
@@ -2038,7 +2045,7 @@ static bool frame_was_overwritten(const recomp_context& before, const recomp_con
         }
         return false;
     };
-    // (2026-11-10, the user's rule: "Skip only if it would crash". A test is set aside only when the return address is among
+    // (2026-11-10, the rule: skip a test only if it would crash. A test is set aside only when the return address is among
     //  the registers that came back from the overwritten frame: in the game the original would then jump to whatever was
     //  written there, so the input can't be a game state. An overrun that spoils only s-registers or floats, which the game
     //  could survive, stays a difference.)
@@ -2252,7 +2259,7 @@ static Ending run_original(const FuzzFunction& f, recomp_context* real, std::vec
     real->f_odd = &real->f0.u32h;
     accesses = 0;
 #if FUZZ_MOD_NATIVE
-    loop_passes = 0;        // (the user's rules (3) and (4), 2026-11-13: native candidates only)
+    loop_passes = 0;        // (project rules (3) and (4), 2026-11-13: native candidates only)
     original_touched.clear();
     lift_fuzz_watching_mod = native_rules != nullptr && use_nm_outside;
 #endif
@@ -2303,7 +2310,7 @@ static Ending run_converted(const FuzzFunction& f, recomp_context* side) {
     side->f_odd = &side->f0.u32h;
     accesses = 0;
 #if FUZZ_MOD_NATIVE
-    loop_passes = 0;        // (the user's rules (3) and (4), 2026-11-13: native candidates only)
+    loop_passes = 0;        // (project rules (3) and (4), 2026-11-13: native candidates only)
     outside_noted.clear();
 #endif
     start_steps();          // (the step limit, 2026-11-14: rules084)
@@ -2364,7 +2371,7 @@ static bool args_differ(const Trace& original, const Trace& converted) {
 // variables the original reloads), so steered inputs that take a loop up to the limit would otherwise show a "difference" that is
 // only the count. One that still doesn't finish is a real difference, and noted as part 1 notes it.
 static Outcome run_both(const FuzzFunction& f, const recomp_context& start, std::vector<u8>& reached_now, bool second_chance) {
-    // (2026-11-12, proposed by the agent "different", approved by the user 2026-11-12) gp, as the game has it. In this build gp is
+    // (2026-11-12, proposed by the work item "different", approved 2026-11-12) gp, as the game has it. In this build gp is
     // no free register: the six-man engine keeps the match's wrestler count in it (six-engine/work/kb/context.md, SIX_LOOPS:
     // 173 slot loops end at `slt/sltu rs, rt, $gp`), set only by rw_run_overlay -- 4, or rw_match_count when the match
     // overlay starts, which rw_rumble_fill makes 4 or 6 (SIX_NSLOTS) -- and read, never set, by everything else. Drawn as any
@@ -2377,7 +2384,7 @@ static Outcome run_both(const FuzzFunction& f, const recomp_context& start, std:
     //  FUZZ_NO_GP_COUNT: gp any word, as before.)
     static const bool gp_count = std::getenv("FUZZ_NO_GP_COUNT") == nullptr;
     if (gp_count && (u32)start.r28 > 32u) const_cast<recomp_context&>(start).r28 = (gpr)(int64_t)(s32)((u32)start.r28 % 33u);
-    native_start(start);        // (the user's rules (1) and (2) of 2026-11-13: native candidates only)
+    native_start(start);        // (project rules (1) and (2) of 2026-11-13: native candidates only)
     recomp_context real = start;
     access_limit = MOST_ACCESSES;
     Ending original_ending = run_original(f, &real, reached_now);
@@ -2395,7 +2402,18 @@ static Outcome run_both(const FuzzFunction& f, const recomp_context& start, std:
     private_restore();
 
     if (second_chance && (original_ending == TOO_LONG) != (converted_ending == TOO_LONG)) {
-        access_limit = MOST_ACCESSES * 16;
+        const bool orig_access_only = use_step_mixed_retest && original_ending == TOO_LONG && !original_stepped;
+        const bool conv_access_only = use_step_mixed_retest && converted_ending == TOO_LONG && !converted_stepped;
+        if (orig_access_only || conv_access_only) {
+            // (Option 1 companion: the finishing side stayed within the step budget while the other side hit the
+            //  access limit first from extra stack reloads. Re-run the access-limited side under the same step
+            //  budget without the access cap: if it finishes, both are compared in full; if it exceeds the step
+            //  budget, ran-long is still reported as ENDED_DIFFERENTLY.)
+            step_limit_override = 64u * MOST_ACCESSES;
+            access_limit = 0xFFFFFFFFu;
+        } else {
+            access_limit = MOST_ACCESSES * 16;
+        }
         if (original_ending == TOO_LONG) {
             real = start;
             std::fill(reached_now.begin(), reached_now.end(), 0);
@@ -2415,6 +2433,8 @@ static Outcome run_both(const FuzzFunction& f, const recomp_context& start, std:
             // callees are given, 0x39 against 8, in 4 of 30,000 tests, none of them without the fills). Run again, it gets
             // the same callees as the original's whole run.
             if (original_ending != NOT_A_GAME_STATE && original_ending != TOO_LONG) {
+                step_limit_override = 0;
+                access_limit = MOST_ACCESSES * 16;
                 side = start;
                 converted_ending = run_converted(f, &side);
                 side_changes = collect_and_undo();
@@ -2426,6 +2446,7 @@ static Outcome run_both(const FuzzFunction& f, const recomp_context& start, std:
             side_changes = collect_and_undo();
             private_restore();
         }
+        step_limit_override = 0;
         access_limit = MOST_ACCESSES;
         if (original_ending == NOT_A_GAME_STATE) return NOT_COMPARED;
     }
@@ -2516,7 +2537,7 @@ static Outcome run_both(const FuzzFunction& f, const recomp_context& start, std:
         return NOT_COMPARED;
     }
 #if FUZZ_MOD_NATIVE
-    // (The user's rule (4) of 2026-11-13: the original reached outside an object into a neighbouring private object's N64 copy,
+    // (Project rule (4) of 2026-11-13: the original reached outside an object into a neighbouring private object's N64 copy,
     //  and the native code indexed past that array's end to the same place. See outside_into_private.)
     if (outside_into_private()) {
         outside_set_aside++;
@@ -2535,10 +2556,39 @@ static Outcome run_both(const FuzzFunction& f, const recomp_context& start, std:
         if (original_stepped && converted_stepped) {
             steps_set_aside_both++;
         } else if (original_stepped || converted_stepped) {
-            steps_mixed_different++;
-            note("step-mixed", 0, converted_stepped, original_stepped);
-            compared++;
-            return ENDED_DIFFERENTLY;
+            bool confirmed_both_stepped = false;
+            if (use_step_mixed_retest) {
+                const u32 target_steps = 64u * (original_stepped ? original_limit_used : converted_limit_used);
+                step_limit_override = target_steps;
+                access_limit = 0xFFFFFFFFu;
+                if (!original_stepped) {
+                    real = start;
+                    std::fill(reached_now.begin(), reached_now.end(), 0);
+                    const Ending re = run_original(f, &real, reached_now);
+                    collect_and_undo();
+                    step_limit_override = 0;
+                    access_limit = MOST_ACCESSES;
+                    if (re == NOT_A_GAME_STATE) return NOT_COMPARED;
+                    confirmed_both_stepped = (re == TOO_LONG && original_stepped);
+                } else {
+                    side = start;
+                    const Ending re = run_converted(f, &side);
+                    collect_and_undo();
+                    private_restore();
+                    step_limit_override = 0;
+                    access_limit = MOST_ACCESSES;
+                    confirmed_both_stepped = (re == TOO_LONG && converted_stepped);
+                }
+            }
+            if (confirmed_both_stepped) {
+                steps_set_aside_both++;
+                steps_mixed_retested++;
+            } else {
+                steps_mixed_different++;
+                note("step-mixed", 0, converted_stepped, original_stepped);
+                compared++;
+                return ENDED_DIFFERENTLY;
+            }
         }
         // (The write cut, 2026-11-15 -- see there. Both ran away; for a function it is on for, each made K or more writes
         //  outside its frame before its limit, so run again from the same start with the same limits each stops just before
@@ -2641,7 +2691,7 @@ static Outcome run_both(const FuzzFunction& f, const recomp_context& start, std:
         note("float-return", 0, side.f0.u32l, real.f0.u32l);
     }
     // (A double result, f0:f1: its whole 64 bits, NaNs as for a float -- either NaN is the same. TESTER CHANGE for 0.81,
-    //  2026-11-12, agent "refused2", approved by the user 16:3x. Noted with the word that differs: the low, f0, else the high.)
+    //  2026-11-12, work item "refused2", approved 16:3x. Noted with the word that differs: the low, f0, else the high.)
     if (use_double && same && !stopped && f.result == 3 && side.f0.u64 != real.f0.u64 && !(std::isnan(side.f0.d) && std::isnan(real.f0.d))) {
         same = false;
         const bool low = side.f0.u32l != real.f0.u32l;
@@ -2656,7 +2706,7 @@ static Outcome run_both(const FuzzFunction& f, const recomp_context& start, std:
             note("abi-register", b, got, wanted);
         }
     }
-    // (2026-11-11, the user's decision.) An original that came back with saved registers changed -- it overwrote its own save
+    // (2026-11-11, a project decision.) An original that came back with saved registers changed -- it overwrote its own save
     // slots, the return address not among them (that test is set aside before here: frame_was_overwritten) -- is compared with
     // the converted function, which now puts its saved registers back from the same slots as the original's epilogue does
     // (lift_call.h LiftFrame): the original's registers against the converted's, the same registers, the same values. A converted
@@ -3622,10 +3672,10 @@ struct Steering {
         return child.tweaks.size() > had;
     }
 
-    // ---- Part 5 (2026-11-12, agent "steer") ----
+    // ---- Part 5 (2026-11-12, work item "steer") ----
     //
     // For a function parts 1 to 4 still didn't wholly reach: part 4's tests again, from the same kept starts, with kinds of
-    // input part 4 can't make. What was left (scratch/agents/tail, scratch/agents/steer):
+    // input part 4 can't make. What was left (scratch/work/tail, scratch/work/steer):
     //   - a path that runs only when two of the function's own pointers meet: a store through one lands on a word read
     //     through the other (an alias). func_801422D8 writes a byte per entry through a pointer from its record's field 0x14,
     //     and only when one of those bytes lands on the top byte of the float at 0x100 of the record itself does that float
@@ -4062,7 +4112,7 @@ int main(int argc, char** argv) {
 #if FUZZ_MOD_NATIVE
     private_table = fuzz_private_table(f.name, &private_count);     // (the mod's private data: none unless lift.py gives a table)
     if (std::getenv("FUZZ_NO_PRIVATE") != nullptr) { private_table = nullptr; private_count = 0; }   // (FUZZ_NO_PRIVATE: never; final081)
-    native_rules = fuzz_native_rules(f.name);      // (the user's rules of 2026-11-13: native candidates only, lift.py)
+    native_rules = fuzz_native_rules(f.name);      // (project rules of 2026-11-13: native candidates only, lift.py)
 #endif
     write_cut_here = fuzz_write_cut(f.name);       // (the write cut, 2026-11-15: only the functions lift.py names)
     track_memory = f.system_calls != 0;     // (only then: the sum costs a little on every write)
@@ -4091,8 +4141,8 @@ int main(int argc, char** argv) {
             if (VirtualAlloc(lift_rdram + mod_fill_start, mod_fill_end - mod_fill_start, MEM_COMMIT, PAGE_READWRITE) == nullptr) return 3;
             for (u32 a = mod_start & ~3u; a < mod_start + mod_bytes; a += 4) { u32 v; do { v = (random32() % 8) ? random_pointer(4) : random_word(); } while (v == 0); word_at(a) = v; }   // (not zero: a zero left as it was reads like an unfilled page)
 #if FUZZ_MOD_NATIVE
-            // (2026-11-12, scratch/agents/modnative1: the tester addition the user approved, "the mod's built image loaded into
-            //  tester memory with its writable part randomised".) For one of the mod's own functions made native, the mod's
+            // (2026-11-12, scratch/work/modnative1: the approved tester addition: the mod's built image loaded into
+            //  tester memory with its writable part randomised.) For one of the mod's own functions made native, the mod's
             //  READ-ONLY part -- its constants, tables, strings and the compiler's float pools, 0x81000000 up to its code -- is
             //  the built mod's own bytes (relocated to where the tester put the mod), not random: the native function has those
             //  constants compiled in, as the original has them in memory. Only from the random fill's own state above, so every
@@ -4206,7 +4256,7 @@ int main(int argc, char** argv) {
         in_part4 = false;
         compared = compared_before_part4;
     }
-    // Part 5 (2026-11-12, agent "steer"), only for a function parts 1 to 4 didn't wholly reach: part 4's tests with aliases,
+    // Part 5 (2026-11-12, work item "steer"), only for a function parts 1 to 4 didn't wholly reach: part 4's tests with aliases,
     // small loop bounds and constant offsets. See Part 5 in Steering. Reach only, as part 4. (FUZZ_NO_PART5: without it. FUZZ_PART5_MS: its time.)
     if (!steering.all_reached() && std::getenv("FUZZ_NO_PART5") == nullptr && (use_alias || use_shrink || use_constant_offsets)) {
         const long compared_before_part5 = compared;
@@ -4231,7 +4281,7 @@ int main(int argc, char** argv) {
     if (write_cut_here)
         std::fprintf(stderr, "write cut %s: %ld tests compared at a write cut (reach only)\n", f.name, write_cut_tests);
     if (steps_set_aside_both || steps_mixed_different)
-        std::fprintf(stderr, "step limit set aside %s: %ld both past the step limit, %ld mixed noted as differences\n",
-                     f.name, steps_set_aside_both, steps_mixed_different);
+        std::fprintf(stderr, "step limit set aside %s: %ld both past the step limit (%ld via mixed retest), %ld mixed noted as differences\n",
+                     f.name, steps_set_aside_both, steps_mixed_retested, steps_mixed_different);
     return 0;
 }

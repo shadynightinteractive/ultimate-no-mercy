@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""tools/modnative/pipeline.py (modnative7, 2026-11-14; from scratch/agents/modnative5-7's pipeline.sh): the native mod's proof, after
+"""tools/modnative/pipeline.py (modnative7, 2026-11-14; from scratch/work/modnative5-7's pipeline.sh): the native mod's proof, after
 build_mod.ps1 has built the mod (mod/build/mod_six) -- Stage 1 of that build (w/mod_aot), modrep's translation, the private data,
 the analysis, the mod's IR and debug information, the inventory, the census (native.py), the candidates (prove_gen.py put /
 check), the negative controls -- then lift.py prove of them all (tools/lift; LIFT_WORKERS, low priority), and the verdicts
-(m5_analyse.py). night.ps1 runs it, then tools/aot/mod_native.py release and check. The rules the user approved on 2026-11-13/14
+(m5_analyse.py). night.ps1 runs it, then tools/aot/mod_native.py release and check. The rules approved on 2026-11-13/14
 are on (their switches: prove_gen.py's head); NM_RULE_WRITES=1 (private values) only after its independent review.
 
     python tools/modnative/pipeline.py [<tag>]        (default tag "native": tools/lift/fuzz/report_native.txt)
@@ -112,7 +112,7 @@ def main():
     open(os.path.join(HERE, 'proved_%s_both.txt' % TAG), 'w', newline='\n').write(' '.join(both))
     print('proved under both seeds: %d of %d' % (len(both), len(proved)))
     # (merge084b, 2026-11-15, the coordinator's order: the native-mod bar is the two seeds above AND the all-shard three-family
-    #  check modnative7 measured 0.84 with -- scratch/agents/modnative7/run_084b.sh, eval_084.py: LIFT_SHARDS=4 under each
+    #  check modnative7 measured 0.84 with -- scratch/work/modnative7/run_084b.sh, eval_084.py: LIFT_SHARDS=4 under each
     #  family, shard 0 the family's seed and shard i its i-th (lift.py fuzz_one: none = the default, shards 9001-9003; 777,
     #  777001-777003; 4242, 4242001-4242003), the tests split over the four and added up. The same `lift.py prove` as above,
     #  repeated, on what passed both seeds and the negative controls (each control must be DIFFERENT in each family); a

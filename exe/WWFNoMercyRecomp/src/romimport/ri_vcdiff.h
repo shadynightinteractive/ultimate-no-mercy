@@ -6,5 +6,6 @@
 #include <vector>
 namespace vcdiff {
 typedef std::vector<uint8_t> Bytes;
+// Applies `patch` to `source` in memory: false, and err, if the patch can't be decoded.
 bool apply(const Bytes& source, const Bytes& patch, Bytes& out, std::string& err);
 }

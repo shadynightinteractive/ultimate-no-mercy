@@ -1,0 +1,57 @@
+{
+  "about": "menus phase 1 (e), 2026-11-29: the game's Exhibition MATCH page with no page of ours shown before it (Regular, Multi Play > Exhibition), frame by frame (qa/menus_pixels.py compares the two runs' shots; run with -DrawShots -Lockstep).",
+  "match": "arcade",
+  "wrestlers": [
+    "STEVE AUSTIN",
+    "THE ROCK",
+    "TRIPLE H",
+    "UNDERTAKER"
+  ],
+  "matches": 0,
+  "seconds": 220,
+  "speed": 2,
+  "shots": 6.0,
+  "options": {
+    "game_mode": "Regular",
+    "settings_version": 5,
+    "qa_modes": 1,
+    "qa_reg": 13
+  },
+  "env": {
+    "WCW_QA_DRAW_EVERY": "0.0333",
+    "WCW_QA_SHOT_FRAMES": "1",
+    "WCW_QA_SHOT_SCREENS": "7"
+  },
+  "expect": [
+    {
+      "name": "menus: the stock menu tables as the ROM has them, every time they were compared (kinds, row lists, picture labels, Multi Play's and MATCH's definitions, their page table entries)",
+      "when": "any",
+      "check": "(mn_tables >> 31) == 1 and (mn_tables & 0xFFFF) == 0"
+    },
+    {
+      "name": "menus: no row drawn on a page it is not on (ours on a page of ours; a label of ours on a stock page)",
+      "when": "end",
+      "check": "mn_wrong == 0"
+    },
+    {
+      "name": "menus: the menu system's data and the mod's block there, Multi Play's rows of ours built",
+      "when": "any",
+      "check": "((mn_state >> 25) & 3) == 3 and ((mn_state >> 27) & 1) == 1"
+    },
+    {
+      "name": "menus: picture rows of ours drawn by the native drawer",
+      "when": "any",
+      "check": "mn_drawn > 0"
+    },
+    {
+      "name": "menus: the overrides reached (build rows, init page, match type, confirm, cursor, draw row)",
+      "when": "any",
+      "check": "(nat_menus & 0x77) == 0x77 and nat_calls > 0"
+    },
+    {
+      "name": "the Exhibition MATCH page up, a stock page",
+      "when": "any",
+      "check": "mode == 0 and screen == 7 and ((mn_state >> 2) & 3) == 0"
+    }
+  ]
+}

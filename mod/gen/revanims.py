@@ -54,7 +54,7 @@ NM_RECS, NM_REC0, NM_RECN = 0x2BF, 0x2DD9, 0x169B
 FRAME_AT = (15, 16, 18, 20, 22, 24, 26, 28, 30, 32)
 SOUND_AT = (20, 22, 24, 26, 28, 30)
 # a sound of our own for a Revenge file at a frame: Nash's jackknife -- the man hitting the mat (frame 0x8D) the
-# heaviest thud there is, 0x1D (No Mercy's finishers' most used; its own Jackknife Powerbomb's), the user, 2026-10-30
+# heaviest thud there is, 0x1D (No Mercy's finishers' most used; its own Jackknife Powerbomb's), play test, 2026-10-30
 REC_SOUND = {0x1545: {0x8D: 0x1D}}
 def rec_conv():
     """per record byte: Revenge's value -> No Mercy's (the most usual for the animations both games have; the
@@ -85,7 +85,7 @@ def rec_conv():
         rr = RT[36 * (f - REV_REC0):36 * (f - REV_REC0) + 36]
         out = bytearray(conv[k].get(rr[k], rr[k]) for k in range(36))
         # frames as they are, sounds by the sound's own number (byte by byte, a frame or a sound seldom seen
-        # there became another's -- 0: Nash's jackknife lost its slam and the man's thud, the user, 2026-10-30)
+        # there became another's -- 0: Nash's jackknife lost its slam and the man's thud, play test, 2026-10-30)
         for k in FRAME_AT: out[k] = rr[k]
         for a in SOUND_AT: out[a + 1] = snd.get(rr[a + 1], rr[a + 1])
         for fr, s in REC_SOUND.get(f, {}).items():
@@ -113,7 +113,7 @@ NM_OWN = []   # (none now: Hogan's leg drop is being redone -- data\legdrop\LEGD
 # Hogan's side his leg drop (7980's animation: his Revenge one byte for byte), its first frame held so the leg lands at
 # 68 (its own blow at 29), its last held to the move's 101 frames. (Tried: the People's Elbow special's move -- of
 # another kind, 0x40: the move was cut short, no blow; the drop alone in the slot, with a standing / the Elbow Drop's /
-# the People's Elbow's man -- he got up or wasn't struck: the user's tests 2026-10-30 / 31)
+# the People's Elbow's man -- he got up or wasn't struck: play tests 2026-10-30 / 31)
 RND_A = 0x3EA3
 def legdrop_pair(name, fa, fd):
     rnd, ld = nm_file(RND_A), nm_file(fa)
@@ -142,7 +142,7 @@ def NM_ANIM_OF(m):
 
 # Is his Revenge animation at a slot's place in his list the slot's kind of move? (The place is the five pairs'
 # vote: where few of them agree it can be another kind's -- Savage's strong strike (188) played Revenge's place
-# 341, a punch down at a fallen man, No Mercy's Jumping Punch byte for byte, the user, 2026-10-30; Snapmare
+# 341, a punch down at a fallen man, No Mercy's Jumping Punch byte for byte, play test, 2026-10-30; Snapmare
 # Spinebusters, Sleeper Holds Monkey Tosses ...) Two checks: an animation No Mercy has too (byte for byte) is
 # one of the moves the slot can hold; and the place lies between those of the slots the pairs agree on (3+ of
 # the five exact), in order -- Revenge's list runs as No Mercy's slots do.
@@ -201,7 +201,7 @@ def join_files(name, fa, fd):
 # over and over, then its file + 2 / + 4 / + 6 to end it (ovl_e func_80137044, func_80137364, func_8013C164). Made
 # over with only the first move's animation, a port's hold went on in the stand-in's No Mercy hold: The Giant's
 # sleeper from behind (Revenge's grab) turned into the Abdominal Neck Wrench's loop, the man ~60 away, and let go
-# as that hold does (the user, 2026-11-01: "Revenge wrestlers holds are glitching"). Revenge keeps the same: a move
+# as that hold does (a play-test report, 2026-11-01: Revenge wrestlers' holds glitched). Revenge keeps the same: a move
 # code that goes on has a block of its own past the move codes (codes 239-262, 8 files each -- the loop's pair and
 # the three endings', No Mercy's order: code 260 is No Mercy's Sharpshooter hold 16352..16359 byte for byte). Which
 # block is the one whose loop starts where the move's animation ends, both men (the files' first key against the
@@ -236,6 +236,184 @@ def rev_block(rl, t, c):
     ok = best[0] < 8000 and best[0] * 1.8 < nxt
     return (best[1] if ok else None), best[0], nxt
 
+# ---- holds and pins (revreview, 2026-11-29): the carrier rule ----------------------------------------------------------------
+# A player report: after Sting's Revenge powerbomb both men stood up again instead of the pin, and Scott Steiner's Recliner
+# warped into the armbar's loop. A Revenge pair with no hold of its own as the slot plays it (the slot's move ends, or Revenge's
+# code has no block the game can play) whose END is where one of No Mercy's holds or pins begins -- a move's continuation
+# (move + 1): rev_block's test against every No Mercy continuation, both men's last keys against its first keys, under 8000 and
+# 1.8 times nearer than the next other continuation -- is played on that move, so the game's own continuation follows it:
+#   (i) the pair's START must fit the SLOT the man grabs from: the nearest move of the slot's list, both men's first keys, under
+#       8000 (the pair's own start is what plays). Else the slot plays No Mercy's own move: no Revenge pair there;
+#   (ii) its END fits the carrier's continuation (above; the carrier's own start never shows).
+# The carrier: of the slot's list, else of its kind (the list's range), else of the same grapple position (the lists of the
+# slots that share one of the slot's value categories, and of the slots lined up with the same Revenge code); the lowest move.
+# The imports have the same rule in their library IDs (handlers\revenge\library_ids.json: the ID's "@move"). A built-in port's
+# carrier is his moveset's move (gen/mkroster.py port_rev_moveset, holds): the game makes a move's continuation entries from
+# the moveset's own move when it unpacks the moveset, so a move put in the entry's place after the unpack (a row's "carrier")
+# gets none -- that is why the Recliner went on in 11710's armbar.
+HOLD_FIT = 8000
+_HC = {}
+def _nm_move_file(m):
+    """No Mercy's move m's attacker file (file 0x1F0: s16 + 0x3322; the defender's the next), or None"""
+    if "an" not in _HC: _HC["an"] = nm_file(0x1F0)
+    an = _HC["an"]
+    if m < 0 or 2 * m + 2 > len(an): return None
+    v = struct.unpack_from(">h", an, 2 * m)[0]
+    return v + 0x3322 if v else None
+def _nm_keys(f):
+    """a No Mercy file's key frames (0x62 bytes each after the 4-byte header); none for a file with no bytes"""
+    k = _HC.setdefault("keys", {})
+    if f not in k:
+        try: d = nm_file(f)
+        except OSError: d = b""
+        k[f] = [d[4 + 0x62 * i:4 + 0x62 * i + 0x62] for i in range((len(d) - 4) // 0x62)]
+    return k[f]
+def _nm_conts():
+    """every No Mercy move that goes on and its continuation: (move, the continuation's attacker file, both men's first keys)"""
+    if "conts" not in _HC:
+        ix = nm_file(NM_MRECIX)
+        out = []
+        for m in range(len(_HC["an"] if "an" in _HC else nm_file(0x1F0)) // 2 - 1):
+            f0 = _nm_move_file(m)
+            if not f0 or 2 * m + 2 > len(ix) or struct.unpack_from(">h", ix, 2 * m)[0] < 0: continue
+            if not (nm_flags(m) & GOES_ON): continue
+            f = _nm_move_file(m + 1)
+            if not f or not all(_nm_keys(x) for x in (f, f + 1, f0, f0 + 1)): continue
+            out.append((m, f, _nm_keys(f)[0], _nm_keys(f + 1)[0]))
+        _HC["conts"] = out
+    return _HC["conts"]
+def hold_end(fa, fd):
+    """the No Mercy moves whose continuation the Revenge pair (fa, fd) ends at, lowest first ([] for none)"""
+    A, D = _keys(fa), _keys(fd)
+    sc = sorted((_dist(A[-1], a) + _dist(D[-1], d), m, f) for m, f, a, d in _nm_conts())
+    if not sc: return []
+    best = sc[0]
+    nxt = next((s[0] for s in sc if s[2] != best[2]), 1 << 30)
+    if not (best[0] < HOLD_FIT and best[0] * 1.8 < nxt): return []
+    return sorted(m for m, f, a, d in _nm_conts() if f == best[2])
+def _can(s): return sorted(v for v in K.CAN.get(s, ()) if v not in (0, 0xFFFF))
+def hold_start_fits(s, fa, fd):
+    """(i): the pair's start is near the start of a move of slot s's list (both men's first keys, under HOLD_FIT)"""
+    a, d = _keys(fa)[0], _keys(fd)[0]
+    best = None
+    for m in _can(s):
+        f = _nm_move_file(m)
+        if f and _nm_keys(f) and _nm_keys(f + 1):
+            v = _dist(a, _nm_keys(f)[0]) + _dist(d, _nm_keys(f + 1)[0])
+            if best is None or v < best: best = v
+    return best is not None and best < HOLD_FIT
+def _code_of(t, q): return max(i for i in range(BLOCK0) if t[i] <= q)
+def hold_position(s, t, pos):
+    """the same grapple position's moves: the lists of the slots sharing one of slot s's value categories (the game's packing)
+    and of the slots lined up with the same Revenge code (Revenge's layout)"""
+    lay = dict(K.LAYOUT)
+    cs = set(c for c in lay.get(s, ()) if c)
+    near = [u for u, c2 in lay.items() if cs & set(c for c in c2 if c)]
+    if s in pos: near += [u for u in pos if _code_of(t, pos[u][0]) == _code_of(t, pos[s][0])]
+    return set(m for u in near for m in _can(u))
+def _block_files(rl, t, code, known):
+    """the 8 files of the Revenge block code goes on to, when the game can play them (rev_block), else None"""
+    d, _sc, _nx = rev_block(rl, t, code)
+    if d is None: return None
+    fs = [RM.ranim(rl[t[d] + k]) for k in range(8)]
+    return fs if all(known(f) for f in fs) else None
+def hold_decide(rows, rl, t, pos, known):
+    """rows: [(slot, fa, fd, code, move)] -> for each (how, move): how None (as it was), "drop" ((i) fails: No Mercy's own
+    move, no Revenge pair), "already" (the move's own continuation is where the pair ends), "list" / "kind" / "position" (the
+    carrier, in the move's place)"""
+    out = []
+    for slot, fa, fd, code, m in rows:
+        can = _can(slot)
+        if m in (0, 0xFFFF) or not can: out.append((None, m)); continue
+        if (nm_flags(m) & GOES_ON) and _block_files(rl, t, code, known): out.append((None, m)); continue   # (a hold of its own)
+        cands = hold_end(fa, fd)
+        if not cands: out.append((None, m)); continue
+        if not hold_start_fits(slot, fa, fd): out.append(("drop", m)); continue
+        if m in cands: out.append(("already", m)); continue
+        for how, pool in (("list", set(can)), ("kind", set(x for x in cands if can[0] <= x <= can[-1])),
+                          ("position", hold_position(slot, t, pos))):
+            c = [x for x in cands if x in pool]
+            if c: out.append((how, min(c))); break
+        else: out.append((None, m))
+    return out
+
+_PC = {}
+def _port_context():
+    """(byte 0's table, Revenge's code -> list table, the slots' places, the pools), made once"""
+    if not _PC:
+        ram = open(nmp("/tmp/devbox-0/rev_bm_ram.bin"), "rb").read()       # (Revenge's code -> list table, 0x80030570)
+        _PC.update(B0=byte0_table(), t=[struct.unpack_from(">h", ram, 0x30570 + 2 * i)[0] for i in range(279)],
+                   pos=RM.slot_positions(RM.PAIRS), pool=RM.slot_pool(K.CAN))
+    return _PC["B0"], _PC["t"], _PC["pos"], _PC["pool"]
+
+def port_rows(key, e, rep, ctx):
+    """a built-in port's rows (main(), below): his slots that play his own Revenge pair -- a stand-in ("near") slot's, his
+    REV_OWN variants, a slot that kept the reference's move -- after the hold / pin rule, each (row, fa, fd, how): row as
+    rev_anims.json has it (no "cont" / "carrier" yet), how the rule's (hold_decide). rep: port_rev_moveset's report lines;
+    ctx: (byte 0's table, Revenge's code -> list table, the slots' places, the pools)."""
+    B0, t, pos, pool = ctx
+    late_index = {x["key"]: k for k, x in enumerate(K.LATE)}
+    known = lambda f: open(REV % f, "rb").read()[0] in B0
+    rl = RM.revlist(e["rev"])
+    rows = []          # (row, fa, fd)
+    for l in rep:
+        if "slot" not in l or "(near" not in l: continue
+        slot = int(l.split("slot")[1].split(":")[0]); j = pos[slot][0]
+        if j >= t[238]: continue
+        c = max(i for i in range(239) if t[i] <= j)
+        n = t[c + 1] - t[c]
+        if j != t[c] or n < 2 or not rl[j] or not rl[j + 1]: continue    # (a move's own pair only)
+        fa, fd = RM.ranim(rl[j]), RM.ranim(rl[j + 1])
+        if not known(fa) or not known(fd): continue
+        rows.append((dict(key=key, late=late_index[key], slot=slot, name="%s_%04X_%04X" % (key.upper(), fa, fd), code=c,
+                          stand_in=l.split("->")[1].strip(), move=int(l.split("->")[1].split()[0])), fa, fd))
+    # his own moves where No Mercy has no copy of them and the slot kept the reference's: every variant of
+    # the slot (entry + k) played with his Revenge code's (code + k) pair, on the reference's move
+    for slot, code in REV_OWN.get(key, {}).items():
+        for k in range(5):
+            j = t[code + k]
+            if not rl[j] or not rl[j + 1]: continue
+            fa, fd = RM.ranim(rl[j]), RM.ranim(rl[j + 1])
+            if not known(fa) or not known(fd): continue
+            rows.append((dict(key=key, late=late_index[key], slot=slot + k, name="%s_%04X_%04X" % (key.upper(), fa, fd), code=code + k,
+                              stand_in="(Revenge's own, on the reference's move)", move=K.van_unpacked(e["ref"])[0][slot + k][0]), fa, fd))
+    # every other slot that kept the reference's move (No Mercy has nothing like his there: Hogan's strong punch
+    # and his stomps were The Rock's, play test, 2026-10-30) gets his own Revenge animation on it: a move's pair as
+    # above; a strike (Revenge keeps only his side of it) his animation with the reference move's reaction
+    done = {r["slot"] for r, _a, _d in rows} | {int(l.split("slot")[1].split(":")[0]) for l in rep if "slot" in l and ":" in l.split("slot")[1][:6]}
+    rs, _ = K.van_unpacked(e["ref"])
+    for slot in range(292):
+        rm = rs[slot][0]
+        if slot in done or slot not in pos or rm in (0, 0xFFFF): continue
+        if re.search(r"double|doomsday", K.vnames.get(rm - rm % 10, ""), re.I): continue   # (a partner's moves)
+        j = pos[slot][0]
+        if j >= t[238] or not rl[j]: continue
+        c = max(i for i in range(239) if t[i] <= j)
+        if j != t[c]: continue
+        fa = RM.ranim(rl[j])
+        if not known(fa): continue
+        if not slot_kind_ok(slot, fa, pos, pool): continue
+        if not (t[c + 1] - t[c] >= 2 and rl[j + 1]): continue
+        # (a strike: his Revenge swing on the reference move's No Mercy reaction (mixed_pair) -- its hit timed
+        # for another swing: Nash's light strike, an overhead club, came down in front of the man and never
+        # landed, play test, 2026-10-30. Left the reference's.)
+        fd = RM.ranim(rl[j + 1])
+        if not known(fd): continue
+        rows.append((dict(key=key, late=late_index[key], slot=slot, name="%s_%04X_%04X" % (key.upper(), fa, fd), code=c,
+                          stand_in="(his own, on the reference's %d)" % rm, move=rm), fa, fd))
+    out = []
+    for (r, fa, fd), (how, m) in zip(rows, hold_decide([(r["slot"], fa, fd, r["code"], r["move"]) for r, fa, fd in rows], rl, t, pos, known)):
+        if how == "drop": continue                       # ((i): No Mercy's own move there)
+        if how not in (None, "already"): r["move"], r["stand_in"] = m, "(his own, the hold / pin rule: on %d)" % m
+        out.append((r, fa, fd, how))
+    return out
+
+def port_holds(key, e):
+    """the hold / pin rule's carriers in a built-in port's moveset (gen/mkroster.py main): {slot: move}"""
+    rep = []
+    K.port_rev_moveset(key, e["rev"], e["ref"], e["allies"], K.REV_OVERRIDE, rep)
+    return {r["slot"]: r["move"] for r, fa, fd, how in port_rows(key, e, rep, _port_context()) if how not in (None, "already")}
+
 def main():
     B0 = byte0_table()
     REC = rec_conv()
@@ -244,87 +422,33 @@ def main():
     pos = RM.slot_positions(RM.PAIRS)
     pool = RM.slot_pool(K.CAN)
     rows, files, blocks = [], [], []
-    late_index = {e["key"]: k for k, e in enumerate(K.LATE)}
+    def add_pair(name, fa, fd):
+        da, dd = open(REV % fa, "rb").read(), open(REV % fd, "rb").read()
+        if name not in [f["name"] for f in files]:
+            files.append(dict(name=name, fa=fa, fd=fd, b0a=B0[da[0]], b0d=B0[dd[0]],
+                              hdr=[bytes([B0[da[0]]]).hex() + da[1:4].hex(), bytes([B0[dd[0]]]).hex() + dd[1:4].hex()],
+                              rec=[REC(fa).hex(), REC(fd).hex()]))
+    late_index = {e["key"]: k for k, e in enumerate(K.LATE)}     # (the No Mercy rows below)
     for key in [x["key"] for x in K.LATE if "rev" in x]:   # (every Revenge port, in LATE's order: Bret .. the Giant, ports4's ten)
         e = [x for x in K.LATE if x["key"] == key][0]
         rep = []
         K.port_rev_moveset(key, e["rev"], e["ref"], e["allies"], K.REV_OVERRIDE, rep)
         rl = RM.revlist(e["rev"])
-        for l in rep:
-            if "slot" not in l or "(near" not in l: continue
-            slot = int(l.split("slot")[1].split(":")[0]); j = pos[slot][0]
-            if j >= t[238]: continue
-            c = max(i for i in range(239) if t[i] <= j)
-            n = t[c + 1] - t[c]
-            if j != t[c] or n < 2 or not rl[j] or not rl[j + 1]: continue    # (a move's own pair only)
-            fa, fd = RM.ranim(rl[j]), RM.ranim(rl[j + 1])
-            da, dd = open(REV % fa, "rb").read(), open(REV % fd, "rb").read()
-            if da[0] not in B0 or dd[0] not in B0: continue
-            name = "%s_%04X_%04X" % (key.upper(), fa, fd)
-            if name not in [f["name"] for f in files]:
-                files.append(dict(name=name, fa=fa, fd=fd, b0a=B0[da[0]], b0d=B0[dd[0]],
-                                  hdr=[bytes([B0[da[0]]]).hex() + da[1:4].hex(), bytes([B0[dd[0]]]).hex() + dd[1:4].hex()],
-                                  rec=[REC(fa).hex(), REC(fd).hex()]))
-            rows.append(dict(key=key, late=late_index[key], slot=slot, name=name, code=c, stand_in=l.split("->")[1].strip(),
-                             move=int(l.split("->")[1].split()[0])))
-        # his own moves where No Mercy has no copy of them and the slot kept the reference's: every variant of
-        # the slot (entry + k) played with his Revenge code's (code + k) pair, on the reference's move
-        for slot, code in REV_OWN.get(key, {}).items():
-            for k in range(5):
-                j = t[code + k]
-                if not rl[j] or not rl[j + 1]: continue
-                fa, fd = RM.ranim(rl[j]), RM.ranim(rl[j + 1])
-                da, dd = open(REV % fa, "rb").read(), open(REV % fd, "rb").read()
-                if da[0] not in B0 or dd[0] not in B0: continue
-                name = "%s_%04X_%04X" % (key.upper(), fa, fd)
-                if name not in [f["name"] for f in files]:
-                    files.append(dict(name=name, fa=fa, fd=fd, b0a=B0[da[0]], b0d=B0[dd[0]],
-                                      hdr=[bytes([B0[da[0]]]).hex() + da[1:4].hex(), bytes([B0[dd[0]]]).hex() + dd[1:4].hex()],
-                                      rec=[REC(fa).hex(), REC(fd).hex()]))
-                rows.append(dict(key=key, late=late_index[key], slot=slot + k, name=name, code=code + k, stand_in="(Revenge's own, on the reference's move)",
-                                 move=K.van_unpacked(e["ref"])[0][slot + k][0]))
-        # every other slot that kept the reference's move (No Mercy has nothing like his there: Hogan's strong punch
-        # and his stomps were The Rock's, the user, 2026-10-30) gets his own Revenge animation on it: a move's pair as
-        # above; a strike (Revenge keeps only his side of it) his animation with the reference move's reaction
-        done = {r["slot"] for r in rows if r["key"] == key} | {int(l.split("slot")[1].split(":")[0]) for l in rep if "slot" in l and ":" in l.split("slot")[1][:6]}
-        rs, _ = K.van_unpacked(e["ref"])
-        for slot in range(292):
-            rm = rs[slot][0]
-            if slot in done or slot not in pos or rm in (0, 0xFFFF): continue
-            if re.search(r"double|doomsday", K.vnames.get(rm - rm % 10, ""), re.I): continue   # (a partner's moves)
-            j = pos[slot][0]
-            if j >= t[238] or not rl[j]: continue
-            c = max(i for i in range(239) if t[i] <= j)
-            if j != t[c]: continue
-            fa = RM.ranim(rl[j]); da = open(REV % fa, "rb").read()
-            if da[0] not in B0: continue
-            if not slot_kind_ok(slot, fa, pos, pool): continue
-            if t[c + 1] - t[c] >= 2 and rl[j + 1]:
-                fd = RM.ranim(rl[j + 1]); dd = open(REV % fd, "rb").read()
-                if dd[0] not in B0: continue
-                name = "%s_%04X_%04X" % (key.upper(), fa, fd)
-                if name not in [f["name"] for f in files]:
-                    files.append(dict(name=name, fa=fa, fd=fd, b0a=B0[da[0]], b0d=B0[dd[0]],
-                                      hdr=[bytes([B0[da[0]]]).hex() + da[1:4].hex(), bytes([B0[dd[0]]]).hex() + dd[1:4].hex()],
-                                      rec=[REC(fa).hex(), REC(fd).hex()]))
-            else:
-                # (a strike: his Revenge swing on the reference move's No Mercy reaction (mixed_pair) -- its hit timed
-                # for another swing: Nash's light strike, an overhead club, came down in front of the man and never
-                # landed, the user, 2026-10-30. Left the reference's.)
-                continue
-            rows.append(dict(key=key, late=late_index[key], slot=slot, name=name, code=c, stand_in="(his own, on the reference's %d)" % rm, move=rm))
+        held = set()                     # (rows the hold / pin rule kept on a move whose continuation starts where they end)
+        for r, fa, fd, how in port_rows(key, e, rep, (B0, t, pos, pool)):
+            add_pair(r["name"], fa, fd)
+            rows.append(r)
+            if how is not None: held.add(id(r))
         # the moves after them (above, rev_block): a move that goes on gets the block Revenge's move goes on to; where
         # Revenge's ends (no block) the slot's move is one that ends too -- the nearest by pose of those the slot can
-        # hold (the move's own animation stays his: the German Suplex Pin's bridge after a Revenge suplex, no more)
-        def add_pair(name, fa, fd, rec_a=None):
-            da, dd = open(REV % fa, "rb").read(), open(REV % fd, "rb").read()
-            if name not in [f["name"] for f in files]:
-                files.append(dict(name=name, fa=fa, fd=fd, b0a=B0[da[0]], b0d=B0[dd[0]],
-                                  hdr=[bytes([B0[da[0]]]).hex() + da[1:4].hex(), bytes([B0[dd[0]]]).hex() + dd[1:4].hex()],
-                                  rec=[REC(fa).hex(), REC(fd).hex()]))
+        # hold (the move's own animation stays his: the German Suplex Pin's bridge after a Revenge suplex, no more).
+        # A row the hold / pin rule kept on its move gets neither: the move's own continuation (No Mercy's) follows, the one
+        # whose start is where the pair ends -- as an import's library ID "@move" plays it
         for r in [r for r in rows if r["key"] == key]:
             m = r["move"]
             if m in (0, 0xFFFF) or not (nm_flags(m) & GOES_ON): continue
+            if id(r) in held:            # (No Mercy's own continuation follows: it starts where the pair ends)
+                blocks.append("  %s slot %3d: code %3d ends where %d's %d begins (the hold / pin rule)" % (key, r["slot"], r["code"], m, m + 1)); continue
             d, sc, nxt = rev_block(rl, t, r["code"])
             if d is not None:
                 fs = [RM.ranim(rl[t[d] + k]) for k in range(8)]

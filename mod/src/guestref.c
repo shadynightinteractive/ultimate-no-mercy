@@ -3,8 +3,8 @@
 // 0x10, "taking part"), and the guest referee, a man of his own slot who is no side of it (+0xE9 0x04 in the single's
 // set-up, func_80115000: placed in the ring at (-80, 80), his target slot 0).
 //
-// Changed for new features (Ultimate No Mercy) -- guestref, 2026-11-22 (the user: "please QA guest referee mode. Camera
-// is off").
+// Changed for new features (Ultimate No Mercy) -- guestref, 2026-11-22 (a play-test report: guest referee mode's camera
+// was off; to QA).
 //
 // THE CAMERA. The game's frame camera (update_match_camera, func_800E2344) picks its shot by the match: for a one-on-one
 // the two-man ring camera on the two competitors (func_800E38A4) and its special shots (func_800E4B60). With match flag
@@ -16,14 +16,24 @@
 // (out of the ring, up the ramp of a fight-on stage), with the competitors small in it, never the closer angles a one-on-
 // one has.
 // So: while the frame's camera is worked out, a Guest Referee match the COMPUTER referees is shown as the match it is
-// between the competitors -- the camera code sees the match flags without 0x80000 (guestref_camera_enter / _leave, round
-// arena_ringstage.c ringstage_cam_call, the game's whole camera step): it then frames the men taking part (the referee is
+// between the competitors -- the camera code sees the match flags without 0x80000 (round the game's whole camera step: since
+// wwe13crowd step 10 S3 the exe's, src/main/native/native_ringstage.cpp camera_step_framed): it then frames the men taking part (the referee is
 // not one) with the same shots and the same fight-on-stage blend as any one-on-one (or, three and more taking part -- the
 // triple threat's guest referee -- its keep-them-in-view shot on the competitors). The referee is in the picture when he
 // is where the action is (counting a pin he is by the two men). Nothing else sees the flags changed: they are put back
 // as soon as the camera step returns, and the match's rules, the count and the AI read them as ever.
 // A Guest Referee match a PLAYER referees keeps the game's own camera, which keeps him in view: he has to see himself.
 #include "arcade.h"
+
+int qa_gr_p1;
+u32 qa_gr_words[4];
+int qa_gr_taunt;
+
+#ifndef ARCADE_TEST
+// On PC, guestref_qa_pad runs natively in exe/WWFNoMercyRecomp/src/main/native/native_guestref.cpp.
+extern void plat_guestref_qa_pad(u32 pad, int p1, int taunt, u32* words);
+void guestref_qa_pad(u32 pad) { plat_guestref_qa_pad(pad, qa_gr_p1, qa_gr_taunt, qa_gr_words); }
+#else
 
 #define GR_RECORD(s)   (SIXA_80159990 + 0x358u * (u32)(s))   // the wrestlers' records (offsets as slots.c's)
 #define GR_TARGET      0x08u    // s32: the slot he is after (his target)
@@ -48,12 +58,6 @@
 #define B_CRIGHT       0x0001u  // C-right: the target switch
 #define B_MASH         0xC030u  // A+B+L+R: struggling, as the computer player struggles
 
-int qa_gr_p1;                    // QA (logic.c reads the option): 1 player 1 a competitor, 2 player 1 the guest referee, 4 player
-                                 // 1 a competitor in any match (automerge, 2026-11-23: the plain one-on-one's playability check)
-u32 qa_gr_words[4];              // QA (logic.c's state): [0] the hits player 1 landed in the ring (to 255) | outside << 8 |
-                                 // steps a man was pinned while player 1 refereed << 16; [1] steps played | steps out << 16;
-                                 // [2] the referee's target | the man covering << 8 | the referee's state << 16 (now);
-                                 // [3] steps he switched target at a pin | steps he pressed for the count << 16
 static s16 gr_last_stamina = -1;
 
 static u32 rec(int s) { return GR_RECORD(s); }
@@ -94,24 +98,6 @@ static int my_slot(void) {                          // (the slot controller 1 dr
     for (int s = 0; s < GR_SLOTS; s++) if (present(s) && RDS32(NM_SLOT_PAD + 4u * (u32)s) == 1) return s;
     return -1;
 }
-
-// the guest referee's slot: present, no side of the match (+0xE9 0x10 clear); -1 when there is none
-static int referee_slot(void) {
-    for (int s = 0; s < GR_SLOTS; s++) if (present(s) && !(RD8(rec(s) + GR_ROLE) & 0x10)) return s;
-    return -1;
-}
-// round the frame's camera step (arena_ringstage.c ringstage_cam_call): a Guest Referee match with a computer referee seen
-// by the camera code as the one-on-one (or triple threat) between its competitors -- the referee-match bit taken off the
-// match flags for the while. Returns what was taken off, for guestref_camera_leave.
-u32 guestref_camera_enter(void) {
-    u32 flags = RD32(NM_MATCH_FLAGS);
-    if (!(flags & GR_FLAG)) return 0;
-    int r = referee_slot();
-    if (r < 0 || RDS32(NM_SLOT_PAD + 4u * (u32)r) > 0) return 0;   // (a player referees: the game's own camera, him in it)
-    RD32(NM_MATCH_FLAGS) = flags & ~GR_FLAG;
-    return GR_FLAG;
-}
-void guestref_camera_leave(u32 taken) { RD32(NM_MATCH_FLAGS) |= taken; }
 
 // player 1 a competitor: after the other competitor nearest him
 static u16 play_competitor(int me, int t) {
@@ -197,5 +183,17 @@ void guestref_qa_pad(u32 pad) {
     if (me < 0) return;
     qa_gr_words[1] = (qa_gr_words[1] & 0xFFFF0000u) | ((qa_gr_words[1] + 1u) & 0xFFFFu);
     u16 b = (qa_gr_p1 == 2) ? play_referee(me, (int)mf) : play_competitor(me, (int)mf);
+    // (QA, revreview 2026-11-29: qa_gr_taunt n -- the competitor taunts every n seconds of the match clock where he is free
+    //  to: the N64 stick flicked one way for three frames, up / down / right / left in turn -- the standing state's taunt
+    //  input, read_slot_controls -- and nothing else pressed then)
+    if (qa_gr_taunt > 0 && qa_gr_p1 != 2 && free_state(state_of(me))) {
+        const int period = qa_gr_taunt * 30, k = (int)mf % period, way = ((int)mf / period) & 3;
+        if (k < 3) {
+            static const s8 sx[4] = { 0, 0, 80, -80 }, sy[4] = { 80, -80, 0, 0 };
+            RD8(pad + 2u) = (u8)sx[way]; RD8(pad + 3u) = (u8)sy[way];
+            b = 0;
+        }
+    }
     RD16(pad) |= b;
 }
+#endif

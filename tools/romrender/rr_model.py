@@ -1,6 +1,6 @@
 """rr_model.py (romrender, 2026-11-18): a wrestler's model as the game has it -> rr scenes: his select photo (photo.bin:
 64 x 64 CI4, 16 colours, colour 0 clear), by rr.py's integer renderer. (Titantron frames, a turntable render, were tried
-and retired 2026-11-18: the user removed Bret's / Neidhart's Titantron instead.)
+and retired 2026-11-18: Bret's / Neidhart's Titantron removed instead.)
 
 A model is a descriptor (0x270 bytes, No Mercy's: per part the files of its mesh, picture and palette -- handlers\\aki\\
 model.py) and a way to get each field's file. Its parts' meshes are already in the model's rest pose (the whole man put

@@ -23,7 +23,7 @@ $flags = @('--target=mips-unknown-none-elf', '-mcpu=mips2', '-mabi=32', '-O2', '
     '-mno-odd-spreg', '-Xclang', '-target-feature', '-Xclang', '+nooddspreg', '-mno-check-zero-division',
     '-fomit-frame-pointer', '-fno-builtin', '-fno-jump-tables', '-nostdinc', '-ffreestanding', '-ffunction-sections',
     '-Wall', '-Wextra', '-Wno-unused-parameter', '-Wno-missing-field-initializers', '-Werror=section', '-Isrc', '-I', "$aki\include")
-# (2026-11-14, approved by the user; modnative6/7) The semantics the native mod's C++ has (src\game\mod_native.cpp, proved
+# (2026-11-14, approved; modnative6/7) The semantics the native mod's C++ has (src\game\mod_native.cpp, proved
 #  against this build): -fwrapv, a signed int's overflow wraps, as the N64's addu does, instead of being undefined -- the
 #  compiler had turned `--rr_walk_in <= 0` into `rr_walk_in <= 1` and `a - 23 >= 0` into `a >= 23`, true only without
 #  overflow; -fno-strict-aliasing, a store through one type may change what a load through another reads. For every value the
@@ -42,6 +42,10 @@ if (-not $NoMovex) { $flags += '-DARCADE_MOVEX' }
 Push-Location $mod
 try {
     New-Item -ItemType Directory -Force $out | Out-Null
+    # (nativeov 2026-11-28) no hook or patch on a function the port overrides natively (tools\lift\native_overrides.json): the
+    # loader would put its own copy of the original at that function's entry, past the port's native code
+    python "$PSScriptRoot\tools\lift\native_overrides.py" check-mod "$mod" | Out-Host
+    if ($LASTEXITCODE) { throw "the mod hooks or patches a function the port overrides natively (tools\lift\native_overrides.json)" }
     # the stories (mod\stories\*.json) -> src\story_packs.h, checked as they're made
     python gen/storyc.py --header stories src/story_packs.h
     if ($LASTEXITCODE) { throw "gen/storyc.py failed (a story in mod\stories doesn't compile)" }
@@ -68,8 +72,8 @@ try {
         throw "mod\stories\AI_STORY_PROMPT.md isn't what gen\storyprompt.py makes now: python mod\gen\storyprompt.py mod\stories\AI_STORY_PROMPT.md"
     }
     $sources = 'src/draw.c', 'src/logic.c', 'src/gameplay.c', 'src/bigshow.c', 'src/media.c', 'src/commentary.c',
-        'src/roster.c', 'src/variants.c', 'src/files.c', 'src/parts.c', 'src/skel.c', 'src/hd.c', 'src/hands.c', 'src/movex.c', 'src/announce.c',
-        'src/arcctl.c', 'src/story.c', 'src/save.c', 'src/util.c', 'src/tron.c', 'src/arena.c', 'src/arena_ringstage.c', 'src/arena_entrance.c', 'src/arena_ring.c', 'recomp/hooks_recomp.c',
+        'src/roster.c', 'src/variants.c', 'src/files.c', 'src/parts.c', 'src/skel.c', 'src/hd.c', 'src/hands.c', 'src/movex.c', 'src/qa_camera.c',
+        'src/arcctl.c', 'src/story.c', 'src/save.c', 'src/util.c', 'src/tron.c', 'src/arena.c', 'src/arena_entrance.c', 'src/arena_ring.c', 'recomp/hooks_recomp.c',
         'src/slots.c',   # (any32, 2026-11-18: last, so the existing code keeps its places)
         'src/lumberjack.c',   # (lumberjack, 2026-11-21: after slots.c, the same reason)
         'src/guestref.c',   # (guestref, 2026-11-22: after lumberjack.c, the same reason)
@@ -114,6 +118,13 @@ try {
         # And the mods' ahead-of-time translation in the exe's source (tools\aot): made from this build of the mod? If not,
         # the exe as built translates the mod as it loads it, as it always did, until build_exe.ps1 is run. (2026-11-11)
         if (-not $ModDir) { python "$PSScriptRoot\tools\aot\aot.py" --check 2>&1 | Select-Object -Last 3 | Out-Host }
+        # (origuse 2026-11-29) And no function the port takes over natively (an override, an original released from the
+        # originals tier: tools\lift\native_overrides.json, src\game\lifted_origtier.inc) is replaced or hooked by the mods AS
+        # BUILT: check-mod above reads the C only; this reads the edited MIPS copies (build\patches\mod.S) and every .nrm.
+        if (-not $ModDir) {
+            python "$PSScriptRoot\tools\lift\native_overrides.py" check-built | Out-Host
+            if ($LASTEXITCODE) { throw "the mods as built hook or replace a function the port takes over natively (tools\lift\native_overrides.json)" }
+        }
     }
     Get-Item "$out\nomercy_arcade.nrm" | Select-Object Length, LastWriteTime, FullName
 } finally { Pop-Location }

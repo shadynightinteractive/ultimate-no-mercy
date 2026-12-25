@@ -7,11 +7,13 @@
 
 namespace ri {
 
+// Converts Latin-1 text to UTF-8.
 static std::string latin1_utf8(const std::string& s) {
     std::string o;
     for (unsigned char c : s) { if (c < 0x80) o += (char)c; else { o += (char)(0xC0 | (c >> 6)); o += (char)(0x80 | (c & 0x3F)); } }
     return o;
 }
+// A copy of a string without leading and trailing white space.
 static std::string strip(const std::string& s) {      // (str.strip() on these ASCII names)
     size_t a = s.find_first_not_of(" \t\r\n\v\f"), b = s.find_last_not_of(" \t\r\n\v\f");
     return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
@@ -38,8 +40,13 @@ static void plain_name(const std::string& raw, std::string& full, std::string& s
     shrt = s ? strip(*s) : full;
 }
 
+// Bytes as lower-case hexadecimal text.
 static std::string hexs(const Bytes& b) { std::string s; for (uint8_t x : b) s += strf("%02x", x); return s; }
 
+// Writes the folder for the Superstar brought over from the Badd Blood ROM:
+// his four costumes as that game loads them (with the hands' kit each needs),
+// his looks on a stock base, his moveset, and his theme and video. Stops with
+// a message if that ROM isn't there.
 void vader_folder(Roms& R, const RiData& D, const fs::path& out, const VaderMoveset& moveset) {
     auto rom = R.rom("baddblood");
     if (!rom) fail("the Badd Blood ROM isn't there");

@@ -24,7 +24,7 @@ DEV = BB.DEV
 CAP = os.path.join(BB.RIG, "cap")
 COLLECTION = "Imported"
 # (the stock folders nm_import.py writes, read only: NM_STOCK_FOLDERS, else the game's wrestlers\No Mercy -- 2026-11-13,
-#  final082: was the nmhandler agent's output folder)
+#  final082: was the nmhandler work's output folder)
 STOCK = os.environ.get("NM_STOCK_FOLDERS") or os.path.join(DEV, "mod", "wrestlers", "No Mercy")
 
 def stock(sid):
@@ -70,7 +70,7 @@ def vader(out, report):
     slots, ab = BB.moveset(bb, e, ref, rep, "vader")
     packed, fell, bad = BB.pack_moveset(slots, ab, ref)
     sel = open(os.path.join(CAP, "vsel_ram.bin"), "rb").read()
-    photo, photo_how = PH.photo_from_pool(descs[0], pool)     # (romrender 2026-11-18, the user's decision A: rendered from his model)
+    photo, photo_how = PH.photo_from_pool(descs[0], pool)     # (romrender 2026-11-18, decision A: rendered from his model)
     # (his body type: Viscera's, Fat 2 -- No Mercy's own type for a man of his 450 lbs. Badd Blood's looks' first byte is 2 for
     #  all four costumes: WrestleMania 2000's hands' kind index (its table 0x80041CC4 in the match), not a body type here)
     body = [base["looks"][c][0] for c in range(4)]
@@ -105,7 +105,7 @@ def goldust(out, report):
     nm = NP.NMPlus()
     names = [n for n in nm.roster_names() if n]
     assert "GOLDUST" not in names           # (checked each run: No Mercy Plus's roster has no Goldust)
-    game = NMG.NoMercy()                    # (the user's No Mercy: which files this game has the same)
+    game = NMG.NoMercy()                    # (the player's No Mercy: which files this game has the same)
     rep = []
     descs, files, order, fields, keeps, base_app, apps = NP.build(nm, game.files, rep)
     # the folder's model, written as aki/model.py does, the files listed in file-number order (a file and the one after

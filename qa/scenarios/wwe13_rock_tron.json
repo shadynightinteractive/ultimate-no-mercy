@@ -1,0 +1,66 @@
+{
+  "about": "wwe13 (2026-11-28, milestone 1; 2026-11-30: options, never automatic): the Titantron video and theme the game made from the player's WWE '13 disc at the first start are only in wrestlers\\No Mercy\\the_rock\\wwe13\\ (titantron.bik, theme.ogg); for this run they are COPIED UP into wrestlers\\No Mercy\\the_rock\\ first, as a player uses one. A Royal Rumble's first two entrances: THE ROCK on controller 1, then STEVE AUSTIN the first CPU entrant (qa_rr_first 0x0002); RAW IS WAR, the Titantron screens live. Shots every 2 s while an entrance is on (screen 42). Then player 1 plays (pad 1's script) until the Rumble is decided. The log must show the Rock's copied files found and played: '[media] the_rock: titantron.bik is his Titantron video (bink 224x192, silent)', '[media] the_rock: theme.ogg is his theme', '[media] entrance of 0x0001: native theme, native video (silent)'; and nothing for Steve Austin, whose files stay in his wwe13\\ (no 'entrance of 0x0002' line). Its twin wwe13_rock_stock runs the same with nothing copied up.",
+  "match": "rumble",
+  "wrestlers": [
+    "0x0001"
+  ],
+  "control": [
+    "pad1"
+  ],
+  "arena": "RAW IS WAR",
+  "options": {
+    "rumble_entrants": 4,
+    "rumble_interval": 10,
+    "qa_rr_first": 2,
+    "qa_rr_out": 4,
+    "titantron_screens": true,
+    "titantron_live": true
+  },
+  "matches": 1,
+  "seconds": 600,
+  "shots": 60,
+  "pads": [
+    "40.0 1 -leftx 1200",
+    "41.5 1 b 150",
+    "42.0 1 b 150",
+    "42.6 1 -lefty 1200",
+    "44.0 1 a 150",
+    "44.5 1 a 150",
+    "45.2 1 +rightx 1200",
+    "46.6 1 b 150",
+    "40.0 repeat 8"
+  ],
+  "expect": [
+    {
+      "name": "the entrances ran",
+      "when": "any",
+      "check": "mode == 0 and screen == 42 and entrance_step >= 1 and entrance_step <= 29"
+    },
+    {
+      "name": "the Rumble started",
+      "when": "any",
+      "check": "stage == 2 and mode == -2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "player 1 (slot 0) still on controller 1 after the bell -- the human path",
+      "when": "match",
+      "check": "s0_pad == 1 and match_frames > 120"
+    },
+    {
+      "name": "player 1 moved (more than 40 from the Rumble's first place, x -180 z 180)",
+      "when": "match",
+      "check": "abs(s0_x + 180.0) + abs(s0_z - 180.0) > 40"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z, s2_x, s2_y, s2_z)"
+    },
+    {
+      "name": "the Rumble was decided",
+      "when": "any",
+      "check": "match_state == 4"
+    }
+  ],
+  "shot_when": "$c.mode -eq 0 -and $c.screen -eq 42"
+}

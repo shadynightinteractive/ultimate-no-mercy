@@ -12,6 +12,19 @@
 // (or, one on one, the other man); what's said is by the move's class and how much it took out of him
 // (summed while it keeps dropping): a big one a big move, a finisher by name or with SPECIAL lit.
 #include "arcade.h"
+
+#ifndef ARCADE_TEST
+// On PC, the match commentary observer runs natively in
+// exe/WWFNoMercyRecomp/src/main/native/native_commentary.cpp.
+int dbg_comm_on = 1;
+extern int rr_num_offset;
+extern int arena_current(void);
+extern void plat_comm_frame(int dbg_on, int arena_cur, int rr_offset);
+extern void plat_comm_settings(int on, int volume, int talk);
+
+void commentary_frame(void) { plat_comm_frame(dbg_comm_on, arena_current(), rr_num_offset); }
+void commentary_settings(int on, int volume, int talk) { plat_comm_settings(on, volume, talk); }
+#else
 #include "comm_moves.h"
 
 enum {   // keep in step with the exe's commentary/director.h
@@ -40,7 +53,6 @@ enum {   // keep in step with the exe's commentary/director.h
 #define MSG_ROPE_BREAK 0x801448BCu
 
 #define WR_BASE (NM_WRESTLERS - 8u)
-int comm_speaker;   // 0 quiet, 1 a line on (whose not known), 2 Jim Ross's, 3 Jerry Lawler's
 static u32 wr(int s) { return WR_BASE + (u32)s * NM_WRESTLER_SIZE; }
 
 typedef struct {
@@ -153,7 +165,7 @@ void commentary_frame(void) {
     }
     last_step = step;
     int in_match = RDS32(NM_MODE) == -2 && RD16(NM_MATCH_FRAMES) != 0xFFFF;
-    comm_speaker = plat_comm_tick(in_match && started && !result_said);   // (announce.c: who's talking)
+    plat_comm_tick(in_match && started && !result_said);   // (who's talking: the exe keeps it for JR and King, native_announce.cpp)
     if (!in_match) {
         if (was_match) {
             // leaving: a match that ended gets a good night; one quit is just quiet
@@ -326,3 +338,4 @@ void commentary_settings(int on, int volume, int talk) {
     last = key;
     plat_comm_config(on, volume, talk);
 }
+#endif

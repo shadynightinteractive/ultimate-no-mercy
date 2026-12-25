@@ -1,5 +1,5 @@
 {
-  "about": "tronfix (2026-11-25): the SMACKDOWN Titantron through a Royal Rumble's first two entrances (Steve Austin, then the first entrant), No Mercy Plus's themes and videos OFF (nmplus_media false: the game's own videos, read from the ROM), CPU, the game's clock in lockstep (-Lockstep -DrawShots): a picture every 0.1 game seconds, so two builds' screens are compared frame for frame (the user: 'No Mercy stock titantrons are glitching on the titantron')",
+  "about": "tronfix (2026-11-25): the SMACKDOWN Titantron through a Royal Rumble's first two entrances (Steve Austin, then the first entrant), No Mercy Plus's themes and videos OFF (nmplus_media false: the game's own videos, read from the ROM), CPU, the game's clock in lockstep (-Lockstep -DrawShots): a picture every 0.1 game seconds, so two builds' screens are compared frame for frame (the bug: the stock No Mercy Titantron videos glitched)",
   "match": "rumble",
   "wrestlers": [
     "STEVE AUSTIN"

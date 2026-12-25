@@ -29,11 +29,14 @@
 #define STORY_SAVE_B  8192
 #endif
 
+#ifdef ARCADE_TEST
 static u16 st_off[STORY_TEXT_N];      // each string's place in st_buf (+1; 0 = none)
 static char st_buf[STORY_BUF];
 static u32 st_used;
+#endif
 static const char st_empty[] = "";
 
+#ifdef ARCADE_TEST
 // the story's strings: id = STORY_TEXT0 + i
 void story_text_clear(void) {
     for (int i = 0; i < STORY_TEXT_N; i++) st_off[i] = 0;
@@ -51,22 +54,23 @@ int story_text_set(int i, const char* s) {
 }
 static u32 pack_string(u32 i);
 static u32 pack_text(u32 i);
+#endif
 static u32 pk;                          // the pack (0: no story of ours running)
 // The championship list's row for a story of ours: its label is a text id the game never asks for (0xF1CB:
 // between the 0xF0CE.. table and the first range -- the game's lookup gives "" for it), ours while the
 // row is on the list (logic.c: story_menu_label).
 #define STORY_LABEL_ID 0xF1CBu
 static const char* st_label;
-void story_menu_label(const char* s) { st_label = s; }
+void story_share(void);
+void story_menu_label(const char* s) { story_share(); st_label = s; }
+#ifdef ARCADE_TEST
 static u32 ours(s32 id) {
     if (st_label && (u32)id == STORY_LABEL_ID) return (u32)st_label;
     u32 i = (u32)id - STORY_TEXT0;
     if (i >= 0x1000u) return 0;
     u32 p = pack_text(i);
     if (p) return p;
-#ifdef ARCADE_TEST
     if (i < STORY_TEXT_N && st_off[i]) return (u32)&st_buf[st_off[i] - 1];
-#endif
     if (!pk) return 0;                  // (no story of ours: the game's own answer, below)
     return (u32)st_empty;
 }
@@ -103,6 +107,7 @@ u32 story_scene_text(s32 id) {
     }
     return 0x80125CF4u;
 }
+#endif
 
 
 // ---- the pack: a story made into the engine's own data (gen/storyc: the compiler) ------------------
@@ -127,9 +132,11 @@ enum { C_VAR = 1, C_CHOICE, C_CHANCE, C_ROLE_IS, C_GAME, C_HOW, C_ROLE_IN, C_AND
 enum { OP_EQ, OP_NE, OP_LT, OP_LE, OP_GT, OP_GE };
 enum { S_SET = 1, S_ADD, S_ROLE_COPY, S_ROLE_SET };
 // (2026-11-02, the story upgrade) the pack's extension sections, after the arena list (header pad[1] of them): u16 kind,
-// u16 count, the records (gen/storyc.py; STORY_UPGRADE_REPORT.md)
+// u16 count, the records (gen/storyc.py)
 enum { X_RECAST = 1, X_GROUPDEF, X_GROUPMEM, X_VARIANT, X_VOICE, X_SCENEOP, X_MSCRIPT, X_KINDS };
+#ifdef ARCADE_TEST
 static const u8 x_size[X_KINDS] = { 0, 4, 4, 4, 8, 8, 8, 12 };
+#endif
 static u32 pk_x[X_KINDS], pk_xn[X_KINDS];   // each section's records (0: none)
 enum { SO_COND = 1, SO_SET, SO_STORE, SO_TRON, SO_CAM };   // scene ops (op 0x7F, param 0xF000 | op: story_scene_cond)
 #define STORY_VARS 32
@@ -141,6 +148,7 @@ static s32 st_var[STORY_VARS];
 u32 dbg_story_branch = 0xFFFFFFFFu;     // tests: the last branch taken
 
 static u32 st_seed = 0x2545F491u;
+#ifdef ARCADE_TEST
 static u32 rng(void) { st_seed = st_seed * 1664525u + 1013904223u + RD32(NM_VI_COUNT); return st_seed >> 8; }
 static u32 align4(u32 a) { return (a + 3u) & ~3u; }
 static int pack_parse(u32 p) {
@@ -174,17 +182,8 @@ static u32 pack_string(u32 i) {
 }
 
 // ---- who's who (2026-11-02): one man in two IDs (variants.c: Undertaker 1999 is the Undertaker) ----
-#ifdef ARCADE_TEST
 static int same_man(u16 a, u16 b) { return a == b; }
-#else
-int variant_same_man(u16 a, u16 b);
-static int same_man(u16 a, u16 b) { return a && b && variant_same_man(a, b); }
-#endif
 static u16 role_id(u32 k) { return RD16(0x80097EECu + 2u * (k & 7u)) & 0x0FFFu; }
-// (content2 2026-11-19) A group's member is a Superstar by his string ID; the pack has his number: big_show's is 0x0201,
-// Chris Benoit's box -- the ROM's ordinal 14 -- while Big Show has it. With Big Show off (no No Mercy Plus: extras.c) that box
-// is Benoit's own again, so big_show is no one (Benoit doesn't take his groups), and chris_benoit (0x0205, his number among
-// the new Superstars while Big Show is on) is the man in 0x0201 -- as the select's pages read them (roster.c file_id).
 int bigshow_is_on(void);
 static u16 group_member(u16 m) {
     if (bigshow_is_on()) return m;
@@ -199,6 +198,7 @@ static int in_group(u16 id, u32 g) {                // the pack's group g (its m
         if (same_man(id, group_member(RD16(pk_x[X_GROUPMEM] + 4u * (first + k))))) return 1;
     return 0;
 }
+#endif
 
 // ---- the text as it's served: a line by the player's Superstar (X_VARIANT), voice tokens filled in ----
 // A voice token: ESC, 0x80 | field (| 0x40: a named Superstar), then the role (0x80 | k) or the ID (0x80 | id >> 6,
@@ -210,13 +210,9 @@ static int in_group(u16 id, u32 g) {                // the pack's group g (its m
 static u16 exp_id[EXP_N];                // (the string + 1; 0 free)
 static char exp_buf[EXP_N][EXP_LEN];
 static u32 exp_next, st_vseed;
-static void exp_clear(void) { for (u32 k = 0; k < EXP_N; k++) exp_id[k] = 0; }
 #ifdef ARCADE_TEST
+static void exp_clear(void) { for (u32 k = 0; k < EXP_N; k++) exp_id[k] = 0; }
 static u16 base_of(u16 id) { return 0; }
-#else
-u32 variant_base_of(u16 id);     // (a u32 since 2026-11-14: see variants.c)
-static u16 base_of(u16 id) { return variant_base_of(id); }
-#endif
 static u32 voice_line(u16 id, u32 field, u32 pick) {
     u32 best = 0, base = 0, dflt = 0;
     u16 b = base_of(id);                // (a costume variant: his base's voice, unless he has his own)
@@ -269,7 +265,148 @@ static u32 pack_text(u32 i) {
     for (u32 q = p; RD8(q); q++) if (RD8(q) == VX_ESC) return expand(j, p);
     return p;
 }
+#endif
 
+// On PC, func_800DD740 (story_card_text) and func_8010CC38 (story_scene_text) run natively
+// in exe/WWFNoMercyRecomp/src/main/native/native_story.cpp.
+extern void plat_story_share(u32 ptrs);
+extern void lumberjack_story_share_fill(u32* ptrs);
+extern void teams_story_share_fill(u32* ptrs);
+extern u32 bigshow_is_on_addr(void);
+extern u32 roster_seat_probe_addr(void);
+static s32 st_tron_v;                   // the Titantron cut's video (SO_TRON), taken by the next effect 4
+static u32 st_launch_vi;                // story_start's moment: the list is still up while the game takes the row
+u32 dbg_story_cast[2];                  // tests: roles 4..7's Superstars after the recast (4 | 5 << 16, 6 | 7 << 16)
+static u32 st_res;
+static u8 st_how;                       // how the last match ended (HOW_*: story_match_frame), 0 not known
+static u8 so_latch[0x1000 / 8];
+u32 dbg_story_scene;                    // tests: scene ops run | the last test's answer << 16 | its op << 20
+static u8 st_rec[8] __attribute__((aligned(4)));
+static u16 st_retry_node, st_retries;   // (a "gameover" branch: the node's retries used)
+extern u32 roster_rm_qa_addr(void);
+extern void tron_story_share_fill(u32* ptrs);
+s32 story_co_call(u32 how, s32 a1);
+u32 dbg_story_installs, dbg_story_ninst, dbg_story_ms;
+#ifndef ARCADE_TEST
+extern int roster_removed_n(void);
+extern int roster_id_removed(u32 id);
+extern u16 roster_stand_in(u32 id, int nth);
+extern s32 arcade_rr_co_call(u32 how, s32 forced);
+extern void plat_story_rt_share(u32 ptrs);
+extern void plat_story_install(void);
+extern int plat_story_xarena(void);
+extern void plat_story_save_swap(int before);
+extern void plat_story_stop(void);
+extern int plat_story_start(u32 pack);
+extern void plat_story_frame(int keep);
+extern void plat_story_qa(u32 q);
+extern s32 plat_story_co_call(u32 how, s32 a1);
+static u32 story_rt_scratch_wl[8] __attribute__((aligned(8)));
+static u32 story_rt_share_ptrs[32] __attribute__((aligned(8)));
+static void story_rt_share_once(void) {
+    story_rt_share_ptrs[0]  = (u32)&pk;
+    story_rt_share_ptrs[1]  = (u32)&ph;
+    story_rt_share_ptrs[2]  = (u32)&pk_nodes;
+    story_rt_share_ptrs[3]  = (u32)&pk_parts;
+    story_rt_share_ptrs[4]  = (u32)&pk_scenes;
+    story_rt_share_ptrs[5]  = (u32)&pk_cmds;
+    story_rt_share_ptrs[6]  = (u32)&pk_branches;
+    story_rt_share_ptrs[7]  = (u32)&pk_conds;
+    story_rt_share_ptrs[8]  = (u32)&pk_sets;
+    story_rt_share_ptrs[9]  = (u32)&pk_vars;
+    story_rt_share_ptrs[10] = (u32)&pk_roles;
+    story_rt_share_ptrs[11] = (u32)&pk_xarena;
+    story_rt_share_ptrs[12] = (u32)&pk_strings;
+    story_rt_share_ptrs[13] = (u32)pk_x;
+    story_rt_share_ptrs[14] = (u32)pk_xn;
+    story_rt_share_ptrs[15] = (u32)exp_id;
+    story_rt_share_ptrs[16] = (u32)&st_vseed;
+    story_rt_share_ptrs[17] = (u32)&st_armed;
+    story_rt_share_ptrs[18] = (u32)&st_launch_vi;
+    story_rt_share_ptrs[19] = (u32)st_var;
+    story_rt_share_ptrs[20] = (u32)&st_seed;
+    story_rt_share_ptrs[21] = (u32)dbg_story_cast;
+    story_rt_share_ptrs[22] = (u32)&dbg_story_scene;
+    story_rt_share_ptrs[23] = (u32)&st_how;
+    story_rt_share_ptrs[24] = (u32)&dbg_story_installs;
+    story_rt_share_ptrs[25] = (u32)&dbg_story_ninst;
+    story_rt_share_ptrs[26] = (u32)&dbg_story_ms;
+    story_rt_share_ptrs[27] = (u32)story_rt_scratch_wl;
+    extern u8 rt_pack_shared[];
+    story_rt_share_ptrs[28] = (u32)rt_pack_shared;
+    story_rt_share_ptrs[29] = 0x100000u;
+    story_rt_share_ptrs[30] = (u32)story_packs;
+    story_rt_share_ptrs[31] = (u32)STORY_PACKS_N;
+    plat_story_rt_share((u32)story_rt_share_ptrs);
+}
+#endif
+static u32 story_share_ptrs[69] __attribute__((aligned(8)));
+static int story_shared;
+void story_share(void) {
+    if (story_shared) return;
+    story_shared = 1;
+    story_share_ptrs[0]  = (u32)&st_label;
+    story_share_ptrs[1]  = (u32)&pk;
+    story_share_ptrs[2]  = (u32)&ph;
+    story_share_ptrs[3]  = (u32)&pk_strings;
+    story_share_ptrs[4]  = (u32)pk_x;
+    story_share_ptrs[5]  = (u32)pk_xn;
+    story_share_ptrs[6]  = (u32)exp_id;
+    story_share_ptrs[7]  = (u32)exp_buf;
+    story_share_ptrs[8]  = (u32)&exp_next;
+    story_share_ptrs[9]  = (u32)&st_vseed;
+    story_share_ptrs[10] = (u32)st_empty;
+    story_share_ptrs[11] = EXP_N;
+    story_share_ptrs[12] = EXP_LEN;
+    story_share_ptrs[13] = (u32)__builtin_offsetof(PackHeader, n_strings);
+    lumberjack_story_share_fill(story_share_ptrs);
+    teams_story_share_fill(story_share_ptrs);
+    story_share_ptrs[34] = bigshow_is_on_addr();
+    story_share_ptrs[35] = roster_seat_probe_addr();
+    story_share_ptrs[36] = (u32)&st_tron_v;
+    story_share_ptrs[37] = (u32)&pk_nodes;
+    story_share_ptrs[38] = (u32)&pk_parts;
+    story_share_ptrs[39] = (u32)&pk_scenes;
+    story_share_ptrs[40] = (u32)&pk_cmds;
+    story_share_ptrs[41] = (u32)&pk_branches;
+    story_share_ptrs[42] = (u32)&pk_conds;
+    story_share_ptrs[43] = (u32)&pk_sets;
+    story_share_ptrs[44] = (u32)&pk_vars;
+    story_share_ptrs[45] = (u32)&pk_roles;
+    story_share_ptrs[46] = (u32)&pk_xarena;
+    story_share_ptrs[47] = (u32)&st_armed;
+    story_share_ptrs[48] = (u32)&st_launch_vi;
+    story_share_ptrs[49] = (u32)st_var;
+    story_share_ptrs[50] = (u32)&st_seed;
+    story_share_ptrs[51] = (u32)dbg_story_cast;
+    story_share_ptrs[52] = (u32)&dbg_story_branch;
+    story_share_ptrs[53] = (u32)&dbg_story_scene;
+    story_share_ptrs[54] = (u32)&st_res;
+    story_share_ptrs[55] = (u32)&st_how;
+    story_share_ptrs[56] = (u32)so_latch;
+    story_share_ptrs[57] = (u32)st_rec;
+    story_share_ptrs[58] = (u32)&st_retry_node;
+    story_share_ptrs[59] = (u32)&st_retries;
+    story_share_ptrs[60] = (u32)sizeof(SBranch);
+    story_share_ptrs[61] = roster_rm_qa_addr();
+    tron_story_share_fill(story_share_ptrs);
+    story_share_ptrs[68] = 0u;   // (story_co_call is native in native_story_rt.cpp)
+    plat_story_share((u32)story_share_ptrs);
+#ifndef ARCADE_TEST
+    story_rt_share_once();
+#endif
+}
+#ifndef ARCADE_TEST
+void story_install(void) { story_share(); plat_story_install(); }
+int story_active(void) { return pk != 0; }
+int story_xarena(void) { story_share(); return plat_story_xarena(); }
+void story_save_swap(int before) { story_share(); plat_story_save_swap(before); }
+void story_stop(void) { story_share(); plat_story_stop(); }
+int story_start(u32 pack) { story_share(); return plat_story_start(pack); }
+void story_frame(int keep) { story_share(); plat_story_frame(keep); }
+void story_qa(u32 q) { story_share(); plat_story_qa(q); }
+s32 story_co_call(u32 how, s32 a1) { story_share(); return plat_story_co_call(how, a1); }
+#else
 // The engine's tables (ovl_a's data: nodes, parts, scenes, the championships' start tables; ovl_b's: the
 // scene scripts) are reloaded with their overlays: ours go over them each time one is loaded.
 #define G_NODES   0x800F8FA4u
@@ -281,7 +418,6 @@ static void copy(u32 dst, u32 src, u32 n) { for (u32 i = 0; i < n; i++) RD8(dst 
 // (loaded: a function of each nobody patches, its first words)
 static int ovl_a_here(void) { return RD32(0x800DD6F4u) == 0x27BDFFE8u && RD32(0x800DD6F8u) == 0xAFB00010u; }
 static int ovl_b_here(void) { return RD32(0x8010D29Cu) == 0x27BDFFC8u && RD32(0x8010D2A0u) == 0xAFBE0030u; }
-u32 dbg_story_installs, dbg_story_ninst;
 // What a story covers of the engine's tables is kept (when the overlay holds the game's own) and put back
 // when it stops: ovl_a (the menus' and Story Mode's) can stay loaded from the story into the game's own.
 static u8 sv_a[STORY_SAVE_A], sv_b[STORY_SAVE_B];
@@ -344,6 +480,7 @@ static void resolve_slots(void) {
     }
 }
 void story_install(void) {
+    story_share();
     if (!pk) return;
     if (ovl_a_here()) {
         if (!ours_a()) { save_a(0); sv_a_ok = 1; }
@@ -407,7 +544,6 @@ void story_save_swap(int before) {   // (before / after the game writes its save
     }
 }
 
-static u32 st_launch_vi;             // story_start's moment: the list is still up while the game takes the row
 void story_stop(void) {
     if (pk) {
         if (sv_a_ok && ovl_a_here() && ours_a()) save_a(1);
@@ -453,7 +589,6 @@ static void story_recast(void) {
         RD8(0x80097EFCu + r) = 0;
     }
 }
-u32 dbg_story_cast[2];                // tests: roles 4..7's Superstars after the recast (4 | 5 << 16, 6 | 7 << 16)
 static void story_begin(void) {
     for (int i = 0; i < STORY_VARS; i++) st_var[i] = i < ph->n_vars ? RDS32(pk_vars + 4u * (u32)i) : 0;
     for (u32 k = 0; k < 8; k++) {
@@ -487,7 +622,7 @@ int story_start(u32 pack) {
 // has cleared the cast and set the player, partner and champions: the story's own roles go in then.
 // ---- removed stock Superstars in a story (2026-11-13, removal) ---------------------------------------------------------
 // A stock man whose folder is deleted is off the roster (roster.c "removed"); wherever a story still asks for him his
-// STAND-IN plays (the user's R8 / R9, 2026-11-13; roster_stand_in: the man after him on his select page, passing over
+// STAND-IN plays (decisions R8 / R9, 2026-11-13; roster_stand_in: the man after him on his select page, passing over
 // anyone removed). Story Mode's own tables are bigshow.c's; here:
 //   - the engine's roles (story_removed_roles, at every node, after the engine and the story have cast them): a role a
 //     removed man has goes to his stand-in, one no other role has. (The champions' roles never are: a removed man's
@@ -500,6 +635,7 @@ int roster_removed_qa(void);
 int roster_id_removed(u32 id);
 u16 roster_stand_in(u32 id, int nth);
 void removal_s(const char* s); void removal_who(u32 id); void removal_num(s32 v); void removal_say(void);
+#ifdef ARCADE_TEST
 static void role_put(u32 k, u16 id) {
     const u16 was = role_id(k);
     RD16(0x80097EECu + 2u * k) = id;
@@ -522,6 +658,7 @@ static void story_removed_roles(void) {
         else { removal_s("story: "); removal_who(role_id(k)); removal_s(" is removed and nobody can stand in: he keeps role "); removal_num((s32)k); removal_say(); }
     }
 }
+#endif
 static void rm_pack_parts(void) {
     if (roster_removed_n() <= 0 || !pk) return;
     int n = 0;
@@ -546,6 +683,7 @@ static void rm_pack_parts(void) {
     }
     if (n) { removal_s("story of ours: "); removal_num(n); removal_s(" places of removed men given to stand-ins"); removal_say(); }
 }
+#ifdef ARCADE_TEST
 static void story_qa_roles(void) {           // (QA qa_removal 2: the roles at each node, for comparing runs)
     if (!(roster_removed_qa() & 2)) return;
     removal_s("qa story node "); removal_num(RD16(0x80097ED4u)); removal_s(" belt "); removal_num(RD8(0x80097ED1u)); removal_s(" roles:");
@@ -560,6 +698,7 @@ void story_set_node(s32 n) {
     resolve_slots();
     story_qa_roles();
 }
+#endif
 
 // Each frame: a story of ours ends when the menus are back on the title or the championship list (the
 // story done, the game over, or left) -- the engine's tables go back to the game's. (keep: the arcade is
@@ -578,6 +717,7 @@ void story_frame(int keep) {
     }
     if (scr == 0 || scr == 22) story_stop();
 }
+#endif
 
 // The stories built into the mod (src/story_packs.h, made by gen/storyc.py from mod\stories\*.json)
 #ifdef ARCADE_TEST
@@ -588,7 +728,7 @@ int story_belt(int i) { return 0; }
 int story_start_builtin(int i) { return 0; }
 void story_rescan(void) { }
 #else
-// ... and the stories in the game folder's stories\*.json (2026-10-28 evening, the user: the Custom Story list is
+// ... and the stories in the game folder's stories\*.json (2026-10-28 evening: the Custom Story list is
 // the JSON files there): the exe compiles them (arcade_stories.cpp, storyc.py's format) when the list is made; a
 // story is fetched into rt_pack when it's started. With none there (or an exe without them), the built-in ones.
 // How many stories the Custom Story list can hold. The list scrolls, so this is only the size of its table.
@@ -597,7 +737,8 @@ static int rt_n = -1;
 static char rt_menu[RT_MAX][28];
 static u8 rt_belt[RT_MAX];
 // The compiled story being played. This only limits the file: its parts are still limited by the game's tables (story_start).
-static u8 rt_pack[0x100000] __attribute__((aligned(16)));
+u8 rt_pack_shared[0x100000] __attribute__((aligned(16)));
+#define rt_pack rt_pack_shared
 void story_rescan(void) {
     int n = plat_story_scan();
     if (n > RT_MAX) n = RT_MAX;
@@ -635,12 +776,8 @@ int story_start_builtin(int i) {
 }
 #endif
 
-// ---- which way the story goes after a match: func_800EE1F0, the engine's, with ours ------------------
-// The engine's: the chapter's history record gets the match's rating (func_80138360; a Royal Rumble's
-// func_800EE084), then the node's branch records (0x800FA720 + 8 n: condition, effect, money, next node,
-// scene after) are tried in turn -- condition 0 is the default -- each condition a mask (0x800F8DC4) of
-// result fields, every one tested: fields 0..4 by mask 7 / 0x3000 / 0x70 (func_800EDD84) / 0xF00
-// (func_800EDE48) / 0x70000, bits 20..31 one each; func_800ED958(bits, rating) -> -1 when it holds.
+// ---- which way the story goes after a match: func_800EE1F0, func_8010D1E0 (moved native to native_story.cpp) ----
+#ifdef ARCADE_TEST
 static s32 game_cond(u32 mask, s32 rating) {
     static const u32 fmask[5] = { 7u, 0x3000u, 0x70u, 0xF00u, 0x70000u };
     s32 a = 0;
@@ -658,10 +795,6 @@ static s32 cmp(s32 x, int op, s32 y) {
     switch (op) { case OP_EQ: return x == y; case OP_NE: return x != y; case OP_LT: return x < y;
                   case OP_LE: return x <= y; case OP_GT: return x > y; default: return x >= y; }
 }
-// Our terms (2026-11-02: a list all to hold, as before, or a postfix program -- the branch's flags & 1, a scene op's
-// always). "win" / "lose" in a scene test: the last match's, as its branch saw it (st_res: 1 win, 2 lose, 4 notlose).
-static u32 st_res;
-static u8 st_how;                       // how the last match ended (HOW_*: story_match_frame), 0 not known
 static int term(const SCond* c, int br, s32 rating) {
     switch (c->kind) {
     case C_VAR: return cmp(c->a < STORY_VARS ? st_var[c->a] : 0, c->op, c->b);
@@ -712,12 +845,6 @@ static void apply_sets(u32 first, u32 n) {
 }
 static void our_sets(const SBranch* b) { apply_sets(b->set_first, b->set_n); }
 
-// func_8010D1E0(cmd): the scene script's op 0x7F test (ovl_b; its runner func_8010D29C skips byte1 commands when it
-// says so: nonzero) -- the game's code exactly, but for a scene op of ours (a story of ours running, F & 8 clear, the
-// param 0xF000 | op: a cast test the engine never makes, cast 13): SO_COND -- F & 1 skip when it fails (then), F & 4
-// skip when it held (else: the then's answer, kept), else skip when it holds; SO_SET / SO_STORE do it, skip nothing.
-static u8 so_latch[0x1000 / 8];
-static s32 st_tron_v;                   // the Titantron cut's video (SO_TRON), taken by the next effect 4
 s32 story_tron_video(void) { s32 v = st_tron_v; st_tron_v = 0; return pk ? v : 0; }
 // the arena the current node's scene is in (its match's; arena_current() is still the last match's before its match): an
 // arena of ours, or the node's venue
@@ -727,12 +854,6 @@ static int story_arena_now(void) {
     u32 n = RD16(0x80097ED4u);
     return (pk && n >= 1 && n <= ph->n_nodes) ? (int)(RD8(pk_nodes + 18u * (n - 1u) + 0xAu) & 0xFu) : 0;
 }
-// A shot of our own, by the game's own camera (ovl_a; func_800E2120 / func_800E1C2C, what a scene's op 0x60 ends in; func_800E2388
-// makes the frame's camera with guPosition): where it is (0x80104478) and how it's turned (0x80104484: degrees -- roll about
-// x, then y, then z; forward (0, 0, 1) when all are 0: the pitch and the heading a look-at point needs are worked out here),
-// the eye and the point looked at now (0x80104490, 0x8010449C), the place again (0x801044A8), the path's six values
-// (0x80104540) with none left to run (0x80104528), the shot's memory (0x800F5594) off so the scene's next shot is taken. So the
-// scene, its bubbles and all, draw as for any shot of the game's.
 static float cam_sqrt(float v) { if (v <= 0) return 0; float x = v > 1 ? v : 1; for (int i = 0; i < 20; i++) x = 0.5f * (x + v / x); return x; }
 static float cam_atan2_deg(float y, float x) {
     float ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
@@ -746,8 +867,6 @@ static float cam_atan2_deg(float y, float x) {
     return a * 57.29578f;
 }
 static void story_cam_cut(float ex, float ey, float ez, float lx, float ly, float lz) {
-    // (2026-11-14, from the native mod's triage: cam_sqrt is pure, and the compiled code works n out first and h only after the
-    //  early return -- the C now says so. The same results.)
     float dx = lx - ex, dy = ly - ey, dz = lz - ez, n = cam_sqrt(dx * dx + dy * dy + dz * dz);
     if (n < 1.0f) return;
     float h = cam_sqrt(dx * dx + dz * dz);
@@ -764,10 +883,9 @@ static void story_cam_cut(float ex, float ey, float ez, float lx, float ly, floa
         *(volatile float*)(0x801044A8u + 4u * k) = v[k];
     }
     RDS32(0x800F5594u) = -1;
-    RD32(0x80133C68u) = 0x100u;              // (ovl_b func_8010D9A4: the shot taken (0x100), no men to look at (low nibble) -- it would turn the camera on them)
+    RD32(0x80133C68u) = 0x100u;
     *(volatile s32*)0x80106138u = 0;
 }
-u32 dbg_story_scene;                    // tests: scene ops run | the last test's answer << 16 | its op << 20
 s32 story_scene_cond(u32 c) {
     u8 f = RD8(c);
     u16 prm = RD16(c + 2u);
@@ -778,35 +896,33 @@ s32 story_scene_cond(u32 c) {
         u32 kind = RD8(r), n = RD8(r + 1), first = RD16(r + 2), a = RD16(r + 4);
         dbg_story_scene = ((dbg_story_scene + 1u) & 0xFFFFu) | (dbg_story_scene & 0xFFFF0000u);
         if (kind == SO_SET) { apply_sets(first, n); return 0; }
-        if (kind == SO_CAM) {            // JR and King at their table: skip the next command (the game's ring shot with the
-            float c[3];                  // table in frame, for when they aren't built) if the close shot's taken
-            if (!announce_where(c)) return 0;
+        if (kind == SO_CAM) {
+            float c[3];
+            if (!plat_announce_where(c)) return 0;
             story_cam_cut(c[0], c[1] + 110.0f, c[2] + 330.0f, c[0], c[1] + 104.0f, c[2]);
             return -1;
         }
-        if (kind == SO_TRON && (a & 0x80u)) { tron_story(0); return 0; }   // (the Titantron shot over)
-        if (kind == SO_TRON && (a & 0x40u)) {      // (on the stage: the close set's screen is in frame already)
+        if (kind == SO_TRON && (a & 0x80u)) { tron_story(0); return 0; }
+        if (kind == SO_TRON && (a & 0x40u)) {
             u16 w = RD16(0x800BD900u + 2u * (a & 7u));
             u32 v = (w & 0xFFFu) ? func_8000BBD0(w & 0xFFFu, (w >> 12) & 3u) : 0;
             tron_story((s32)v > 0 ? (s32)v : 0);
             return -1;
         }
-        if (kind == SO_TRON) {           // in the ring: the arena's own screen, close, his video on it. An arena with no
-            // screen of its own: the game's Titantron cut, full screen. A man with no video: the bubble alone.
+        if (kind == SO_TRON) {
             {
                 u16 w = RD16(0x800BD900u + 2u * (a & 7u));
                 u32 v = (w & 0xFFFu) ? func_8000BBD0(w & 0xFFFu, (w >> 12) & 3u) : 0;
                 float c[3], sw;
                 if ((s32)v > 0 && tron_screen_place(story_arena_now(), c, &sw)) {
-                    float d = sw * 1.5f;  // (the lens: 1.96 x the distance is the picture's width; so the screen ~ 3/4 of it)
+                    float d = sw * 1.5f;
                     tron_story((s32)v);
                     { extern void tron_story_arena(int a); tron_story_arena(story_arena_now()); }
                     story_cam_cut(c[0] - c[0] * 0.25f, c[1] - d * 0.10f, c[2] - d, c[0], c[1], c[2]);
                     return -1;
                 }
             }
-            // his entrance video for the next command,
-            u16 w = RD16(0x800BD900u + 2u * (a & 7u));   // effect 4 (media.c: story_tron_video) -- none: skip the effect
+            u16 w = RD16(0x800BD900u + 2u * (a & 7u));
             u32 v = (w & 0xFFFu) ? func_8000BBD0(w & 0xFFFu, (w >> 12) & 3u) : 0;
             st_tron_v = (s32)v > 0 ? (s32)v : 0;
             return st_tron_v ? 0 : -1;
@@ -833,8 +949,6 @@ s32 story_scene_cond(u32 c) {
     return (f & 1) ? -1 : 0;
 }
 
-static u8 st_rec[8];
-static u16 st_retry_node, st_retries;   // (a "gameover" branch: the node's retries used)
 u32 story_branch(void) {
     u32 node = RD32(0x80097F14u);
     u32 first = RD16(node + 8);
@@ -842,7 +956,7 @@ u32 story_branch(void) {
     s32 rating = plat_game_call(GF_RATING, 0, 0, 0);
     if (RD32(0x800A957Cu) & 0x200u) plat_game_call(GF_HISTORY_RUMBLE, hist, 0, 0);
     else RD8(hist + 9) = (u8)rating;
-    if (!pk) {                       // (the game's own story: its code, exactly)
+    if (!pk) {
         u32 r = 0x800FA720u + first * 8u;
         for (; RD8(r); r += 8) if (game_cond(RD32(0x800F8DC4u + RD8(r) * 4u), rating)) return r;
         return r;
@@ -856,7 +970,7 @@ u32 story_branch(void) {
         our_sets(b);
         dbg_story_branch = i;
         if (!b->scene) {
-            u32 sc = RD16(node + 2);                       // (the node's scene: its script's end)
+            u32 sc = RD16(node + 2);
             if (sc && sc <= ph->n_scenes) {
                 u32 q = RD16(pk_scenes + 6u * (sc - 1u) + 2u);
                 while (q < ph->n_cmds && RD8(pk_cmds + 4u * q) != 0x00u) q++;
@@ -865,16 +979,12 @@ u32 story_branch(void) {
         }
         st_rec[0] = 1; st_rec[1] = b->effect;
         st_rec[2] = (u8)((u16)b->money >> 8); st_rec[3] = (u8)b->money;
-        // next 0, "gameover" (found 2026-11-01, QA story_retry): the engine's own retry (its phase 6 -> 4) doesn't get a match
-        // past the arcade's card and results (no match, the old result), and its game over (phase 10) goes round for ever. A
-        // retry is the node again by the way every node comes (its scene, its card, its match); none left: the engine's phase 10,
-        // the arcade's GAME OVER (logic.c).
         u16 nx = b->next;
         if (!nx) {
             u16 cur = RD16(0x80097ED4u);
             if (st_retry_node != cur) { st_retry_node = cur; st_retries = 0; }
             if (st_retries < (RD8(node + 0xFu) & 0xFu)) { st_retries++; nx = cur; }
-            else RD8(0x80097ED3u) = 0xFF;       // (func_800EECE0: retries used not under the allowed -> phase 10)
+            else RD8(0x80097ED3u) = 0xFF;
         } else st_retry_node = 0;
         st_rec[4] = (u8)(nx >> 8); st_rec[5] = (u8)nx;
         st_rec[6] = (u8)(b->scene >> 8); st_rec[7] = (u8)b->scene;
@@ -883,6 +993,7 @@ u32 story_branch(void) {
     st_rec[0] = 0; st_rec[1] = 0; st_rec[2] = st_rec[3] = st_rec[4] = st_rec[5] = st_rec[6] = st_rec[7] = 0;
     return (u32)st_rec;
 }
+#endif
 
 // the pack's strings are the text ids from STORY_TEXT0 (ours() above reads them first)
 #ifdef ARCADE_TEST
@@ -912,6 +1023,7 @@ void story_test_frame(void) {
 // QA (logic.c, qa_story): state.csv's bs_tries / bs_grabs = roles 4 | 5 << 16 / 6 | 7 << 16, bs_step = the scene ops
 // run | the last scene test's answer << 16 | its op << 20, pal_wm_skipped = how the last match ended, pal_room_skipped /
 // pal_calls = variables 0 / 1, rr_put_out = variable 2, rr_kept_out = the match script's triggers fired (a bit each)
+#ifdef ARCADE_TEST
 void story_qa(u32 q) {
     if (!pk) return;
     RD32(q) = role_id(4) | (u32)role_id(5) << 16; RD32(q + 4) = role_id(6) | (u32)role_id(7) << 16; RD32(q + 8) = dbg_story_scene;
@@ -935,7 +1047,6 @@ void story_qa(u32 q) {
 enum { MS_TIME = 1, MS_HEALTH, MS_OUTSIDE, MS_HOLD, MS_FINISHER };
 enum { MA_END = 1, MA_RUNIN, MA_NODQ, MA_NOCOUNT };
 static const u16 lost_by[8] = { 0, 0x0008, 0x0020, 0x0040, 0x0400, 0x0010, 0x0800, 0x1000 };   // (END_HOW: pin, submit, TKO, DQ, count-out, ladder, cage)
-u32 dbg_story_ms;                      // tests: the triggers fired (bit k: the node's k-th)
 static int ms_live;
 static u16 ms_move[8];
 // A script's count-out (found 2026-11-02, QA story_triggers: "lose by countout" never true): func_80117438 calls a count-out by who's out at the
@@ -1028,3 +1139,4 @@ static void story_match_frame(void) {
         else if (ak == MA_NOCOUNT) RD8(NM_COUNTOUT_W) = 0;
     }
 }
+#endif

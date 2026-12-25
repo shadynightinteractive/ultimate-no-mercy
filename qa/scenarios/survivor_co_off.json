@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-27 svfix (the user's play test: 'Leaving the ring or getting thrown out of the ring results in an instant count-out loss'): a 4-on-4 Survivor Series on the game's own tag RULES preset (preset 1: COUNT OUT on its last choice, no count-out -- the menus' default), player 1 at his controller on team A (slot 0, qa_sv_p1 4) walking out of the ring and staying on the floor -- as in the stock tag match there is no count, so he is never counted out (7a574258 eliminated a legal man the step he reached the floor)",
+  "about": "2026-11-27 svfix (a play-test report: leaving the ring, or being thrown out of it, gave an instant count-out loss): a 4-on-4 Survivor Series on the game's own tag RULES preset (preset 1: COUNT OUT on its last choice, no count-out -- the menus' default), player 1 at his controller on team A (slot 0, qa_sv_p1 4) walking out of the ring and staying on the floor -- as in the stock tag match there is no count, so he is never counted out (7a574258 eliminated a legal man the step he reached the floor)",
   "match": "tag",
   "rules": 1,
   "wrestlers": [

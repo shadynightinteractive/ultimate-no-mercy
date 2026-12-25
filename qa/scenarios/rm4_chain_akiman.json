@@ -1,5 +1,5 @@
 {
- "about": "revmoves3 round 4 (2026-11-21, the user: 'whatever Revenge does'): AKI Man (0x0379, Revenge import, slot 0, CPU) against The Rock (CPU), singles; his entry 58 -- 'revenge:1165_1168@1116 -> @5612' -- forced wherever the game picks a move of the same place (qa_fsub 4). Revenge's own move data: his code goes on (byte 15 = 155, the code at No Mercy's entry 183: the combo's next strike); 1116 ends; No Mercy's 5612 (the same animations byte for byte) goes on to 183. qa\\move_audit.py analyze reads the run.",
+ "about": "revmoves3 round 4 (2026-11-21: whatever Revenge does): AKI Man (0x0379, Revenge import, slot 0, CPU) against The Rock (CPU), singles; his entry 58 -- 'revenge:1165_1168@1116 -> @5612' -- forced wherever the game picks a move of the same place (qa_fsub 4). Revenge's own move data: his code goes on (byte 15 = 155, the code at No Mercy's entry 183: the combo's next strike); 1116 ends; No Mercy's 5612 (the same animations byte for byte) goes on to 183. qa\\move_audit.py analyze reads the run.",
  "match": "singles",
  "wrestlers": [
   "0x0379",

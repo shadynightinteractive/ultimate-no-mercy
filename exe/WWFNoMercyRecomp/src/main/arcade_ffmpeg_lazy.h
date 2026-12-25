@@ -35,6 +35,7 @@ struct Table {
     ARCADE_FFMPEG_FUNCTIONS(ARCADE_FFMPEG_MEMBER)
 #undef ARCADE_FFMPEG_MEMBER
 };
+// The one table every redirected call reads; load() fills it.
 extern Table table;
 // Opens the five libraries (beside the game in lib/, else wherever the system finds them) and fills the table. false: `why` says what is missing.
 bool load(std::string& why);

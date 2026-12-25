@@ -1,0 +1,51 @@
+{
+  "about": "ctrlwiz 2026-11-29: the next start of the game folder ctl_wiz_skip left (UNM_GAME = its copy): player 1's rows from his wizard (A on y, the N64 stick on the right stick, SPECIAL on R3, the d-pad moving him). A singles match, pad 1 Steve Austin with SPECIAL kept lit (qa_special 5: his spirit only -- the driver presses nothing), The Rock on the idle pad 2 (he stands where he starts, to Austin's right). Every 7 s: the right stick up alone (a taunt), the d-pad right 1.4 s (to him), y then the right stick up, twice (a grapple, then the stick: his special, the Stunner), R3 held (the SPECIAL row: the stick pushed). bs_step = qa_ctlmap's: the match frames N64 A held | the N64 stick pushed << 12. state.csv s0_move: his moves by the commentary's classes (scratch check_run.py match: a TAUNT and a FINISHER). The log's '[pads] player 1 in use: ...' line at the start is his rows as the restart read them.",
+  "wrestlers": [
+    "STEVE AUSTIN",
+    "THE ROCK"
+  ],
+  "arena": "RAW IS WAR",
+  "control": [
+    "pad1",
+    "pad2"
+  ],
+  "matches": 0,
+  "seconds": 110,
+  "shots": 1.0,
+  "options": {
+    "qa_ctlmap": true,
+    "qa_special": 5
+  },
+  "pads": [
+    "10.0 1 -righty 700",
+    "11.3 1 dpright 1400",
+    "12.9 1 y 150",
+    "13.15 1 -righty 400",
+    "13.8 1 y 150",
+    "14.05 1 -righty 400",
+    "15.3 1 rightstick 500",
+    "10.0 repeat 7"
+  ],
+  "expect": [
+    {
+      "name": "the match started, slot 0 on a controller",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30 and s0_pad != 0"
+    },
+    {
+      "name": "y (his wizard's A) is player 1's N64 A: 20 match frames or more",
+      "when": "any",
+      "check": "(bs_step & 0xFFF) >= 20"
+    },
+    {
+      "name": "the right stick is his N64 stick (taunts, specials): 30 match frames or more pushed",
+      "when": "any",
+      "check": "((bs_step >> 12) & 0xFFF) >= 30"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ]
+}

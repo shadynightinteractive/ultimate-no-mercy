@@ -3,7 +3,7 @@
 This tree is what goes on GitHub: everything the project made, with the game's full folder structure, and nothing taken
 from a game.
 
-## Decided (the user, 2026-11-18 and 2026-11-23)
+## Decided (2026-11-18 and 2026-11-23)
 
 - **Where:** the public repository `shadynightinteractive/ultimate-no-mercy` on GitHub, plus a GitHub Release whose zip
   is the player's download.
@@ -28,7 +28,7 @@ audio tools' algorithms as the sm64 decompilation reconstructs them, CC0 1.0) go
 `CREDITS.md` and in the files' headers. CC0 covers only the decompilers' own rights: the tools are a reconstruction of
 Nintendo's / SGI's programs (CREDITS.md's notes). The linear solve the tools take from *Numerical Recipes in C* (`lud` /
 `lubksb`) is not in the port: it was rewritten from the mathematics as our own `lu_decompose` / `lu_solve` (2026-11-19,
-relclean, the user's decision), every encoded theme still the same bytes.
+relclean, a project decision), every encoded theme still the same bytes.
 
 ## What is in, what is out
 
@@ -36,7 +36,7 @@ IN (tracked): all code, tools, importers and their hand-made per-wrestler fix da
 editor checkers, tests and scenarios, docs, fonts with their licences, the folder structure of the game (`mod/wrestlers`,
 `mod/arenas`, `mod/texturepacks` with their READMEs and `_example` folders), `families.json` / `select_pages.json` /
 `aliases.json` wherever we author them, arena definitions, the commentary recipe (`exe/WWFNoMercyRecomp/assets/commentary`:
-our ids and tags only -- NOT the transcripts, the user's decision 2026-11-18; the game's move names are made from the
+our ids and tags only -- NOT the transcripts, a project decision 2026-11-18; the game's move names are made from the
 player's ROM), the stories, names.json / fields.json, the converted C++ (above).
 
 OUT (git-ignored; they live in the developer's private folder beside this tree and are linked in,

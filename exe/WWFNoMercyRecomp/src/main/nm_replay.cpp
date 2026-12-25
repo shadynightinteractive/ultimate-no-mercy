@@ -28,13 +28,18 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #define XXH_INLINE_ALL
@@ -107,11 +112,15 @@ constexpr const char* INPUT_EXPORTS[] = {
 struct InputAnswer { uint32_t retrace; uint8_t kind; uint64_t r2; uint64_t f0; };
 std::vector<InputAnswer> input_answers;      // (a replay's, from the recording)
 size_t input_next = 0;
+// What kind of input an export gives (looked up by name once and remembered
+// by index): negative when it isn't one the replay records.
 int input_kind(int index, const char* name) {
     static int8_t kinds[512];
     static bool filled = false;
     if (!filled) { filled = true; std::memset(kinds, -2, sizeof kinds); }
     if (index < 0 || index >= 512) return -1;
+    // The first time this export is seen: its name is looked up once and the
+    // answer remembered.
     if (kinds[index] == -2) {
         kinds[index] = -1;
         for (int k = 0; k < (int)(sizeof INPUT_EXPORTS / sizeof INPUT_EXPORTS[0]); k++) if (!strcmp(name, INPUT_EXPORTS[k])) kinds[index] = (int8_t)k;
@@ -119,6 +128,9 @@ int input_kind(int index, const char* name) {
     return kinds[index];
 }
 
+// Called on every export the mod calls: for the ones that give the game input
+// from outside, records the value in a recording, or supplies the recorded
+// value in a replay.
 void on_export(int index, const char* name, uint8_t* rdram, recomp_context* ctx) {
     (void)rdram;
     const int kind = input_kind(index, name);
@@ -164,6 +176,8 @@ uint64_t file_digest(const std::filesystem::path& p) {
 }
 // the save the game started from (librecomp reads it before the first retrace) and the mods' settings
 uint64_t save_digest() { return file_digest(ultramodern::get_save_file_path()); }
+// A digest of the settings files the game starts from, so a replay can check
+// it starts as the recording did.
 uint64_t settings_digest() {
     uint64_t h = 0;
     std::error_code ec;
@@ -173,6 +187,84 @@ uint64_t settings_digest() {
     }
     (void)ec;
     return h;
+}
+
+// (whiteq 2026-11-30) The hashes' files are written on a thread of their own. Everything the hashing reads it reads at the
+// idle thread's turn, and in lockstep that turn IS the game's clock: a write that waits on the disk there stops the game.
+// A parity run's dumps are 14 MB each (the 8 MB, the mods' 6 MB, the members' bytes), 104 of them; with the disk saturated
+// by other work a dump held the clock 5 to 9 s (2026-11-30 runs 012641 and 015340, state.csv gaps at retraces 5000 and
+// 22500), and the game made no picture for 12.8 s twice between dumps (freeze_20261130_015647): on such a disk even a 2 KB
+// members record took 9 s to write (this thread's own log, run 070044). So the turn only copies what it read and hands the
+// copy over; this thread writes the files in the same order. The files are the same (wwe13 runs 065006 against 070044:
+// every hash, members.bin and every dump equal; the kept memory equal but for the host contexts' words the hash leaves out).
+// (Up to WRITER_BACKLOG bytes wait at a time; past that the turn waits for the writer, which is said in the log.)
+class Writer {
+public:
+    using Job = std::function<void()>;
+    void put(size_t bytes, const char* what, Job job) {
+        std::unique_lock lock{ mutex_ };
+        if (!thread_.joinable()) thread_ = std::thread([this] { run(); });
+        if (backlog_ + bytes > WRITER_BACKLOG && backlog_ != 0) {
+            const auto t0 = std::chrono::steady_clock::now();
+            done_.wait(lock, [&] { return backlog_ + bytes <= WRITER_BACKLOG || backlog_ == 0; });
+            const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            if (s > 0.5) fprintf(stderr, "[replay] the hashes' writer was %.1f s behind: the game waited for it (%s)\n", s, what);
+        }
+        backlog_ += bytes;
+        jobs_.push_back({ bytes, what, std::move(job) });
+        ready_.notify_one();
+    }
+    // every job handed over is written (the process's end, the replay's end)
+    void drain() {
+        std::unique_lock lock{ mutex_ };
+        done_.wait(lock, [&] { return jobs_.empty() && !busy_; });
+    }
+private:
+    static constexpr size_t WRITER_BACKLOG = 512u << 20;
+    struct Item { size_t bytes; const char* what; Job job; };
+    void run() {
+        for (;;) {
+            Item it;
+            {
+                std::unique_lock lock{ mutex_ };
+                ready_.wait(lock, [&] { return !jobs_.empty(); });
+                it = std::move(jobs_.front());
+                jobs_.pop_front();
+                busy_ = true;
+            }
+            const auto t0 = std::chrono::steady_clock::now();
+            it.job();
+            const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            // (how long the disk kept a write: before this thread, the game's clock stood still that long)
+            if (s > 1.0) fprintf(stderr, "[replay] the hashes' writer: %s (%zu bytes) took %.1f s; the game went on\n", it.what, it.bytes, s);
+            {
+                std::lock_guard lock{ mutex_ };
+                backlog_ -= it.bytes;
+                busy_ = false;
+            }
+            done_.notify_all();
+        }
+    }
+    std::mutex mutex_;
+    std::condition_variable ready_, done_;
+    std::deque<Item> jobs_;
+    size_t backlog_ = 0;
+    bool busy_ = false;
+    std::thread thread_;
+};
+// (made once and never destroyed: its thread may still wait on it while the process ends)
+Writer& writer = *new Writer;
+
+// the hashes' file: text the turn made, appended in order on the writer's thread
+void write_hashes(std::string text) {
+    FILE* f = st.hashes;
+    const size_t n = text.size();
+    writer.put(n, "a hashes line", [f, t = std::move(text)] { fwrite(t.data(), 1, t.size(), f); });
+}
+// Asks the writer thread to flush the hash and member files.
+void flush_hashes() {
+    FILE* h = st.hashes; FILE* m = st.members;
+    writer.put(0, "a flush", [h, m] { if (h) fflush(h); if (m) fflush(m); });
 }
 
 // The N64's bytes of [a, e), as the game reads them: rdram keeps each 32-bit word in the PC's order (byte n of the
@@ -185,6 +277,8 @@ inline uint32_t big_endian(uint32_t w) {
     return __builtin_bswap32(w);
 #endif
 }
+// Copies a range of the game's memory as the N64 has it (big-endian byte
+// order), undoing the PC's word-wise storage.
 void n64_bytes(const uint8_t* rdram, uint32_t a, uint32_t e, std::vector<uint8_t>& out) {
     out.resize(e - a);
     size_t k = 0;
@@ -202,6 +296,8 @@ void n64_bytes(const uint8_t* rdram, uint32_t a, uint32_t e, std::vector<uint8_t
     for (; x < e; x++) out[k++] = rdram[(x ^ 3u) - 0x80000000u];
 }
 
+// Whether a member of the memory map was asked for: the list is "all" or
+// comma-separated structure and group names.
 bool wanted(const nm_replay_map::Member& m, const std::string& list) {
     if (list == "all") return true;
     size_t at = 0;
@@ -215,6 +311,8 @@ bool wanted(const nm_replay_map::Member& m, const std::string& list) {
     return false;
 }
 
+// Opens the hash log and works out which structures and members will be
+// hashed (NM_REPLAY_STRUCTS), writing the header that names the columns.
 void open_hashes(const char* path) {
     st.hash_path = path;
     st.hashes = fopen(path, "w");
@@ -271,6 +369,8 @@ void open_hashes(const char* path) {
             st.ram ? " and all of memory" : "", arcade::shown(path).c_str());
 }
 
+// Hashes the selected structures and, when asked, the whole memory for one
+// retrace, and queues the line for the writer thread.
 void hash_retrace(uint8_t* rdram, uint64_t retrace) {
     std::vector<uint64_t> per(st.structures.size());
     std::vector<XXH3_state_t*> acc(st.structures.size());
@@ -282,11 +382,15 @@ void hash_retrace(uint8_t* rdram, uint64_t retrace) {
         XXH3_64bits_update(acc[st.selected[k].structure], &st.member_hash[k], sizeof(uint64_t));
     }
     for (size_t s = 0; s < acc.size(); s++) { per[s] = XXH3_64bits_digest(acc[s]); XXH3_freeState(acc[s]); }
-    fprintf(st.hashes, "%llu,%d,%u,%u,%016llx", (unsigned long long)retrace, wcw_viswaps_total.load(), st.reads, st.host_calls, (unsigned long long)st.host_digest);
+    // (the line made here, written by the writer's thread)
+    std::string line;
+    char cell[96];
+    snprintf(cell, sizeof cell, "%llu,%d,%u,%u,%016llx", (unsigned long long)retrace, wcw_viswaps_total.load(), st.reads, st.host_calls, (unsigned long long)st.host_digest);
+    line += cell;
     st.host_calls = 0; st.host_digest = 0;
-    for (uint64_t h : per) fprintf(st.hashes, ",%016llx", (unsigned long long)h);
+    for (uint64_t h : per) { snprintf(cell, sizeof cell, ",%016llx", (unsigned long long)h); line += cell; }
     if (st.ram && (retrace % st.ram_every) != 0) {
-        fprintf(st.hashes, ",-");
+        line += ",-";
     } else if (st.ram) {
         XXH3_state_t* all = XXH3_createState();
         XXH3_64bits_reset(all);
@@ -309,39 +413,92 @@ void hash_retrace(uint8_t* rdram, uint64_t retrace) {
             }
             if (at < mod_span) XXH3_64bits_update(all, rdram + (MOD_RAM - 0x80000000u) + at, mod_span - at);
         }
-        fprintf(st.hashes, ",%016llx", (unsigned long long)XXH3_64bits_digest(all));
+        snprintf(cell, sizeof cell, ",%016llx", (unsigned long long)XXH3_64bits_digest(all)); line += cell;
         XXH3_freeState(all);
     }
-    fprintf(st.hashes, "\n");
+    line += "\n";
+    write_hashes(std::move(line));
     if (st.members && st.member_hash != st.member_last) {
         const uint32_t r = (uint32_t)retrace;
-        fwrite(&r, sizeof r, 1, st.members);
-        fwrite(st.member_hash.data(), sizeof(uint64_t), st.member_hash.size(), st.members);
+        std::vector<uint8_t> rec(sizeof r + sizeof(uint64_t) * st.member_hash.size());
+        std::memcpy(rec.data(), &r, sizeof r);
+        std::memcpy(rec.data() + sizeof r, st.member_hash.data(), sizeof(uint64_t) * st.member_hash.size());
+        FILE* m = st.members;
+        const size_t n = rec.size();
+        writer.put(n, "a members record", [m, rec = std::move(rec)] { fwrite(rec.data(), 1, rec.size(), m); });
         st.member_last = st.member_hash;
     }
-    if ((retrace % 60) == 0) { fflush(st.hashes); if (st.members) fflush(st.members); }
+    if ((retrace % 60) == 0) flush_hashes();
 }
 
+// Writes a dump for one retrace: the selected members' bytes, the whole
+// memory as the PC holds it, where the runtime keeps its own values in it,
+// and each waiting thread's stack pointer, for comparing two runs.
 void dump_retrace(uint8_t* rdram, uint64_t retrace) {
+    // (the turn copies the bytes; the writer's thread makes the files, in the same order -- see Writer)
     const std::string path = st.hash_path + ".dump_" + std::to_string(retrace) + ".bin";
-    FILE* f = fopen(path.c_str(), "wb");
-    if (!f) return;
+    std::vector<uint8_t> members;
     for (const Selected& sel : st.selected) {
         const auto& m = nm_replay_map::MEMBERS[sel.member];
         n64_bytes(rdram, m.address, m.end, st.bytes);
-        fwrite(st.bytes.data(), 1, st.bytes.size(), f);
+        members.insert(members.end(), st.bytes.begin(), st.bytes.end());
     }
-    fclose(f);
     // (and all the memory "ram" hashes, as the PC holds it: tools\ram_diff.py finds where two runs' differ)
     const std::string ram_path = st.hash_path + ".ram_" + std::to_string(retrace) + ".bin";
-    if (FILE* r = fopen(ram_path.c_str(), "wb")) {
-        fwrite(rdram, 1, RAM_SPAN, r);
-        fwrite(rdram + (MOD_RAM - 0x80000000u), 1, mod_span, r);
-        fclose(r);
+    std::vector<uint8_t> ram(RAM_SPAN + mod_span);
+    std::memcpy(ram.data(), rdram, RAM_SPAN);
+    std::memcpy(ram.data() + RAM_SPAN, rdram + (MOD_RAM - 0x80000000u), mod_span);
+    // (origuse 2026-11-29) and where the runtime keeps the PC's own values in the 8 MB (the threads' host contexts, which the
+    //  "ram" hash leaves out): offset and bytes a line, for a whole-memory comparison of two runs' kept memory
+    std::string holes_text;
+    {
+        size_t holes = 0;
+        const ultramodern::lockstep::HostBytes* hole = ultramodern::lockstep::host_bytes(&holes);
+        char row[48];
+        for (size_t i = 0; i < holes; i++) { snprintf(row, sizeof row, "0x%08X 0x%X\n", hole[i].offset, hole[i].bytes); holes_text += row; }
     }
-    fprintf(stderr, "[replay] retrace %llu: the hashed members' bytes and the memory kept (%s)\n", (unsigned long long)retrace, arcade::shown(path).c_str());
+    // (whiteq 2026-11-30) and each waiting game thread's live stack pointer (lockstep.hpp WaitSp): OSThread and sp a line,
+    //  "-" where the thread waits outside an OS call (not known) -- a whole-memory comparison's dead stack
+    std::string sp_text = "# OSThread sp (each game thread waiting at this retrace; - not known)\n";
+    {
+        ultramodern::lockstep::WaitSp w[64];
+        const size_t k = ultramodern::lockstep::waiting_sps(w, 64);
+        std::sort(w, w + k, [](const auto& a, const auto& b) { return a.thread < b.thread; });
+        char row[48];
+        for (size_t i = 0; i < k; i++) {
+            if (w[i].sp) snprintf(row, sizeof row, "0x%08X 0x%08X\n", w[i].thread, w[i].sp);
+            else snprintf(row, sizeof row, "0x%08X -\n", w[i].thread);
+            sp_text += row;
+        }
+    }
+    const size_t n = members.size() + ram.size() + holes_text.size() + sp_text.size();
+    writer.put(n, "a dump", [path, ram_path, retrace, members = std::move(members), ram = std::move(ram), holes_text = std::move(holes_text), sp_text = std::move(sp_text)] {
+        if (FILE* f = fopen(path.c_str(), "wb")) {
+            fwrite(members.data(), 1, members.size(), f);
+            fclose(f);
+        } else {
+            return;
+        }
+        if (FILE* r = fopen(ram_path.c_str(), "wb")) {
+            fwrite(ram.data(), 1, ram.size(), r);
+            fclose(r);
+        }
+        if (FILE* h = fopen((ram_path + ".holes.txt").c_str(), "w")) {
+            fwrite(holes_text.data(), 1, holes_text.size(), h);
+            fclose(h);
+        }
+        if (FILE* h = fopen((ram_path + ".sp.txt").c_str(), "w")) {
+            fwrite(sp_text.data(), 1, sp_text.size(), h);
+            fclose(h);
+        }
+        fprintf(stderr, "[replay] retrace %llu: the hashed members' bytes and the memory kept (%s)\n", (unsigned long long)retrace, arcade::shown(path).c_str());
+    });
 }
 
+// Called at each retrace: on the first, records or checks the save and
+// settings digests; then hashes or dumps as asked, logs the pace, and notes
+// how far the game has got so a recording cut short still says where it
+// ended.
 void on_retrace(uint8_t* rdram, uint64_t retrace) {
     if (retrace == 1) {
         // (the save and settings the game started from: kept in a recording, checked by a replay)
@@ -366,8 +523,18 @@ void on_retrace(uint8_t* rdram, uint64_t retrace) {
     static const auto t0 = std::chrono::steady_clock::now();
     static double hash_seconds = 0;
     const auto h0 = std::chrono::steady_clock::now();
+    // (whiteq 2026-11-30: a retrace that came long after the one before -- the game's clock held -- is said in the log, with
+    //  how much of it that retrace's own hashing took, so a stall is put down to the hashing or to the rest of the game)
+    static auto last_turn = h0;
+    static double last_hashing = 0;
+    if (retrace > 1) {
+        const double gap = std::chrono::duration<double>(h0 - last_turn).count();
+        if (gap > 2.0) fprintf(stderr, "[replay] retrace %llu: %.1f s since the retrace before (%.2f s of it that retrace's hashing)\n", (unsigned long long)retrace, gap, last_hashing);
+    }
+    last_turn = h0;
     if (st.hashes) hash_retrace(rdram, retrace);
-    hash_seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - h0).count();
+    last_hashing = std::chrono::duration<double>(std::chrono::steady_clock::now() - h0).count();
+    hash_seconds += last_hashing;
     if ((retrace % 600) == 0 || (st.end_retrace && retrace >= st.end_retrace)) {
         const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         fprintf(stderr, "[replay] retrace %llu: %.0f s of the game in %.0f s (%.2f x its pace), hashing %.1f%% of that\n", (unsigned long long)retrace,
@@ -386,12 +553,13 @@ void on_retrace(uint8_t* rdram, uint64_t retrace) {
         st.quit_asked = true;
         fprintf(stderr, "[replay] retrace %llu: the end of the replay (%u pad reads, %u of them at another retrace than recorded; %llu messages from outside the game's threads)\n",
                 (unsigned long long)retrace, st.reads, st.diverged, (unsigned long long)ultramodern::lockstep::foreign_messages());
-        if (st.hashes) fflush(st.hashes);
-        if (st.members) fflush(st.members);
+        if (st.hashes) { flush_hashes(); writer.drain(); }
         ultramodern::quit();
     }
 }
 
+// Loads a recording file, checking its signature and version. Returns false
+// (with a log line) if it can't be used.
 bool load_recording(const char* path) {
     FILE* f = fopen(path, "rb");
     if (!f) { fprintf(stderr, "[replay] no recording (%s)\n", arcade::shown(path).c_str()); return false; }
@@ -434,6 +602,8 @@ bool load_recording(const char* path) {
     return true;
 }
 
+// Splits text at a separator. A null pointer gives no parts; otherwise there
+// is always at least one.
 std::vector<std::string> split(const char* v, char sep) {
     std::vector<std::string> out;
     if (!v) return out;
@@ -456,11 +626,16 @@ void close_recording() {
 
 }  // namespace
 
+// Whether the game runs with no graphics (NM_HEADLESS set to anything but
+// empty or "0"). Read once.
 bool nm_headless() {
     static const bool v = [] { const char* h = getenv("NM_HEADLESS"); return h && h[0] && !(h[0] == '0' && h[1] == '\0'); }();
     return v;
 }
 
+// Sets the replay machinery up from the environment: NM_REPLAY_RECORD,
+// NM_REPLAY_PLAY, NM_REPLAY_HASH and the no-graphics mode. Does nothing on an
+// ordinary run.
 void nm_replay_init() {
     const char* rec = getenv("NM_REPLAY_RECORD");
     const char* play = getenv("NM_REPLAY_PLAY");
@@ -497,9 +672,30 @@ void nm_replay_init() {
     if (hash && *hash) open_hashes(hash);
     recomp::overlays::set_export_observer(on_export);      // (before the mods load: their imports are handed out then)
     ultramodern::lockstep::set_callbacks({ .on_retrace = on_retrace });
-    std::atexit([] { if (st.hashes) fflush(st.hashes); if (st.members) fflush(st.members); });
+    std::atexit(nm_replay_shutdown);
 }
 
+// Explicit shutdown called before std::_Exit(0) (which skips atexit handlers) so
+// active recordings and async hash logs are always drained, flushed, and closed cleanly.
+void nm_replay_shutdown() {
+    if (!st.any) return;
+    close_recording();
+    if (st.hashes) {
+        writer.drain();
+        fflush(st.hashes);
+        fclose(st.hashes);
+        st.hashes = nullptr;
+    }
+    if (st.members) {
+        fflush(st.members);
+        fclose(st.members);
+        st.members = nullptr;
+    }
+}
+
+// The controllers through the replay: in a replay the recorded pads replace
+// the PC's (past the recording's end they read as let go); in a recording the
+// pads just read are stored.
 void nm_replay_pads(OSContPad* pads) {
     if (!st.any) return;
     const uint32_t retrace = (uint32_t)ultramodern::lockstep::retraces();

@@ -35,9 +35,10 @@ static int ports_cmd(int argc, char** argv, Roms& R) {
     }
     if (on("movelib")) {
         // (move_lib.h: movelib_revenge.bin made here by ri_movelib, the revanims rows from <out>\rev_anims.json)
-        Bytes lib = movelib_revenge(R, fs::path(argv[3]).parent_path().parent_path() / "tools" / "handlers" / "handlers" / "revenge" / "library_index.json");
+        const fs::path ix = fs::path(argv[3]).parent_path().parent_path() / "tools" / "handlers" / "handlers" / "revenge" / "library_index.json";
+        Bytes lib = movelib_revenge(R, ix);
         Bytes ra = read_file(o / "rev_anims.json");
-        write_file(o / "move_lib.h", P.move_lib_h(lib, std::string(ra.begin(), ra.end())));
+        write_file(o / "move_lib.h", P.move_lib_h(lib, std::string(ra.begin(), ra.end()), ix));
         printf("movelib %.2f s\n", secs());
     }
     if (on("mkovr")) {

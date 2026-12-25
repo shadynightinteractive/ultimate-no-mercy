@@ -2,7 +2,7 @@
 """The bypass ledger: every function or code path of the game that the port does not run as the original's converted code, or
 that the evidence counts without testing it -- skipped, stubbed, replaced, hooked, counted as dead, or judged by hand. One row
 each, with its N64 address, its name (tools/lift/names.json), its kind, why it is believed dead or inapplicable, and the evidence.
-(2026-11-16, agent "honesty": the user's approval of the outside review's item 1.)
+(2026-11-16, work item "honesty": approval of the outside review's item 1.)
 
 It only reads. Its sources, each named in the row it makes:
   - the converted set: the release's src/game/lifted.cpp (and lifted_changed.inc, where the release has one): each function's
@@ -40,7 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def find_root(start):
-    """Development: the first folder up from here with exe/, mod/ and tools/ in it (so this runs from scratch/agents/honesty or
+    """Development: the first folder up from here with exe/, mod/ and tools/ in it (so this runs from scratch/work/honesty or
     from tools/lift alike)."""
     d = start
     while True:
@@ -352,7 +352,7 @@ def main():
         if un:
             reasons = collections.Counter(un.values())
             row('dead lines (unreach.py)', n, '%d instruction(s): %s' % (len(un), '; '.join('%s (%d)' % (r, c) for r, c in reasons.most_common(3))),
-                'unreach.py, strict mode (after a call nothing is known), rules on: %s; approved by the user 2026-11-09/10 after an '
+                'unreach.py, strict mode (after a call nothing is known), rules on: %s; approved 2026-11-09/10 after an '
                 'independent review' % ', '.join(k[5:] for k, v in rules.items() if v is True), lines=['0x%08X' % a for a in sorted(un)])
             dead_total['unreach'] += len(un)
         if div:
@@ -378,7 +378,7 @@ def main():
         f = functions.get(n)
         if f and f.get('ins') and lift.never_returns(f):
             row('test cut short (no return)', n, 'no `jr $ra`: a loop that never ends by itself', 'lift.py never_returns; fuzz_main.cpp '
-                'cut_call (the rule the user approved 2026-11-12)')
+                'cut_call (the rule approved 2026-11-12)')
 
     write(args, rows, rules, dead_total, len(done))
 

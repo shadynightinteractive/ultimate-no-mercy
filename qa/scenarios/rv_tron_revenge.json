@@ -1,5 +1,5 @@
 {
-  "about": "revvisual 2026-11-20, the user: 'Revenge Wrestlers without titantrons seem to have The Rock's titantron. They should have none unless a video is in their folder.' The arcade's versus (tron_novideo_a's way): Kanyon (Revenge, no video in his folder; based on The Rock) enters first, Al Snow (WrestleMania 2000, video.bin in his folder) second, at RAW IS WAR with the Titantron screens on. state.csv's rr_put_out / rr_kept_out: tron_qa (tron.c) -- the video picked, the screen's mode, his music, the entrant. Look at every shot of Kanyon's entrance: no video on the screen, the arena's own picture; Al Snow's own video on his.",
+  "about": "revvisual 2026-11-20, a play-test report: Revenge wrestlers without a titantron had The Rock's; they should have none unless a video is in their folder. The arcade's versus (tron_novideo_a's way): Kanyon (Revenge, no video in his folder; based on The Rock) enters first, Al Snow (WrestleMania 2000, video.bin in his folder) second, at RAW IS WAR with the Titantron screens on. state.csv's rr_put_out / rr_kept_out: tron_qa (tron.c) -- the video picked, the screen's mode, his music, the entrant. Look at every shot of Kanyon's entrance: no video on the screen, the arena's own picture; Al Snow's own video on his.",
   "wrestlers": [
     "0x036B",
     "0x03C7"

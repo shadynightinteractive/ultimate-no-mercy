@@ -1,0 +1,401 @@
+{
+ "about": "Virtual Pro Wrestling 64 (Japan, NVPJ, 99 wrestlers): real English wrestler names keyed by model code (0x001-0x80C -> [full name, short name], <= 20 / <= 10 ASCII characters for No Mercy's font, matching Virtual Pro Wrestling 2 spellings for shared wrestlers). Pure English strings only: no game bytes.",
+ "names": {
+  "0x001": [
+   "Riki Choshu",
+   "Choshu"
+  ],
+  "0x002": [
+   "Kensuke Sasaki",
+   "Sasaki"
+  ],
+  "0x003": [
+   "Tatsumi Fujinami",
+   "Fujinami"
+  ],
+  "0x004": [
+   "Shiro Koshinaka",
+   "Koshinaka"
+  ],
+  "0x005": [
+   "Shinya Hashimoto",
+   "Hashimoto"
+  ],
+  "0x006": [
+   "Super Strong Machine",
+   "S.Machine"
+  ],
+  "0x007": [
+   "Keiji Mutoh",
+   "Mutoh"
+  ],
+  "0x008": [
+   "Kazuo Yamazaki",
+   "Yamazaki"
+  ],
+  "0x009": [
+   "Masahiro Chono",
+   "Chono"
+  ],
+  "0x00A": [
+   "Hiroyoshi Tenzan",
+   "Tenzan"
+  ],
+  "0x00B": [
+   "Jushin Thunder Liger",
+   "Liger"
+  ],
+  "0x00C": [
+   "El Samurai",
+   "El Samurai"
+  ],
+  "0x00D": [
+   "Shinjiro Otani",
+   "Otani"
+  ],
+  "0x00E": [
+   "Eddie Guerrero",
+   "Guerrero"
+  ],
+  "0x101": [
+   "Toshiaki Kawada",
+   "Kawada"
+  ],
+  "0x102": [
+   "Akira Taue",
+   "Taue"
+  ],
+  "0x103": [
+   "Mitsuharu Misawa",
+   "Misawa"
+  ],
+  "0x104": [
+   "Jun Akiyama",
+   "Akiyama"
+  ],
+  "0x105": [
+   "Kenta Kobashi",
+   "Kobashi"
+  ],
+  "0x106": [
+   "Hiroshi Hase",
+   "Hase"
+  ],
+  "0x107": [
+   "Jumbo Tsuruta",
+   "Tsuruta"
+  ],
+  "0x108": [
+   "Masanobu Fuchi",
+   "Fuchi"
+  ],
+  "0x109": [
+   "Stan Hansen",
+   "Hansen"
+  ],
+  "0x10A": [
+   "Gary Albright",
+   "Albright"
+  ],
+  "0x10B": [
+   "Steve Williams",
+   "Williams"
+  ],
+  "0x10C": [
+   "Johnny Ace",
+   "Ace"
+  ],
+  "0x201": [
+   "Nobuhiko Takada",
+   "Takada"
+  ],
+  "0x202": [
+   "Masahito Kakihara",
+   "Kakihara"
+  ],
+  "0x203": [
+   "Yoji Anjo",
+   "Anjo"
+  ],
+  "0x204": [
+   "Yoshihiro Takayama",
+   "Takayama"
+  ],
+  "0x205": [
+   "Akira Maeda",
+   "Maeda"
+  ],
+  "0x206": [
+   "Kiyoshi Tamura",
+   "Tamura"
+  ],
+  "0x207": [
+   "Volk Han",
+   "Volk Han"
+  ],
+  "0x208": [
+   "Dick Vrij",
+   "Vrij"
+  ],
+  "0x209": [
+   "Masakatsu Funaki",
+   "Funaki"
+  ],
+  "0x20A": [
+   "Minoru Suzuki",
+   "Suzuki"
+  ],
+  "0x20B": [
+   "Ken Shamrock",
+   "Shamrock"
+  ],
+  "0x20C": [
+   "Bas Rutten",
+   "Rutten"
+  ],
+  "0x301": [
+   "Genichiro Tenryu",
+   "Tenryu"
+  ],
+  "0x302": [
+   "Ultimo Dragon",
+   "Dragon"
+  ],
+  "0x303": [
+   "Koji Kitao",
+   "Kitao"
+  ],
+  "0x304": [
+   "Tarzan Goto",
+   "Goto"
+  ],
+  "0x305": [
+   "Atsushi Onita",
+   "Onita"
+  ],
+  "0x306": [
+   "Hayabusa",
+   "Hayabusa"
+  ],
+  "0x307": [
+   "Kodo Fuyuki",
+   "Fuyuki"
+  ],
+  "0x308": [
+   "Gedo",
+   "Gedo"
+  ],
+  "0x309": [
+   "Abdullah the Butcher",
+   "Abdullah"
+  ],
+  "0x30A": [
+   "Tiger Jeet Singh",
+   "T.J. Singh"
+  ],
+  "0x401": [
+   "The Great Sasuke",
+   "Sasuke"
+  ],
+  "0x402": [
+   "Jinsei Shinzaki",
+   "Shinzaki"
+  ],
+  "0x403": [
+   "Super Delfin",
+   "Delfin"
+  ],
+  "0x404": [
+   "Gran Naniwa",
+   "Naniwa"
+  ],
+  "0x405": [
+   "TAKA Michinoku",
+   "TAKA"
+  ],
+  "0x406": [
+   "Dick Togo",
+   "Togo"
+  ],
+  "0x407": [
+   "Shunji Takano",
+   "Takano"
+  ],
+  "0x408": [
+   "Yoshiaki Fujiwara",
+   "Fujiwara"
+  ],
+  "0x501": [
+   "Hollywood Hogan",
+   "Hogan"
+  ],
+  "0x502": [
+   "Sting",
+   "Sting"
+  ],
+  "0x503": [
+   "Vader",
+   "Vader"
+  ],
+  "0x504": [
+   "Ric Flair",
+   "Flair"
+  ],
+  "0x505": [
+   "Rick Steiner",
+   "R.Steiner"
+  ],
+  "0x506": [
+   "Scott Steiner",
+   "S.Steiner"
+  ],
+  "0x507": [
+   "Road Warrior Hawk",
+   "Hawk"
+  ],
+  "0x508": [
+   "Scott Norton",
+   "Norton"
+  ],
+  "0x601": [
+   "Antonio Inoki",
+   "Inoki"
+  ],
+  "0x602": [
+   "Seiji Sakaguchi",
+   "Sakaguchi"
+  ],
+  "0x603": [
+   "Giant Baba",
+   "Baba"
+  ],
+  "0x604": [
+   "Bruiser Brody",
+   "Brody"
+  ],
+  "0x605": [
+   "Rickson Gracie",
+   "Gracie"
+  ],
+  "0x606": [
+   "Maurice Smith",
+   "M. Smith"
+  ],
+  "0x607": [
+   "Terry Funk",
+   "Terry Funk"
+  ],
+  "0x608": [
+   "Dory Funk Jr.",
+   "Dory Funk"
+  ],
+  "0x609": [
+   "Tiger Mask",
+   "Tiger Mask"
+  ],
+  "0x60A": [
+   "Dynamite Kid",
+   "Dynamite"
+  ],
+  "0x60B": [
+   "Mil Mascaras",
+   "Mascaras"
+  ],
+  "0x60C": [
+   "Dos Caras",
+   "Dos Caras"
+  ],
+  "0x60D": [
+   "Rikidozan",
+   "Rikidozan"
+  ],
+  "0x60E": [
+   "The Destroyer",
+   "Destroyer"
+  ],
+  "0x60F": [
+   "Andre the Giant",
+   "Andre"
+  ],
+  "0x610": [
+   "Manami Toyota",
+   "Toyota"
+  ],
+  "0x701": [
+   "Power Warrior",
+   "P. Warrior"
+  ],
+  "0x702": [
+   "The Great Muta",
+   "Great Muta"
+  ],
+  "0x705": [
+   "Koji Kanemoto",
+   "Kanemoto"
+  ],
+  "0x708": [
+   "Chris Benoit",
+   "Benoit"
+  ],
+  "0x70A": [
+   "Naoya Ogawa",
+   "N. Ogawa"
+  ],
+  "0x70D": [
+   "Muhammad Ali",
+   "Ali"
+  ],
+  "0x70E": [
+   "Kuniaki Kobayashi",
+   "Kobayashi"
+  ],
+  "0x801": [
+   "Lex Luger",
+   "Luger"
+  ],
+  "0x802": [
+   "Giant",
+   "Giant"
+  ],
+  "0x803": [
+   "DDP",
+   "DDP"
+  ],
+  "0x804": [
+   "Lord Steven Regal",
+   "Regal"
+  ],
+  "0x805": [
+   "Dean Malenko",
+   "Malenko"
+  ],
+  "0x806": [
+   "Rey Mysterio Jr.",
+   "Mysterio"
+  ],
+  "0x807": [
+   "Eric Bischoff",
+   "Bischoff"
+  ],
+  "0x808": [
+   "Kevin Nash",
+   "Nash"
+  ],
+  "0x809": [
+   "Scott Hall",
+   "Hall"
+  ],
+  "0x80A": [
+   "Marcus Bagwell",
+   "Bagwell"
+  ],
+  "0x80B": [
+   "Randy Savage",
+   "Savage"
+  ],
+  "0x80C": [
+   "Syxx",
+   "Syxx"
+  ]
+ }
+}

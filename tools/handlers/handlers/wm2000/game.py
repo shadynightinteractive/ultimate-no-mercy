@@ -85,7 +85,7 @@ def moveset(fx, report):
 # ---- (2026-11-13, wm2kall) the whole roster ----------------------------------------------------------------------------
 # Every Superstar WrestleMania 2000 has -- its records 1-50 (wrestlers, managers, officials, the announcers) and 67-74 (the
 # women): 58. (Record 0 and 75 are the game's dummies; 51-66 its sixteen empty Create-a-Wrestler slots, "ORIGINAL A-P",
-# no moves file.) Read from the user's own ROM, in place (the .zip is read in memory, nothing unpacked to disk):
+# no moves file.) Read from the player's own ROM, in place (the .zip is read in memory, nothing unpacked to disk):
 #   record    the roster's records are the main segment's static data (RAM 0x80000400 = ROM 0x1000): name (the select
 #             screen's markup -- names()), game ID, height, weight, moves file, abilities file, music slot, video, four
 #             costumes' looks (0x24 bytes each). The same reading as the Badd Blood handler's, which checked it against
@@ -126,7 +126,8 @@ ROSTER, ROSTER_N = 0x800411B0, 0x4C
 HAND_KINDS = 0x80041CC4                  # (a byte per looks build, byte 0: the hands' kind -- static data of the main segment)
 REAL = list(range(1, 51)) + list(range(67, 75))
 COLLECTION = "WrestleMania 2000"
-LOOKS_BODY, LOOKS_BUILD, BUILD_WOMAN = 8, 0, 7
+LOOKS_BODY, LOOKS_BUILD, LOOKS_GLOVES, BUILD_WOMAN = 8, 0, 16, 7
+WM_ID_MANKIND = 0x0202
 NM_WOMAN = 15
 
 def rom_bytes(path=None):
@@ -206,7 +207,8 @@ def build_model_caps(wm, k, caps, report, key):
     from ..revenge.game import _PoolAsFiles
     pool = M.Pool()
     kinds = wm.hand_kinds()
-    looks = wm.roster()[k]["looks"]
+    rec = wm.roster()[k]
+    looks = rec["looks"]
     descs = []
     for c, (ram, slot) in enumerate(caps):
         if ram[HAND_KINDS & 0x7FFFFF:(HAND_KINDS & 0x7FFFFF) + 0x40] != kinds:
@@ -226,9 +228,16 @@ def build_model_caps(wm, k, caps, report, key):
     # (2026-11-15, womenfix: a costume of WrestleMania 2000's women's build -- looks byte 0 = 7, body_type above -- gets No
     #  Mercy's women's hands, not the men's: aki/skintone.py WOMAN_KIT)
     kits = [ST.WOMAN_KIT if looks[c][LOOKS_BUILD] == BUILD_WOMAN else None for c in range(len(descs))]
+    fallback_own = next((o for o in (ST.estimate_desc_skin(W, d, F) for d in descs) if o is not None), None)
+    keep_hands = [
+        (len(looks[c]) > LOOKS_GLOVES and looks[c][LOOKS_GLOVES] != 0)
+        or (rec["id"] == WM_ID_MANKIND)
+        or (looks[c][LOOKS_BUILD] == BUILD_WOMAN and ST.palm_is_gloved(W, descs[c], F, fallback_own, 0.85))
+        for c in range(len(descs))
+    ]
     # (2026-11-16, skintone2: skinned() -> aki/skintone.py nm_hands -- No Mercy's hands in his own skin; every other part
-    #  as WrestleMania 2000 draws it: the user's rule, imports keep their source game's skin tone)
-    descs = skinned(descs, F, pool, report, skins, key, kits)
+    #  as WrestleMania 2000 draws it: the project's rule, imports keep their source game's skin tone)
+    descs = skinned(descs, F, pool, report, skins, key, kits, keep_hands)
     descs = HF.fit_wrists(descs, pool, report, key, W.nmf)    # (2026-11-16, womenfix2 round 2: aki/handfit.py -- the wrists onto the hands)
     pals = set()
     for d in descs:
@@ -255,29 +264,30 @@ def head_tone(d, pool):
             if i < len(cs) and W._skin(cs[i]): acc = [a + c for a, c in zip(acc, cs[i])]; n += 1
     return tuple(a / n for a in acc) if n else None
 
-def skinned(descs, F, pool, report, skins, key, kits=None):
+def skinned(descs, F, pool, report, skins, key, kits=None, keep_hands=None):
     """nm_hands on each costume (No Mercy's hands in his skin). A costume showing no bare skin takes his other costumes'
     tone (nm_skin's own rule) -- so those go after the ones that show some; a man with none bare in any costume (Viscera:
     sleeves, gloves) takes his face's (head_tone). (2026-11-13, wm2kall: nm_skin stopped on WrestleMania 2000's Viscera)"""
     import wmport as W
     kits = kits or [None] * len(descs)       # (each costume's No Mercy hands: None a man's, WOMAN_KIT a woman's)
+    keep_hands = keep_hands or [False] * len(descs)
     out, later = [None] * len(descs), []
     for c, d in enumerate(descs):
-        try: out[c] = ST.nm_hands(W, d, F, "%s %d" % (key, c), report, skins, key, kits[c])
+        try: out[c] = ST.nm_hands(W, d, F, "%s %d" % (key, c), report, skins, key, kits[c], keep_source_hands=keep_hands[c])
         except SystemExit: later.append(c)
     if later and key not in skins:
         tone = next((h for h in (head_tone(descs[c], pool) for c in range(len(descs))) if h), None)
         if tone is None: raise SystemExit("%s: no bare skin in any costume, nor in his face: say his tone in his fixes" % key)
         skins[key] = tone
         report.append("%s: no bare skin in any costume -- his face's tone %s" % (key, tuple(int(x) for x in tone)))
-    for c in later: out[c] = ST.nm_hands(W, descs[c], F, "%s %d" % (key, c), report, skins, key, kits[c])
+    for c in later: out[c] = ST.nm_hands(W, descs[c], F, "%s %d" % (key, c), report, skins, key, kits[c], keep_source_hands=keep_hands[c])
     return out
 
 _files_set = None
 def use_rom_files(wm):
     """gen/wm2k.py's and gen/wmanim.py's WrestleMania 2000 files (the project's extraction) swapped for this ROM's own: its
     moves, move names (0x94-0x97), animation index (0x3AE / 0x3AF) and animations (wmanim's hashes). -> how many of the
-    animation files differ from the extraction's (0 for the user's clean ROM)"""
+    animation files differ from the extraction's (0 for a clean ROM)"""
     global _files_set
     import wm2k, wmanim
     if _files_set is wm: return 0

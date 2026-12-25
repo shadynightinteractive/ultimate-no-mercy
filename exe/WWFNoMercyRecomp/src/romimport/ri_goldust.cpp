@@ -34,6 +34,7 @@ const char* const APP_FIELDS[38] = { "body", "skin", "ring", "ring_c1", "ring_c2
     "entr_c1", "entr_c2", "weapon", "gloves", "gloves_c", "tattoo", "wrist", "wrist_c", "lelbow", "lelbow_c", "relbow",
     "relbow_c", "lknee", "lknee_c", "rknee", "rknee_c", "boots", "boots_c1", "boots_c2", "head", "face", "hair", "hair_c",
     "front_hair", "facial_hair", "mask", "hat", "hat_c", "photo" };
+// The position of a looks field by name; an unknown name stops the import.
 int field(const char* name) {
     for (int i = 0; i < 38; i++) if (!std::strcmp(APP_FIELDS[i], name)) return i;
     fail("no looks field %s", name);
@@ -45,15 +46,21 @@ const int COSTUMES[4][2] = { { RING[0], MASK[0] }, { RING[1], MASK[1] }, { RING[
 // the game states the builder runs in (gen/mkovr.py): three globals (GLOB_N) and the descriptor's byte 0x254
 const int STATES[4][4] = { { 0, 0, 0, 0 }, { 1, 1, 3, 0x20 }, { 1, 0, 3, 0 }, { 0, 1, 2, 0x20 } };
 const uint32_t GLOB_N[3] = { 0x800A9EA0, 0x800931E4, 0x80099508 };
+// Whether an offset in the description is one of its own flag bytes, which
+// are kept as they are and never treated as a file number.
 bool keep_ours(int k) { return k >= 0x254 && k < 0x258; }      // (KEEP_OURS: the descriptor's own flags, never a file)
 // the fields a costume keeps from its base wrestler, named (nmplus.py BASE_KEEPS: check_from_base stops on any other)
 const char* const BASE_KEEPS[] = { "body", "skin", "head", "face", "hair_c", "photo" };
 
+// Reads a JSON file, keeping the order of its keys.
 ojson load_ojson(const fs::path& p) { Bytes b = read_file(p); return ojson::parse(std::string(b.begin(), b.end())); }
+// Bytes as lower-case hexadecimal text.
 std::string hexs(const Bytes& b) { std::string s; for (uint8_t x : b) s += strf("%02x", x); return s; }
 
 // NMPlus.costume_struct(o, c) -> the fields used here (names entry, appearance number)
 struct CostumeStruct { int appearance, names; };
+// Reads the two file numbers of a wrestler's costume from the game's costume
+// table in a RAM image.
 CostumeStruct costume_struct(const Bytes& ram, int o, int c) {
     uint32_t a = (NM_STRUCTS + o * 0x50 + c * 0x14) & 0x7FFFFF;
     return { (int)be16(ram, a + 0xE), (int)be16(ram, a + 0x10) };
@@ -119,6 +126,8 @@ struct FrozenRemap {
 
 // nmplus.py set_app(base, **kw) / set_app_stock(remap, base, why, **kw)
 void set(Bytes& a, const char* name, int v) { a[field(name)] = (uint8_t)v; }
+// Sets a looks field to one of No Mercy's own stock values, noting that for
+// the file-number remap.
 void set_stock(Bytes& a, const FrozenRemap& rm, const char* name, int v) { rm.stock(name, v); set(a, name, v); }
 
 // nmplus.py goldust_apps: his four costumes' appearance entries in No Mercy Plus's numbers -- its Test's with the Goldust
@@ -214,6 +223,7 @@ std::string latin1_utf8(const std::string& s) {
     for (unsigned char c : s) { if (c < 0x80) o += (char)c; else { o += (char)(0xC0 | (c >> 6)); o += (char)(0x80 | (c & 0x3F)); } }
     return o;
 }
+// A copy of a string without leading and trailing white space.
 std::string strip(const std::string& s) {
     size_t a = s.find_first_not_of(" \t\r\n\v\f"), b = s.find_last_not_of(" \t\r\n\v\f");
     return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
@@ -239,6 +249,10 @@ void plain_name(const std::string& raw, std::string& full, std::string& shrt, st
 
 }  // namespace
 
+// Writes the folder for the Superstar brought over from No Mercy Plus: builds
+// his model as that game's own builder makes it, on the base wrestler his
+// parts go on, then writes his costumes, looks, moves, photo and media. Stops
+// with a message if the No Mercy Plus ROM isn't there.
 void goldust_folder(Roms& R, const RiData& D, const fs::path& out) {
     auto nmp_rom = R.rom("nmplus_v3");
     auto bb_rom = R.rom("baddblood");

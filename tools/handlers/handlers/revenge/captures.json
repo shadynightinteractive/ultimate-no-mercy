@@ -1,5 +1,5 @@
 {
- "about": "how each Revenge capture is made (rv.py / logcalls.py in the rig, from the user's ROM): its start state and what is poked or overridden -- gen/wmport.py REV_CAPTURES / REV_CAP_START / REV_CAP_COSTUME",
+ "about": "how each Revenge capture is made (rv.py / logcalls.py in the rig, from the player's ROM): its start state and what is poked or overridden -- gen/wmport.py REV_CAPTURES / REV_CAP_START / REV_CAP_COSTUME",
  "captures": {
   "L12": {
    "start": "n11",

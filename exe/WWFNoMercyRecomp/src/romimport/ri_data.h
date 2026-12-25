@@ -10,6 +10,7 @@ namespace ri {
 
 // move number -> name, in names_index.json's key order (the pickle's): No Mercy's and No Mercy Plus V3's
 struct MoveNames { std::vector<std::pair<int, std::string>> nomercy, nmplus; };
+// Both games' move names, found in their own files through names_index.json.
 MoveNames move_names(Roms& R, const fs::path& names_index_json);
 
 // Revenge's moveset files: rows (group, row, file) in the game's table order, and each row's list (file f + 2: 763 u16)
@@ -18,6 +19,7 @@ struct RevMovesets {
     std::vector<Row> rows;
     std::map<std::pair<int, int>, std::vector<uint16_t>> lists;
 };
+// Revenge's moveset table and lists, read from its ROM's files.
 RevMovesets rev_movesets(Roms& R);
 
 }  // namespace ri

@@ -1,5 +1,5 @@
 {
-  "about": "2026-10-30, the user: \"Looks like Nash's light standing punches aren't hitting Rock\" -- his light strikes (entries 172 / 173; every standing strike 172..206 taken as 172, the CPU throwing few light ones) all played as 172 (revanims.py no longer gives a strike his Revenge swing on another move's reaction: it's the reference's Elbow Strike again); idle player 2. Each strike lands, the man reacting: the shots looked at",
+  "about": "2026-10-30, a play-test report: Nash's light standing punches did not hit the Rock -- his light strikes (entries 172 / 173; every standing strike 172..206 taken as 172, the CPU throwing few light ones) all played as 172 (revanims.py no longer gives a strike his Revenge swing on another move's reaction: it's the reference's Elbow Strike again); idle player 2. Each strike lands, the man reacting: the shots looked at",
   "wrestlers": [
     "KEVIN NASH",
     "THE ROCK"

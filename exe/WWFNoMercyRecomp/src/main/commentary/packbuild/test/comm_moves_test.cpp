@@ -8,6 +8,10 @@
 
 using namespace comm_build;
 
+// Test program: makes the moves table from a recipe and the ROM in a folder
+// and, when an old moves.tsv is given, compares the two (0 the same, 1
+// different). 2 is bad usage, 3 a recipe that won't load, 4 a table that
+// couldn't be made.
 int main(int argc, char** argv) {
     if (argc < 3) { std::fprintf(stderr, "usage: comm_moves_test <recipe dir> <rom folder> [old moves.tsv]\n"); return 2; }
     Recipe r;

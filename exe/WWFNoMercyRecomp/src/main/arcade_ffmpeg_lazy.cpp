@@ -54,6 +54,9 @@ void* open_one(const std::string& name, std::string& why) {
 }
 }  // namespace
 
+// Loads the five FFmpeg libraries from lib/ in the order they depend on each
+// other, then looks up every function the game uses. On failure, why names
+// the library that wouldn't load or the functions that are missing.
 bool load(std::string& why) {
     // (in the order they need each other: a library finds the ones it needs already loaded, by name)
     const std::string names[] = {

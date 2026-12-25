@@ -50,12 +50,16 @@ DEMUXERS=mov,matroska,avi,asf,ogg,mp3,flac,wav,mpegps,mpegts,aac,ac3
 # The raw-stream readers too: an MPEG program or transport stream doesn't say what its video is, and FFmpeg finds out by
 # trying these on it. (Found by the test: without mpegvideo a .mpg file opened with its sound and no picture.)
 DEMUXERS=$DEMUXERS,mpegvideo,m4v,h264,hevc
+# (wwe13 2026-11-28) Bink (RAD's .bik, version 1): the Titantron videos the game copies from the player's own WWE '13 (Wii)
+# disc into wrestler folders as titantron.bik (src/main/wwe13). Its demuxer here, its video decoder below; Bink 2 isn't in FFmpeg.
+DEMUXERS=$DEMUXERS,bink
 # Video: H.264, HEVC, VP8, VP9, AV1, MPEG-4 part 2 and Microsoft's three early versions of it, H.263 (MPEG-4's base),
 # WMV 7 / 8 / 9, VC-1, MPEG-1/2, Motion JPEG (older cameras' AVI files).
 # AV1 twice: "av1" is FFmpeg's own decoder, which only works through the graphics chip; "libdav1d" is dav1d (BSD
 # 2-clause), which decodes it on the CPU for PCs whose chip can't. dav1d is built from source first (build_dav1d.sh) and
 # goes inside avcodec's DLL. ARCADE_FFMPEG_AV1=0 leaves dav1d out: AV1 then plays only where the graphics chip does it.
 VIDEO=h264,hevc,vp8,vp9,av1,mpeg4,msmpeg4v1,msmpeg4v2,msmpeg4v3,h263,wmv1,wmv2,wmv3,vc1,mpeg1video,mpeg2video,mjpeg
+VIDEO=$VIDEO,bink     # (wwe13: WWE '13's Titantron videos, above)
 DAV1D=
 if [ "${ARCADE_FFMPEG_AV1:-1}" != 0 ]; then
     [ -f "$ROOT/obj/dav1d-out/lib/libdav1d.a" ] || sh "$HERE/build_dav1d.sh"

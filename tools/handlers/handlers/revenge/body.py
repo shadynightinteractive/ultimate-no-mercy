@@ -87,7 +87,7 @@ def nm_scale(height):
     return round(0.97 + size * 0.00047, 4)
 
 def nm_size_for_scale(scale):
-    """(2026-11-13, revbody: the user's decision -- every Revenge man at Revenge's own scale) No Mercy's size code (0-255,
+    """(2026-11-13, revbody: a project decision -- every Revenge man at Revenge's own scale) No Mercy's size code (0-255,
     a folder's "size") whose scale is nearest Revenge's: 0.97 + 0.00047 x size. Revenge's 0.96 is below No Mercy's least
     (0.97 at 0): it gets 0."""
     return max(0, min(255, int(round((scale - 0.97) / 0.00047))))
@@ -111,7 +111,7 @@ def height_for_scale(scale):
 #   No Mercy's own: its women 36 / 500 (Stephanie, Lita, Trish, Terri, Ivory, The Kat, Linda, Mae Young, Ho; Chyna and Tori
 #   37 / 501), its non-wrestlers 37 / 501 (Mr. McMahon, Shane McMahon; Jim Ross and Earl Hebner 36 / 501).
 # Revenge has none for its valets and managers (0'0", 0 lbs on their records): the valets showed 5'0" (the height made for
-# their scale) and their base's weight, The Rock's 275 lbs (the user, 2026-11-15). WrestleMania 2000's women and managers
+# their scale) and their base's weight, The Rock's 275 lbs (a project decision, 2026-11-15). WrestleMania 2000's women and managers
 # have 36 / 37 and its own placeholder weight 600 -- in No Mercy 599 lbs. So an import's woman gets No Mercy's women's
 # codes, a non-wrestler with no weight No Mercy's non-wrestlers'.
 NM_WOMAN_HEIGHT, NM_WOMAN_WEIGHT = 36, 500

@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-06, the 32-slot work, the user's goal (a 32-in-the-ring Rumble proven): a Royal Rumble with room for 16 in the ring (qa_rr_ring 16, 30 entrants, one every 10 s, nobody put out) -- a probe: what breaks past 10 (crashes, buffers, the pictures, speed); 6x",
+  "about": "2026-11-06, the 32-slot work, the project's goal (a 32-in-the-ring Rumble proven): a Royal Rumble with room for 16 in the ring (qa_rr_ring 16, 30 entrants, one every 10 s, nobody put out) -- a probe: what breaks past 10 (crashes, buffers, the pictures, speed); 6x",
   "match": "rumble",
   "wrestlers": [
     "BRET HART"

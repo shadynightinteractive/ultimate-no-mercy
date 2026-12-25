@@ -1,5 +1,5 @@
 {
- "about": "svfix 2026-11-28 (the user: 'it seems very hard to tag in a teammate ... I get out of the ring instead of tagging, even if I'm in front of a partner ... It should work based on who you're closest to'): 8-on-8 Survivor Series, player 1 on team A (slot 0) tagging by reach (qa_tag_reach 2): his legal man walks in front of each waiting teammate on the apron in turn and presses C-up with the stick toward him; every third try C-up at the far side's ropes (no man of his there): the way out; svfix 11-28: the apron places 180 / 120 / 90 / 60 keep the line in the tag zone",
+ "about": "svfix 2026-11-28 (a play-test report: tagging a teammate was very hard -- the player left the ring instead of tagging, even in front of a partner; the tag must go to the nearest partner): 8-on-8 Survivor Series, player 1 on team A (slot 0) tagging by reach (qa_tag_reach 2): his legal man walks in front of each waiting teammate on the apron in turn and presses C-up with the stick toward him; every third try C-up at the far side's ropes (no man of his there): the way out; svfix 11-28: the apron places 180 / 120 / 90 / 60 keep the line in the tag zone",
  "match": "tag",
  "rules": "normal",
  "wrestlers": [

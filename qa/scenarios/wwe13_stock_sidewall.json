@@ -1,0 +1,55 @@
+{
+  "about": "wwe13scale (2026-11-30): how far past a SIDE barricade's inner face the game itself carries a man -- No Mercy's own RAW IS WAR, its west barricade's face at x -610. Player 1 (slot 0, qa_gr_p1 4) against the CPU (slot 1); every 300 match frames qa_outfight puts the two at the west barricade (qa_of_wx 580: the CPU man at x -580, his back to the barricade where a man walking into it stops, 30 off the face; player 1 55 nearer the ring, the two facing each other). wwe13_raw98_sidewall and wwe13_stock_sidewall are the same situation in Raw '98 and in No Mercy's own RAW IS WAR: state.csv's farthest |x| past each face (with |z| under 400) is the measure. (Made 2026-11-30, not run: side-barricade feel is verified during live play near the barricades.)",
+  "match": "singles",
+  "wrestlers": [
+    "STEVE AUSTIN",
+    "THE ROCK"
+  ],
+  "costumes": [
+    0,
+    0
+  ],
+  "control": [
+    "pad1",
+    "cpu"
+  ],
+  "arena": "RAW IS WAR",
+  "options": {
+    "qa_camprobe": 1,
+    "qa_gr_p1": 4,
+    "qa_walls": 1,
+    "qa_outfight": 300,
+    "qa_of_wx": 580
+  },
+  "matches": 1,
+  "seconds": 900,
+  "speed": 4,
+  "shots": 30,
+  "expect": [
+    {
+      "name": "the match started",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "in RAW IS WAR (venue 0)",
+      "when": "match",
+      "check": "venue == 0"
+    },
+    {
+      "name": "player 1 on controller 1, the other the computer's",
+      "when": "match",
+      "check": "s0_pad == 1 and s1_pad == 0"
+    },
+    {
+      "name": "player 1 played: his controller pressed for at least 60 steps",
+      "when": "match",
+      "check": "(lj_g & 0xFFFF) >= 60"
+    },
+    {
+      "name": "no position ever went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ]
+}

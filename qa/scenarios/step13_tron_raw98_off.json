@@ -1,0 +1,34 @@
+{
+  "about": "wwe13crowd step 13 (2026-12-02), the Titantron's screens on WWE '13's arenas: step13_tron_raw98 with TITANTRON VIDEOS off (titantron_screens false): no video on any screen -- the set's still picture (raw_titan01) stays, as No Mercy's arenas keep their own screen picture. Before the run the install has QA's test media in two built-in folders (the step 13 chain copies them, they are not in git): wrestlers\\No Mercy\\steve_austin\\ titantron.mp4 (a 4:3 colour-bar test video, 320 x 240) + theme.mp3 (the theme beats the video's sound), wrestlers\\No Mercy\\the_rock\\ titantron.mp4 (a 16:9 test video with its own sound, 320 x 180, no theme: the video's sound plays).",
+  "match": "rumble",
+  "wrestlers": [
+    "STEVE AUSTIN"
+  ],
+  "control": [
+    "cpu"
+  ],
+  "arena": 24,
+  "options": {
+    "rumble_entrants": 4,
+    "rumble_interval": 60,
+    "titantron_screens": false,
+    "titantron_live": true,
+    "qa_rr_first": 1
+  },
+  "matches": 1,
+  "seconds": 120,
+  "shots": 1.0,
+  "shot_when": "$c.mode -eq 0 -and $c.screen -eq 42 -and $c.entrance_step -ge 1 -and $c.entrance_step -le 29",
+  "expect": [
+    {
+      "name": "the entrances ran",
+      "when": "any",
+      "check": "mode == 0 and screen == 42 and entrance_step >= 1 and entrance_step <= 29"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ]
+}

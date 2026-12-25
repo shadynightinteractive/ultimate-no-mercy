@@ -9,7 +9,7 @@
 #                                                             compiler (arcade_stories.cpp: <program folder>\stories\_roster.json)
 # mod\stories\README.md: the JSON format, for authors.
 # (startup 2026-11-19) A Superstar may also be named by the PAIR {"id": "<string ID>", "game_number": "0x...."}, read exactly as
-# the exe's compiler reads it (Pack.ref_object) -- the user's approval of 2026-11-19, "Approve, with a review": this compiler
+# the exe's compiler reads it (Pack.ref_object) -- approved 2026-11-19, with a review: this compiler
 # learns that form and nothing else (review: the project's private notes, REVIEW_STARTUP_CHECKERS). The game's own stories
 # name Superstars by string ID; a name ("THE ROCK") is still read for older stories.
 import json, struct, sys, os, re, glob
@@ -75,6 +75,7 @@ ANIMS = {"stand": 2, "mic": 3, "talk": 4, "entrance": 0, "tag entrance": 26, "wa
          "taunt": 18, "taunt 1": 18, "taunt 2": 19, "taunt 3": 20, "taunt 4": 21, "win taunt": 24}
 TAUNTS = (18, 19, 20, 21, 24)
 WALKS = (10, 22)
+A_STAND, A_MIC = ANIMS["stand"], ANIMS["mic"]
 # the camera (op 0x60: low nibble the actors framed, 0..3 a bit each; the shot: one of the menus' camera paths, fixed
 # places in the set -- the rig's survey, data\storyscenes\shots\sheet_r2_cams_*.png): close on one man by his mark,
 # two men by their pair of marks, else the place's own (a mark the walks end on: as the spot it's on)
@@ -199,7 +200,7 @@ def close_to(name, R):
 
 # groups of Superstars ("player in dx"): gen/roster_groups.json, {group: [Superstars' string IDs]} (the exe: _roster.json's
 # "@GROUP:<NAME>": [IDs], made by --roster); a group's IDs in its file order. (startup 2026-11-19: the members by string ID
-# -- the user: references by folder / string ID, never the name on screen; a name is still read, as before)
+# -- decision: references by folder / string ID, never the name on screen; a name is still read, as before)
 def groups_file(): return os.path.join(HERE, "roster_groups.json")
 def groups(R):
     g = {}
@@ -341,26 +342,52 @@ class Scene:
                 if sc.place != 0 or sc.dirty: sc.cmd(0x10, 0x00, 0x0002)
                 sc.place = 0; sc.dirty = False
                 for t in texts(st["narrate"]): sc.line(0x32, t)
-            elif "tron" in st:                  # a man on the Titantron: the game's own Titantron cut (effect 4: his
-                # entrance video full screen, the line's bubble over it; story.c / media.c pick his video -- with none,
-                # the bubble alone); he's named, not on screen. Away from the arena (its ring / stage): the bubble alone.
+            elif "tron" in st:                  # live backstage 3D wrestler(s) on the Titantron (or optional "tron_mode": "video")
                 if "say" not in st: raise SystemExit("tron: what he says (\"say\")")
-                code = sc.pk.who(st["tron"])
-                if not code: raise SystemExit("tron: who is %r?" % (st["tron"],))
-                if code not in sc.cast: sc.cast.append(code)
-                k = sc.cast.index(code)
+                want_video = (st.get("tron_mode", "live") == "video")
+                tr = st["tron"]
+                items = list(tr) if isinstance(tr, list) else [tr]
+                if not items: raise SystemExit("tron: empty speaker list")
+                all_in_3d = not want_video
+                first_k = 0
+                speakers = []
+                for idx, item in enumerate(items):
+                    is_spec = isinstance(item, dict) and "who" in item
+                    w = item["who"] if is_spec else item
+                    code = sc.pk.who(w)
+                    if not code: raise SystemExit("tron: who is %r?" % (w,))
+                    if code not in sc.cast: sc.cast.append(code)
+                    k = sc.cast.index(code)
+                    if idx == 0: first_k = k
+                    if k >= 4:
+                        all_in_3d = False
+                        continue
+                    an = anim_of(item["do"]) if (is_spec and "do" in item) else (anim_of(st["do"]) if (idx == 0 and "do" in st) else (A_MIC if idx == 0 else A_STAND))
+                    speakers.append((k, an))
                 if sc.place == 0: sc.restore()
                 if sc.place not in (6, 7, 8):       # (the fallback: never a reason to refuse the story)
                     print("warning: tron %r: no Titantron backstage (ring or stage only): the bubble alone" % (st["tron"],), file=sys.stderr)
                 arena = sc.place in (6, 7, 8)
+                use_live = arena and all_in_3d and bool(speakers)
+                live_mask = 0
+                temp_mask = 0
+                if use_live:
+                    sp = spots(sc.place)
+                    for idx, (a, an) in enumerate(speakers):
+                        mk = sp[idx % len(sp)] if sp else 1
+                        sc.cmd(0x20 | a, 0x00, (mk << 8) | an)
+                        live_mask |= (1 << a)
+                        if a not in sc.on: temp_mask |= (1 << a)
                 for t in texts(st["say"]):
-                    if arena:          # (in the ring: story.c's shot of the arena's own screen, close -- it skips the next
-                        # command, the game's full-screen cut, which is for an arena with no screen of its own)
-                        sc.cmd(0x70, 0x01, sc.pk.sceneop(SO_TRON, 0, 0, k | (0x40 if sc.place == 6 else 0)))
+                    if use_live:
+                        sc.cmd(0x70, 0x01, sc.pk.sceneop(SO_TRON, live_mask, temp_mask, (first_k & 7) | 0x100 | (0x40 if sc.place == 6 else 0)))
+                        sc.cmd(0x54, 0x00, 0)
+                    elif arena:
+                        sc.cmd(0x70, 0x01, sc.pk.sceneop(SO_TRON, 0, 0, (first_k & 7) | (0x200 if want_video else 0) | (0x40 if sc.place == 6 else 0)))
                         sc.cmd(0x54, 0x00, 0)
                     sc.line(0x30, t)
                 if arena:
-                    sc.cmd(0x70, 0x00, sc.pk.sceneop(SO_TRON, 0, 0, 0x80))
+                    sc.cmd(0x70, 0x00, sc.pk.sceneop(SO_TRON, live_mask, temp_mask, 0x80))
                     acts = sorted(sc.on)
                     if acts: sc.camera(acts, sc.shot(True, acts))
             elif "commentary" in st:            # JR / King at the announce table (the ring's: announce.c draws them there):
@@ -575,7 +602,7 @@ class Pack:
     def text(s, t):
         s.strings.append(t); return TEXT0 + len(s.strings) - 1
 
-    # (startup 2026-11-19 -- the user's approval of 2026-11-19, "Approve, with a review": the compilers learn ONLY the new
+    # (startup 2026-11-19 -- approved 2026-11-19, with a review: the compilers learn ONLY the new
     #  reference form, nothing else gets looser; the review: private notes REVIEW_STARTUP_CHECKERS) A Superstar named by both
     #  his string ID and his game number, {"id": "aki_man", "game_number": "0x0379"}, exactly as the exe's compiler reads it
     #  (arcade_stories.cpp ref_object, arcade_roster.h resolve_ref): the number when that wrestler IS aki_man, else the string

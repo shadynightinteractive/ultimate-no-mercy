@@ -1,0 +1,19 @@
+{
+  "title": "Tag Entrance Test",
+  "menu": "Tag Entrance Test",
+  "championship": "world",
+  "cast": { "a": "CHRISTIAN", "b": "MATT HARDY", "c": "JEFF HARDY" },
+  "start": "one",
+  "nodes": {
+    "one": {
+      "chapter": "TAG ONE", "pages": ["Two teams walk out together, at RAW IS WAR."],
+      "match": { "type": "tag", "slots": ["player", ["a", "CHRISTIAN"], ["b", "MATT HARDY"], ["c", "JEFF HARDY"]], "arena": "RAW IS WAR" },
+      "requirement": "Tag entrance test: RAW IS WAR.", "branches": [ { "next": "two" } ]
+    },
+    "two": {
+      "chapter": "TAG TWO", "pages": ["Two teams walk out together, at SMACKDOWN."],
+      "match": { "type": "tag", "slots": ["player", ["a", "CHRISTIAN"], ["b", "MATT HARDY"], ["c", "JEFF HARDY"]], "arena": "SMACKDOWN" },
+      "requirement": "Tag entrance test: SMACKDOWN.", "branches": [ { "next": "end" } ]
+    }
+  }
+}

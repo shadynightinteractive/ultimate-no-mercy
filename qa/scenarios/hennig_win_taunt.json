@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-01, the user: Mr. Perfect's winning taunt -- 'he jumps up onto an invisible turnbuckle wherever he stands in the ring' (moveset slot 235, the taunt the game plays where the winner stands: func_800E67F0 phase 4 -> entry 235; his port took Revenge's win pose, his turnbuckle taunt 11240 Taunt 008, a slot-232 move). Perfect (CPU, SPECIAL at the bell) beats an idle player 2; the A presses after the match held off 15 s (qa_over_wait) so the taunt plays out: the shots looked at (him on the mat, not climbing air); state.csv s0_move during s0_phase 27 after match_state 4",
+  "about": "2026-11-01, a play-test report: Mr. Perfect's winning taunt -- he jumped up onto an invisible turnbuckle wherever he stood in the ring (moveset slot 235, the taunt the game plays where the winner stands: func_800E67F0 phase 4 -> entry 235; his port took Revenge's win pose, his turnbuckle taunt 11240 Taunt 008, a slot-232 move). Perfect (CPU, SPECIAL at the bell) beats an idle player 2; the A presses after the match held off 15 s (qa_over_wait) so the taunt plays out: the shots looked at (him on the mat, not climbing air); state.csv s0_move during s0_phase 27 after match_state 4",
   "wrestlers": [
     "MR. PERFECT",
     "THE ROCK"

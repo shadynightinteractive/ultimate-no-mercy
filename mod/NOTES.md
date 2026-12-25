@@ -105,7 +105,7 @@ included (nothing installed on the PC; `Development\README.md` is the map). The 
 * Commentary (2026-10-27): mkcommentary.py can't remake the pack any more (wem_tags.pkl, dlg.pkl, lowm titles.pkl,
   the w16 whisper transcripts and 20 kHz wavs weren't kept; the encoded ogg of every clip was). The pack is the
   master now: `gen\compak.py unpack / add / pack` (round trip byte-identical: 6572 lines, 5401 clips, sha1
-  c51c0096...). The AI voice (F5-TTS): scrapped by the user 2026-11-14 -- voicelab and data\voice_model deleted.
+  c51c0096...). Voice synthesis experiments were removed 2026-11-14; all commentary audio comes from game discs.
   Its only clips in the pack, the 13 AI names (the splice bank's "from" f7: Faarooq, Rikishi, Taz, Val Venis,
   Venis, X-Pac), were taken out: 5398 clips / 6583 lines, sha1 8fedf2c2... (the pack before:
   backups\commentary_before_noai_20261114_2310). The jr30 AI lines and the short intros were never in it.
@@ -365,7 +365,7 @@ Roster working data (built at boot by `func_8000B9B0`, rebuilt from the save by 
   harness "A" = N64 A = grapple, D-pad = directions, the stick in neutral = taunt (code 190).
 
 - 0.35.10: Rumble crash 01:28: D3D12 CreateResource E_OUTOFMEMORY in RT64 NativeTarget::copyFromRAM -> map ->
-  bad_alloc, device removed; the user: it slowed down first. Bret in it (entry 74, Falling Back Drop). Suspect: a
+  bad_alloc, device removed; in the play test it slowed down first. Bret in it (entry 74, Falling Back Drop). Suspect: a
   NaN/huge world matrix (PC float semantics) -> a giant part -> the ray tracer. func_80002268 (the scene's
   world matrices: node +0x1C local, +0x5C world = local x parent's world, +0x04 children, +0x08 next) is
   RECOMP_PATCHed with scene_world (gameplay.c): each result checked (NaN/inf/|v| >= 2^20 -> the parent's);
@@ -394,7 +394,7 @@ what ships; PC-only bugs (N64Recomp's float compares, RT64, D3D12) never showed 
   gen/asmpatch.py), tag / Rumble / Story scenarios (selftest + scripted pads reach Story today), stick input.
 
 ## The Royal Rumble "King in the ring" glitch (2026-10-27; the cause found: "The cause" at the end of this file)
-What the user sees: a while into a Royal Rumble (often right after Bret Hart's back suplex, his Revenge "Falling
+What a play test sees: a while into a Royal Rumble (often right after Bret Hart's back suplex, his Revenge "Falling
 Back Drop", entries 73/74, RMA_BRETHART_158A_158B), King appears in the ring frozen, not part of the 3D world, a
 black block for a head; the game stutters and slows; it may crash later (audio code, func_8002CD88: a bad pointer).
 What it is (qa.ps1 -Record, glitch report 2026-10-27_141950 with RAM): every bone of BOTH announcers got a local
@@ -415,7 +415,7 @@ the data just before announce.o's in memory is movex.o's and hands.o's (Bret's R
 indexes the game's 20-entry hand-pose tables with the animation's pose unchecked. QA tools for it: qa_ann_stand,
 qa_ann_nan, qa_cam (a scenario camera; func_80001580 patched), qa_fslot.. (a forced move; func_800EC698 patched).
 
-## QA RULE (the user, 0.35.12): an imported move is checked WHOLE
+## QA RULE (0.35.12): an imported move is checked WHOLE
 Every stage of the move has to be watched to its end in the rig: the setup, each continuation, a
 submission's hold (it must hold, the meters must run) and the release/get-up -- not just "it starts".
 Contact sheets of the whole thing, both wrestlers, next to the same move done the natural way (e.g. the
@@ -444,8 +444,8 @@ umble_bret_backsuplex: 10 min of it, from real back grapples, clean; one
 - QA tools made for it: qa_bsuplex (scripted back suplexes), qa_rr_ports (a Rumble of ported Superstars only),
   WCW_GUARD_MOD (the packs read-only), WCW_WATCH_MOD (the mod's chosen words watched with debug registers, the writer
   logged), RT64's display-list cut-off (4M commands a frame, logged), the RAM at a QA run's end.
-- Not yet seen: the guard skipping in a live Rumble (the packed layout didn't come up in QA's Rumbles) -- the user's
-  own Rumbles are the test (qa.ps1 -Record).
+- Not yet seen: the guard skipping in a live Rumble (the packed layout didn't come up in QA's Rumbles) -- play-test
+  Rumbles are the test (qa.ps1 -Record).
 
 ### Fixed for real (2026-10-27, later): two bugs, not one
 1. The arcade's own text and boxes (draw.c emit_texrect_q): a rectangle above / left of the frame (a glow's lines over
@@ -485,11 +485,11 @@ umble_bret_backsuplex: 10 min of it, from real back grapples, clean; one
   picture when their layer was drawn with camera 0's is not known yet -- needs a capture mid-match).
 - Entrance videos with the music: tron_music(1) from media_play_sound (func_800037EC, during the entrances: the video
   from its first frame), tron_music(0) from a hook on func_800037BC (the music stopped / fading). Not QA-tested (the
-  QA singles skip entrances; the Rumble's arena has no screen) -- the user's test.
+  QA singles skip entrances; the Rumble's arena has no screen) -- a play test.
 - JR / King's own pieces: moved past the table all by one amount (their order kept, their model's biases kept);
   their chairs a step past their furthest / nearest piece.
-- (later, plan B) The screen in the match shows the match itself, not a second camera (the user: "one view of the
-  match", no dynamic angles). tron.c mirror_pass: after the scene's last run (its first group = the last frame's last
+- (later, plan B) The screen in the match shows the match itself, not a second camera (wanted: one view of the
+  match, no dynamic angles). tron.c mirror_pass: after the scene's last run (its first group = the last frame's last
   run's: tron_scene_begin last_first / last_first_was) a list called from the task's list draws the frame's picture
   (480x240, the frame's colour image) into TRON_IMG 64x32 in 8x8 pieces (60x30 texels each: TMEM), then sets the
   frame's colour image and scissor back. RT64 makes the loads tile copies of its own frame; the screen's panels load
@@ -497,8 +497,8 @@ umble_bret_backsuplex: 10 min of it, from real back grapples, clean; one
   rectangle has no shade (found with a red fill over half the image: the fill showed, the pieces drew black); now
   0xFCFFFFFF/0xFFFCF279, the texel alone. QA tron_raw_ring (from behind the ring): the match on the screen in every
   shot, both men. The game's HUD shows on it too (it's in the picture). dbg_tron[] published at QA +0x280.
-- (later) Hard camera (the user: "a separate hard camera angle, like WWE on TV ... from the side, slightly angled
-  down"). How the game draws (traced 2026-10-27): no depth buffer anywhere (no SETZIMG in any list): the scene's
+- (later) Hard camera (wanted: a separate hard camera angle, like WWE on TV, from the side, slightly angled
+  down). How the game draws (traced 2026-10-27): no depth buffer anywhere (no SETZIMG in any list): the scene's
   items (0x80060BA0, n 0x800619B2; +0 chain kind 0/1, +4 node, +8 next of chain, +0xC centre, +0x24 order bias,
   +0x28 key, +0x2C/+0x2E/+0x30 vertices, +0x34 triangles, +0x38 + slot*0x40 fixed matrix) are keyed by the camera
   (func_800022D8: node+0x9C = node world +0x5C x the frame's VP 0x80062BA8; key = (bias + z) * 1024 + sqrt(x^2 +
@@ -516,16 +516,16 @@ umble_bret_backsuplex: 10 min of it, from real back grapples, clean; one
   TV camera at the hard camera: the reference for its order), tron_rumble_full (qa_tron, a full ring: at most
   302 matrices, 0x33C0 bytes, never ran out). The RAM copy of the 64x32 image loses thin ropes; the screen (RT64's
   own, high resolution) has them. White whole-screen frames in shots are the game's finisher flash (seen before).
-- (later) The chairs still looked wrong from the side (the user's screenshot: thick blocks, half in the barricade,
+- (later) The chairs still looked wrong from the side (a play-test screenshot: thick blocks, half in the barricade,
   the two far from the table with their arms out). Cause: they sat on the barricade's line (z -692; the barricade,
   the table's collision back: -690), the table's back edge at -667 -- no room for a man and a chair. Now the table
   is moved up 75 (ANN_TABLE_UP; its pieces' data and its collision quads: front -530 -> -455, the high wall over
   its top -650 -> -600 (just before them), back still -690: verified in a snapshot), they sit at z -637 (25 behind
   its back edge, as before: 11 put the edge across their upper arms -- forearms drawn on the table, upper arms under
   it, cut off), the chairs thin (mkchair.py: seat 4, back 4, legs 2; back z -36..-32) and clear of the barricade.
-  ANN_TABLE_BACK -612; scenario checks moved (eye_z < -612, King z -637). QA announcers_side (the user's view),
+  ANN_TABLE_BACK -612; scenario checks moved (eye_z < -612, King z -637). QA announcers_side (the play-test view),
   announcers_front, announcers_from_behind: pass, looked at.
-- (later) The user: hard camera higher and tilted down more (only a sliver of the apron): eye (820, 420, 0) -> (0,
+- (later) Wanted: the hard camera higher and tilted down more (only a sliver of the apron): eye (820, 420, 0) -> (0,
   150, 0). And the screen's own RAW IS WAR picture's steel truss border (it belongs with the stage's steel) kept:
   the panels' materials now branch to a list of ours (tron.c panel_patch, PANEL_DL 0x806B9000, 0x400 each): the
   arena's material and its triangles as they were (their texture coordinates no longer touched), then the picture
@@ -547,7 +547,7 @@ umble_bret_backsuplex: 10 min of it, from real back grapples, clean; one
   QA tron_entrances (new: a QA Rumble at the scenario's arena -- logic.c rr_configure takes qa_arena -- its first two
   entrances, shots during them): the stage whole, the videos in the frame; tron_raw_ring: the frame round the hard
   camera. Looked at.
-- (later) The user: in the entrances' close shots the video should go to the truss, as before. The arena has two
+- (later) Wanted: in the entrances' close shots the video should go to the truss, as before. The arena has two
   models of its big screen: up close (tron_panels.h entry 0, one panel, the stage's own 3D truss round it) and far
   (entries 1, 2: the truss painted round its picture). TronPanel.framed says which; the panels met in a frame's lists
   (seen_mask) decide the next frame's picture (tron_framed): the far screen's -> the arena's frame drawn in, ours
@@ -560,7 +560,7 @@ umble_bret_backsuplex: 10 min of it, from real back grapples, clean; one
   from the intro path (view at 0x80069890, VP 0x80062BA8). Reopening the menus on the title after the demo
   (NM_RETURN_SCREEN) changed nothing (reverted). The eye's own variables not found yet (not plain floats).
 
-### 2026-10-28 overnight (not deployed: the user tests first)
+### 2026-10-28 overnight (not deployed: a play test first)
 - Hard camera: a Superstar outside the ring is drawn in front of the ring (group 5) or sorted among it (0) by the
   side of the ring he's by -- func_800151A0 per bone, the side table 0x80084620 (func_800231A4: the ring's edges
   0x800528BC / 0x8005288C seen by the camera: 5 facing, 0 not). The hard camera took the TV's: a man on the TV's
@@ -569,19 +569,19 @@ umble_bret_backsuplex: 10 min of it, from real back grapples, clean; one
   z from its node's matrix: the game's quadrant (x+z<0)*2 | (x-z<0)). QA tron_hardcam_outside.
 - JR / King on their feet with no table (broken; qa_ann_stand 2 for QA): drawn as a Superstar there is -- the side
   table's group for where they stand (5 / 0), with the wrestlers by them, sorted with them (announce.c free_group;
-  in group 4 a man by them, in 5, was drawn over them: the user's screenshot from behind the barricade). The hard
+  in group 4 a man by them, in 5, was drawn over them: a play-test screenshot from behind the barricade). The hard
   camera re-sides them too (ann_free, announce_owner). QA announcers_free_brawl.
-- The screen's switch from the arena's picture to ours (the user: a glitch going to a video): the panels are found
+- The screen's switch from the arena's picture to ours (a play-test report: a glitch going to a video): the panels are found
   and recorded, but made to show our picture only once a pass of ours has drawn it (img_passes / img_ready,
   panel_apply); until a video's first frame is in, the video pass draws the arena's own picture of the screen in view.
-- The entrance videos (the user: "horrible quality"): drawn by the RDP from the frame itself, 64 x 64 CI8 through its
+- The entrance videos (a play-test report: very poor quality): drawn by the RDP from the frame itself, 64 x 64 CI8 through its
   palette (TLUT in TMEM's upper half, the frame in two 64 x 32 halves) -- RT64 at its own resolution, filtered.
   Before: the CPU's 64 x 32, every other row dropped. Frames double-buffered (TRON_FRAME / TRON_FRAME_B): the main
   thread reads the next while the other's drawn. Timing as before: each frame for its own time.
 - QA: "match": "arcade" (QA mode off, driven by "pads"); qa_tron (the hard camera anywhere); a QA Rumble takes the
   scenario's arena; the move log (QA_STATE + 0x400, 256 x 8 bytes, count at + 0x3FC: match frame, slot, move +0x30A
   (looks like the move code: base + variant 0/2/4/6/8), +0x308, +0x304 -- the latter two not understood).
-- Open: the struggling slam (the user: Bret and Austin struggle to lift men who aren't super heavyweights; ban it
+- Open: the struggling slam (a play-test report: Bret and Austin struggle to lift men who aren't super heavyweights; ban it
   but for those). Move 960 (No Mercy's body slam that chains into the struggle, 960 -> 961; no name: the engine's)
   isn't in Austin / Bret's logged moves in a 150 s CPU match; their codes are mostly base + 2/4/6/8 (a move's
   variants: counter, block, ...). Whether the "struggle" is 960 or a strong grapple's block variant isn't known yet:
@@ -628,7 +628,7 @@ mbank.pkl copied to scratch	mp (its NM+ instrument length fixed to 0x3BDF9: cont
   Andre slot 30). The engine itself turns a move into 961 (the struggle) in ovl_e func_80120D98 when the
   wrestler's +0x82 has bit 4 (bit 1 first: move 4). What sets bit 4 (a weight test?) is the next thing to find,
   then: bit 4 kept only when the other man is a super heavyweight (ability 2 == 2, e.g. Andre). Ports: Hogan slot
-  30 and Nash 25 / 50 came out 960 (overridden as Bret's, by the port's agent).
+  30 and Nash 25 / 50 came out 960 (overridden as Bret's, by the port's work).
 
 ## Story creator, finished for testing (2026-10-28; not deployed)
 Custom stories (JSON) played by the game's own Story Mode engine, picked from the championship list. Authoring
@@ -689,7 +689,7 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   run-ins beyond the rig's one, how a match was won (branches use the game's win / lose / notlose tests), stories
   read at run time, a challenger during a custom story (keep path written, not run).
 
-## 2026-10-28 evening (the user's play test of the overnight build; not deployed)
+## 2026-10-28 evening (a play test of the overnight build; not deployed)
 - JR's arm through King's chest close up (F6 camera): the game draws no depth buffer at all -- every piece of every
   model in the order of its distance -- so two models side by side cross wrongly close up. JR and King now draw with a
   depth buffer of their own: announce.c ann_zwrap copies each piece's list (40 commands at ANN_ZDL 0x806F0000) with its
@@ -703,7 +703,7 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
 - The Titantron's picture: the arena's pieces the TV's camera sides (0 / 5 by the side table; the barricades, the
   crowd's near rows, the table: func_80025F40 and the venue's) get the hard camera's side too -- a node seen both 0
   and 5 is one (tron.c sided_find), its centre's quadrant -> hc_side. QA tron_hardcam_sided: no visible change from
-  the stage end; the user's "announce table and right barricade in front of the crowd" not reproduced: the crowd
+  the stage end; the reported announce table and right barricade in front of the crowd not reproduced: the crowd
   over the right barricade is the same with the screens off and in 0.37.0 (tron_zorder_cam_on/off, -Installed).
 - F2: QUIT MATCH (a match or its entrances: left the challenger's way -- route(): the championship list / Versus's
   Exhibition menu; a demo: the title) and RESET TO TITLE (start_game_over without its words, credits kept).
@@ -737,7 +737,7 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   happened in the moment between that line and the exit, so the unhandled-exception filter ends the process quietly
   (exit code 0, no report) once the game has stopped (g_game_stopped). Since: 8 runs, every exit clean.
 - Recordings (Play Test Build) now log each slot's move (+0x30A) in state.csv's sN_move (it was +0xA0).
-- The struggling slam: not settled. The user's Austin vs Rock recording: their "struggle" frames are tie-ups,
+- The struggling slam: not settled. A play-test Austin vs Rock recording: their "struggle" frames are tie-ups,
   states 81 / 82 (0x51 / 0x52) ~2 s after a grapple (80), then the move (85 / 86) -- and neither has 960. Static study
   (scratch\struggle): 961 is 960's continuation; arcade DEFEND sends R and L in the same frame, so the game's
   reversal tracker (func_80132FFC) only ever sees R (L's checks never fire for an arcade player); arcade_speed's extra
@@ -748,9 +748,9 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   Legends of WrestleMania: 21 Hogan clips (scratch\audio\lowm_candidates.tsv), none for Nash / Hall; no WWE '13 or
   LoWM game files on this PC.
 
-## 2026-10-29 (after the user's test of 0.38.0)
+## 2026-10-29 (after a play test of 0.38.0)
 - Fixed: a challenger in the arcade's Royal Rumble -> HERE COMES A NEW CHALLENGER stayed up and the Rumble went on
-  (seen in QA's contact sheet by the user). The banner holds the match with the game's own pause flag
+  (seen in QA's contact sheet). The banner holds the match with the game's own pause flag
   (NM_MATCH_PAUSED) while goal_wait runs; the quit (NM_MATCH_QUIT + NM_MATCH_LEAVE) was then asked with that flag still
   up and the game dropped it as the pause ended (QA_STATE + 0x380: leave_asked 1, both back at 0). Now the hold is
   let go first (banner_paused) and the quit asked again if a second on the match still runs (dbg_leave_retries). And
@@ -764,7 +764,7 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   [wcw fix]); the hook stops both readers and waits for them (the watchdog marks its passes, g_wd_reading). (The
   earlier "fix", the quiet exit once g_game_stopped, only covered faults after the flag; this one was before it --
   empty crash report, exit code 0xC0000005.)
-- Versus's MATCH page empty (the user, Play Test Build: a Story match, the title, Start, player 2 joining on the
+- Versus's MATCH page empty (a play test, Play Test Build: a Story match, the title, Start, player 2 joining on the
   championship list): the rows are there (labels, flags, alpha, places) and their pictures loaded, but each row's
   draw object (+0x6C; its translation +0x4C) was made with the camera at the far place (0, 200, -1280): from the title
   the arcade goes by Multi Play's page to Story Mode (route G_STORY: menu_change(2) -> GF_PAGE_INIT 2) and after a
@@ -776,7 +776,7 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   set up again). QA versus_after_story_reset (qa_story 3, qa_op 9, qa_p2 480 with qa_p2_after_op: the second game
   started by the driver, player 2 8 s into it). menu_versus_back / versus_after_quit / rumble_challenger were fine
   before (the page built afresh on their way).
-- Hall's / Nash's / Hogan's music, from WCW nWo Revenge Redux (the user's zip, <outside>): an xdelta for
+- Hall's / Nash's / Hogan's music, from WCW nWo Revenge Redux (its zip): an xdelta for
   "WCW-nWo Revenge (U) [!].z64" (applied with our own VCDIFF decoder, scratch's vcdiff.py; nothing from the zip run).
   Redux moved the music bank (header ROM 0x2D62CEC, samples 0x2D66BBC; boot code 0x3D28..0x3D38) and appended 42
   themes as VADPCM instruments 0x36..0x5F, each one 30 s clip at 22050 Hz (sequence files 0x3F00..0x3F29: one
@@ -790,12 +790,12 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
 - QA: qa_tool.py config puts every option at mod.toml's default before a scenario's own (they carried over from the
   run before: qa_p2, qa_no_zbuf, controls ...; read without a TOML module -- the toolchain's Python has none).
   qa.ps1: no state yet after 420 s (was 90) / the hard stop at seconds + 450 (was + 45) -- start-up took 85 .. 240 s
-  while the user had Unreal Editor / Epic open (runs stopped as "hung"). New options: qa_p2_after_op (player 2's frames
+  while another program had the machine busy (runs stopped as "hung"). New options: qa_p2_after_op (player 2's frames
   counted once qa_op is done; the qa_story driver then starts a second game and drives nothing in it), qa_op in a
   driven story (qa_op_frame), qa_fcycle (a ported Superstar's Revenge-animated moves in turn as the forced move:
   movex.c movex_qa_entry; scenarios moves_hogan / _nash / _hall). Route state at QA_STATE + 0x380..0x3A4.
-- Fixed: white flicker in Austin's entrance close-up in the Rumble arena (the user: "flickering in his entrance,
-  abnormally"). The colour was exactly our depth clear's 0xFFFC (255, 255, 247), inside the game's scissor (not our
+- Fixed: white flicker in Austin's entrance close-up in the Rumble arena (a play-test report: flickering in his entrance,
+  abnormally). The colour was exactly our depth clear's 0xFFFC (255, 255, 247), inside the game's scissor (not our
   full-frame fill): the game sets its fill colour once and fills the background with it later in the frame, and
   ann_zclear (tron.c) left 0xFFFC set. Now ann_zclear puts the game's fill colour back after its clear (its last
   G_SETFILLCOLOR in the list so far, a 16-bit word the colour twice; black 0x00010001 if none; QA_STATE + 0x3A8).
@@ -817,10 +817,10 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   118, Nash 3 / 70 / 75 / 77 / 81 (the jackknife: ~3.5 s with the head between his legs, then the lift and the bomb): grapple -> move (81/82 -> 85/86) -> its end (down 1/49, hold 72/73, pin 74/75), shots
   looked at.
 - Hollywood Hogan's commentary: none to be had -- Legends of WrestleMania's 21 Hogan clips are the Hulkster
-  (scratch\audio\Hogan clips (Legends of WrestleMania), for the user to choose from); its labels and the lines'
+  (scratch\audio\Hogan clips (Legends of WrestleMania), to choose from); its labels and the lines'
   text never say Hollywood / nWo; WWE '13's bank (data\commentary_audio\wwe13) has no names, only ids. The
   generic leg-drop calls fit him.
-- Hogan's commentary (the user's picks, scratchudio\Hogan clips (Legends of WrestleMania)\Keep): transcribed with
+- Hogan's commentary (the picks, scratchudio\Hogan clips (Legends of WrestleMania)\Keep): transcribed with
   faster-whisper small.en (a scratch venv; Windows' own dictation was useless), filed by what's said -- clips
   5401-5410, lines.tsv rows 6572-6595, wrestler 105: entrance (Hulk_001 "they broke the mold", Hulk_002a "needs no
   introduction"), dominate (Hulk_004a "24 inch pythons", JR 004a "how powerful", JR 004b "for a big man, he can
@@ -837,13 +837,13 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   user heard 22050 as "super fast"), 60 s, not 30: mod\music re-made from the decoded instruments at 11025 (Nash's
   and Hall's now loop on a real repeat: 17 / 14 s on). QA music_* re-run pending (the 2026-10-30 runs' sound log was
   written over: below).
-- Fixed: Bret's Sharpshooter, the man feet away (the user). gen/revanims.py SS_SHIFT -280 (the man's root moved in
+- Fixed: Bret's Sharpshooter, the man feet away (a play-test report). gen/revanims.py SS_SHIFT -280 (the man's root moved in
   the hold's animation, thought No Mercy's own was a body's length off) was the fault: in the game the hold's start
   places them (Bret moved ~105 and turned round) and No Mercy's own files fit. SS_SHIFT 0. QA ss_bret (qa_fsub 2: his
   specials) and subs_bret: 157 and 70 both Bret on the man, the legs held.
 - Fixed (data): the Revenge animations' sounds -- rec_conv made each record byte No Mercy's by the most usual value
   at that byte, so frames and sounds seldom seen there became another's (mostly 0): Nash's jackknife had no slam and
-  no thud (the user). Now frames (bytes 15, 16, 18, 20 .. 32 even) as they are, sounds (21 .. 31 odd) by a sound map
+  no thud (a play-test report). Now frames (bytes 15, 16, 18, 20 .. 32 even) as they are, sounds (21 .. 31 odd) by a sound map
   from the files both games share (mostly the same numbers; Revenge 0x2D.. -> 0x45..), REC_SOUND for one of our own:
   the jackknife's thud 0x1D (No Mercy's finishers' heaviest; its own Jackknife Powerbomb's). 85 sounds back in 96
   records. QA_STATE + 0x340 counts the game reading the jackknife's sounds (an earlier + 0x3AC was media.c's sound
@@ -854,7 +854,7 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   list 0 is the empty one); state "forced" = count | entry << 16; the list at QA_STATE + 0x344 / 0x348.
   subs_<wrestler> for all 19 imported; run so far: Bret (77, 157, 50, 60, 70), Neidhart (108, 35, 45, 55, 70, 72,
   157, 93) -- every hold with both men together. The batch was stopped (memory) before the rest.
-- The reference's moves the ported Superstars kept (the user: Hogan's strong punch and stomps were The Rock's):
+- The reference's moves the ported Superstars kept (a play-test report: Hogan's strong punch and stomps were The Rock's):
   gen/revanims.py now gives every slot that kept the reference's move his own Revenge animation on it -- a move's pair,
   or for a strike (Revenge keeps his side only) his animation with the reference move's reaction (mixed_pair).
   Hogan 26 (188 Rock Punch, 213 / 214 Rock Stomp, 94 Rock Spinebuster ...), Bret 21, Neidhart 32, Nash 24, Hall 30;
@@ -868,10 +868,10 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   righttrigger (the N64's L / R). QA select_wcw: not run yet.
 - Randy Savage (0x0108) and Curt Hennig (0x0109) from Revenge: data\revport\ports2\PORTS2.md (Hennig locked in
   Revenge: his model code written into the Decision screen's slot). References Shawn Michaels / Kurt Angle;
-  REV_OVERRIDE 25 / 50; photos 117 / 118; their Redux themes (Hennig's is Scott Hall's -- the user to say); music
-  slots 68 / 69 (Revenge's song) and the user music 70.. (Bret 212 .. Hall 217 the sounds). Operator menu and
+  REV_OVERRIDE 25 / 50; photos 117 / 118; their Redux themes (Hennig's is Scott Hall's -- to be decided); music
+  slots 68 / 69 (Revenge's song) and the player's music 70.. (Bret 212 .. Hall 217 the sounds). Operator menu and
   mod.toml options savage / hennig. Not QA'd yet: music_savage / _hennig, moves_ / subs_savage / _hennig.
-- 2026-10-30 morning, the user: "it said it failed to compile the mod" -- two faults, both from the WCW page's patches:
+- 2026-10-30 morning, a play-test report: the mod failed to compile -- two faults, both from the WCW page's patches:
   (1) func_8013486C's copy ended in "j rw_rumble_fill" (a tail call into the six-man engine): the mod loader's
   recompiler takes no "j" to another module's function ("Unhandled branch ... to 0x80000000"). asmpatch.py now makes
   a tail call out into its delay slot, then jal / return. (2) exe\WWFNoMercyRecomp\syms\dump.toml (RecompModTool's
@@ -886,8 +886,8 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   215, Hall 217, Savage 216, Hennig 213 (Hall's first run the player was picked as 0x0003 without the cursor moving:
   not again). moves_nash (jackknife sounds read: QA_STATE + 0x340 = 347), moves_savage, moves_hennig PASS, shots
   looked at: both men together.
-- The Superstar Select's pages, any number (the user, 2026-10-30: "dynamically allow any number of pages ... the
-  number of wrestlers on each page modifiable ... a JSON system ... the game should not break"):
+- The Superstar Select's pages, any number (requirement 2026-10-30: any number of pages, the
+  number of wrestlers on each page changeable, a JSON file, and the game must not break):
   * roster.c: roster_pages_tab is 32 pages, roster_pages_n how many there are, roster_pages_flags (PAGE_NO_RANDOM:
     the Rumble's random draw skips it -- what logic.c's page list { 0..4, 8, 9, 12 } was). The game's way (no file):
     its twelve, WCW, the new ones in free boxes (place_ext), 13 pages. With <program folder>\select_pages.json
@@ -914,8 +914,8 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
     memory is placed when it's loaded; the dump has the mods' memory from 0x81000000 at 8 MB).
   * The QA batch (subs_ / own_ for the Revenge Superstars, the 14 other subs_, commentary, Austin) was stopped
     for this at own_hogan; subs_hogan PASS.
-- Fixed (data), 2026-10-30 afternoon, the user: "Macho Man's moves seem off. Standing hard punch is a dropping punch as
-  if the opponent is down?" -- revanims.py's own-animation pass (the one for Hogan's Rock moves) took his Revenge list
+- Fixed (data), 2026-10-30 afternoon, a play-test report: Macho Man's moves were off -- the standing hard punch a dropping punch as
+  if the opponent were down -- revanims.py's own-animation pass (the one for Hogan's Rock moves) took his Revenge list
   at the place the five pairs voted for each slot, and where few agree the place is another kind's: the strong strike
   (188) got place 341, a ground attack (Savage's: No Mercy's Jumping Punch byte for byte; the others' a Soccer Kick);
   place 147 (a Monkey Toss) went to back grapples, strikes and a sleeper hold; Hogan's Rock Stomps became a Big Kick
@@ -925,13 +925,13 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   Hogan 94 Spinebuster, 188 Big Boot, 213 / 214 Stomp 01; Nash 188 Big Boot; Savage 188 Punch 01 (HBK's is a jab).
   The old header: scratch\movex_data.h.before_guard. QA strike_savage (entries 186..190 forced as 188) PASS, shots
   looked at: a standing wind-up punch to the head, the Rock reacting standing.
-- Fixed (data), the user right after: "Nash's light standing punches aren't hitting Rock" -- his light strike (172) was
+- Fixed (data), reported right after: Nash's light standing punches didn't hit Rock -- his light strike (172) was
   revanims.py's mixed pair: his Revenge swing (0x1119, an overhead club) on the reference's Elbow Strike reaction,
   whose hit is timed for another swing (own_nash's shots: his arms came down in front of the man, the man not
   reacting). revanims.py no longer makes mixed pairs (strikes keep the reference's move): Nash 172, Savage 173, Hall
   190 back to No Mercy's own. QA light_nash (every standing strike 172..206 taken as 172) PASS: 9 forced, the shots
   looked at -- each lands, the Rock staggering, bent over, knocked down. The own_ / subs_ batch re-run on this build.
-- WCW arenas (2026-10-30, the user: "can we see about getting the Monday Nitro and Halloween Havoc arenas into No Mercy?"
+- WCW arenas (2026-10-30, request: the Monday Nitro and Halloween Havoc arenas in No Mercy
   then "override any 10 arena limit ... unlimited, like the wrestler pages"). Backup first: backups\pre_arenas_2026-10-30.
   Research: data\arenaport\NM_ARENAS.md (No Mercy's per-venue tables, mesh format, the 15-piece stage set, venue >= 10 =
   backstage) and REV_ARENAS.md (Revenge's 6 venues, its table 0x80036C74.., Nitro 0x360-0x37A, Havoc 0x391-0x3AF; the
@@ -981,30 +981,30 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   Hennig in state 50 -- the forced 108 (3820) taken 6 s before, the Rock standing (1)), the same scenario again PASS
   (108, 155, 108, the match to its end). Open: not reproduced; not the arena work (no arena of ours in it).
 
-## 2026-10-30 evening (the user: leg drop, Revenge arenas whole, the table climb, the Rumble's list, Mr. Perfect)
-- Hollywood Hogan's leg drop, a special finisher (the user: "Hogan needs a leg drop. It must be a special finisher"):
+## 2026-10-30 evening (requests: leg drop, Revenge arenas whole, the table climb, the Rumble's list, Mr. Perfect)
+- Hollywood Hogan's leg drop, a special finisher (requirement: Hogan gets a leg drop, as a special finisher):
   his ground special (entry 155, at the head; the Rock's People's Elbow there) was a Choke Hold. His Revenge leg drop
   is No Mercy's 7980 byte for byte (his list's place 338). 7980 put in 155 (QA legdrop_hogan, first try) played his
   drop with the man standing up under it: 155 plays the ground special's kind of move (the move record: 16690's), a
   strike's doesn't hold the man down. Now: 155 = 16690 (People's Elbow special, its move record) with 7980's animation
   (gen/revanims.py NM_OWN: a movex_files row, the man's side the special's own 0x3322); commentary.c said_move reports
   Hogan's 16690 as 7980 (class DROP; King's "Hogan hits the leg drop" keyed "leg drop").
-- Savage's back special (the user: "a roll-up pin, is that accurate?"): entries 81 / 83 (the back special's) hold 2600
+- Savage's back special (question: is a roll-up pin accurate?): entries 81 / 83 (the back special's) hold 2600
   School Boy -- his Revenge list's place 130, byte for byte (exact). HBK's (his reference) is a Rolling Crutch Pin there.
-  Left as it is; told the user.
+  Left as it is; reported.
 - Curt Hennig is MR. PERFECT (short PERFECT; mkroster LATE, the operator menu, mod.toml, select_pages.json, the QA
   scenarios); the WCW page is REVENGE (roster.c wcw_page, select_pages.json). His music file keeps its name (mod\music\
-  Curt Hennig.mp3: the user will bring his theme). A game folder's own select_pages.json (deploy.ps1 copies it only if
+  Curt Hennig.mp3: his theme to come). A game folder's own select_pages.json (deploy.ps1 copies it only if
   there's none) keeps its "WCW" / "CURT HENNIG" until replaced.
-- The Rumble's championship list empty after a win (the user: "it brought me back to Single Player mode selection ...
-  and the text selections were gone"): the results' Next (screen 28) leaves the game on Multi Play's page (2), route
-  G_STORY then chose Single Play's championship straight from there; the list came up with no rows (the user's
+- The Rumble's championship list empty after a win (a play-test report: back at Single Player's mode selection
+  with the text selections gone): the results' Next (screen 28) leaves the game on Multi Play's page (2), route
+  G_STORY then chose Single Play's championship straight from there; the list came up with no rows (a play test's
   recording 18:31, QA rumble_win_list: reproduced). As Versus's MATCH page (2026-10-29): from anywhere but the title
   the way from the title -- Multi Play's page and Single Play's built afresh (menu_change 2, GF_PAGE_INIT 3) and the
   menus' camera at Single Play's place, then the championship. qa_rumble lingers 5 s on the list after its last
   Rumble (its shots).
-- The announce table climb (the user: "run up holding run and quickly dash up on top, to the side of JR and King ...
-  you can stay at that height and clip out completely of any boundaries"): announce.c moves the table's collision
+- The announce table climb (a play-test report: holding run and dashing up onto the table's side, by JR and King,
+  a man stays at that height and clips out of every boundary): announce.c moves the table's collision
   forward (ANN_TABLE_UP 75) and puts the wall over its top just before JR and King (-600); its four bounding planes'
   back one stayed at -690, so a run at the table's side between -690 and -600 took him up onto its top behind that
   wall, where the walls over the top at the sides (now -600..-455) don't reach: up at the table's height he walked off
@@ -1019,53 +1019,53 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
   the next arena_frame). QA_STATE + 0x24 (state.csv "venue") is arena_current(): ours 10 + k (the arena_* scenarios'
   checks now 10 / 11). QA story_arena_wcw (stories_test\002_arena_wcw.json: Nitro, Havoc, WrestleMania) -- needs the
   exe rebuilt (its story compiler).
-- The entrances' close shots (the user: "the entrances match WM 2000 arena in the closeup ... Doesn't Revenge have
-  closeup versions"): a scene of their own, "other scene" venue + 10 (ovl_b func_8010B778 -> func_8001B3E4, tables
-  0x80052280.. by venue): data\arenaport\NM_ENTRANCE.md (a research agent, rig-checked). gen/arenas_entrance.py (Revenge's
+- The entrances' close shots (request: the entrances to match the arena in the close-up, as the WM 2000 arena does; Revenge has
+  close-up versions): a scene of their own, "other scene" venue + 10 (ovl_b func_8010B778 -> func_8001B3E4, tables
+  0x80052280.. by venue): data\arenaport\NM_ENTRANCE.md (a research pass, rig-checked). gen/arenas_entrance.py (Revenge's
   stage + aisle floor + barricades, 31 pieces, vertex colour 73 -> 200, placed so Revenge's stand spot is the origin)
   and src/arena_entrance.c (arena.c tables() calls it: scene index 7's lists, counts, place). The purple in Hogan's
   close-up is his own entrance light (his entrance record's effects word), not the arena's. QA entrance_nitro / _havoc.
-- Ringside as Revenge's (the user: "make sure the area surrounding the ring matches too ... removing JR, King and the
-  announce table if needed. Make it look exactly like Revenge"): data\arenaport\RINGSIDE.md (a research agent):
+- Ringside as Revenge's (request: the area round the ring must match too, removing JR, King and the
+  announce table if needed, exactly as Revenge has it): data\arenaport\RINGSIDE.md (a research pass):
   gen/arenas_ring.py (called by arenas.build) and src/arena_ring.c -- hooks func_8001B220 (the arena's build) at entry
   and return: for our arena's build the shared lists hold Revenge's (mat + Havoc's logo, 4 aprons, floor, barricades,
   corners with the yellow turnbuckles, crowd, rope colour, no truss), the game's back the moment the build returns;
   no table / steps (the game's own rules bit 0x100000 for the table's set-up only, ann_on 0: no JR and King); the
   table kept gone every frame; the barricade's -z side in to -530 as its other three (collision records moved, put
   back after). Revenge's pieces are lit (73 grey = a normal), No Mercy's unlit: brightened (stage set too).
-- Hollywood Hogan's leg drop, a finisher with B (the user, 2026-10-31: "In Revenge it is with B ... make sure the opponent
-  gets hit and stays laying"; data\legdrop\LEGDROP.md -- a research agent, rig-proven, then built): B at a lying man takes
+- Hollywood Hogan's leg drop, a finisher with B (requirement 2026-10-31: with B, as in Revenge, and the opponent
+  is hit and stays down; data\legdrop\LEGDROP.md -- a research pass, rig-proven, then built): B at a lying man takes
   209 (face up) / 210 (face down) whatever SPECIAL is (no ground strike is a special); the man's reaction is the game's own
   by the damage dealt (+0xBE: 31 and more its big one, legs up, and its replay -- the People's Elbow's), the damage the
   record's byte 6 (x1.2 with SPECIAL!), his staying down his timer +0xB4. movex.c movex_post: an entry of Hogan's own
   past the continuations, 7980 Leg Drop (his Revenge drop's animation) with a finisher's record (byte 6 40 as the
   Stunner's, 7 0, 8 -15, 0x12/0x13 5/2, flags 0x8000); logic.c qa_move_entry (func_800EC698's start): his 209 / 210 with
   SPECIAL up (+0xEE & 6) at the man's head (func_80136240's rule) -> that entry, SPECIAL used up (spirit 50), the man's
-  timer 300. The user played it (QA legdrop_user): "Excellent". The grapple-slot tries (155 as 7980 / the People's
+  timer 300. Play-tested (QA legdrop_user): good. The grapple-slot tries (155 as 7980 / the People's
   Elbow's or the Russian Neck Drop's move with his animations; 211) undone: the game's own ground special at 155 again.
   Also from the research: the mod's W(s) + 0x14 is the game's previous state (TB = W - 8: its state is W + 0x0C).
 - The announce table climb: fixed (QA table_climb_old FAIL as the bug, table_climb PASS, shots looked at: a side climb
   by the table's front lands on it, JR and King behind). The top (record 82) ends at the wall in front of them (-600) --
   no climbing up behind it; announce.c announce_table_guard keeps a man up there (climbing, standing, walking, running)
   inside the table's walls.
-- The Rumble's championship list after a win: fixed (the user won a 4-man Rumble, QA rumble_user_win: the list whole).
-- WCW stage distance (the user's Revenge screenshot: the gate right behind the barricade): No Mercy's stage-set node is
+- The Rumble's championship list after a win: fixed (a play test won a 4-man Rumble, QA rumble_user_win: the list whole).
+- WCW stage distance (a Revenge screenshot: the gate right behind the barricade): No Mercy's stage-set node is
   moved 1500 along z (func_8001D8EC); Revenge's pieces are where Revenge has them -- arena_ring.c puts the node at 0 for
   ours (QA arena_nitro, shots looked at). Story arenas: QA story_arena_wcw PASS (Nitro, Havoc, then WrestleMania).
-- 2026-10-31 night (the user asleep: "Finish everything pending"; not deployed):
-  * Bash at the Beach (the user: "import Bash at the Beach arena"): gen/arenas.py ARENAS + its banner / logo (0x3C4: the
+- 2026-10-31 night (everything pending finished; not deployed):
+  * Bash at the Beach (request: the Bash at the Beach arena): gen/arenas.py ARENAS + its banner / logo (0x3C4: the
     ring's BASH AT THE BEACH), label, page photo (data\arenaport\pics\bash_stage.png: a QA shot of it in No Mercy);
     arenas_entrance STAND (0, 0, 1200). Arena 12 (qa_tool ARENAS). QA arena_bash, entrance_bash: shots looked at -- the
     sky, the hut, palms, the sign, the sand aisle, the mat's logo; the close-ups the sign and sky.
-  * Titantron on every arena with a screen (the user: "all arenas for screens ... like we did for RAW"; "If an arena
-    doesn't have a screen, skip that"): data\tron_all\TRON_ALL.md (a research agent, rig-checked): 8 of the ten (not
+  * Titantron on every arena with a screen (request: every arena with screens, as done for RAW; an arena
+    with no screen is skipped): data\tron_all\TRON_ALL.md (a research pass, rig-checked): 8 of the ten (not
     SummerSlam, Royal Rumble), none of ours. src/tron_panels_all.h (RAW's rows as they were + the others), tron.c
     (data\tron_all\tron_c.patch): the fold over the texture's own loaded size (1 KB textures read past their end), an
     extent check (blank screens fold alike), 32 vertices, twin (mirrored) and animated close-up pieces held on their
     frame while ours shows, the screen's vertex colours white while ours shows, the venue arena_current() (ours play
     in venue 7). QA tron_<venue>_entrances / _ring (data\tron_all\qa_scenarios).
-  * Custom stories' scenes, choices, match options (the user: "custom stories wrapped up, including backstage
-    interviews/cinematics"): data\storyscenes\SCENES.md (a research agent; the rig): "scene" (place: hall, locker room,
+  * Custom stories' scenes, choices, match options (request: custom stories finished, backstage
+    interviews and cinematics included): data\storyscenes\SCENES.md (a research pass; the rig): "scene" (place: hall, locker room,
     boiler room, pool hall, parking lot, stage, ring; cast on spots; say / ask / if choice / narrate / do / walk / run /
     entrance / camera / music / wait / effect / raw), choices (choice N 1-based), match rules / title / location /
     2 run-ins / cage, ladder, ironman; roles champion / champion2. storyc.py and arcade_stories.cpp identical bytes;
@@ -1073,8 +1073,8 @@ guide: `mod\stories\README.md`; sample: `mod\stories\the_grudge.json`; engine fo
     story_choice, story_backstage_sample, story_match_types (qa\stories_test\003_*).
 
 ## 2026-10-31 afternoon: one player's Versus, a row of the championship list (not deployed)
-The user: "a mode in Single Player menu where I can select a Versus style match ... myself and a computer opponent ...
-as if I was playing Versus". logic.c "one player's Versus".
+Request: a mode in the Single Player menu for a Versus-style match, one player against a computer opponent,
+played as Versus is. logic.c "one player's Versus".
 - The row: "Versus" under Survival in the right-hand column (Royal Rumble, Survival, Versus: the arcade's own ways to
   play), a picture in the labels' lettering (gen/labeltex.py now writes label_custom_story and label_versus into
   src/label_tex.h: V from Pay Per View 0x4489 cols 79..90, e from Guest Referee 0x448B cols 28..37; Custom Story's bytes
@@ -1121,49 +1121,49 @@ as if I was playing Versus". logic.c "one player's Versus".
 - Not changed: the MULTI PLAY header reads "exhibition" on the way in from the championship list (as the challenger's
   route always did: header_versus doesn't catch it there).
 
-## PENDING (bulk): reported by the user, not started -- handle all at once when the user says "handle anything pending"
+## PENDING (bulk): reported in play tests, not started -- to handle all at once when asked
 Added 2026-11-02 night, to attempt overnight (RAW IS WAR only, an experiment): the ring and the stage as ONE fightable area.
-  The user: "Combine the in-ring ring area and the closeup stage area in gameplay. They are already connected in visuals, but
-  the stage is still a seperate area you have to Irish Whip your opponent into the wrestle onn the stage. Cut out the middle
-  man. Take the stage code (fight-able stage area) and apply the funcionality directly in the arena from the ring view. No
-  transitions. Allow free roam and fighting onto the stage, just use the existing code, collision, etc. from the current
-  stage area. We will experiment with Raw is War No Mercy." See the entry "RAW: ring and stage one area".
+  Request: one area in play for the ring and the close-up stage. They are already joined in the picture, but
+  the stage is still a separate area an opponent must be Irish-whipped into to fight on the stage. Cut out the middle
+  man: the stage's fightable-area code applied directly in the arena from the ring view. No
+  transitions; free roaming and fighting onto the stage, with the existing code, collision and the rest from the current
+  stage area; RAW IS WAR (No Mercy's) first. See the entry "RAW: ring and stage one area".
 Added 2026-11-02 (0.38.34 in the game; not started, nothing looked into yet):
-- (DONE 2026-11-03, 0.38.37: entry "Rey's head: Sting's hair") REY MYSTERIO's head: the user: "Rey Mysterio's head sculpt is off, it looks like he has another wrestlers hair." It's
-  his purple Halloween Havoc costume (the user, 2026-11-02). Check against data\revport\attires\sheet_rey.png and
+- (DONE 2026-11-03, 0.38.37: entry "Rey's head: Sting's hair") REY MYSTERIO's head: a play-test report: his head sculpt was off, as if he had another wrestler's hair. It's
+  his purple Halloween Havoc costume (play test, 2026-11-02). Check against data\revport\attires\sheet_rey.png and
   Revenge's own Rey.
-- A Superstar with no Titantron video gets someone else's in his entrance. The user: "if a wrestler doesn't have a
-  titantron video, the opponent's will play for him before it cuts to the close view of the stage, or sometimes an
-  unrelated wrestler will appear on the titantron briefly. We need to put in a check that if a wrestler doesn't have a
-  titantron, not other will play during their entrance." Both things: the opponent's video, and a brief unrelated man.
+- A Superstar with no Titantron video gets someone else's in his entrance. A play-test report: a wrestler with no
+  Titantron video got the opponent's before the cut to the stage's close view, or sometimes an
+  unrelated wrestler on the Titantron briefly. Needed: a check that a wrestler with no
+  Titantron gets no other during his entrance. Both things: the opponent's video, and a brief unrelated man.
   QA: a ported man with no video vs a man with one, watching the screen through his whole entrance, in both orders.
 Added 2026-10-31 (0.38.1 in the game):
 - (done 2026-11-01, below: "Bret's special Sharpshooter, Mr. Perfect's winning taunt") Mr. Perfect's winning taunt on an
   invisible turnbuckle; Bret's standing special's imaginary Sharpshooter.
 - Titantron screens with the entrance video are in the wrong spots on SmackDown and Backlash; likely the same on every
-  arena except RAW. The user wants to go through them one arena at a time. (2026-11-01: shots of the whole stage per
-  arena in Development\Titantron Placement QA; the user is marking the ones to move with arrows in a folder of their own.)
-  THE USER'S CORRECTIONS (2026-11-01, Titantron Placement QA\To Fix: an X marks where it is now, arrows where it goes;
+  arena except RAW. To go through one arena at a time. (2026-11-01: shots of the whole stage per
+  arena in Development\Titantron Placement QA; the ones to move marked with arrows in a folder of their own.)
+  THE PLACEMENT CORRECTIONS (2026-11-01, Titantron Placement QA\To Fix: an X marks where it is now, arrows where it goes;
   the other arenas are OK as they are):
   - WRESTLEMANIA: take the video OFF the centre back panel (the ramp's end; X) -- the arena's own picture back there.
     Put it on BOTH big side screens, left and right (the purple screens on truss, x ~ +-, above the crowd): 2 screens.
   - SMACKDOWN: take it OFF the oval doorway at the top of the ramp, inside the shell (X); its own picture back there.
     Put it on the "SMACKDOWN" oval sign at the right of the shell (circled), KEEPING THE OVAL SHAPE (the video
     masked to the oval, not a rectangle over it). Check whether the sign has a twin on the left (TP_TWIN).
-  - BACKLASH: good as it is (the user, having seen the entrance close-ups too).
+  - BACKLASH: good as it is (reviewed with the entrance close-ups too).
   - SURVIVOR SERIES: the video comes OFF the round disc in the hexagon, in the entrances' close-ups too. The disc stays
-    static: in real life it played an animated WWF logo, and the user says keep it static for now. ADD a Titantron of
+    static: in real life it played an animated WWF logo, and it stays static for now. ADD a Titantron of
     its own above the stage, where Backlash's sits (a screen in a truss frame over the set; the real Survivor Series
     had one). This is a new piece of the set, in both the match's set and the close scene, built on the stage-parts
     restructure (no part freed or dropped). The video goes on it.
-  - The same screens in the entrances' close-up scene, where those pieces are in it (the agent saw SmackDown's video
+  - The same screens in the entrances' close-up scene, where those pieces are in it (the research saw SmackDown's video
     low in the shell's mouth and WrestleMania's unframed behind the wrestler: both are the X'd panels' close copies).
-  QA: tron_smackdown_* / tron_wrestlemania_*; shots of the match view like the user's and of the entrances.
+  QA: tron_smackdown_* / tron_wrestlemania_*; shots of the match view like the play test's and of the entrances.
   (2026-11-01 afternoon: WrestleMania / SmackDown / Survivor Series DONE in tron.c + tron_panels_all.h, built, not QA'd
-  in the real game yet -- the entry "Titantron: the user's corrections" below; Survivor Series' own Titantron above the
+  in the real game yet -- the entry "Titantron: the placement corrections" below; Survivor Series' own Titantron above the
   stage still waits for the stage-parts restructure.)
-- (2026-11-01, IN PROGRESS) Bret's standing front-grapple SPECIAL is still misaligned in 0.38.12. The user: "He drops
-  the opponent and does the sharpshooter and is still misaligned. Nothing changed." The 0.38.12 fix (entry 70's
+- (2026-11-01, IN PROGRESS) Bret's standing front-grapple SPECIAL is still misaligned in 0.38.12. A play-test report: he drops
+  the opponent and does the Sharpshooter still misaligned; nothing changed. The 0.38.12 fix (entry 70's
   continuation -> 16352) only fixed the hold's ending, and its QA forced the move through qa_fslot, not the
   player's path. Now being reproduced through the player's path.
   Code-only follow-up (2026-11-01 afternoon): no cause found; file lengths, hand-off and start gate ruled out. Left:
@@ -1175,28 +1175,28 @@ Added 2026-10-31 (0.38.1 in the game):
   joined file's records from both halves (the slam's, then the turnover's), not the slam's alone.
   (2026-11-01 later: gone by construction -- no joined file; the turnover plays as 157's own file 0x3FDE with its own
   record. Entry "Bret's front special rebuilt as two moves". Not tested yet.)
-- (2026-11-01, IN PROGRESS) The Giant (0x010A) has a piece of his upper leg missing, "like a polygon or texture didn't
-  come over" (the user, 0.38.12).
-- (2026-11-01) RAW played after a WCW Revenge arena keeps that arena's smaller ringside (the user saw it in play).
+- (2026-11-01, IN PROGRESS) The Giant (0x010A) has a piece of his upper leg missing, as if a polygon or texture didn't
+  come over (a play-test report, 0.38.12).
+- (2026-11-01) RAW played after a WCW Revenge arena keeps that arena's smaller ringside (seen in a play test).
   Likely: arena_ring.c's collision-wall move (the barricade's -z side -690 -> -530, the table, the steps; rec_old /
   rec_n) isn't put back when a game arena follows, or the in-place writes to the shared lists (sv_* save / restore)
-  miss a case. THE USER'S RULE: each arena is its own separate arena. Not a mod of another venue, not built on a
+  miss a case. THE RULE: each arena is its own separate arena. Not a mod of another venue, not built on a
   copy of one. Today the Revenge arenas borrow venue 10's per-venue entries and write over the shared ring / crowd
   lists and the match overlay's collision records, then restore them afterwards. Restructure so each arcade arena has
   its own venue entries, lists and walls, and the game's own arenas' data is never written. Then RAW can't inherit
   anything because nothing was changed under it. QA: RAW after each Revenge arena (and the reverse), checking the
   walls in state.csv and the shots.
-- (2026-11-01) Bash at the Beach has a screen of its own to use (the user). Revenge draws it as a slideshow: models 0
+- (2026-11-01) Bash at the Beach has a screen of its own to use (from the play test). Revenge draws it as a slideshow: models 0
   and 13-20 of scene 0x3C (eight 64x32 CI8 photos), reached through the scene table's +6 / +16 fields, which were never
   decoded (STAGE3D.md 4 / 7), so arenas_stage3d.py never converted them. TRON_ALL.md lists Bash as "none". The match's
   set is also exactly 15 parts (RING_SKIP already drops the plant panel).
-  THE USER'S RULE: no freeing a slot, merging away or dropping anything. Restructure instead: grow the stage set past 15
+  THE RULE: no freeing a slot, merging away or dropping anything. Restructure instead: grow the stage set past 15
   parts (a bigger parts array than 0x8007B8A0's, and everything that indexes or loops over it). Then put back what the
   limit cut: Bash's plant panel (RING_SKIP), and the "needs more than 15 parts" detail noted for the WM2000 arenas and
   RAW's close set. Then decode the slideshow and add Bash's screen as a part of its own, with tron.c driving it.
-- QA queue (the night of 2026-10-31 on 0.38.12, paused at the user's word ~11:00): passed with shots looked at --
+- QA queue (the night of 2026-10-31 on 0.38.12, paused on request ~11:00): passed with shots looked at --
   ss_bret, music_undertaker (by ID 0x0003, slot 78), the 14 WM2000 subs_*, subs_hennig, subs_bret, austin_flash,
-  story_scene / story_choice, story_invasion (the user's story, node 1), every tron_* run (the findings: the agent's
+  story_scene / story_choice, story_invasion (the play-test story, node 1), every tron_* run (the findings: the research
   report; shots in Development\Titantron Placement QA). FOR TONIGHT'S QUEUE:
   - The Giant's thighs (entry "The Giant's thigh hole", 2026-11-01; built 12:44, not QA'd in the game): the close-ups
     (both men idle, a fixed camera on his corner) -- legs_giant_c0_hip_front / _back / _left / _right (the singlet, at the
@@ -1225,7 +1225,7 @@ Added 2026-10-31 (0.38.1 in the game):
   - QA-only exit crash: main.cpp's write-watch thread reads freed RAM when a run quits by itself (only WCW_QUIT_AFTER
     stops it first); have the RAM release stop and join it (2 of ~470 runs; WCW_WATCH_MOD is QA-only)
   - a starved run with crash reports should be voided automatically, not kept (music_rumble_late 100911 _SLOW)
-  - Titantron corrections (entry "Titantron: the user's corrections"): tron_smackdown_ring, tron_smackdown_sign (new:
+  - Titantron corrections (entry "Titantron: the placement corrections"): tron_smackdown_ring, tron_smackdown_sign (new:
     camera on the oval sign -- the picture must be OVAL, nothing square past the sign's edge), tron_smackdown_entrances,
     tron_wrestlemania_ring, tron_wrestlemania_entrances, tron_survivor_ring, tron_survivor_entrances; regressions
     tron_raw_ring, tron_backlash_ring. Look for: SmackDown -- video on the oval sign right of the shell, the shell's
@@ -1235,7 +1235,7 @@ Added 2026-10-31 (0.38.1 in the game):
     pairs into Development\Titantron Placement QA\After ("02 SmackDown - match - after.png", "... - entrance -
     after.png", the same "- before" from 2026-11-01_085424 / 084414 (SmackDown), 094926 / 094457 (WrestleMania),
     094143 / 093714 (Survivor Series)).
-  - Arenas each their own (entry "Arenas restructured", 2026-11-01; built, not QA'd in the game yet: the user's play
+  - Arenas each their own (entry "Arenas restructured", 2026-11-01; built, not QA'd in the game yet: the play
     first). The walls (qa_walls 1: state.csv bs_tries = the -z barricade's least z the collision walks | the +x side's
     << 16; bs_step = arena_current | 1 << 8 when the arena's own walls are in | the stage set's parts built << 16), RAW
     after each Revenge arena and the reverse (scenarios with "arena2", qa_arena2): walls_nitro_then_raw,
@@ -1261,9 +1261,9 @@ Added 2026-10-31 (0.38.1 in the game):
     every shot from the slam's end to the hold: Bret walks to the man's LEGS (not his head), kneels, the turnover with
     the legs in his hands (no jump of the man), the hold; listen for the turnover's sounds. Copy before / after into
     Development\qa\bret_special_after (before: 2026-11-01_104430, 1067-1073 s).
-  - Bret's front special the way the user does it (entry "Bret's special Sharpshooter: the player's path", 2026-11-01;
+  - Bret's front special the way a player does it (entry "Bret's special Sharpshooter: the player's path", 2026-11-01;
     nothing forced, SPECIAL kept full): bret_special_player (Bret on controller 1, the game's controls: a tap of A on
-    the CPU's Rock, then the stick), bret_special_player_arcade (the Arcade controls, the user's setting: A, then C-right),
+    the CPU's Rock, then the stick), bret_special_player_arcade (the Arcade controls, the play-test setting: A, then C-right),
     bret_special_cpu (the CPU's own specials) -- 1200 s each, 3 matches. state.csv (qa_pspecial): bs_tries = the two
     animation files (Bret | the man << 16), bs_grabs & 0xFFFF = Bret's nearest hand piece to the man's nearest bone x 10
     (bone >> 16 & 0xFF), bs_step & 0xFFFF = Bret's moveset entry, rr_put_out = the roots' distance x 10, rr_kept_out = the
@@ -1277,21 +1277,21 @@ Added 2026-10-31 (0.38.1 in the game):
     Mercy's). Look at every hold's shots from the grab to the release: the man where the hold has him, no jump at the
     grab's end, the release his own. Then subs_<the six> and own_giant as regressions, and one match each of Hall (25 /
     50), Savage (79 / 80), Perfect (79 - 83), The Giant (77 / 78) with qa_fsub 3 (the moves now on a stand-in that ends).
-  Done by the user in play: music_bret, commentary_hogan (both work).
-- Commentary: the user reports "issues in general"; the CSV (Development\commentary) is theirs to edit -- import it
+  Done in a play test: music_bret, commentary_hogan (both work).
+- Commentary: issues in general, from a play test; the CSV (Development\commentary) is the project's to edit -- import it
   when they say. Ladder and DQ have no lines.
-- (2026-10-31, 0.38.2 in the game; the user confirmed the Rumble entrants' themes in play -- the winner's theme not
+- (2026-10-31, 0.38.2 in the game; the Rumble entrants' themes confirmed in a play test -- the winner's theme not
   confirmed on its own yet: queued with music_rumble_late)
   Ported Superstars' themes for a Rumble's later entrants and for the winner: two of func_8000AAF4's callers kept only the
   game's songs -- func_800E22D8 (a Rumble entrant after the first two: song < 0x50, else none) and func_800DBA88 (the
   six-man engine's rw_800DBA88, the winner's: 23..79, else 0x16). Both replaced (media.c media_entrant_song /
   media_winner_song; the engine's player count is its $gp, read in the patch). Mr. Perfect's theme: mod\music\Mr
-  Perfect.mp3 (the user's; the old "Curt Hennig.mp3" had stopped matching once he was renamed -- in backups\music).
+  Perfect.mp3 (a supplied file; the old "Curt Hennig.mp3" had stopped matching once he was renamed -- in backups\music).
 - Tiger Ali Singh enters to D'Lo Brown's theme: by design so far -- No Mercy Plus V3 gives him Lo Down's (D'Lo and Chaz,
-  whom he managed); no game we have has a theme of his own. His own needs an mp3 from the user (mod\music\Tiger Ali Singh.mp3).
-- (2026-10-31, 0.38.3 in the game) Monday Nitro's stage is Revenge's real 3D one (the user's screenshot: "a closeup version
-  of the stage area that is higher quality ... make THAT the stage for both entrances and in-ring"): data\arenaport\
-  STAGE3D.md (a research agent, rig-proven: the venue menu's backdrop scene, geometry 0x3E / pictures 0x3F, F3D Vtx +
+  whom he managed); no game we have has a theme of his own. His own needs an mp3 of the player's (mod\music\Tiger Ali Singh.mp3).
+- (2026-10-31, 0.38.3 in the game) Monday Nitro's stage is Revenge's real 3D one (request, with a screenshot: the close-up version
+  of the stage area, the higher-quality one, as the stage for both the entrances and the match): data\arenaport\
+  STAGE3D.md (a research pass, rig-proven: the venue menu's backdrop scene, geometry 0x3E / pictures 0x3F, F3D Vtx +
   triangle lists, its scene table 0x800C8E84; drawn again in Revenge's entrance close-ups at x0.3). gen/arenas_stage3d.py
   converts it (points x0.3 on each mesh's grid, texels rebased by whole repeats, colour = vertex alpha, pictures with
   their header filled in, b4/b5 the repeat) -- the close scene: its 29 models in Revenge's order at 0.3 x set + (0, 0,
@@ -1301,22 +1301,22 @@ Added 2026-10-31 (0.38.1 in the game):
   letters; the ring's end the lit floor, truss, letters). Not carried over: Revenge's star-flare / doorway-glow sprites
   and its light show. Havoc / Bash still the flat set (their scenes 0x46/0x47, 0x3C/0x3D extracted, not converted yet).
   The ARENA page's Nitro photo is still the flat set's shot.
-- (0.38.4) Nitro's 3D stage in the match moved back (the user: "the closeup stage needs to start at the end of that aisle,
-  and the aisle itself should still have the same look as the far-away version"): RING_Z 1950, its floor's front edge
+- (0.38.4) Nitro's 3D stage in the match moved back (requirement: the close-up stage starts at the end of that aisle,
+  and the aisle itself keeps the far-away version's look): RING_Z 1950, its floor's front edge
   at z 1230, where the old aisle's rails end (x +-170, z 530..1230); the aisle between as it was. Not QA'd yet (the
   user looks): check the banners (to z ~2230) against the far end of the arena.
-- Nitro's aisle floor back (the user's screenshot of the old set: "the texture in the aisle way on the floor"): the flat
+- Nitro's aisle floor back (a screenshot of the old set: the texture on the aisle's floor): the flat
   set's 0x314 (the light beams, x +-170, z 500..1240, picture 0x316 / 0x315) first in the match's stage set, under the
   3D stage (arenas_stage3d.ring_parts, AISLE_BEAMS). Generated (wmport.py); goes in with the next build (waiting on
   the 1P Versus work in logic.c so a half-done build isn't deployed).
-- The crowd beside Nitro's moved-back stage (the user, choosing "extend the crowd" over moving the stage forward):
+- The crowd beside Nitro's moved-back stage (decided: extend the crowd rather than move the stage forward):
   arenas_ring.crowd_ext -- Revenge's stage-end corner crowd (0x347, 0x344, 0x345, 0x341, 0x33B, 0x33E, +x) once more,
   moved back RING_Z - 1220 (730) and mirrored to -x (Revenge's -x corner is a crowd side's), in g2 (tiers 1-3: 9 of 9
   now) / g3 (tier 4: 18 of 22) -- the lists all Revenge arenas share (Havoc / Bash get it too). Not the aisle strips
   0x321 / 0x322 (moved back they'd stand on the stage's floor). Offline: data\arenaport\ringside\preview.py (it now
   reads gen/arenas_stage3d.py's pictures). Generated; in the next build.
-- Halloween Havoc and Bash at the Beach get their 3D stages too (the user: "the closeup stages, moved back, aisle retained
-  from worse quality version"): arenas_stage3d STAGE3D {0 Nitro 0x3E/0x3F, 4 Havoc 0x46/0x47, 3 Bash 0x3C/0x3D}; the
+- Halloween Havoc and Bash at the Beach get their 3D stages too (request: the close-up stages, moved back, the aisle kept
+  from the lower-quality version): arenas_stage3d STAGE3D {0 Nitro 0x3E/0x3F, 4 Havoc 0x46/0x47, 3 Bash 0x3C/0x3D}; the
   match's set at ring_z(v) = 1230 - 0.3 x its floor's front (Nitro 1950, Havoc 1680, Bash 1980); merged by picture in
   first-use order (ring_groups; Nitro keeps its QA'd RING_PARTS); the old aisle floor first (AISLE: Nitro / Havoc 0x314
   light beams, Bash 0x3B2 + 0x3B3 sand, one mesh); Bash is 15 pictures + its aisle: its small plant panel (model 15) left
@@ -1332,8 +1332,8 @@ Added 2026-10-31 (0.38.1 in the game):
   (close shots: Bash's sky wall / sign / palms, Havoc's crypt / pumpkin / face, Nitro's gate; the match: each old aisle
   floor up to its 3D stage, the crowd beside it).
 
-- (2026-10-31 afternoon, dev build only, not deployed) RAW IS WAR's match stage set = its entrances' close set (the user:
-  "Try to do it with RAW is War now. This time stage stays in the same place, ramp stays the same."): gen/arenas_raw.py
+- (2026-10-31 afternoon, dev build only, not deployed) RAW IS WAR's match stage set = its entrances' close set (request:
+  RAW IS WAR next, the stage in the same place, the ramp the same): gen/arenas_raw.py
   (called by wmport.py build_all after arenas_entrance; writes src/arena_raw_files.h), arena.c arena_raw_tables (venue 0's
   0x800507FC / 0x80050824 / 0x8005084C written every frame from arena_frame: no restore, it's always ours). The old set
   is the close scene's (scene 10) at 0.8 x: p -> 0.8 p + (0, 160, 1040) in the set node's space (screen 0x57B +-460,
@@ -1354,7 +1354,7 @@ Added 2026-10-31 (0.38.1 in the game):
   screen, the ramp meeting the deck as before, the entrance video on it in the wide shots, the close shots unchanged.
   Open: the whole close set (all faces, the logo's depth, both arch copies, the animated fists) needs more than 15 parts --
   a patched func_8001D8EC / 8001DA24 / 8001DA6C with a bigger parts array than 0x8007B8A0's.
-- (0.38.7 in the game, 2026-10-31) The struggling slam, FOUND (scratch\struggle2\STRUGGLE.md, a research agent, rig-proved
+- (0.38.7 in the game, 2026-10-31) The struggling slam, FOUND (scratch\struggle2\STRUGGLE.md, a research pass, rig-proved
   on vanilla): the game's rule (ovl_e 0x80128E78): the held man's class bit 0x1000 (super heavyweight: 400 lbs+, from
   the match record's weight, func_80114CC4 at match start; light < 231, heavy 231..399) and the move record's flags
   without 0x2000 -> entry 159 (4550, the struggling body slam) / 161 (4560, back suplex). The mod's bug: announce.c
@@ -1364,10 +1364,10 @@ Added 2026-10-31 (0.38.1 in the game):
   sN_move read W + 0x30A (a record pointer's low half): now W + 0x302 / 0x300 / 0x2FC -- earlier "moves seen" were void.
   QA struggle_fix_austin_rock PASS (Scoop Slam 270 on Rock, never 4550 / 4560; check_run.py: record 1 clean, Rock
   heavyweight), struggle_keep_austin_andre PASS (4550 on Andre, his escape 160). King's picture checksum as before.
-  Vanilla has no forced struggle for a light heavyweight on a bigger man (only a better chance to resist) -- the user's
+  Vanilla has no forced struggle for a light heavyweight on a bigger man (only a better chance to resist) -- the proposed
   second rule would be new (STRUGGLE.md "Optional"), not done.
 - (2026-10-31 evening, dev build only, not deployed) The other nine arenas' match stage sets = their entrances' close
-  sets, as RAW IS WAR's (the user: "Do the same for all remaining arenas"): gen/arenas_stages.py (the general one: the
+  sets, as RAW IS WAR's (request: the same for every remaining arena): gen/arenas_stages.py (the general one: the
   tables of all ten venues in gen/arenas_stages_tab.py, each venue's SPEC in gen/arenas_stages_spec.py; called by
   wmport.py build_all after arenas_raw; writes src/arena_stage_files.h), arena.c arena_stage_tables (venues 1-9's
   0x800507FC / 0x80050824 / 0x8005084C entries every frame and at arena_choose; venue 7 only while WrestleMania is itself:
@@ -1437,7 +1437,7 @@ Added 2026-10-31 (0.38.1 in the game):
   pictures); lattice pieces are their faces toward the ring (thinner from the side); the close scenes' animated
   pieces are their first frames. More detail needs more than 15 parts (a bigger parts array than 0x8007B8A0's).
 - (2026-10-31 evening, dev build only, NOT deployed; 0.38.8 unchanged) RAW IS WAR WM 2000: WrestleMania 2000's RAW IS WAR
-  as the arcade's 4th arena (arena 13, on base venue 7). The user: 'port in WM 2000 Raw is War arena and do the same';
+  as the arcade's 4th arena (arena 13, on base venue 7). Request: port WM 2000's RAW IS WAR arena the same way;
   then chose the close-up set in the match, and 'Add JR and King here'. Research and generator: data\wmarena\WMARENA.md.
   * WM2000 and its close-up:
     - WM2000's arena is No Mercy's kind of data: per-venue file-ID lists at 0x80047160.., meshes in No Mercy's format,
@@ -1512,7 +1512,7 @@ Added 2026-11-01 (the overnight QA queue on 0.38.12; found, not fixed):
   954.1). Twice (702 s, 786 s). After that, phase 10 (10110) looped scene -> results -> scene every 84 s, from 870 s
   until the run's 2400 s ran out: the story never ended and never went to a game over. A player who loses that match is
   stuck. Likely the match-done / result state from the lost match isn't cleared for the retry, and "gameover" (storyc.py
-  compiles it as next 0) isn't handled after a scene node. The user's own stories don't use retries / gameover;
+  compiles it as next 0) isn't handled after a scene node. The play-test stories don't use retries / gameover;
   bad_blood / the_grudge don't either.
 - Custom story: a branch with no "pages" and no "scene" shows the node's OWN narration again after its match.
   qa\stories_test\003_match_types.json node "tag" (branches [ { "next": "triple" } ]). QA story_match_types
@@ -1534,16 +1534,16 @@ Added 2026-11-01 (the overnight QA queue on 0.38.12; found, not fixed):
   sound 201 = his WM2000 slot 59, as designed. The rerun 2026-11-01_030409 (0x003) asked for sound 220 = Undertaker.mp3,
   slot 78. Both right.
 - QA scenario note: arena_page's start row is the arena the SAVE remembers (page memory 0x80158156, saves\
-  wwf.nomercy.us.bin mirrored from the game folder: SMACKDOWN since the user's 10-31 21:28 save), not RAW IS WAR. Now 11
+  wwf.nomercy.us.bin mirrored from the game folder: SMACKDOWN since the 10-31 21:28 save), not RAW IS WAR. Now 11
   downs (from SMACKDOWN). Run 2026-11-01_054755 wrapped past the 14th row and chose No Mercy; 2026-11-01_061557 is right.
   story_scene / story_choice / story_backstage_sample / story_match_types had "qa\stories..." in their "about" (invalid
   JSON: PowerShell's ConvertFrom-Json refused them, so they had never run); the backslashes are now "/".
 
 ## 2026-10-31 night: costume variants -- Undertaker 1999 in the Undertaker's box (dev build only, not deployed)
-The user: "When there are cases like Undertaker 99, add him into the character slots of existing wrestlers (in this case No
-Mercy stock Taker), as costume variants, but retaining their new names, moves, music, etc. ... you cycle to him via the same
-button to scroll through costume choices"; The Giant (being ported) "will become Big Show's alternate slot after Big Show
-costumes". src/variants.c (new; build_mod.ps1 / build_test.ps1 list it).
+Request: a case like Undertaker 99 goes into the character slots of an existing wrestler (here No
+Mercy's stock Taker), as costume variants, keeping his own name, moves, music and the rest, reached with the same
+button that scrolls through costume choices; The Giant (being ported) becomes Big Show's alternate slot after Big Show's
+costumes. src/variants.c (new; build_mod.ps1 / build_test.ps1 list it).
 - The table: variants[] { base, variant, when } (when VW_ALWAYS / VW_BIG_SHOW: 0x201 is Big Show only with the Big Show
   option on -- off, 0x201 is Benoit and the pair is off; bigshow.c bigshow_is_on). { 0x0003, 0x000A } now; the Giant's row is
   there commented out, waiting for his ID: { 0x0201, <his ID>, VW_BIG_SHOW }. A pair is on while both are on the roster
@@ -1553,7 +1553,7 @@ costumes". src/variants.c (new; build_mod.ps1 / build_test.ps1 list it).
   Titantron, weight class, saves, story, challenger as they were.
 - The pages: his box is gone (roster.c place_ext and json_layout's box_ord skip variant_hidden(id); the pages close up -- the
   game's boxes fill from the first, so "blank" would mean a hole the cursor walks into). mod\select_pages.json no longer lists
-  UNDERTAKER 1999 (a user's file that does: left out, as with anyone off the roster).
+  UNDERTAKER 1999 (a player's file that does: left out, as with anyone off the roster).
 - The select (ovl_c, found on the rig + the recomp's output): the menus' record for screen 26/27 (0x80158360 + n x 0x138: +4
   the cursor, +0x14 the rows, 0x88 each; a box's row +0x62 its Superstar, +0x60 0x3000 | box << 4 | costume, +0x64 its def,
   kind 0x41F); 0x800A9586 the page, 0x800A9588 the costume under the cursor (Type - 1), 0x800A95A0 the picks (50 x 12),
@@ -1600,7 +1600,7 @@ costumes". src/variants.c (new; build_mod.ps1 / build_test.ps1 list it).
   - Regressions: rumble_one_undertaker 2026-11-01_015301 PASS (one-of-each now the table's: 0x00A never in with 0x003).
     versus_1p 2026-11-01_010902 CRASH: a freeze in the Austin-vs-Rock match itself (match 03:22, a grapple; the select,
     picks and match start all as before, every check up to it PASS) -- no variant code runs in a match; the build also had
-    the Giant agent's generated move data. Rerun 2026-11-01_013915 PASS (7/7, frame rate whole).
+    the Giant work's generated move data. Rerun 2026-11-01_013915 PASS (7/7, frame rate whole).
     The freeze is open (once in two; its freeze report in that run's crash_reports).
 - Not done / open: a Rumble's or a Survival's own (the game's, not the arcade's) random field from the pages (ovl_c
   func_8013486C) never draws a variant (no box); the Type digit 5-8 (no pictures); the select's 0x80 state (the page list)
@@ -1623,13 +1623,13 @@ costumes". src/variants.c (new; build_mod.ps1 / build_test.ps1 list it).
   revanims.py: 18 rows (slots 1, 3, 73-83, 148, 163, 168, 185, 265 / 266). Allies Hogan, Nash, Hall.
 - Music: Redux's THEME LIST gives 0x0002 song 0x18 "nWo" (instrument 0x36), the same song as Scott Hall's (and Redux's
   Hennig's); Redux has no theme of his own. Rendered as Hall's was -> mod\music\The Giant.mp3 (byte for byte Scott
-  Hall.mp3). mkcontent: his EXT slot 70 (Revenge's 0x214 until a file), the file's slot 77 = sound 219. The user-music
+  Hall.mp3). mkcontent: his EXT slot 70 (Revenge's 0x214 until a file), the file's slot 77 = sound 219. The player-music
   slots moved up one: Bret 71 .. Scott Hall 76, Undertaker.mp3 78 (was 76: music_undertaker's "about" is out of date).
 - Select: roster.c wcw_id 0x0105..0x010A (the REVENGE page); mod\select_pages.json REVENGE + "THE GIANT" (8 boxes). Operator
   menu THE GIANT (option giant: RO_GIANT, ROSTER_OPTS 26, ROSTER_LATE_N 19); mod.toml option + roster sentence; names.py.
 - QA on a quiet machine only -- data\revport\ports3\qa_one.sh waits until total CPU stays under 40% for a minute with no
   compile or game running, takes qa\.busy per run, and voids a run whose game went under 600 frames per 20 s (median).
-  2026-11-01: the user's other project (<outside>, ninja -j<spec>) starved the game to 0-3 frames per 20 s and the
+  2026-11-01: another build on the machine starved the game to 0-3 frames per 20 s and the
   freeze watchdog wrote "freezes" that were the machine's: vs_giant 2026-10-31_235641 stalled at match frame 6685 (all six
   N64 threads waiting normally, the frame thread for its RSP / VI events, anim_stream's queues consistent, heap fine, no
   RT64 display-list cut-off), chokeslam_giant 000245 crawled; the CPU-vs-CPU match plays the same every run, and
@@ -1662,8 +1662,8 @@ costumes". src/variants.c (new; build_mod.ps1 / build_test.ps1 list it).
   Giant Type 1; the CPU's The Rock; THE GIANT's entrance (sound 219), the match. Shots looked at.
 
 ## 2026-11-01 Bret's special Sharpshooter, Mr. Perfect's winning taunt (from PENDING; not deployed, no version bump)
-- Bret's standing special (entry 70: the slam, then the hold 16771), the user: "Bret ends up away from the opponent,
-  giving an imaginary sharpshooter". Not the placement after the slam (state.csv: the world positions stay put through the
+- Bret's standing special (entry 70: the slam, then the hold 16771), a play-test report: Bret ended up away from the opponent,
+  doing a Sharpshooter on nobody. Not the placement after the slam (state.csv: the world positions stay put through the
   slam and the hold, 56..92 apart as the game's own hold has them; the shots show the legs locked). It was the hold's
   ENDING: the hold state (72, ovl_e func_80137044 phase 1) ends a hold by playing the hold's animation file + 2 (let go),
   + 4 (+0x9C & 8) or + 6 (+0x9C & 0x10) for both men (the defender's = + 1). movex.c gave the continuation gen/revanims.py's
@@ -1684,18 +1684,18 @@ costumes". src/variants.c (new; build_mod.ps1 / build_test.ps1 list it).
   the same moment as the baseline's (match frame 3321) now ends + 4 = No Mercy's 16356 (0x3FE4) -- it is the SUBMIT
   ending: shots 169.6 / 170.6 Bret sitting on the man, legs locked; 172.6 .. 173.6 Bret lets go, stands over him; SUBMIT.
   The other holds end + 2 (16354); files seen: 0x3FE0 / 0x3FE2 / 0x3FE4 and the slam's 0x5429, no other pack file.
-  So the user's "imaginary Sharpshooter" was most likely a Sharpshooter that won (or was escaped): the turnover replayed.
+  So the reported Sharpshooter on nobody was most likely a Sharpshooter that won (or was escaped): the turnover replayed.
   Not seen yet: the + 6 ending (16358, 0x9C & 0x10) in a run; Bret's ground Sharpshooter (157) not re-run since (ss_bret).
-  CORRECTION (2026-11-01 noon): the user played 0.38.12 (this fix in) at ~11:50: "He drops the opponent and does the
-  sharpshooter and is still misaligned. Nothing changed." The QA above never reproduced his case -- the move was forced
+  CORRECTION (2026-11-01 noon): a play test of 0.38.12 (this fix in) at ~11:50: he drops the opponent and does the
+  Sharpshooter still misaligned; nothing changed. The QA above never reproduced his case -- the move was forced
   through qa_move_entry from an ordinary grapple, the CPU's Bret, the man an IDLE player 2, SPECIAL not up (spirit 68).
   Its holds are aligned (11 of 11: roots 75 apart face to face, the legs in Bret's arms), but that says nothing about
-  the user's path. "Most likely a Sharpshooter that won" was a guess, and wrong. See the next entry.
+  the player's path. "Most likely a Sharpshooter that won" was a guess, and wrong. See the next entry.
 
 ## 2026-11-01 noon: Bret's special Sharpshooter -- the player's path (open: the cause not established yet)
 - Entry: the player's special IS entry 70. func_800EC698 (funcs_22.c) sets +0x8C bit 2 for entry 0x46 (70) and 0x51 (81,
   the back special) only, so the front special is 70 and only 70; 72 (also 1880 for Bret: the reference had its special
-  in both) is another kind of pick, not the special. Last night's change did reach the move the user plays.
+  in both) is another kind of pick, not the special. Last night's change did reach the move a player plays.
 - Recorded data with the special NOT forced: the CPU's Bret in today's Rumbles (music_rumble_late). 2026-11-01_104430,
   1065-1074 s, Bret vs Scott Hall (Hall at stamina 0), SPECIAL! up (spirit 100): 1880 / 0x5429 1067.0-1072.2 (161 match
   frames, as forced), the hold 1072.3. Roots 74-77 apart, face to face (rel 0..12), moved together (the game moves the
@@ -1730,7 +1730,7 @@ costumes". src/variants.c (new; build_mod.ps1 / build_test.ps1 list it).
 - Next: the queued runs give both men's animation files every row (bs_tries) and the hand-to-leg distance -- if the
   man's file is 0x542A and his pose lags, look at what holds the defender's frame back (SPECIAL!'s flash / the special
   camera, the CPU's escape presses); if it isn't 0x542A, what the game gives the defender then.
-- Mr. Perfect's winning taunt (the user: he climbs an invisible turnbuckle mid-ring): the winner's taunt is moveset slot
+- Mr. Perfect's winning taunt (a play-test report: he climbs an invisible turnbuckle mid-ring): the winner's taunt is moveset slot
   235 (func_800E67F0, the taunt state, phase 4: func_800EC698(w, owner, 235)), played where he stands. His port took
   Revenge's win pose (his list place 351), which is his turnbuckle taunt -- the same file as place 355 -- No Mercy's 11240
   Taunt 008, a slot-232 (top turnbuckle) move. None of the game's own Superstars has a corner / turnbuckle / apron /
@@ -1746,7 +1746,7 @@ costumes". src/variants.c (new; build_mod.ps1 / build_test.ps1 list it).
 
 
 ## 2026-11-01 Arenas restructured: each arena its own (DESIGN first, then the work; not deployed, no version bump)
-The user (PENDING (bulk), 2026-11-01): RAW played after a WCW Revenge arena kept that arena's smaller ringside; each arena
+A play-test report (PENDING (bulk), 2026-11-01): RAW played after a WCW Revenge arena kept that arena's smaller ringside; each arena
 is its own separate arena -- not a modification of another venue, not built on a copy; the arcade's arenas must not
 borrow a game venue's per-venue entries, must not write over the shared ring / crowd / stage lists or the match
 overlay's collision records (arena.c tables(), arena_entrance.c, arena_ring.c put16 / put32 / sv_*, walls_move / rec_old
@@ -1841,7 +1841,7 @@ engine's RecompiledFuncs comments), luis.py (each `lui rX, 0x8005` of a function
   files, 2.62 MB; mkovr's output unchanged; backups in Development\backups\pre_arena_step2_2026-11-01 and
   pre_arena_own_2026-11-01). tron: the XSTAGE_SCREEN / XRAW_SCREEN extents moved by 1-3 (the new grids), the rows
   use the macros; every screen picture is the same file as before (screens were already parts of their own), and
-  SmackDown's packed old sign (TP_MASK row) is kept packed. Not QA'd in the game (the user plays it; queue above).
+  SmackDown's packed old sign (TP_MASK row) is kept packed. Not QA'd in the game (a play test instead; queue above).
 
 ### Step 3: the two new screens (2026-11-01, built as 0.38.16; not QA'd in the game)
 - BASH AT THE BEACH's own screen: Revenge's picture board, decoded -- scene 3 (geometry 0x3C / pictures 0x3D) draws
@@ -1920,7 +1920,7 @@ engine's RecompiledFuncs comments), luis.py (each `lui rX, 0x8005` of a function
   id, not an arena's).
 - QA queued (FOR TONIGHT'S QUEUE, 0.38.18 / 0.38.19): qa\scenarios\walls_*.json (all 8), table_climb, table_climb_wmraw
   (expect table_climb_old to pass now: its old back plane is gone), plus entrance close shots and the VS screen in
-  Monday Nitro / Havoc / Bash / RAW IS WAR WM 2000 (sparks as before, no crash). The user's hand test list for 4b is in
+  Monday Nitro / Havoc / Bash / RAW IS WAR WM 2000 (sparks as before, no crash). The hand test list for 4b is in
   the 0.38.18 report: barricade on every side, the table (front / sides / top / dive), a table break and the next
   match, the aisle, items at the table, the camera near the table -- in a game arena and an arcade one.
 
@@ -1930,7 +1930,7 @@ engine's RecompiledFuncs comments), luis.py (each `lui rX, 0x8005` of a function
 - walls_nitro_then_raw 2026-11-01_123255 PASS (the old code): Nitro's match had the -z barricade at -530 (rec_n 21
   records moved), RAW's next match had the game's -690 / -615 (walls_back ran, and the match overlay -- ovl_e, its data
   0x80144670..0x80151ED0 with the collision -- comes from the ROM again with every match: the menus' overlays share its
-  addresses). So in the title -> match path nothing leaked; the user's path (Versus menus) wasn't reproduced. Places
+  addresses). So in the title -> match path nothing leaked; the play test's path (Versus menus) wasn't reproduced. Places
   the old swap could leak, all gone now: the ring made again in place at the entrances' end (func_8001B3E4 ->
   8001C62C reads the shared lists outside func_8001B220, the only build arena_ring.c swapped for), announce.c's
   table-wall search running on records arena_ring.c had moved (its table walls -455 -> -530), walls_back skipping a
@@ -1938,7 +1938,7 @@ engine's RecompiledFuncs comments), luis.py (each `lui rX, 0x8005` of a function
   written, there is nothing left to put back.
 - Step 1 built 2026-11-01 12:42 (mod\build\mod_six\nomercy_arcade.nrm; generated data unchanged -- the stage sets,
   ringside lists and close scenes are the same files as 0.38.x, only how they're found changed). Not QA'd in the game
-  (the lead's workflow change: the user plays it; the scenarios above go in tonight's queue).
+  (a workflow change: a play test first; the scenarios above go in tonight's queue).
 - Not restructured (open): announce.c still moves the game's announce table in place (0x800500C0.. +75 in the game's
   data, and the overlay's table walls per match) -- for every arena with the table, the game's ten and RAW IS WAR WM
   2000; other per-venue readers outside the arena data still see the venue byte (XARENA_BASE, WrestleMania's entries)
@@ -1946,7 +1946,7 @@ engine's RecompiledFuncs comments), luis.py (each `lui rX, 0x8005` of a function
   0x801257B8[v * 3] (func_80109F88), the entrance effect sets (func_8011D2F8(v / v + 10)), the cutscene table
   0x80125870 (8010DC70), ovl_c's 0x801497FC[v] (80116194) and 8011649C's table. The aisle's walls (x +-140 to z 2000)
   and the item / camera planes at z -690 (records 0, 85, 86) are the game's in every arena.
-- (2026-11-01 afternoon, dev build only, NOT deployed, NOT QA'd in the real game yet) Titantron: the user's corrections
+- (2026-11-01 afternoon, dev build only, NOT deployed, NOT QA'd in the real game yet) Titantron: the placement corrections
   (PENDING (bulk), Titantron Placement QA\To Fix). src/tron_panels_all.h + src/tron.c; data\tron_all\TRON_ALL.md
   section 7, data\tron_all\stage_rows.py (the match-set parts' extents / folds, from gen/arenas_stages.py read-only).
   * WRESTLEMANIA: the middle panel at the ramp's end (0xD50 / its match copy) back to its own picture; the video on
@@ -1966,7 +1966,7 @@ engine's RecompiledFuncs comments), luis.py (each `lui rX, 0x8005` of a function
   Open: if the stage-parts restructure re-packs SmackDown's sign or merges WrestleMania's side screens differently,
   rerun data\tron_all\stage_rows.py and update the two match rows (their fold / extent). QA queued (FOR TONIGHT'S QUEUE).
 
-## 2026-11-01: The Giant's thigh hole (the user, 0.38.12: "a piece of his upper leg missing") -- built 12:44, not QA'd
+## 2026-11-01: The Giant's thigh hole (a play-test report, 0.38.12: a piece of his upper leg missing) -- built 12:44, not QA'd
 - Cause: gen/wmport.py nm_skin put No Mercy's own picture on a ported model's bare-skin part when the two were the same
   size. No Mercy's thigh picture (0x2970, parts 7 / 14) has a 12 x 13 corner of 120 transparent texels (no alpha bit) that
   its own thigh mesh never samples; a Revenge thigh's UVs are laid out for its own picture and do -- The Giant's left
@@ -1982,9 +1982,9 @@ engine's RecompiledFuncs comments), luis.py (each `lui rX, 0x8005` of a function
   camera at thigh height showed both thighs whole there; the hole is at the very top by the hip (the hip views are queued).
 
 ## 2026-11-01 afternoon: The ports' holds went on in No Mercy's (0.38.20: in the game, not tested yet)
-- The user: "We need to tackle why Revenge wrestlers holds are glitching and causing themselves and/or the opponent to not
-  be aligned right with the hold ... Bret's sharpshooter from front grapple special. Giant has a sleeper hold from behind
-  that does it too. Mr Perfect's winning animation we tried to fix should be a clue." The clue holds: in every case the
+- A play-test report: Revenge wrestlers' holds glitch, the wrestler and/or the opponent not
+  aligned with the hold -- Bret's Sharpshooter from the front grapple special; the Giant's sleeper hold from behind
+  does it too; Mr Perfect's winning animation, fixed before, as a clue. The clue holds: in every case the
   game played an animation that doesn't belong with where it put the two men (Perfect: a turnbuckle taunt mid-ring).
 - A hold in No Mercy is two moves: the grab (move m, files F / F + 1, record & 0x1E00: it goes on) and the hold (m + 1,
   the game's continuation entry 292 + MX_NEXT[entry], files F + 2 / F + 3, played over and over), ended with the hold's
@@ -2014,7 +2014,7 @@ engine's RecompiledFuncs comments), luis.py (each `lui rX, 0x8005` of a function
   Perfect 79 / 80 -> 2500 Atomic Drop, Perfect 81 / 83 -> 7630 Stalling German Suplex, The Giant 77 / 78 -> 2590
   Pendulum Back Breaker (his Revenge animation kept; the move's name / damage those of the new stand-in).
   Not made: Perfect 77 / 78 (block 249: a first byte BYTE0 doesn't know) -- still the stand-in's No Mercy pin.
-- Bret's front special is a separate fault (an agent on it): the special glued No Mercy's slam (14296) and the
+- Bret's front special is a separate fault (worked on apart): the special glued No Mercy's slam (14296) and the
   Sharpshooter's turnover (16350) into one file; at the seam the man's root jumps 212 -> 20 (~190) and Bret's ~50 --
   the turnover begins from a ground grapple's places (Bret at the man's legs), not where a slam leaves them. Revenge's
   code 58 (the slam) has record byte 15 = 200: after the slam, the ground Sharpshooter (code 200 -> block 260) as a move
@@ -2024,7 +2024,7 @@ engine's RecompiledFuncs comments), luis.py (each `lui rX, 0x8005` of a function
 - QA queued (FOR TONIGHT'S QUEUE): blocks_<giant / hennig / hogan / nash / savage / hall>.
 
 ## 2026-11-01 Bret's front special rebuilt as two moves, the Revenge way (0.38.21; built, not tested yet; not deployed)
-- Found (the main session's data, then the code): the join BRET_SLAM_SS was no valid animation -- bone 1 at the slam's
+- Found (the main line of work's data, then the code): the join BRET_SLAM_SS was no valid animation -- bone 1 at the slam's
   end Bret (-56,141,14), the man (212,36,14); at the turnover's start (-6,140,0) / (20,36,0): the man jumps ~190, Bret
   ~50, the two men's relationship another one. The turnover begins where the game's ground grapple puts them. Revenge
   makes the special two moves: Bret's code 58 (files 0x1570 / 0x1571 = No Mercy's 14296 / 14297) has record byte 15 =
@@ -2053,7 +2053,7 @@ engine's RecompiledFuncs comments), luis.py (each `lui rX, 0x8005` of a function
   * +0xEB's head bit is only OR'ed in by phase 1 -- the legs can't be forced, and needn't be: after a front grapple the
     man faces him, and a man lying face up faces his feet's way, so the game's rule puts him at the LEGS.
 - Changed:
-  * movex.c: movex[]'s Bret row is { 70, file 0, flags 0, ground 157 } (MoveX got `u16 ground` after the main session's
+  * movex.c: movex[]'s Bret row is { 70, file 0, flags 0, ground 157 } (MoveX got `u16 ground` after the main line of work's
     `move`): entry 70 is 1880 as the game has it -- its own files (0x37D8 / 0x37D9, No Mercy's, Revenge's byte for
     byte) and record (0x2000 | the game's 0x8000) -- a move that ends; +4 set to 0 in his slot's copy (no 240 in place).
     New section movex_chain_pick / movex_chain_step: when he picks his entry 70 (his own moveset) the other man (+0x8) is
@@ -2068,7 +2068,7 @@ engine's RecompiledFuncs comments), luis.py (each `lui rX, 0x8005` of a function
     ss_files, ramp_end, nm_pair, SS_SHIFT and the animpatch import gone (dead since 0.38.12). Regenerated: rev_anims.json
     (129 pairs: the same less those four, which were the last), movex_data.h (RMA_N 266 -> 258, no row changed), then
     gen/wmport.py: rev_move_anims.h (RMA_BRET_SLAM_SS / RMA_SS_* gone, the rest the same), build/wmport.bin (2144 files)
-    and the arena headers (their pack numbers 8 lower). The files before: the agent's scratchpad bretchain\pre.
+    and the arena headers (their pack numbers 8 lower). The files before: the work's scratchpad bretchain\pre.
   * The silent turnover: gone by construction -- 0x3FDE plays as 157's own file with its own record (sounds at frames
     26 / 46 / 94 / 104, file 0x2BF), the slam with 14296's (17 / 47).
   * logic.c QA: qa_pspecial + 32 keeps slot 1 in DANGER (stamina 0; spirit 0, +0xEE | 1, its timer 300, as
@@ -2082,7 +2082,7 @@ engine's RecompiledFuncs comments), luis.py (each `lui rX, 0x8005` of a function
   _sharpshooter, then ss_bret, subs_bret.
 
 ## 2026-11-01 evening: Revenge's Souled Out, SuperBrawl (arenas-rev; 0.38.22 + 0.38.23 Starrcade: deployed, in the game, not tested yet)
-The big job (mod/AGENTS_BIGJOB.md): Revenge's remaining venues, each its own arena, the way Nitro / Havoc / Bash were
+The big job (a work plan kept out of the repository): Revenge's remaining venues, each its own arena, the way Nitro / Havoc / Bash were
 done. Research and offline looks: data/arenaport/rev3 (REV3.md, prev3.py / photo3.py, rig sequences sheet_seq1/2/5).
 - Revenge's 3D entrance stages for all three were already extracted (data/arenaport/stage3d/souledout, superbrawl,
   starrcade: scenes 1 / 2 / 5, geometry 0x42 / 0x44 / 0x40, pictures 0x43 / 0x45 / 0x41); every model is drawn by a
@@ -2117,7 +2117,7 @@ done. Research and offline looks: data/arenaport/rev3 (REV3.md, prev3.py / photo
   backups\0.38.23_build.nrm; the files before in backups\pre_arenas-rev_2. QA queued (FOR TONIGHT'S QUEUE).
 
 ## 2026-11-01 evening: WrestleMania 2000's other venues (arenas-wm; 0.38.24 + 0.38.25: deployed, in the game, not tested yet)
-The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as RAW IS WAR WM 2000) an arena of its own,
+The big job (a work plan kept out of the repository): every WM2000 venue but RAW IS WAR (done as RAW IS WAR WM 2000) an arena of its own,
 "the same strategy". Research, rig shots, dry runs and offline renders: data\wmarena\all\ALL.md.
 - WM2000 has seven venues (Exhibition's arena select, rig): 0 RAW IS WAR, 1 Sunday Night Heat, 2 Royal Rumble, 3 King
   of the Ring, 4 Survivor Series, 5 WrestleMania, 6 SummerSlam (u8 0x800B1014 -> the arena build's venue 0x8007CE82 & 7
@@ -2161,8 +2161,8 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 ## 2026-11-01 evening: ten more from WCW/nWo Revenge -- ports4 (0.38.26-0.38.30: deployed, in the game, not tested yet)
 - Deployed by the lead as each build landed (0.38.26 .. 0.38.30). The game folder's select_pages.json was the old default
   (it differed only by the new names): backed up into backups\0.38.N\ and replaced with mod\select_pages.json each time.
-- The user: "start porting in from Revenge: Piper, Rey Mysterio, Bischoff, Goldberg, Luger, Sting, Steiners, Booker T,
-  Stevie Ray. Match their music from the Revenge mod." Each a whole Superstar of his own the way The Giant was
+- Request: port from Revenge Piper, Rey Mysterio, Bischoff, Goldberg, Luger, Sting, the Steiners, Booker T,
+  Stevie Ray, with their music from the Revenge mod. Each a whole Superstar of his own the way The Giant was
   (data\revport\ports4\PORTS4.md: how each was found, the captures, photos, moveset previews, themes, the lists changed).
 - Who (Revenge's code / moveset file; ID; ordinal; ext_late; photo; EXT music slot; reference):
   STING 0x0001 / 0x1F7, 0x010B, 126, 19, 120, 71, The Rock -- LEX LUGER 0x0003 / 0x1A9, 0x010C, 127, 20, 121, 72, Test --
@@ -2189,7 +2189,7 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 - Music: Redux's THEME LIST rows (ROM 0xDAF60) -> songs Sting 0x1C "Sting", Luger 0x1D, Goldberg 0x22, the Steiners 0x1B
   (Scott's attires 1-2 have the nWo song: his own Steiners one used), Harlem Heat 0x27 (both), Rey 0x34, Piper 0x39,
   Bischoff 0x40; instrument = song + 0x1E; rendered as Hall's (11025 Hz, 0.5 s lead-in) -> mod\music\<Name>.mp3, each
-  his own music slot by name (mkcontent). The user-music slots after the EXT ones move up (the music_* scenarios'
+  his own music slot by name (mkcontent). The player-music slots after the EXT ones move up (the music_* scenarios'
   sound numbers in their "about" texts are out of date; their checks don't use them).
 - Limits grown: ROSTER_OPTS 26 -> 36, ROSTER_LATE_N 19 -> 29 and the roster's mask a u64 (bits 6..34; a u32 held 26:
   arcade.h u64, logic.c arcade_roster_service, roster.c ext_mask / EXT_MASK_ALL / roster_frame); roster.c wcw_id
@@ -2200,7 +2200,7 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 - Select: mod\select_pages.json's REVENGE list goes on with the ten (REVENGE fills to nine, then REVENGE 2); the
   operator menu's roster page has the ten (options sting .. bischoff, mod.toml); names.py has JR's names for them.
 - Not done: commentary names (mkcommentary NOT_HERE etc.: through compak.py, as for the earlier ports); Titantron
-  videos (Revenge has none: none, the user's rule).
+  videos (Revenge has none: none, project rule).
 - Windows (each built with no errors / warnings, the .nrm in backups\0.38.N_build.nrm; not deployed):
   * 0.38.26: Sting, Lex Luger, Goldberg (+ the u64 roster mask, revanims.py's loop over LATE, wmport.py nm_skin: a
     costume with no bare skin -- Sting's Crow coat -- takes his other costume's skin tone, it divided by zero).
@@ -2229,7 +2229,7 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 
 
 ## 2026-11-01 night: the ARENA page's order (0.38.31: deployed, in the game, not tested yet)
-- The user: "Make WM2000 arenas come after No Mercy's. Then put all of Revenge's last." The page lists the game's ten,
+- The order: WM2000's arenas after No Mercy's, then all of Revenge's last. The page lists the game's ten,
   then WrestleMania 2000's in its venue order (RAW IS WAR WM 2000, SUNDAY NIGHT HEAT, ROYAL RUMBLE, KING OF THE RING,
   SURVIVOR SERIES, WRESTLEMANIA, SUMMERSLAM WM 2000), then Revenge's in its (MONDAY NITRO, SOULED OUT, SUPERBRAWL, BASH AT
   THE BEACH, HALLOWEEN HAVOC, STARRCADE). gen/arenas.py writes xarena_page_order (src/arena_files.h); arena.c's page list
@@ -2239,7 +2239,7 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
   its own arena's, a pick from each group plays that arena.
 
 ## 2026-11-01 night: the Revenge ports' alternate attires (attires; 0.38.32-0.38.34 built, not deployed, not tested yet)
-- The user: "I noticed you didn't carry over alternate attires. Can you make sure you do" (the WCW/nWo Revenge ports).
+- The alternate attires must be carried over too (the WCW/nWo Revenge ports).
   data\revport\attires\ATTIRES.md has the whole of it. WCW/nWo Revenge keeps each Superstar's four costumes in a table
   (*(0x8003A594) + 42 x (4 x select index + costume): name, short name, mask, attire, three colour rows): its Superstar
   Select steps them with C-left / C-right (the rig's right stick; Savage's four seen stepped, attires\sheet_select_savage
@@ -2294,8 +2294,8 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 - Not done: per-costume themes (Redux gives Sting's Wolfpac costume Nash's song, his surfer "Surfer Sting", Scott
   Steiner's first two the nWo song): ATTIRES.md section 6 has how (an (id, costume) -> music slot table in media.c).
 
-## 2026-11-02 night: RAW: ring and stage one area (built, QA'd as below, NOT deployed; the user's request in PENDING)
-- data\ringstage\RINGSTAGE.md has the mechanism, addresses and design (an agent, rig-proved); arena_ringstage.c, gen/arenas_walls.py (RAW's
+## 2026-11-02 night: RAW: ring and stage one area (built, QA'd as below, NOT deployed; the request in PENDING)
+- data\ringstage\RINGSTAGE.md has the mechanism, addresses and design (a research pass, rig-proved); arena_ringstage.c, gen/arenas_walls.py (RAW's
   records), 10+ patched functions. Files before: backups\pre_ringstage_1. Other arenas generate byte for byte as before.
 - In the real game (qa\runs\2026-11-02_03*): ringstage_whip PASS (a whip up the aisle runs past z 800, up the ramp, no area change, lift 160);
   ringstage_walk PASS (out through the ropes, up the ramp to the deck); ringstage_fight PASS (the CPU follows; they fight on the deck for
@@ -2306,8 +2306,8 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
   logic.c qa_ringstage_pad presses at the game's controller read. THE D-PAD MOVES; THE ANALOG STICK IS TAUNTS AND SPECIALS; C-up at the
   ropes goes through them; C-down runs.
 
-## 2026-11-02 night: Story upgrade: what changed from the agent's draft (see STORY_UPGRADE_REPORT.md)
-- Titantron scene step: the user: "should show a closeup of the titan tron in the arena, not just a full screen titantron". story.c
+## 2026-11-02 night: Story upgrade: what changed from the first draft
+- Titantron scene step: requirement: a close-up of the Titantron in the arena, not just a full-screen Titantron. story.c
   story_cam_cut: a shot of our own by the game's own scene camera: position 0x80104478, rotation 0x80104484 (guPosition: forward (0,0,1) at 0; so
   pitch = atan2(-dy, horizontal), heading = atan2(dx, dz)), eye 0x80104490, look 0x8010449C, 0x801044A8, the path 0x80104540 / 0x80104528 (none left),
   the shot's memory 0x800F5594 = -1, framing mask 0x80133C68 = 0x100 (low nibble: men to look at; func_8010D9A4). tron.c tron_story: his video on
@@ -2315,16 +2315,16 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
   game's ring shot 67). A look-at override of the view matrix (qa_camera_mul) was tried first: a black picture, the bubble lost.
 - Text limits from what fits (QA story_width): 48 characters a line, 28 an option (bigger letters).
 - A branch with no pages and no scene replayed the node's scene: 0x80097EEA pointed at its script's end in story_branch.
-- The list: a row whose text the game's text maker couldn't make stayed blank for good (the sixth story, the user's own Invasion): retried.
+- The list: a row whose text the game's text maker couldn't make stayed blank for good (the sixth story, the play-test Invasion): retried.
   The reason rows: the sprite cache lets go of the labels (GF_SPRITE_RELEASE), or it draws the old pictures.
 - The entrances' Titantron: a man with no video kept the last one picked (the opponent's, or an earlier match's): tron_music sets 0.
 
 ## 2026-11-02 day: RAW's stage: full size, whole deck, the stock stage camera, animated fists (deployed as 0.38.35, 19:35)
-- The user, having played it: "the stage is way too small. Scale it normal" (done: SCALE 1.0; 0.8 build in backups\pre_ringstage_scale1); then "more
-  depth to the stage when fighting in the closeup version ... look at the old version and try to copy the camera angle. Also bring those
-  animated RAW screens into the area full time"; then, on the first camera try: "a little tighter on the wrestler and a little more angled down
-  ... a little jerky as we move onto the stage. You can see the old way if you enter a locker room (which works) and then exit ... For QA it is fine
-  to leave it, we'll just have to patch that when we confirm everything looks good."
+- A play test: the stage much too small, to be at normal scale (done: SCALE 1.0; 0.8 build in backups\pre_ringstage_scale1); then more
+  depth to the stage when fighting in the close-up version; copy the old version's camera angle; and those
+  animated RAW screens in the area full time; then, on the first camera try: a little tighter on the wrestler and a little more angled down
+  -- a little jerky moving onto the stage; the old way still shows on leaving a locker room (which works); for QA it is fine
+  to leave it, to patch once everything is confirmed.
 - Depth: the deck had been cut at its face (330 of 480). Whole now: gen/arenas_raw.py MOVE z 1245, the face moved to the deck's front; arenas_walls RS_DZ 2745;
   the Titantron's row z 2695.
 - Fists: arena.c arena_raw_anim: the close scene's frame list (0x800526FC / 0x80052790), each frame's picture and palette written into the part's own.
@@ -2336,18 +2336,18 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 - QA numbers (mode 64 of qa_ringstage: bs_grabs eye z | at z, rr_* their y): 2026-11-02_114912 on the deck: 449 back from the nearest man (the stock formula 464), 154 above
   where it looks, looking within 17 of their middle (the ring's camera: 732, 69, 255 short).
 - Found in QA, not fixed: the run's door: the hall (area 20), then area 12, a BLUE stage, not RAW's; then back in area 2 with the blue set still up (2026-11-02_091228, 339 - 346 s). The
-  user's own locker-room exit lands on RAW's old stage: another door. Left as it is till the user confirms the stage (memory raw-stage-door-later).
+  player's own locker-room exit lands on RAW's old stage: another door. Left as it is till the stage is confirmed (memory raw-stage-door-later).
 - Story, found by story_triggers: a script's "how": "countout" gave a DRAW ("lose by countout" never true): func_80117438 calls a count-out by who's out (+0x82 & 3 == 0), both in the
   ring are level. story.c ms_co_*: till the result, the winner held in and the loser out.
 
 ## 2026-11-02 night: every arena's ramp and stage playable where it stands, from its models (deployed as 0.38.36, 2026-11-03 06:21)
-- The user: "making every stage playable on the closeup ramp without transition, even the Revenge and WM 2000 ones. Use collision detection based on the models on the ramp. Irish whips should crash opponents into them, etc."
+- Request: every stage playable on the close-up ramp with no transition, the Revenge and WM 2000 ones too, with collision from the models on the ramp; Irish whips crash opponents into them.
 - gen/arenas_collide.py (python arenas_collide.py [--pictures]; results data/stagecollide/result/<n>.json, keyed; run before gen/wmport.py when a stage set changes): from each arena's parts in the ring's world and its crowd: a 20-unit
   grid; floors = up-facing triangles, flooded from the aisle's mouth with a step of at most 24; blocked = anything steep through a man's legs and body (12..110 above his ground: higher and RAW's arches, which curve in over him, read solid: he crashed in the open), a
   low top under 170, the crowd's and barricades' whole footprint; the aisle kept to +-140 to the stage's front; room for a man (60, the game's own); nothing behind the set's last model + 60 (SUPERBRAWL's floor fades to black behind it). The edge of what's walkable is traced into one
-  open path from the mouth round the stage (ids 21 .. 600+ .. 11, spliced into the barricade's chain) and closed loops round each prop (their own spans, in quadrant 0's lists). data/stagecollide/COLLISION.md: what the engine allows (an agent, rig-proved).
+  open path from the mouth round the stage (ids 21 .. 600+ .. 11, spliced into the barricade's chain) and closed loops round each prop (their own spans, in quadrant 0's lists). data/stagecollide/COLLISION.md: what the engine allows (a research pass, rig-proved).
 - Wall kinds: a model within 90 behind the wall, at a man's height: a crash (fl dir | 8, kind 1: state 0x15; the logo board at the back of NITRO's stage stands off the floor and counts). Nothing there: a drop (fl dir | 0x2000, kind 0x400: state 193, a teeter).
-- Doors: only the game's ten arenas (the stage's own id, 0x80145140). The arcade's have no door in their pictures: a whip there crashes, so no backstage from them: a choice, the user to say.
+- Doors: only the game's ten arenas (the stage's own id, 0x80145140). The arcade's have no door in their pictures: a whip there crashes, so no backstage from them: a choice, to be decided.
 - src/arena_ringstage.c made general: arena.c ringstage_take(arena); XrsArena: a 40-unit map (height / 2, 255 not walkable). ground(x, z) between the map's cells; the camera's blend from the arena's front; cam_over_crowd: where the stage starts right behind the crowd's rows (z 1420, 1550 on the arcade's) the
   stage camera's 400 back is among their boards, so it rises till it sees over them; a Rumble entrant's lift unless the game gives him y (only venues 0 and 2 have ramp records). The CPU: the map's breadth-first way when no straight line (the game has no pathing: COLLISION.md section 5).
 - QA: stage_<arena> (walk up, the CPU follows, they fight), crash_<arena> (qa_ringstage 135: every 15 s the two put 250 / 295 short of a crash wall, a real whip: A, C-down; a whip sends the man past the whipper: the first try whipped him the other way). In the real game: state 0x15 at props and walls, state 193 at edges, a walking man stops 30 short.
@@ -2355,20 +2355,20 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 - A freeze twice today (2026-11-02_145038 RAW's ring, 211353 NITRO's aisle): every game thread parked at the frame's end (func_800E1E60's func_80003050; patch_function_1@800012B0), the same shape as 2026-11-01_010902. Open.
 - Results on the deployed walls: stage_<arena> and crash_<arena> pass in all 23 (shots looked at: a sheet of each crash). crash_superbrawl's check is its teeter. Regressions: ringstage_rumble, versus_1p, table_climb, table_climb_wmraw, walls_raw_then_nitro, walls_nitro_then_raw, walls_nitro_then_wmraw, story_types, story_triggers, story_tron_arenas, entrance_nitro, tron_raw_ring pass. rumble_ports' one fail: Bret not drawn in the first four slots; 10 minutes, no freeze.
 - Later fixes the runs led to: a way between two ROOM blocks must be a block's own (corner-touching blocks joined SURVIVOR SERIES WM 2000's skull's back, 40 from the aisle's side, so its walkable area now ends at the skull); wall kinds by any model close behind (NITRO's logo board).
-- False failures: stage_bash_at_the_beach, stage_raw_is_war_wm_2000 at 3.6 frames a second, 2026-11-03 00:46: the user's Unreal Editor had the GPU at 91%. A QA run in a slow machine fails on time. Check the frame rate before believing a walker that never arrived.
-- Not run: the CPU's way round a wide prop as such; six-man and tag on a stage (story_types' tag in the ring); weapons on the stages; the door's way back: the hallway's exit still goes to the old close stage in the game's ten (the user: patch once the stage is confirmed).
+- False failures: stage_bash_at_the_beach, stage_raw_is_war_wm_2000 at 3.6 frames a second, 2026-11-03 00:46: another program had the GPU at 91%. A QA run in a slow machine fails on time. Check the frame rate before believing a walker that never arrived.
+- Not run: the CPU's way round a wide prop as such; six-man and tag on a stage (story_types' tag in the ring); weapons on the stages; the door's way back: the hallway's exit still goes to the old close stage in the game's ten (decision: patch once the stage is confirmed).
 - Queue left paused (qa\queue.stop): bret_special_danger, bret_special_player_arcade.
 
 ## 2026-11-03: Rey's head: Sting's hair (0.38.37)
-- The user (with reference pictures): "Yes reys head is wrong. Your solution to put texture over the wrong hair/head was wrong. I'm thinking Goldbergs might be off too."
+- A play-test report with reference pictures: Rey's head still wrong (a texture over the wrong hair / head is no fix); Goldberg's maybe too.
 - Cause: wmport.rev_capture took each part's LAST mesh call in the whole log. Revenge's log has three load passes for a slot; Rey's first and last load 19 parts (4 = 0xC0A, 5 = 0xC0D: a masked head, 5 is the whole head, z -9..16, 56 triangles; no part 20), the middle one loads Sting's head (0xA66, 0xA69, 0xA63). So Rey kept part 20 = 0xA63 with its brown picture: literally Sting's hair. The first answer (mask_tint: recolour the hair to the mask, "without it a hole") was wrong and is gone.
 - Fix: rev_capture restarts at each pass (a load of part 1), so only the last pass counts. Rey now has no part 20; skel.c already handles a model without one (desc + 0xA0 == 0). Audit of every capture of every port (data: the passes [20,20,20] for all; Rey [19,20,19]): Rey and rey_b are the only ones that changed.
-- Goldberg: nothing changed. His parts are all from his own last pass (20 0xAC6, 4 0xAC9, 5 0xACC). Side by side with the reference and Revenge's Costume Change, face, skull and crown are the same; different: No Mercy's skin tone on the body (the user's call, 0.35.12) and the neck piece showing more in the idle pose. Close up the wide lens makes his skull look pointed: the mesh has a shallow peak (0, 88, 4), (+-4, 87), (+-7, 85). Waiting on the user's word on what looks off.
+- Goldberg: nothing changed. His parts are all from his own last pass (20 0xAC6, 4 0xAC9, 5 0xACC). Side by side with the reference and Revenge's Costume Change, face, skull and crown are the same; different: No Mercy's skin tone on the body (decided in 0.35.12) and the neck piece showing more in the idle pose. Close up the wide lens makes his skull look pointed: the mesh has a shallow peak (0, 88, 4), (+-4, 87), (+-7, 85). Waiting on a review of what looks off.
 - QA, real game, shots looked at: head_goldberg_c0_front / back / above / far; head_rey_c0_front / back / left, head_rey_c3_front / back (all whole: the lacing at the back, no hole), head_rey_c0_far (ran as 0x0119, purple with the red mask), vs_rey (a full match), costume_rey_1 (select tour, match). qa_tool.roster: a name now stays its first ID (the second ID 0x0119 had taken "REY MYSTERIO": the head_rey_c0_far and first vs_rey "FAIL").
 - Files before: backups\pre_rey_head.
 
 ## 2026-11-03: Revenge's own skin on Goldberg and Nash, a try (0.38.38)
-- The user: "Can you try to Revenge skin on Goldberg and Nash." gen/wmport.py REV_SKIN: those two skip nm_skin in all costumes: Revenge's skin pictures and its hands (hands.c's WM2000 path, no SKEL_WM_NMHANDS). To undo: empty the tuple, rerun the generators. Files before: backups\pre_rev_skin.
+- A try: Revenge's skin on Goldberg and Nash. gen/wmport.py REV_SKIN: those two skip nm_skin in all costumes: Revenge's skin pictures and its hands (hands.c's WM2000 path, no SKEL_WM_NMHANDS). To undo: empty the tuple, rerun the generators. Files before: backups\pre_rev_skin.
 - Found: nm_skin's No Mercy arm picture had been covering Goldberg's arm tattoo (back now). Other ports' fully bare parts get the same swap.
 - QA, shots looked at: skin_goldberg_c0, skin_nash_c0, skin_nash_c2, vs_goldberg.
 
@@ -2376,13 +2376,13 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 - backups\pre_wwe13_experiment: mod\ (no build\), qa_tool.py, the built and deployed .nrm and exe of 0.38.38, with RESTORE.txt.
 
 ## 2026-11-03: Stone Cold 2K15: drawn whole (src/hd.c); the No Mercy shape tried and dropped (0.38.40)
-- data\austin2k15: hd.py (the OBJ to the rest frame, arms down, weights, reshape: the user's sunken chest / hunchback / shoulders), hd_pack.py (mod/build/hd.bin, src/hd_index.h), mod/texturepack/stonecold15_hd (RT64 pack: stand-ins' hashes from a run with WCW_TEX_DUMP, match_hash.py). hd_stance.py <a run's state.rdram.bin>: the model offline in the game's own pose. In the game: 45,378 triangles, about 29.5 frames/s against 29.8.
-- The user asked for No Mercy's proportions, then, having seen them: "It looks bad. Revert to before we went this No Mercy model route". Tried and dropped, kept in backups\nm_body_route and data\austin2k15 (fit.py, body.py, hd_slicefit.py, clay.py): slice fit (0.38.39: pointed chest, thin knees), surface fit (ridges), his No Mercy meshes subdivided with baked pictures. 0.38.40 is hd_reshape_v2.py again: the same 33,968 points and 7,187 blended as before the route.
-- Regressions hold until the user signs off the look. Not done on this build: vs_sc15, rumble_ports, hd_rumble, hd_select, the Bret tests. The freeze (func_800012B0, a thread at func@..+0xB21): 2 in about 20 runs of this model; the same place in freezes from 11-02, before it.
-- (0.38.41) The user's marked-up shots: "His chest is way too big, as are his shoulders. Tighten them up"; "slight lines where the pieces meet". hd.py: the chest's front scale down to at most 1.06, the upper trunk 10% narrower, the arm's thickness tapered (0.78 at the deltoid to 1.0 at the forearm), the lift 1.0: chest front 19.8 -> 16, widest 32 -> 29.7 (shoulders about 27). hd_pack.py: seals: a flap behind every open skin edge and every edge between two bones' lists (each list rounds its points in its own bone's frame), 655 edges. Files before: data\austin2k15\hd_v3_before_notes.py, hd_pack_before_seal.py.
-- (0.38.42) The user, with a 2K15 reference shot: "Shoulders are too small now, and chest should be more pronounced, but male/muscular. Also the arms are odd placed". hd.py to_rest: the arms TURNED about the shoulder by degrees, not slid between two poses (that cut the corner: the deltoid flat, the arm stuck on). reshape: the pecs' mass added evenly across the chest (+2.6), not a scale (a point). mknormal.py: the OBJ's normal maps painted into its pictures (this game has no lighting; what made the reference's pecs and abs read was the normal map): build/hdtex_*.png, mkpack_hd.py. RT64 takes a .dds over a .png of the same name: qa.ps1 and deploy.ps1 now clear a pack's folder. Files before: data\austin2k15\hd_v4_tight.py.
-- (0.38.43) The user: "Did you add muscle to the texture? Don't do that ... His upper arms are huge and his lower arms look like they're buried in them ... why can't you just make it match the model I gave you? Overwrite No Mercy model if you must." The cause: every version had reshaped his model to No Mercy's skeleton, on guessed joints. data\austin2k15\joints.py solved No Mercy's real joints from the bones' matrices in 581 QA dumps, whole numbers and no error: elbow (24, 29, 0), wrist (24, 7, 0), knee (9, -31, 0), ankle (9, -74, 0) (shoulder about (23, 56), hip (9, 5)). hd.py rewritten: his model as it is, one scale; each limb's segments turned whole about HIS joints (profile.py, the mesh's edge loops; the arm isn't straight in the T pose: 16 degrees forward, which had put the shoulder 8 units too far back) to hang straight: no reshape, no stretching, no baked normals (the pack is the OBJ's own DDS again). hd.c: his skeleton: a bone keeps its rotation; its place is where its parent carries his joint (hd_joints, build/joints.json), on the draw's matrices only. hd_stance.py does the same offline. Full match vs_sc15 looked at. The other tests still wait for the user's sign-off.
-- (0.38.44) The user: "define his body a little closer to No Mercy, just by increasing size of shoulders, arms, etc ... Add in fists and middle fingers ... add some base lighting". hd.py: bulk(): limbs thicker about their joints' line, 70% (arms) and 50% (legs) of the way to No Mercy's own part's measured thickness at each height, clipped at 1.32; pecs +1.8. hand_rig: fingers by z, joints along the arc they're modelled in (handposes.py, hand_view.py), each point's closed and straight place; hd.c hd_hand: the game's own hand pose (0x80076588[slot]) -> the shape table read from the game (0 No Mercy's own: a loose fist; 2 the middle finger: poses 9 left, 15 both; 5 a tight fist). hd_light: his alone, each point's colour from its normal in its bone's frame, half the bones each frame. Other models unlit, untouched. Pace: 29.7 f/s before, 24 lighting all every frame, 25.7 now. In-game shots show the build; the fingers checked offline only (hand_view.png), no run caught pose 9 or 15 on camera.
+- data\austin2k15: hd.py (the OBJ to the rest frame, arms down, weights, reshape: the reported sunken chest / hunchback / shoulders), hd_pack.py (mod/build/hd.bin, src/hd_index.h), mod/texturepack/stonecold15_hd (RT64 pack: stand-ins' hashes from a run with WCW_TEX_DUMP, match_hash.py). hd_stance.py <a run's state.rdram.bin>: the model offline in the game's own pose. In the game: 45,378 triangles, about 29.5 frames/s against 29.8.
+- No Mercy's proportions were tried, then, on review, dropped: back to before the No Mercy model route. Tried and dropped, kept in backups\nm_body_route and data\austin2k15 (fit.py, body.py, hd_slicefit.py, clay.py): slice fit (0.38.39: pointed chest, thin knees), surface fit (ridges), his No Mercy meshes subdivided with baked pictures. 0.38.40 is hd_reshape_v2.py again: the same 33,968 points and 7,187 blended as before the route.
+- Regressions hold until the look is signed off. Not done on this build: vs_sc15, rumble_ports, hd_rumble, hd_select, the Bret tests. The freeze (func_800012B0, a thread at func@..+0xB21): 2 in about 20 runs of this model; the same place in freezes from 11-02, before it.
+- (0.38.41) Marked-up review shots: the chest and shoulders much too big; slight lines where the pieces meet. hd.py: the chest's front scale down to at most 1.06, the upper trunk 10% narrower, the arm's thickness tapered (0.78 at the deltoid to 1.0 at the forearm), the lift 1.0: chest front 19.8 -> 16, widest 32 -> 29.7 (shoulders about 27). hd_pack.py: seals: a flap behind every open skin edge and every edge between two bones' lists (each list rounds its points in its own bone's frame), 655 edges. Files before: data\austin2k15\hd_v3_before_notes.py, hd_pack_before_seal.py.
+- (0.38.42) Review, with a 2K15 reference shot: the shoulders now too small, the chest to be more pronounced and muscular, the arms oddly placed. hd.py to_rest: the arms TURNED about the shoulder by degrees, not slid between two poses (that cut the corner: the deltoid flat, the arm stuck on). reshape: the pecs' mass added evenly across the chest (+2.6), not a scale (a point). mknormal.py: the OBJ's normal maps painted into its pictures (this game has no lighting; what made the reference's pecs and abs read was the normal map): build/hdtex_*.png, mkpack_hd.py. RT64 takes a .dds over a .png of the same name: qa.ps1 and deploy.ps1 now clear a pack's folder. Files before: data\austin2k15\hd_v4_tight.py.
+- (0.38.43) Review: no muscle painted into the texture; the upper arms huge and the lower arms buried in them; the model must match the given model, over No Mercy's if need be. The cause: every version had reshaped his model to No Mercy's skeleton, on guessed joints. data\austin2k15\joints.py solved No Mercy's real joints from the bones' matrices in 581 QA dumps, whole numbers and no error: elbow (24, 29, 0), wrist (24, 7, 0), knee (9, -31, 0), ankle (9, -74, 0) (shoulder about (23, 56), hip (9, 5)). hd.py rewritten: his model as it is, one scale; each limb's segments turned whole about HIS joints (profile.py, the mesh's edge loops; the arm isn't straight in the T pose: 16 degrees forward, which had put the shoulder 8 units too far back) to hang straight: no reshape, no stretching, no baked normals (the pack is the OBJ's own DDS again). hd.c: his skeleton: a bone keeps its rotation; its place is where its parent carries his joint (hd_joints, build/joints.json), on the draw's matrices only. hd_stance.py does the same offline. Full match vs_sc15 looked at. The other tests still wait for sign-off.
+- (0.38.44) Review: his body a little closer to No Mercy's, by larger shoulders, arms and the rest; fists and middle fingers; some base lighting. hd.py: bulk(): limbs thicker about their joints' line, 70% (arms) and 50% (legs) of the way to No Mercy's own part's measured thickness at each height, clipped at 1.32; pecs +1.8. hand_rig: fingers by z, joints along the arc they're modelled in (handposes.py, hand_view.py), each point's closed and straight place; hd.c hd_hand: the game's own hand pose (0x80076588[slot]) -> the shape table read from the game (0 No Mercy's own: a loose fist; 2 the middle finger: poses 9 left, 15 both; 5 a tight fist). hd_light: his alone, each point's colour from its normal in its bone's frame, half the bones each frame. Other models unlit, untouched. Pace: 29.7 f/s before, 24 lighting all every frame, 25.7 now. In-game shots show the build; the fingers checked offline only (hand_view.png), no run caught pose 9 or 15 on camera.
 
 ## 2026-11-03 0.38.45: 2K15 Stone Cold: the two fingers, legs, arms, no lighting
 - User on 0.38.44: arms too low for the animations, no middle finger in his standing taunt, legs "fused", lighting not visible: remove it.
@@ -2392,10 +2392,10 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 - Arms: bone 12 / 19's joint is No Mercy's shoulder (ARM_PIVOT 22.5, 55.8), the rest pose unchanged: his arm's ring at 50 had raised hands 6 short. Elbow and wrist stay his (within 1.6 of No Mercy's).
 - Lighting removed (hd_light, the normals in the pack): colours a fixed shade again, as before 0.38.44.
 - mkroster: the uniqueness swap is now the last two differing standing taunts (229, 230), not 227 and 230. Stock Austin: 14190 x 3, 14200.
-- New QA: hd_taunt (qa_pspecial + 64 presses taunts, bs_grabs logs pose | shown; qa_hd_cam 3 in front of him); play_sc15 (him on the user's controller). QA 2026-11-03_193001_hd_taunt: both fingers seen, shot 074.6s. Pace not re-measured. Regressions still held until the user signs off.
+- New QA: hd_taunt (qa_pspecial + 64 presses taunts, bs_grabs logs pose | shown; qa_hd_cam 3 in front of him); play_sc15 (him on player 1's controller). QA 2026-11-03_193001_hd_taunt: both fingers seen, shot 074.6s. Pace not re-measured. Regressions still held until signed off.
 
 ## 2026-11-03 0.38.46: the 2K15 Rock, a second full-detail man (0x011B)
-- The user: "I just dropped The Rock in the folder. Try with him. Another separate wrestler slot. Let's see what happens". TheRock1.7z -> data\rock2k15\src. The same rip as Austin's: objects 1-9 the same counts, most the same faces and uvs (2, 3, 4, 14: same counts, another order).
+- Next: The Rock's model, in another wrestler slot of his own. TheRock1.7z -> data\rock2k15\src. The same rip as Austin's: objects 1-9 the same counts, most the same faces and uvs (2, 3, 4, 14: same counts, another order).
 - data/austin2k15/hd.py, hd_pack.py, hd_stance.py: HD_MODEL=rock (MODELS, PK). hd.bin byte for byte as before after the change: Austin untouched. His: arm bands x 73.8 / 76.7; Object011/012 wear eye (the file says all_color; their uvs are eye's); Object010 a bare foot inside the boot, left out; Object018 a second trunk layer. Hands as Austin's, measured from his wrist.
 - src/hd.c: hd_models[], the man by SKEL_WM_HD_MODEL (descriptor flags bits 24-27, gen/wmport.py); a slot's copies sized for the biggest. hd_pack_rock in recomp/content.S; hd_index_rock.h.
 - Slot: mkroster LATE rock15 (same=1: moves; music 37, video 29, 6'5" 275, No Mercy's record), mkparts REV_LATE ("rock15", 8, 0), mkovr, names, arcade.h RO_ROCK15, logic.c, mod.toml. Generators: mkroster, wmport, mkparts, mkovr, mkcontent. Against backups\pre_rock15 the generated files only grew.
@@ -2404,24 +2404,24 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 - QA: vs_rock15 PASS, Rock vs Austin, CPU, the game's camera: 23.7 frames a second over 190 s, no crash (cut at 240 s, not a whole match). rock15_taunt PASS, shots looked at. Pace of one man on 0.38.45+ and his fingers in pose not checked; regressions still held.
 
 ## 2026-11-03 0.38.47: the full-detail men's pace: native work, a low-detail man on the hard camera (needs the new exe)
-- The user: "Why is it making it so slow? This is a gaming PC". <spec>, <spec>: in a match GPU about 35%, the process about 1.1 cores, no core full. The game is capped at 30.
+- The question: why so slow on a fast machine -- in a match GPU about 35%, the process about 1.1 cores, no core full. The game is capped at 30.
 - Measured, RAW IS WAR, Rock vs Austin, CPU, shots every 20 s: No Mercy's own men 29.8 f/s; the two full-detail men 27.2-27.5; with them left off the Titantron's hard camera 29.6; with the low-detail man on it 29.4. Screenshots themselves cost: the same match gave 22 with a shot a second, 24-26 with one every 4 s. Earlier single-run numbers vary a lot.
 - Blended points moved native (exe src/main/arcade_hd.cpp, recomp_arcade_hd_blend): 2.3 ms -> 0.47 ms a frame (qa_hd_clock), but the pace didn't move (27.4 / 27.5): my guess that they were the main cost was wrong. Kept: they were never going to be cheaper in translated mod code. Fingers native too (recomp_arcade_hd_hand). The translated paths are gone.
 - The cause: tron_hardcam_build draws every draw item again for the screen, so each man drew whole twice. hd_pack.py now makes a second list per bone (LOD_GRID 4.5, uv cell 1/8: Austin 5,344 triangles, 3,970 points; Rock 4,949, 3,714; no flaps, no mouth) on copies of a few of his points, refreshed each frame (recomp_arcade_hd_lod_sync: they bend and close fists with him). The no-depth stub, the one the hard camera uses (hd_zdl_orig), calls it.
 - Not done: zoomed in, the low-detail men show small dark gaps (clusters split across picture seams); at real size the picture is tiny. QA: perf_native, perf_stock; hd_taunt on the native hands, shots 073.6 / 074.1 show the fingers. Regressions still held.
 
 ## 2026-11-03 0.38.48: the Titantron back to full detail
-- The user on 0.38.47: "I didn't tell you to lower the quality of the titan tron.. I want to make this native code. Stop emulating N64". The low-detail list is out (hd_pack.py, hd.c, arcade_hd.cpp): the hard camera draws him whole again, at the cost measured above (about 27 frames a second with two men). The native points and fingers stay. No trading picture quality for pace without asking.
+- Review of 0.38.47: no lowering of the Titantron's quality; the aim is native code, not N64 emulation. The low-detail list is out (hd_pack.py, hd.c, arcade_hd.cpp): the hard camera draws him whole again, at the cost measured above (about 27 frames a second with two men). The native points and fingers stay. No trading picture quality for pace without asking.
 
 
 ## 2026-11-03 native_test: a throwaway native proof (separate from the mod and its exe)
-- The user: "Stop emulating N64 ... Do a temporary version of 3 to test without affecting what we've built so far. Simple version, 2 wrestlers, one arena, limited moves." Development\native_test: its own exe, build.ps1, data\game.pak; reads data/austin2k15, data/rock2k15, the extracted No Mercy files and QA runs' RAM; writes nothing outside its folder.
+- The plan: away from N64 emulation; a temporary version of step 3 to test, apart from what is built: simple, 2 wrestlers, one arena, limited moves. Development\native_test: its own exe, build.ps1, data\game.pak; reads data/austin2k15, data/rock2k15, the extracted No Mercy files and QA runs' RAM; writes nothing outside its folder.
 - C++, Direct3D 11. The men skinned on the GPU, fingers as vertex shader morphs, the Titantron a real second render at full detail. Animations: No Mercy's files, decoded (data/announce/fk.py; the move -> file table at 0x800F6EE4, file 0x69's records). Arena: tools/capture_arena.py reads the scene's draw items from RAM dumps, baked to world coordinates; the ropes (made per frame by the game) drawn natively.
 - Measured, 1280 x 720, 4x MSAA, vsync off, full-detail Titantron: 2 men about 5,900 fps; 12 men 2,400; 32 men 980; 64 men (5.4 million triangles) 470.
 - What it is not: no rules, pins, music or crowd animation; the grapple alignment and hand poses are approximations written for this test. The real game's logic isn't ported.
 
 ## 2026-11-04 0.39.0 (the project folder only): the renderer's fast path for the full-detail men
-- The user: "get started, can you work in a new folder". This folder is a copy of <outside> at 0.38.48; its scripts work only here. Step 1 of the plan: replace the N64 path piecewise.
+- Started in a new folder. This folder is a copy of <outside> at 0.38.48; its scripts work only here. Step 1 of the plan: replace the N64 path piecewise.
 - RT64: G_EX_DRAWBATCH_V1 (0x34), RSP::drawBatchV1: a bone and picture's points and triangles in bulk: no per-point screen transform, no per-triangle checks; the GPU transforms and culls; the batch's rectangle taken as the scissor's. hd_pack.py: one batch a bone and picture (points 36,384 -> 28,183 for Austin, no more splitting at 120), u32 indices; hd.c: hd_desc per slot.
 - Measured with the PC busy with other programs (CPU 23-68% before each run), alternating, perf_native: fast 24.4, 23.6; old 17.7, 17.5. On a quiet PC the old build gave 27.2: not yet measured here on a quiet PC.
 - A freeze on the first fast-path run (same signature as the old one: patch_function_1@800012B0, func@..+0xB21; "no new frame for 12 seconds"); not in the four runs after it. One in five isn't the old 1%: watch it.
@@ -2465,7 +2465,7 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 - Checked on 0.39.7 with the driver in place, real game: tron_hd, rr_check (6-slot Rumble), hd_taunt, rock15_taunt, hennig_win_taunt, vs_goldberg, story_upgrade_b: all PASS, no freezes; frames looked at. Not played by hand.
 
 ## 2026-11-04 0.39.8 (the native port): the picture no longer waits for the game (step 1 of the agreed five)
-- The user's rule from here: no emulation, no hacky band-aids, the proper way. Order agreed: 1 the 30 fps picture and RT64 go; 2 the N64 draw lists go; 3 the N64 system layer goes; 4 the translated code to readable C++, by tools, proved by the twin; 5 the 8 MB memory map goes. Function-by-function rewrites paused until 4.
+- The rule from here: no emulation, no hacky band-aids, the proper way. Order agreed: 1 the 30 fps picture and RT64 go; 2 the N64 draw lists go; 3 the N64 system layer goes; 4 the translated code to readable C++, by tools, proved by the twin; 5 the 8 MB memory map goes. Function-by-function rewrites paused until 4.
 - exe src/main/arcade_view.cpp redesigned. Points are no longer turned into screen positions as the list is read: each object keeps its points and its matrix, and the graphics card puts them together at draw time (a structured buffer of matrices, one index a point). World matrix = the item's matrix x the inverse of the camera the frame was taken with (func_80002730, recomp_arcade_view_take; 0x80062BA8), so at a whole update it comes back to exactly the game's (worst seen 0.0012 of the matrix's size, QA). Each picture blends the last two updates: matrices taken apart (polar decomposition: a turn, a stretch, a place; the turn slerped), the camera the same way, its projection straight. Points blend too (the 2K15 men's are remade each update). Same object from update to update: the item (scene: its matrix's address less + 0x38 + slot * 64; the Titantron: tron.c's table hc_item_of, its items come in a different order each update). Unchanged on screen (the HUD's): left alone. The game's timing untouched; the picture is one update behind it.
 - Same idea as the base project's 60/120 option (RT64, README), which guesses which object is which; here it's known.
 - Measured, real game, QA, Native Only: 59.8 pictures a second at the screen's rate (this PC's monitor 60 Hz) from 30 game updates; with WCW_NATIVE_VSYNC=0: 1,795 pictures a second, 188,917 triangles, the two full-detail men and the full Titantron. WCW_NATIVE_INTERP=0: the game's frames only, to compare.
@@ -2474,7 +2474,7 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 - Sweep, Native Only: rr_check, hd_select, story_upgrade_b, hd_taunt, arena_nitro_aisle, hennig_win_taunt, vs_goldberg, tron_hd: all PASS, no freezes; pictures between updates looked at. Not played by hand. Not looked at for: motion feel, pacing on a monitor faster than 60 Hz.
 
 - Rumble cuts 47 -> 20 with the motion test; some are still the first step of a fast ease: one stepped update each.
-- The user played it by hand (Play Native Only.cmd): "It plays good"; controls work. Wondered if a punch looked off, couldn't say against the original. The picture can't change whether a hit lands; only how it looks between updates.
+- Played by hand (Play Native Only.cmd): it plays well; controls work. Wondered if a punch looked off, couldn't say against the original. The picture can't change whether a hit lands; only how it looks between updates.
 
 ## 2026-11-04 0.39.9 (the native port): the native picture's textures as the hardware has them
 - Logos (THQ, Asmik, AKI) were grey and jagged. Traced by logging what the game asks for: the THQ's is IA8 with the palette on. With the palette on, texels are palette indices whatever the tile's format says (RT64's TextureDecoder.hlsli sampleTMEM: the same; 16-bit: the first byte). Now so, with both palette kinds (RGBA 5551, IA 16), palette slots for 4-bit, palette memory as the hardware's (256 entries, loaded in parts, kept from list to list).
@@ -2484,13 +2484,13 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 - Checked against RT64 side by side (earlier QA shots of the same scenarios): intro's green frames are the game's own; the oval's right. QA, Native Only: story_upgrade_b, hd_select, hennig_win_taunt, tron_hd, rr_check: PASS, no freezes.
 
 ## 2026-11-04 0.40.0 (the native port, now the main version): the native picture on Direct3D 12
-- The user's decisions: Direct3D 12; no recompui (settings in the in-game F2 menu); picture shapes 4:3 default, 16:9, 16:10, ultra wide, 3:4, 9:16 (scrap 9:16 if not worth it); HDR to modern standards, default off; our own CRT; our own texture packs; a GUI for stories, roster etc. later; unlimited wrestlers, arenas, stories: no new fixed counts in anything native. <outside> is the backup from here.
+- The decisions: Direct3D 12; no recompui (settings in the in-game F2 menu); picture shapes 4:3 default, 16:9, 16:10, ultra wide, 3:4, 9:16 (scrap 9:16 if not worth it); HDR to modern standards, default off; our own CRT; our own texture packs; a GUI for stories, roster etc. later; unlimited wrestlers, arenas, stories: no new fixed counts in anything native. <outside> is the backup from here.
 - arcade_view.cpp's window rewritten for Direct3D 12: the strongest adapter (DXGI high performance: <spec> here), flip swap chain, 4x MSAA target resolved to it, a root signature (blend constants, a draw's constants, the matrices by root SRV, a picture's table entry, a sampler's), pipelines made as needed, upload memory per frame growing on demand, points and triangles copied to the card's own memory once an update, textures with smaller versions made on the CPU (D3D12 has no GenerateMips), the pictures' descriptor table growing on demand, things let go only after the GPU's finished with them.
 - Screen's rate: a frame-latency wait, starting each picture as late as it can (least delay). Not waiting for the screen (WCW_NATIVE_VSYNC=0): no wait, tearing allowed. With the wait in that mode too it ran at half speed: 650 against D3D11's 1,230: my setting, not D3D12.
 - Measured, alternating with D3D11 (PC busy: 55-99% CPU from other programs): uncapped 1,127 and 1,373 median, 2,191 at best; D3D11 781 in the same stretch. Screen's rate 59-60 from 29.6 updates. Memory about 750 MB (D3D11: 500).
-- Sweep: hennig_win_taunt, rr_check, hd_taunt, tron_hd, hd_select, story_upgrade_b: PASS, no freezes, pictures looked at. hd_select and story_upgrade_b failed once while the user was playing a QA window ("Probably me": a 4K window, Venis v Kane); both passed run again with nobody at the window.
-- Open: twice, uncapped on D3D12 only, a 5-second stretch of 7-8 game updates a second; not seen at the screen's rate. The PC was busy; not shown to be mine or not. Direct3D's debug layer: d3d12SDKLayers.dll wasn't installed, so "no messages" meant nothing: WCW_NATIVE_D3DDEBUG=1 is only worth anything with Graphics Tools (the user's installing it).
-- Direct3D's debug layer, installed by the user (Graphics Tools), asked for at the very start of main (WCW_NATIVE_D3DDEBUG=1): before any device, or it takes those devices away. Full-detail match and SmackDown: one warning: default-heap buffers created in COPY_DEST: now COMMON.
+- Sweep: hennig_win_taunt, rr_check, hd_taunt, tron_hd, hd_select, story_upgrade_b: PASS, no freezes, pictures looked at. hd_select and story_upgrade_b failed once while a QA window was being played by hand (a 4K window, Venis v Kane); both passed run again with nobody at the window.
+- Open: twice, uncapped on D3D12 only, a 5-second stretch of 7-8 game updates a second; not seen at the screen's rate. The PC was busy; not shown to be mine or not. Direct3D's debug layer: d3d12SDKLayers.dll wasn't installed, so "no messages" meant nothing: WCW_NATIVE_D3DDEBUG=1 is only worth anything with Graphics Tools (being installed).
+- Direct3D's debug layer, now installed (Graphics Tools), asked for at the very start of main (WCW_NATIVE_D3DDEBUG=1): before any device, or it takes those devices away. Full-detail match and SmackDown: one warning: default-heap buffers created in COPY_DEST: now COMMON.
 
 ## 2026-11-04 0.41.0 (the native port): RT64 isn't started
 - arcade_view.cpp NativeRenderer: the runtime's ultramodern::renderer::RendererContext. The list's read as the game ends it (recomp_arcade_view_frame), so send_dl and update_screen have nothing to do. Draws straight into the game's SDL window. The default: double-click the exe. WCW_NATIVE_VIEW=0: RT64, while it's still in the build, to compare. RT64 still links in; recompui still runs, not drawing (config, controllers, rumble go through it).
@@ -2544,7 +2544,7 @@ The big job (mod/AGENTS_BIGJOB.md): every WM2000 venue but RAW IS WAR (done as R
 ## 2026-11-04 0.46.0 (the native port): controllers straight from the PC; the stand-in for the N64's controller chip gone
 - src/main/arcade_cont.cpp + patches in hooks_recomp.c: func_800344F0 (osContStartReadData), 80034590 (osContStartQuery), 80034570 (osContGetQuery), 80034618 (osContGetReadData), 800399D4 (osMotorInit), 80039890 (osMotorStart / Stop). The pads' state goes to the same place as before; arcade_on_pads' work moved into the patch of 80034618 (a hook and a patch can't share a function).
 - librecomp si.cpp: 380 lines to 40. The PIF command walker, the pak file, its format and CRC, the "identity" of the pak (the game's motor check flipped it between Controller Pak and Rumble Pak twice a second). What's left answers "nothing's plugged in" to the game's pak and microphone code, in the library until step 4. `[si] the game asked...` once in the log if it ever does: not in any of these runs. saves/*.pak.bin is no longer read or written (this game never saved to a pak).
-- Change the user can feel: rumble works on all four controllers, it was the first alone: the stand-in only answered there. Untested on a real pad: QA can only see the calls ("[cont] first rumble, controller N").
+- Change a player can feel: rumble works on all four controllers, it was the first alone: the stand-in only answered there. Untested on a real pad: QA can only see the calls ("[cont] first rumble, controller N").
 - QA: menu_p2_input, menu_from_attract, tron_hd, hennig_win_taunt, hd_select: PASS, no reports.
 - Where step 3 stands: sound chip's program, threads, messages, controllers: done. Left, and all tied to translated library code, so they go in step 4: flash (a plain file behind the osFlash calls), the ROM reads (osEPiStartDma, overlays), the timer thread, the rest of librecomp/ultramodern's [wcw] logging.
 
@@ -2568,7 +2568,7 @@ The crash report's memory dump still only covers the first 8 MB and the mod's im
 ## 2026-11-05 0.48.0 (the native port): content in files; easy limits lifted
 - The content packs (themes and Titantron frames, ported wrestlers' files, the 2K15 men: 44.6 MB) are files in the game's content folder now, not built into the mod. exe src/main/arcade_packs.cpp loads them the first time the mod asks for one, from 0x88000000, with room up to 0x90000000. The mod asks for an address by PACK_* number (plat_pack). A missing file stops the game with a message. mod/recomp/content.S is gone (backups/before_packs). The .nrm went from 32 MB to 0.5 MB.
 - ARENA page list: 64 to 256 (entries are bytes). Custom Story list: 32 to 4,096. A story's compiled file: 64 KB to 1 MB; its parts are still limited by the game's tables (story_start).
-- Theme instruments: wave tables moved from 16 KB at 0x807C0000 (78 of them, and nothing stopped a 79th overwriting the menu's list) to 1 MB at 0x80810000 (about 5,000), still below 16 MB as the sound commands need. The bank's table: 128 to 256, the most a song's one-byte script can name. Not heard by me: the user should listen to an entrance theme.
+- Theme instruments: wave tables moved from 16 KB at 0x807C0000 (78 of them, and nothing stopped a 79th overwriting the menu's list) to 1 MB at 0x80810000 (about 5,000), still below 16 MB as the sound commands need. The bank's table: 128 to 256, the most a song's one-byte script can name. Not heard yet: an entrance theme to be listened to.
 - QA: tron_hd, menu_p2_input, menu_from_attract, hennig_win_taunt, hd_select, story_upgrade_b, tron_entrances, rr_check, picture_walk: PASS, no reports. Pictures looked at. WCW_CONTENT_DIR points QA at mod/build. [packs] in the log shows where each landed.
 
 ## 2026-11-05 0.49.0 (the native port): wrestlers from folders, first version
@@ -2616,7 +2616,7 @@ The crash report's memory dump still only covers the first 8 MB and the mod's im
 - Their proof is the random-input tester, with stand-ins for what they call (fuzz_stand_in): it records what each call is given (registers it reads, its stack parameters, and what's at a pointer into the stack), returns random results, scrambles every scratch register and sometimes changes memory. The two versions must make the same calls in the same order. Not in the proof build yet: comparing them in play would mean running callees twice.
 - Jump tables: to_asm.py writes each table out from the translator's switch (jtbl_<address> in .rdata) so m2c makes a switch. 240 of 249 found.
 - The register analysis (analyse.py, mips.py) had three bugs, all fixed: the delay slot of a call taken as the call (so its writes were ignored, and every call looked as if it read all four parameters); $zero dropped before working out operands (mtc1 $zero, $f20 read as reading f20); jump tables not followed. Functions that read only their parameters: 60.7% before, 79.9% now.
-- The random tester committed 4 GB per copy and, four at a time beside a test game, ran the computer short of memory (the agent's jobs were stopped). It reserves now and commits pages as they're touched, three at a time.
+- The random tester committed 4 GB per copy and, four at a time beside a test game, ran the computer short of memory (the parallel jobs were stopped). It reserves now and commits pages as they're touched, three at a time.
 - Traps found this round: m2c relies on a narrow result type (its own or a callee's) to cut a value down, so those aren't widened any more (func_80004B7C); a stack frame missing the saved registers looks different to a callee given a pointer into it.
 - The "No Mercy GBC" Transfer Pak link: the messages are in the ROM (0x144038 on), used by the Controller Pak screens (func_80131848 builds a menu with "Gameboy" in it, func_80136C7C has the Transfer Pak messages). Not looked at further. Separately, 8 dummy functions at 0x80018210-0x80018250 are a subsystem stubbed out; the front-menu code (func_8010B778, func_8010AD7C, func_80141520) still starts it in modes 1-3, polls it for bit 0x8000 and sends it bytes. Not identified.
 
@@ -2634,11 +2634,11 @@ The crash report's memory dump still only covers the first 8 MB and the mod's im
 - At 32 the translated code changes in 425 functions, every change an address in an instruction (no instruction, register or function changed: the comparison script checks each).
 - Addresses that were typed by hand now come from the generated files: the mod's src/six_addrs.h (NM_SLOTS_CAP, SIX_RESULT6, SIX_HEAP_SHIFT, six more arrays: logic.c's entrance videos and its menu-title search, media.c's winner song, gameplay.c's wrestler loop, movex.c's move tables and anim streams), and the exe's new src/main/six_layout.h (arcade_bones.cpp's arrays, main.cpp's overlay BSS end). At 6 the mod built from them is the same, byte for byte.
 - Converted code: the 0.54.0 set (596 functions), none of which touches the moved arrays. The 0.55.0 set is to be made again on this code.
-- Tested with tests chosen for what the layout touched (scratchpad slots_tests.ps1; the user asked for that, not the general sweep of past fixes): start-up and menus, the HD models (arcade_bones.cpp), JR and King (a borrowed slot), a Rumble's entrance videos, a Rumble's winner song, the Versus title (the heap search), a ported man's holds (the move tables).
+- Tested with tests chosen for what the layout touched (scratchpad slots_tests.ps1; as asked, not the general sweep of past fixes): start-up and menus, the HD models (arcade_bones.cpp), JR and King (a borrowed slot), a Rumble's entrance videos, a Rumble's winner song, the Versus title (the heap search), a ported man's holds (the move tables).
 - Found on the way, none of them the layout's:
   - The test build kept 0.55.0's converted code (with six-slot addresses) after lifted.cpp was copied back: Copy-Item and Python's copy2 keep a file's old date, and ninja kept the old objects. install.py and the scripts now give copies today's date.
   - QA's write-watch (WCW_WATCH_MOD, main.cpp) put an old watch back on a thread when its handler returned (the context's debug registers), and the watcher never fixed it: a 0.6 s load took 57 s. The handler now resumes the thread with the watch as it stands; the watcher adds to its list only after resuming a thread (no allocating while one is suspended); and the handler only notes a hit -- the watcher thread prints it (printing a stack from the game's own thread, a line at a time, held a Rumble entrant's loading up 15-20 s). The deployed six-slot game stalls the same way in these tests (control runs 2026-11-06 00:16, 00:31).
-  - The Rumble's runaway walkers the user saw in a QA window (wrestlers walking at the ring's height out through the crowd, one to x -203,688): logic.c's QA hook qa_rr_out put a CPU man at z ±260 and left him at height 90, still marked in the ring (+0x7A), so he walked on along the apron's line. The six-slot game does it too in that test (control: one to x -1590). Now he's put on the floor past the apron (z ±330, height 0, +0x7A outside), as the floor-brawl hook already did after meeting the same walk.
+  - The Rumble's runaway walkers seen in a QA window (wrestlers walking at the ring's height out through the crowd, one to x -203,688): logic.c's QA hook qa_rr_out put a CPU man at z ±260 and left him at height 90, still marked in the ring (+0x7A), so he walked on along the apron's line. The six-slot game does it too in that test (control: one to x -1590). Now he's put on the floor past the apron (z ±330, height 0, +0x7A outside), as the floor-brawl hook already did after meeting the same walk.
 
 ## 2026-11-06 0.57.0 (the native port): step 2 of the 32-slot work begun -- what holds a match to six (the map)
 - 0.56.0 (room for 32, playing six) deployed 01:45 after all seven of its tests passed.
@@ -2655,7 +2655,7 @@ The crash report's memory dump still only covers the first 8 MB and the mod's im
   was missing -- the screenshots are what showed it.
 - Deployed 15:20 2026-11-06 after all seven tests on that build (start-up, HD models, JR and King, a Rumble's entrance
   videos, its winner song, Versus, the holds), the pictures looked at. Two runs were stopped by the system for low memory
-  (the user's Unreal Editor): their reports made after from state.csv (qa_tool.py report). The Rumble now ends: the
+  (another program): their reports made after from state.csv (qa_tool.py report). The Rumble now ends: the
   QA hook's men are out on the floor and counted out.
 Done in the engine's source (six-engine/work/rw, built with -DSIX_NSLOTS from spec.py; six-man play unchanged):
 - rw_sltu_v0_v1_k8 / rw_slt_v0_a0_k358 compute count x 8 and count x 0x358 (they read halfword tables for counts 0..7).
@@ -2678,11 +2678,11 @@ Still holding a match to six to eight, each to be widened (not packed tighter):
   SIX_RR_SPOTS): spots for more need laying out round the ring.
 - The contact list's 10 (rw_contact_cap, func_800EBD2C) and func_80120D98's 11 ints; r_80117438's lists.
 - The display lists' room (dlbuf, 2 x 0x8000, for six) -- step 3.
-- The HUD (r_hud.c: six panels) and the results' four columns -- step 4, with the user's say.
+- The HUD (r_hud.c: six panels) and the results' four columns -- step 4, on approval.
 - The mod's per-slot tables at NM_SLOTS_MAX (6) and its loops to it (announce.c, commentary.c, hands.c, movex.c,
   gameplay.c rr_plan, logic.c rr_model): to NM_SLOTS_CAP, loops to the match's count.
 
-## 2026-11-06 Faster tests (the user: fast-forward "a given"; menus skipped, the match chosen by parameters; two at once)
+## 2026-11-06 Faster tests (requirement: fast-forward as a given; menus skipped, the match chosen by parameters; two at once)
 - Fast-forward: WCW_SPEED=n (1..16) -- ultramodern timer.cpp's speed multiplier (was a constant 1) read at its first use:
   the N64's clock and the VI thread's ticks both n times as fast, so the game's own timing holds. No sound device at
   n > 1 (the virtual queue drains at the game's speed: main.cpp reset_audio / virtual_drain); WCW_VPADS_SCRIPT's
@@ -2720,7 +2720,7 @@ Still holding a match to six to eight, each to be widened (not packed tighter):
 - The test-set runner is the project's own now: qa_set.ps1 (-Tests, -Speed, -Deploy), with qa
 ine.py (a run's
   sheet.png), qa\stalls.py, qaarthest.py; tools\lift
-ight.ps1 the conversion pipeline end to end. (The session's
+ight.ps1 the conversion pipeline end to end. (The work's
   scratch folder, where they were, was emptied by a temp clean-up mid-afternoon.)
 - deploy.ps1 names its backup of the game after the README's version: mod\README.txt said 0.55.0 since then, so the
   0.56/0.57/0.58 deploys all backed up into backups .55.0 (now renamed 0.57.0, what it holds). README at 0.58.0;
@@ -2793,7 +2793,7 @@ un_pair.ps1: two scenarios at once, qa\game and
   was being installed -- a crash in the mod's code, the exe and mod not matching; its set rerun here).
 - rumble_ring10 on this build: 10 in the ring from match frame ~4100 to the run's end (21222), 1789 of 2410 match rows
   with 10; records peaked at 944; the camera frames the crowd. The HUD draws up to 9 name panels in an uneven grid
-  (step 4, the user's design).
+  (step 4, the agreed design).
 - Seen once, not again: music_rumble_late (6 slots) stalled 39 s real at the Rumble's win (match_state 2 -> 3, 15
   frames), winner 0x030E; its rerun (winner 0x0106) had none. The renderer's "[read] ms an update" spikes (60-210 ms)
   are in the afternoon's 0.58 runs too (14.7 s once in versus_1p): not new. To look at: a Rumble won by 0x030E.
@@ -2803,7 +2803,7 @@ un_pair.ps1: two scenarios at once, qa\game and
 ## 2026-11-06 After 0.59.0: the end of a 10-slot Rumble; the draw list moved (in test)
 - rumble_ring10_end (10 entrants, room for 10, men put out from 110 game s): 10 in the ring, then down to a winner
   (match frame 7294), the results screen, the menus, the next match -- all checks passed. The results table is still
-  the stock four columns (HART Player, CHYNA, HART, HART: the known repeated names) -- step 4 (the user's design).
+  the stock four columns (HART Player, CHYNA, HART, HART: the known repeated names) -- step 4 (the agreed design).
 - The frame's draw list 0x80060BA0 (stock 900; ~47 a wrestler) moves with the main arrays past six slots: spec.py
   MAIN, 0x384 bytes (225 entries) a slot, 7200 for 32 (its stock 900 is 4 x 0x384: the references moved are the list's,
   not its count's at 0x800619B2 right after; 14 moved). gen_arcade_six.py emits SIXA_80060BA0 (the stock place where
@@ -2822,7 +2822,7 @@ un_pair.ps1: two scenarios at once, qa\game and
   the announcers' depth image and the engine), spec.DLBUF_SIZE = 0x1000 + 0xA00 a slot each (0x15000 for 32);
   SIX_DLBUF_SIZE for the mod's draw.c. spec.EXP_PIN keeps the main arrays at 0x804B0000 (out of their room, the start
   would have gone up 64 KB). six-engine/work/patch_dlbuf.py. The six-slot build unchanged.
-- QA: rumble_ring16 / rumble_ring24 / rumble_ring32 probes (the user's goal from here: a 32-in-the-ring Rumble).
+- QA: rumble_ring16 / rumble_ring24 / rumble_ring32 probes (the goal from here: a 32-in-the-ring Rumble).
 - rumble_ring16, first run (frame lists moved): 12 in the ring, records 1366, draw list 899, frame lists 0x966C (past
   the old 0x8000: the move was needed) -- then a crash at match frame 8754 in func_80126384: func_80120D98's target
   list (every other wrestler in the match, props while room, -1) is on its callers' stacks at sp+0x10 with room for
@@ -2873,19 +2873,19 @@ un_pair.ps1: two scenarios at once, qa\game and
   mod/patch_rumble_ring_opt.py; rr_configure writes it to the engine (a QA scenario's qa_rr_ring still wins). Built,
   not yet run.
 - New QA: rumble_ring32_end (the end of a 32-slot Rumble). Not yet run.
-- The full set at 6x (16 tests with the big Rumbles) was stopped by the system for low memory at 01:10 (Unreal
-  Editor open, 7 GB compressed) after menu_from_attract and hennig_win_taunt passed. Not restarted (the user's rule):
+- The full set at 6x (16 tests with the big Rumbles) was stopped by the system for low memory at 01:10 (another
+  program open, 7 GB compressed) after menu_from_attract and hennig_win_taunt passed. Not restarted (project rule):
   0.60.0 waits for the set and the start-up at normal speed. Versions bumped to 0.60.0 in README / mod.toml.
 - The ending tests check the win (match_state 4), not the return to the championship list: after a Rumble the arcade's
   automatic Next on the results table (logic.c, menu_choose_action ACT_RESULTS_NEXT) can go round without moving --
   seen with six in 0.58's music_rumble_late too (the table up from 134 s to the run's end at 344 s); rumble_ring10_end
-  passed once by leaving after 83 s. Not from the 32-slot work; to look at on its own. Results table: the user's call
+  passed once by leaving after 83 s. Not from the 32-slot work; to look at on its own. Results table: decided
   (2026-11-07) -- Player 1 and the three eliminated before him, as now, for any count.
 - Deployed 08:45 after the full set at 6x: menu_from_attract, hennig_win_taunt, hd_select, story_upgrade_b,
   tron_entrances, picture_walk, announcers_front, music_rumble_late, versus_1p, blocks_hogan, rumble_ring10, 16, 24, 32,
   rumble_ring10_end, rumble_ring32_end (a run in a third game copy; the set's own got down to two and ran out of time --
   qa_rr_out leaves the player's slot and anyone mid-move, so the last two are the game's to settle) -- and the start-up
-  at normal speed. The user (2026-11-07): 32 is the limit and won't change; the HUD past six and the other match types
+  at normal speed. Decided (2026-11-07): 32 is the limit and won't change; the HUD past six and the other match types
   later; the results table as it is.
 
 ## 2026-11-07 0.61.0 (the native port): 11% of the game's code converted
@@ -2901,40 +2901,40 @@ un_pair.ps1: two scenarios at once, qa\game and
   the column stays for when it is.
 - qa.ps1: the state row and header are trimmed (a hex last column kept the line's carriage return and ToInt64 threw);
   qa_set.ps1 doesn't give a test a copy whose game is still open (a qa.ps1 that stopped on an error left one).
-- tools/lift: the agent-found fixes -- fields_disagree counts pointer steps m2c folds into an offset (base_steps);
+- tools/lift: the fixes found apart -- fields_disagree counts pointer steps m2c folds into an offset (base_steps);
   floats that arrive in integer registers / stack slots (param kind 'g': a number, never NaN, in the tester); temp_
   locals and parameters the original narrows with sll/sra stay narrow (shift_cuts, locals_narrowed). Subset tests: 22 +
   15 more functions proved. Going in with the 0.62.0 run.
-- tools/lift, calls through a pointer (agent prototype, scratch/lift_ptr/ptr.diff, 640 lines: lift_call_ptr through
+- tools/lift, calls through a pointer (a prototype, scratch/lift_ptr/ptr.diff, 640 lines: lift_call_ptr through
   LOOKUP_FUNC, static argument-slot rules, a recording stand-in in the tester): 2 of 25 proved (171 instructions). NOT
   merged: a function reached through a pointer may read registers besides its arguments (func_801472C4, func_80147A20
   read s- and t-registers), which the converted caller doesn't keep as the translation does and the tester can't see
   -- a gap in the proof for 171 instructions. Its finding that counts more: "a caller reads what it leaves" (lift.py
   callers_rely_on / after_indirect, the union of everything read after any jalr, a0-a3, t2, f0) refuses many functions
   in every subset (9 here, 12 and 17 in the earlier two) -- probably over-counting; the next thing to look at.
-- BUG in 0.61.0's converted code, found by the split-function agent: tools/lift/analyse.py ended its liveness at a jump out
+- BUG in 0.61.0's converted code, found by the split-function work: tools/lift/analyse.py ended its liveness at a jump out
   of a function (`j` = the translator's call-then-return), so a function whose jump target reads registers looked as if it
   read none -- func_800EC990 (a stub: `j rw_800EC990`, which reads a0..a2) "read nothing". The converted func_80128F5C
   called it with no arguments (the original passes a0 = s0, a1 = s1, a2 = 1: it got what the call before left, a1 the
   wrestler's +0x9E, a2 0x98); func_80120C00 passed func_8012096C two of its four. The tester didn't see it: its stand-in
   for the callee used the same too-small register list. Fix: entry_reads counts a jump target's reads (jump_targets);
   38 functions read more now. The 0.62.0 run (restarted with it) converts them again or leaves them out.
-- Split functions (agent prototype, scratch/lift_merge/merge.diff + merge.py): 145 refused functions classified -- 39
+- Split functions (a prototype, scratch/lift_merge/merge.diff + merge.py): 145 refused functions classified -- 39
   the mod's own asm; 71 in 25 one-entry groups that can be put together; the rest multi-entry / odd. Subset: 5 merged
   entries proved, 474 instructions; 4 reach all but switch-default jumps (left unproved). To review before merging.
 - tools/lift, merged 2026-11-07 afternoon (backups/*_before_merge.py, *_before_big.*):
   - the split-function merge (merge.py; to_asm read_functions(merge=True); analyse.py analyses merged entries whole,
     drops their old independence results; lift.py checks every piece, links the pieces' real originals in the tester).
-    Checked in a sandbox (scratch/lift_int) on the agent's subset: the same 5 merged entries proved (474), and the two
+    Checked in a sandbox (scratch/lift_int) on that work's subset: the same 5 merged entries proved (474), and the two
     callers fixed by the jump-read analysis proved with their right arguments.
-  - the big-functions agent's three (scratch/lift_big/big.diff): M2C_BITWISE as __builtin_bit_cast (a size mismatch won't
+  - the big-functions work's three (scratch/lift_big/big.diff): M2C_BITWISE as __builtin_bit_cast (a size mismatch won't
     compile; a bit-cast call result still refused); m2c stack arguments stored in an earlier block (FrameArgSlot ->
     Ref<T>(frame.at(off)); sw / swc1 only) and pending stack arguments forced when what they read changes (m2c read one
     late: func_80114CBC); the tester tries each function's own constants for 1 in 8 random words (only more inputs --
     on its subset it found differences on paths never reached before, and a ran-long one in the shipped func_801163C4).
     Its measurement: big functions proved 85 -> ~104 on its subset (+~4.1K instructions safe).
   - The 0.62.0 run re-proves the whole set with all of it (12 workers, tests 3 at a time, not deployed: deploy.hold).
-- "a caller reads what it leaves" (agent, scratch/lift_callers/callers.diff): refuses 579 functions / 59,615
+- "a caller reads what it leaves" (scratch/lift_callers/callers.diff): refuses 579 functions / 59,615
   instructions today; only 50 (2,814) by a caller's own instructions. Over-counted: overlay (looked-up) jals treated as
   pointer calls; f20-f31 never kept; lwl/lwr pairs counted as reads (in lift.py and analyse.py); analyse.py treating a
   looked-up jal as reading all argument registers. Missed reads: switch tables after a call, jumps into other functions,
@@ -2946,7 +2946,7 @@ un_pair.ps1: two scenarios at once, qa\game and
 - Merged (backups/*_before_analysis.*): the exact "caller reads what it leaves" rule and the analysis fixes
   (scratch/lift_analysis/analysis.diff): lwl/lwr adjacent pairs are writes (mips.uses_defs_at), a looked-up jal reads
   what the functions at its address read (not tails that pop a frame they never made), system functions' exact reads
-  (system_reads.py, checked against the runtime's C++; osEPiStartDma reads a0-a2; four still unknown -> all). Agent's
+  (system_reads.py, checked against the runtime's C++; osEPiStartDma reads a0-a2; four still unknown -> all). The work's
   subset: +110 proved (6,779). Shipped functions held back by the exact rule: 6 of 13 (func_800DF3BC, 801094B8,
   8012DD2C -- a0, probably harmless; func_80135728, 801347B0, 8012E640 -- v0: POSSIBLE REAL BUG in 0.61.0 --
   func_8001BDDC's looked-up call to 0x800EE640 may reach func_800EE640_ovl_a, which returns func_80135728's v0, and the
@@ -2959,9 +2959,9 @@ un_pair.ps1: two scenarios at once, qa\game and
 - Merged after it, for the next run: --register-cuts (scratch/lift_narrow/narrow.diff; backups/*_before_narrow*): m2c
   dropped a sll/sra cut when it could fold it into a type -- parameters typed s16 (then widened back without the cut),
   variables cast on every assignment, results cast on every return. Now each cut is an explicit (s32)(s16)x at its own
-  instruction and nowhere else; lift.py keeps register parameters and results register-wide. Agent's check: 37 of the
+  instruction and nowhere else; lift.py keeps register parameters and results register-wide. The work's check: 37 of the
   141 DIFFERENT proved (3,162), 146 changed-but-proved all still prove, no regressions.
-- Next (agent): per-access size and sign of memory reads (m2c types a field once; lb read as u8).
+- Next: per-access size and sign of memory reads (m2c types a field once; lb read as u8).
 - Merged (for the next run; backups/*_before_compile*): the "does not compile" fixes (scratch/lift_compile/compile.diff,
   three-way merged with --register-cuts) -- m2c offset-0 accesses as M2C_FIELD(var, T *, 0) unless var really points
   to T; pointers assigned to int variables cast; undeclared spXX / unkspXX as Ref<T>(frame.at(0xXX)) typed by the
@@ -2969,7 +2969,7 @@ un_pair.ps1: two scenarios at once, qa\game and
   saved_reg_sN as the register's value on entry; fields_disagree checks every nested M2C_FIELD (it only ever checked
   the innermost). And the game header exe/.../src/game/lift_mem.h (scratch/lift_compile/header.diff): pointer +/- in
   32-bit wrapping bytes both ways, pointer - pointer as s32, an address stored into an integer Ref keeps its bits,
-  Ref<P> += / -=, Ref<T> /= -- existing operators still chosen where they matched. Agent's results: 273 of 307 refused
+  Ref<P> += / -=, Ref<T> /= -- existing operators still chosen where they matched. The work's results: 273 of 307 refused
   now candidates; 179 proved (11,259 instructions); the 105 changed existing candidates none worse.
 
 ## 2026-11-07 0.63.0 (the native port, built and tested, NOT deployed: deploy.hold): 20% converted
@@ -2992,7 +2992,7 @@ un_pair.ps1: two scenarios at once, qa\game and
 - With the reads size/sign fix: 1715 functions, 77,977 instructions (+706 on 0.63.0). All 12 tests at 6x and the
   start-up passed. Build kept in backups/build_0.64.0. Game folder still 0.61.0.
 
-## 2026-11-07 18:35 tools/lift: reads no longer move past stores/calls; unsigned division (agent 4)
+## 2026-11-07 18:35 tools/lift: reads no longer move past stores/calls; unsigned division (work item 4)
 - m2c held loads as expressions and let them move past stores through other pointers, delay-slot writes, and calls
   (pin_pending_reads / pin_pending_control / pin_pending_calls in translate.py); magic-number divisions take their
   signedness from mult/multu (evaluate.py fold_divmod); lift.py only_loaded_as, bit-cast check on temp_ret.
@@ -3004,9 +3004,9 @@ un_pair.ps1: two scenarios at once, qa\game and
   --split-delay-slots on retry, exact_spill_slots, irreducible note accepted, result_registers (callee v0/f0).
   Sandbox: +25 proved (3,964 instructions), zero regressions in 297 changed functions. backups/*_before_warn_*.
 
-## 2026-11-07 20:45 0.65.0 DEPLOYED (the user: "You can deploy the next one"); hold back on after
-- All 12 tests at 6x + start-up passed. night.ps1 skipped the deploy: qa_set / deploy.ps1 counted the modes agent's QA game
-  (qa\game4) as the user's game -- both checks now ignore qa\game* (backups qa_set_before_deploycheck.ps1,
+## 2026-11-07 20:45 0.65.0 DEPLOYED (approved); hold back on after
+- All 12 tests at 6x + start-up passed. night.ps1 skipped the deploy: qa_set / deploy.ps1 counted the modes work's QA game
+  (qa\game4) as the installed game -- both checks now ignore qa\game* (backups qa_set_before_deploycheck.ps1,
   deploy_before_qacheck.ps1). Deployed by hand with deploy.ps1 -Exe; 0.61.0 backed up to backups .61.0.
 
 ## 2026-11-07 22:10 Regular / Arcade modes merged into mod/ (from mod_modes/, phases 1-3; details mod/MODES_NOTES.md)
@@ -3023,7 +3023,7 @@ un_pair.ps1: two scenarios at once, qa\game and
   additions carried into the converted code, recording stand-ins in the tester (12/12 mutants caught). break no
   longer refused (both sides stop alike). Strict coverage (user rule): division_checks.py only reports
   (fuzz/division_dead.txt), nothing pre-marked -> +6 proved (173 instructions); 24 more would prove with pre-marking.
-- 22:36 the user allowed one exception: division checks proven never to run count as reached -> port_premark.diff
+- 22:36 one exception approved: division checks proven never to run count as reached -> port_premark.diff
   merged instead of port_strict (+24 functions, ~5,200 instructions in the sandbox). In the 0.66.0 run.
 
 ## 2026-11-07 23:20 tools/lift: register-convention functions (abi_rebased.diff, interim)
@@ -3041,7 +3041,7 @@ un_pair.ps1: two scenarios at once, qa\game and
 
 ## 2026-11-08 00:35 the proof standard enforced: 200,000 random tests
 - lift.py score let a function be proved on MIN_CHECKED (2) compared tests when the tester's 40 s limit stopped it:
-  0.65.0 shipped ~260 functions proved on under 200,000 (36 under 10,000), though the standard told the user is
+  0.65.0 shipped ~260 functions proved on under 200,000 (36 under 10,000), though the stated standard is
   200,000. Now proved needs FULL_TESTS (200,000) random tests; the rest go to fuzz/too_few.txt ("too few tests").
   To do: a long-run pass for those (fuzz_main.cpp MOST_MILLISECONDS from the env, lift.py timeout 180 s scaled).
   backups/lift_before_fulltests_*.py.
@@ -3050,7 +3050,7 @@ un_pair.ps1: two scenarios at once, qa\game and
 - scratch/lift_unal/unal_current.diff (unaligned lwl/lwr pairs, +27 proved)
 - scratch/lift_abi/abi_v2.diff (bounds-check retry, mfhi, doubles: +44 proved on the subset)
 - long-run pass for fuzz/too_few.txt (MOST_MILLISECONDS from env; subprocess timeout scaled)
-- pending agents: lift_fix (delay-slot / signedness causes + boundary values), lift_sys, lift_ovl
+- pending work items: lift_fix (delay-slot / signedness causes + boundary values), lift_sys, lift_ovl
 - tester: C0000374 heap corruption in 4 division functions (longjmp out of converted C++ skips destructors?) -- tester only
 - scratch/lift_ovl/ovl_rebased.diff (overlay LOOKUP_FUNC calls through lift_lookup<A>, relied_through_jumps; +32 proved under 200k rule)
 
@@ -3064,7 +3064,7 @@ un_pair.ps1: two scenarios at once, qa\game and
 
 ## 2026-11-08 02:20 0.66.0 PASSED (rebuilt without the 40 mod-replaced functions): 35.06% converted
 - 2,199 functions, 134,545 instructions; all 12 tests + 2 Regular-mode tests at 6x passed. backups/build_0.66.0.
-  Not deployed (asked the user: it fixes 0.65.0's lost mod patches).
+  Not deployed (asked first: it fixes 0.65.0's lost mod patches).
 
 ## Queue for 0.68.0 (after 0.67.0)
 - scratch/lift_ovl/ovl_v3.diff (overlay calls via lift_lookup; rebased on 02:25 tools; sample: 21 more proved at 200k, 0 changed)
@@ -3076,26 +3076,26 @@ un_pair.ps1: two scenarios at once, qa\game and
   backups/build_0.67.0. Next: 0.68.0 with ovl_v3.
 - scratch/lift_fix/fix.diff (delay-slot reassigned pin, --split-all-delay-slots, --compare-types casts, tester part 3 boundary constants; +7 DIFFERENT->proved, 0 regressions) -> for 0.69.0
 
-## 2026-11-08 ~05:45 0.67.0 DEPLOYED (the user: "Yes"); hold back on. 0.65.0 backed up to backups/0.65.0.
+## 2026-11-08 ~05:45 0.67.0 DEPLOYED (approved); hold back on. 0.65.0 backed up to backups/0.65.0.
 
 ## 2026-11-08 07:12 0.68.0 PASSED: 41.42% (2,367 functions, 158,965 instructions); backups/build_0.68.0; not deployed.
 
 ## 2026-11-08 08:20 account switch
-- The old account hit its weekly limit ~08:15: all seven agents stopped (work kept in their sandboxes) and the 0.69.0 run
-  died in its tester step. Restarted 0.69.0 (-From candidates) and resumed all seven agents on the new account.
+- ~08:15 all seven parallel work items stopped (work kept in their sandboxes) and the 0.69.0 run
+  died in its tester step. Restarted 0.69.0 (-From candidates) and resumed all seven work items.
 - mod-replacement check (lift_modrep): nothing in 0.67.0 passes a mod copy an unset parameter; 12 converted callers
   leave callee-saved registers (s3/s4/fp) as their caller had them before game code reads them on never-set paths
   (garbage either way; low risk, not proved) -> the union of game + mod analysis goes into modrep.diff.
 
 ## 2026-11-08 build_mod.ps1 -ModDir really stays in the copy
 - The generators (gen/asmpatch.py ...) find the mod through nmpaths (/home/devbox/work/arcade -> mod\), so -ModDir still
-  read the real mod\gen and overwrote the real moduild\patches (found by the lift_modrep agent; no harm: the inputs
+  read the real mod\gen and overwrote the real moduild\patches (found by the lift_modrep work; no harm: the inputs
   were identical and normal builds regenerate it). nmpaths now honours NM_MOD_DIR; build_mod.ps1 -ModDir sets it.
-- night.ps1 runs above-normal unless the user's own game is open (speed, 2026-11-08).
+- night.ps1 runs above-normal unless the installed game is open (speed, 2026-11-08).
 - scratch/lift_ptr: ptr.diff = 14 proved of 33 pointer-call functions; sent back for v2 (keep callee-saved registers in step around pointer calls: 4 address-taken functions break them) -> ptr_v2.diff
 
 ## 2026-11-08 11:35 status check (verification and notes only; nothing built, tested, merged, patched or deployed)
-- 0.69.0 did NOT finish and is NOT running (most likely it died in its long-run pass, probably when the last session
+- 0.69.0 did NOT finish and is NOT running (most likely it died in its long-run pass, probably when the last work run
   ended ~10:33 -- the cause is not established). Evidence:
   - tasklist.exe (11:32): no fuzz.exe, no powershell.exe, no clang / ninja / NoMercy*. The only python.exe are 4 small
     ones (3.8-22 MB) beside uvx / mcp-for-blender (a Blender MCP server, not lift.py). One pwsh.exe (PID 29556, 128 MB,
@@ -3118,18 +3118,18 @@ un_pair.ps1: two scenarios at once, qa\game and
   800005BC, which it finds), and none is in 0.69.0's fuzz/report.txt (so not a 0.69.0 candidate either).
 - QA evidence: only 0.68.0's (06:26-07:04): all 15 report.txt RESULT: PASS (5 "time ran out before the match ended:
   checks are for what it played"). The sheet.png images were not looked at in this check.
-- Sandboxes (from their files, as at 11:20; agents stopped): split.diff delivered (0 regressions, +2 proved) is first for
+- Sandboxes (from their files, as at 11:20; work items stopped): split.diff delivered (0 regressions, +2 proved) is first for
   0.70.0; ptr v2 unfinished and shows 3 v1-proved functions DIFFERENT (not mergeable); diff.diff has no final
   regression table; sys.diff still the 01:28 one on old tools; slow no table; steer no diff; modrep.diff not reviewed.
-- NEXT: the user decides whether to restart 0.69.0 (it is not running; a restart is a new run, not a duplicate):
+- NEXT: to decide whether to restart 0.69.0 (it is not running; a restart is a new run, not a duplicate):
   `tools\lift\night.ps1 -Version 0.69.0 -From candidates` redoes disassembly, candidates (~40 min last time) and the
   random test (~1 h) before the long pass. night.ps1 has no way to start at the long pass; doing that by hand (its
-  LIFT_SUBSET / FUZZ_MS lines, then release onward) would be the user's call. Then validate (last lines, score, 14 sheets, mod-replaced check), keep backups/build_0.69.0, and only then
+  LIFT_SUBSET / FUZZ_MS lines, then release onward) would be decided first. Then validate (last lines, score, 14 sheets, mod-replaced check), keep backups/build_0.69.0, and only then
   start 0.70.0 with split.diff (back up tools/lift first; split.diff changes merge.py and to_asm.py too -- check
   whether -From analysis is needed).
 
 ## 2026-11-21 tronflicker: the Titantron's live picture black for moments in matches
-- The user: "the titantron is clipping to black again every couple of seconds briefly" (after visual's 2026-11-19 fix).
+- A play-test report: the Titantron clips to black again briefly every couple of seconds (after visual's 2026-11-19 fix).
 - The native renderer shows the hard camera's last picture for up to 6 game updates with no camera pass (visual's
   WCW_NATIVE_TRON_KEEP); after that it shows the screen's "video in memory" (0x806C0000), which nothing writes in the
   native picture (only N64 lists draw there): black. Visual's measure counted only the cleared screen (trace code 2),
@@ -3143,8 +3143,8 @@ un_pair.ps1: two scenarios at once, qa\game and
 - QA tf_novideo_raw / tf_mixed_raw (La Parka vs Ultimo Dragon, Ultimo vs Farooq, RAW IS WAR, the picture trace).
 
 ## 2026-11-23 no2k15: the two WWE 2K15 test slots removed (STONE COLD 2K15 0x011A, THE ROCK 2K15 0x011B)
-- The user, 2026-11-14: "the HD / 2K15 models can be REMOVED from what ships (they were only for testing)" -- keep the engine
-  logic; 2026-11-23: "Yes remove them unless they exist as character folders" (none does). Their models were third-party rips
+- Decided 2026-11-14: the HD / 2K15 models are REMOVED from what ships (they were only for testing) -- keep the engine
+  logic; 2026-11-23: removed unless they exist as character folders (none does). Their models were third-party rips
   (hd.bin, hd_rock.bin, native_view.pak, hd_index.h, hd_index_rock.h): nothing of them is left in the mod, the exe or the tools.
 - Gone: their LATE entries (gen/mkroster.py, mkparts.py, mkovr.py, names.py, roster_ids.json; the exe's romimport ri_ports.cpp,
   ri_ports_parts.inc), their stand-in models (gen/wmport.py, ri_wmport.cpp -- the No Mercy hand picture pair they made first
@@ -3222,3 +3222,31 @@ un_pair.ps1: two scenarios at once, qa\game and
   side the first slot not his partner's. state.csv clock bits 24..29: phase 11's card entries | 0x10 sequence 0x6D seen |
   0x20 No chosen. Scenarios champ_own_no_arc, champ_own_p1_lose_arc, champ_own_win_end_arc, champ_own_lose_reg_abbr
   (Regular with its ABBREVIATED MENUS on).
+
+## 2026-11-28 rrcam: the Royal Rumble's camera options (F2 > ROYAL RUMBLE > ENTRANT CAMERA, RING CAMERA)
+Requests: an option to keep the match camera at a Rumble entry with play going on; an option for a closer ring camera in
+a crowded Rumble with one player. Both default to the game's own. Native overrides (docs/DEVELOPING.md "Changing the game
+natively"): exe/WWFNoMercyRecomp/src/main/native/native_rrcam.cpp, which says how; the mod has only the F2 rows and keys.
+- The game's entrant (state 163, func_8011D848): holding the walk-in lock 0x8016B650, unless match flags & 0x21000, fade
+  flags 0x8016B599 & 0x40 or area >= 10, each step sets camera_shot 0x801594D2 = 0x80784AA8[slot] | 0x24 (phases 7..12)
+  or | 0x21 (13 on), which update_match_camera (func_800E2344) gives to special_camera_shot (func_800E4B60); and from phase 8
+  ORs 0x800 into 0x8016B650, cleared only as he gives the lock back at phase 16 (& 0xF7FF; the clear at 0x80114570 runs
+  only with 0x8016B598 & 2), so match_play_on_hold (func_800ED9C4) holds play all through his set-up and walk:
+  run_wrestler_state_step drops every man's buttons, players' and computer's. The hold is not tied to the area. From QA:
+  phases 8..12 about 18 match frames, the walk 130..175; during it the stock camera's eye goes up the aisle (z +184 ..
+  +1617 against -600 .. -900 in the ring). Five steps into the walk (case 14) he is written into the slot list 0x801898D0,
+  which the match camera frames.
+- The game's own way without either: the same walk-in for a single match's run-in ally (flag 0x1000). MATCH VIEW
+  (native::rrcam_walk_in) runs the converted original, then puts back the shot it wrote and, from phase 13, the 0x800.
+- Nothing in the original turns it off: TIME COUNT (rule 0x40000) only skips the countdown; the pause menu's CAMERA row
+  (camera mode 0x80159074) is greyed outside single matches and keeps shots from 0x20 anyway. No Mercy Plus V3 (its xdelta
+  applied to v1.0 in memory and compared) changes 14 words of state 163 in phases 8 / 9 (the moveset records' addressing)
+  and nothing of the camera or the hold. A public GameShark / Action Replay list (Almar's Guides) has a "Leave Ring No
+  Camera" code, not about entrants: not used.
+- RING CAMERA: in a Rumble (flag 0x4000) match_camera_keep_all_in_view (func_800E28C0) and frame_camera_on_men
+  (func_800E30D8) frame every man in play (the six-man engine's rw_cam_play, chosen by rw_cam_sel_a3 / _a0). FOLLOW
+  PLAYERS (native::rrcam_framing_set_a3 / _a0) gives them the players' men, their targets, men within 140 of one, and
+  with MATCH VIEW an entrant within 900 of the ring's middle; one man alone gets the nearest other one. No player's man
+  in play: the game's own set.
+- QA: state.csv lj_j .. lj_m in a Rumble (native_rrcam.cpp, with WCW_QA_STATE), lj_a .. lj_e the camera (qa_camprobe);
+  "[rrcam]" log lines per entrant. Scenarios rrcam_zoom, rrcam_matchview, rrcam_p1_matchview, rrcam_p1_follow.

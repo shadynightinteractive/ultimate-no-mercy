@@ -52,6 +52,22 @@ struct HostBytes { uint32_t offset, bytes; };
 void note_host_bytes(uint32_t n64_address, uint32_t bytes);
 const HostBytes* host_bytes(size_t* count);
 
+// (whiteq 2026-11-30) Where each game thread's stack is while it waits, for a whole-memory comparison of two runs' dumps:
+// the words of a stack below its live pointer are no frame's. The runtime's OSThread keeps no live stack pointer, so the
+// OS calls a game thread makes (librecomp ultra_translation.cpp) say the caller's MIPS sp for the call's length (CallSp),
+// and a thread that waits inside one is noted with it (threads.cpp). Only in lockstep; nothing in the game's memory.
+struct WaitSp { uint32_t thread, sp; };      // (sp 0: the thread waits outside such a call -- not known)
+void set_call_sp(uint32_t sp);
+uint32_t call_sp();
+void note_waiting(uint32_t thread, bool waiting);
+size_t waiting_sps(WaitSp* out, size_t max);  // (the threads waiting now, by OSThread address)
+struct CallSp {
+    uint32_t was = 0; bool set = false;
+    explicit CallSp(uint64_t sp) { if (on()) { was = call_sp(); set_call_sp((uint32_t)sp); set = true; } }
+    ~CallSp() { if (set) set_call_sp(was); }
+    CallSp(const CallSp&) = delete; CallSp& operator=(const CallSp&) = delete;
+};
+
 // ---- the runtime's side (ultramodern) ----
 void idle(RDRAM_ARG1);                                                       // the idle thread's turn (scheduling.cpp pause_self)
 void post_foreign(PTR(OSMesgQueue) mq, OSMesg msg, bool jam, bool retry);    // a message from another thread (mesgqueue.cpp)

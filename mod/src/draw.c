@@ -5,6 +5,48 @@
 // Display lists, font and portraits live in game RDRAM above the 4 MB the game uses
 // (0x80780000-0x807F0FFF), so the RSP/RDP (or RT64) can read them like the game's own data.
 #include "arcade.h"
+
+int str_len(const char* s) {
+    int n = 0;
+    while (s[n]) n++;
+    return n;
+}
+
+void str_num(char* out, int n) {
+    if (n < 0) n = 0;
+    if (n > 999) n = 999;
+    int k = 0;
+    if (n >= 100) out[k++] = (char)('0' + n / 100);
+    if (n >= 10) out[k++] = (char)('0' + (n / 10) % 10);
+    out[k++] = (char)('0' + n % 10);
+    out[k] = 0;
+}
+
+int ptext_width(const char* s, int size) { return str_len(s) * 8 * size; }
+
+#ifndef ARCADE_TEST
+// On PC, the arcade overlay display-list builder runs natively in
+// exe/WWFNoMercyRecomp/src/main/native/native_draw.cpp.
+int dbg_no_gtext;
+u32 dbg_gt_invalid, dbg_gt_drawn, dbg_flush_noend, dbg_flush_n;
+u32 dbg_scene_n, dbg_scene_emit, dbg_scene_full, dbg_dl_big_off;
+
+extern void plat_draw_begin(void);
+extern void plat_draw_menu_frame(void);
+extern void plat_draw_gtext(const char* s, u32 style, int cx, int y, u32 rgba);
+extern void plat_draw_ptext(const char* s, int x, int y, int size, u32 rgba);
+extern void plat_draw_fill(int x, int y, int w, int h, u32 rgba);
+extern void plat_draw_gtext_service(void);
+extern void plat_draw_flush(u32 task);
+
+void draw_begin(void) { plat_draw_begin(); }
+void draw_menu_frame(void) { plat_draw_menu_frame(); }
+void draw_gtext(const char* s, u32 style, int cx, int y, u32 rgba) { if (!dbg_no_gtext) plat_draw_gtext(s, style, cx, y, rgba); }
+void draw_ptext(const char* s, int x, int y, int size, u32 rgba) { plat_draw_ptext(s, x, y, size, rgba); }
+void draw_fill(int x, int y, int w, int h, u32 rgba) { plat_draw_fill(x, y, w, h, rgba); }
+void draw_gtext_service(void) { plat_draw_gtext_service(); }
+void draw_flush(u32 task) { plat_draw_flush(task); }
+#else
 #include "arcade_font.h"   // Press Start 2P (the operator menu, as the other arcade ports have it)
 
 #define DL_BASE    0x807E0000u
@@ -30,22 +72,6 @@ static int tex_loaded; // -1 none, -2 font, >= 0 portrait index
 
 #define APPLY(m, ...) m(__VA_ARGS__)
 #define GFX(a, b) do { if (dl < dl_limit) { dl[0] = (a); dl[1] = (b); dl += 2; } } while (0)
-
-int str_len(const char* s) {
-    int n = 0;
-    while (s[n]) n++;
-    return n;
-}
-
-void str_num(char* out, int n) {
-    if (n < 0) n = 0;
-    if (n > 999) n = 999;
-    int k = 0;
-    if (n >= 100) out[k++] = (char)('0' + n / 100);
-    if (n >= 10) out[k++] = (char)('0' + (n / 10) % 10);
-    out[k++] = (char)('0' + n % 10);
-    out[k] = 0;
-}
 
 static void build_assets(void) {
     // font: I4, two texels per byte, high nibble = left texel
@@ -191,7 +217,6 @@ void draw_gtext(const char* s, u32 style, int cx, int y, u32 rgba) {
 // The operator menu's drawing (as the other arcade ports draw theirs): 640 x 480 units, whatever the
 // frame's size; text in Press Start 2P, 8 x 8 units a letter at size 1, with a black drop shadow;
 // x < 0 centres it.
-int ptext_width(const char* s, int size) { return str_len(s) * 8 * size; }
 void draw_ptext(const char* s, int x, int y, int size, u32 rgba) {
     Item* it = add(IT_PTEXT);
     if (!it) return;
@@ -629,4 +654,5 @@ void dbg_texlog_frame(u32 task) {
     dbg_texlog_on--;
     if (dbg_texlog_on == 999) dbg_texlog_on = 0;
 }
+#endif
 #endif

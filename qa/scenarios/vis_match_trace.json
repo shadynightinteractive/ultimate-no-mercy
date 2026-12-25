@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-19, the user: 'During matches, the wrestlers' shadows sometimes vanish for a moment and come back' and 'the Titantron screen flickers a lot' (the general arena view, the stage further from the camera). A CPU vs CPU singles match at RAW IS WAR with the live Titantron, the game's own cameras, at the real pace (no -Speed, -Lockstep or -DrawShots: they change how pictures are timed); the runner sets WCW_VIEW_TRACE to count, picture by picture, the shadows' samples that pass the depth test and what the Titantron shows",
+  "about": "2026-11-19, play-test report: during matches the wrestlers' shadows sometimes vanished for a moment, and the Titantron screen flickered a lot (the general arena view, the stage further from the camera). A CPU vs CPU singles match at RAW IS WAR with the live Titantron, the game's own cameras, at the real pace (no -Speed, -Lockstep or -DrawShots: they change how pictures are timed); the runner sets WCW_VIEW_TRACE to count, picture by picture, the shadows' samples that pass the depth test and what the Titantron shows",
   "wrestlers": ["THE ROCK", "STEVE AUSTIN"],
   "costumes": [0, 0],
   "arena": "RAW IS WAR",

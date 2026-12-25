@@ -1,4 +1,4 @@
-"""Developer side, once a WWE '13 disc is here (2026-11-14, commentary agent): finish the recipe from it.
+"""Developer side, once a WWE '13 disc is here (2026-11-14, commentary work): finish the recipe from it.
 
   python trace_disc.py <disc folder or image> [--work <dir>]
 

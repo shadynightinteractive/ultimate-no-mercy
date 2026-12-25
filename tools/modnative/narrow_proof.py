@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""narrow_proof.py (modnative7, 2026-11-14): the proofs the STRICT narrow rules need (approved by the user 2026-11-14):
+"""narrow_proof.py (modnative7, 2026-11-14): the proofs the STRICT narrow rules need (approved 2026-11-14):
 
   narrow ARGUMENTS  a stand-in compares only the low 8 / 16 bits of a callee's narrow argument ONLY where the callee is proved,
                     from its own compiled code, to ignore the bits above them -- callee_ignores_high(callee, register, width)

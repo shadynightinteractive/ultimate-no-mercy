@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""check_reader.py (nmhandler, 2026-11-13): the shared AKI file reader on the user's No Mercy ROM against the project's earlier
+r"""check_reader.py (nmhandler, 2026-11-13): the shared AKI file reader on the player's No Mercy ROM against the project's earlier
 extraction (data\extracted\nmfiles\f\*.bin), every file: python check_reader.py -> writes ..\work\reader_check.txt"""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))

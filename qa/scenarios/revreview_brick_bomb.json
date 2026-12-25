@@ -1,0 +1,72 @@
+{
+ "match": "singles",
+ "costumes": [
+  0,
+  0
+ ],
+ "control": [
+  "cpu",
+  "cpu"
+ ],
+ "arena": "RAW IS WAR",
+ "matches": 0,
+ "seconds": 420,
+ "speed": 4,
+ "shots": 60.0,
+ "shot_when": "($c.s0_move -eq 2610 -or $c.s0_move -eq 3030 -or $c.s0_move -eq 3031) -and ($c.s0_phase -eq 95 -or $c.s0_phase -eq 85 -or $c.s0_phase -eq 74 -or $c.s0_phase -eq 34 -or $c.s0_phase -eq 1)",
+ "about": "revreview holds and pins (2026-11-29, a player report on Sting's powerbomb pin: both men back on their feet after it): the same pair on an import -- Brickowski (Revenge import 0x0382, slot 0, CPU) against The Rock; his front-grapple moves (entries 55-72) done as his entry 60, 'revenge:1398_139a@<move>' -- Revenge's powerbomb, whose end is where No Mercy's 830 Powerbomb Pin 01's pin begins. Format 4 played it on 370 Belly to Belly Suplex 01 (a move that ends); format 5 on 830, so the game's own pin (831) follows.",
+ "wrestlers": [
+  "0x0382",
+  "THE ROCK"
+ ],
+ "force": {
+  "slot": 0,
+  "entries": [
+   55,
+   72
+  ],
+  "as": 60
+ },
+ "expect": [
+  {
+   "name": "the match started",
+   "when": "any",
+   "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+  },
+  {
+   "name": "Brickowski against The Rock",
+   "when": "match",
+   "check": "s0_id == 0x0382 and s1_id == 0x0001"
+  },
+  {
+   "name": "his entry 60 was forced (once or more)",
+   "when": "any",
+   "check": "(forced & 0xFFFF) >= 1"
+  },
+  {
+   "name": "his entry 60 played on 830 (370 before the fix)",
+   "when": "any",
+   "check": "s0_move == 830 and s0_phase == 85"
+  },
+  {
+   "name": "his powerbomb went on to its pin (Brickowski 74, The Rock 75)",
+   "when": "any",
+   "check": "s0_phase == 74 and s1_phase == 75 and (s0_move == 830 or s0_move == 831)"
+  },
+  {
+   "name": "nobody under the ring (the floor's height inside the ropes)",
+   "when": "always",
+   "check": "stage != 2 or match_frames == 0xFFFF or match_frames < 30 or not any(y < 45 and abs(x) < 230 and abs(z) < 230 for x, y, z in ((s0_x, s0_y, s0_z), (s1_x, s1_y, s1_z)))"
+  },
+  {
+   "name": "no model's matrices ever went bad",
+   "when": "always",
+   "check": "bad_mtx == 0"
+  },
+  {
+   "name": "nobody's position went bad",
+   "when": "always",
+   "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 """WCW/nWo Revenge's entrance themes as No Mercy themes. Revenge's songs are sequences (its files 0x210-0x224, played on
-its own instruments); since 2026-11-18 (revmusic, the user's decision B) a song is PLAYED BY US from the player's Revenge
+its own instruments); since 2026-11-18 (revmusic, project decision B) a song is PLAYED BY US from the player's Revenge
 ROM -- Revenge's own sequencer and the N64 audio library's synthesizer, mirrored in gen/revplay.py (its C++ twin:
 tools\\romimport\\native\\revplay.cpp, the same bytes) -- no longer recorded from an emulator.
 

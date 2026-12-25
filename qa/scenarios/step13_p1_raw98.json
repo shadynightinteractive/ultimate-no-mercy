@@ -1,0 +1,54 @@
+{
+  "about": "wwe13crowd step 13 (2026-12-02), the Titantron's screens on WWE '13's arenas: step11_p1_raw98 with folder media: player 1's STEVE AUSTIN (controller 1) enters at RAW IS WAR '98 with his folder video on the set's screen, the CPU's entrance after, then he plays the Rumble. Before the run the install has QA's test media in two built-in folders (the step 13 chain copies them, they are not in git): wrestlers\\No Mercy\\steve_austin\\ titantron.mp4 (a 4:3 colour-bar test video, 320 x 240) + theme.mp3 (the theme beats the video's sound), wrestlers\\No Mercy\\the_rock\\ titantron.mp4 (a 16:9 test video with its own sound, 320 x 180, no theme: the video's sound plays).",
+  "match": "rumble",
+  "wrestlers": [
+    "STEVE AUSTIN"
+  ],
+  "control": [
+    "pad1"
+  ],
+  "arena": 24,
+  "options": {
+    "rumble_entrants": 4,
+    "rumble_interval": 30,
+    "titantron_screens": true,
+    "titantron_live": true
+  },
+  "matches": 0,
+  "seconds": 150,
+  "shots": 30,
+  "shot_when": "$c.mode -eq 0 -and $c.screen -eq 42 -and $c.entrance_step -ge 3 -and $c.entrance_step -le 28",
+  "pads": [
+    "40.0 1 -leftx 1200",
+    "41.5 1 b 150",
+    "42.0 1 b 150",
+    "42.6 1 -lefty 1200",
+    "44.0 1 a 150",
+    "44.5 1 a 150",
+    "45.2 1 +rightx 1200",
+    "46.6 1 b 150",
+    "40.0 repeat 8"
+  ],
+  "expect": [
+    {
+      "name": "the entrances ran",
+      "when": "any",
+      "check": "mode == 0 and screen == 42 and entrance_step >= 1 and entrance_step <= 29"
+    },
+    {
+      "name": "the Rumble started",
+      "when": "any",
+      "check": "stage == 2 and mode == -2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "player 1 (slot 0) still on controller 1 after the bell -- the human path",
+      "when": "match",
+      "check": "s0_pad == 1 and match_frames > 120"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z, s2_x, s2_y, s2_z)"
+    }
+  ]
+}

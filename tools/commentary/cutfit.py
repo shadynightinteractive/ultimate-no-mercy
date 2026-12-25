@@ -1,4 +1,4 @@
-"""How a splice piece was cut from its line: place, gain and the fades at its two ends (2026-11-14, commentary agent).
+"""How a splice piece was cut from its line: place, gain and the fades at its two ends (2026-11-14, commentary work).
 
 The pieces in data/extracted/keep/Keep are stretches of the line's PCM (WWE '13: the clip as the game has it, 20 kHz,
 after the silence trim; Legends: its mp3 through the lost Legends filter) times a gain, tapered at the ends (the

@@ -66,7 +66,7 @@ wrom = open(nmp("/tmp/devbox-0/wm2k/WWF WrestleMania 2000 (USA).z64"), "rb").rea
 w32 = lambda a: struct.unpack_from(">I", wr, a & 0x7fffff)[0]
 w16 = lambda a: struct.unpack_from(">H", wr, a & 0x7fffff)[0]
 WB = w32(0x800571EC); WC = w32(WB + 0x10)
-# (content2 2026-11-19, the user: the added themes play through OUR sound script, not No Mercy Plus's) -- the same bytes as
+# (content2 2026-11-19, decision: the added themes play through OUR sound script, not No Mercy Plus's) -- the same bytes as
 # mod/src/media.c theme_script (docs/THEME_SCRIPT.md: the format and why each byte); the instrument byte at 9. The exe's
 # twin: src/romimport/ri_content.cpp THEME_SCRIPT.
 tmpl = bytes([0x84, 0x01, 0x00, 0x01, 0xFF, 0x01, 0xFF, 0x0F,  0x81, 0x00,  0xA3, 0x00, 0x00,  0x1F,  0xFF, 0xFF,  0x80])
@@ -95,7 +95,7 @@ def nm_theme(nm_song):
         inst_rows.append((ni, off, ln, bytes(w), n[(LV & 0x7fffff) + ni], f32(TU + 4 * ni), 1 if u32(e + 0x0C) else 0))
         return len(inst_rows) - 1, sc, at
     return [r[0] for r in inst_rows].index(ni), sc, at
-# (2026-11-13, final082 / themefix2, confirmed by ear by the user: a WrestleMania 2000 wrestler's music byte is a SLOT of its
+# (2026-11-13, final082 / themefix2, confirmed by ear in a play test: a WrestleMania 2000 wrestler's music byte is a SLOT of its
 #  entrance table (0x8010206C, 12 bytes a slot; the slot's music bank sound at + 8, s16), not a sound number. Jeff Jarrett's
 #  slot 23 plays sound 22 (sound 23 is Mankind's), The Blue Meanie's slot 30 plays sound 35 (30 is the Corporate Ministry's);
 #  until today the slot was taken as the sound. Looked up as the Badd Blood handler does (tools/handlers/handlers/baddblood/game.py
@@ -145,7 +145,7 @@ def roster_names():
         names += [(m.group(2), int(m.group(1), 16)), (m.group(3), int(m.group(1), 16))]
     return names
 import mp3theme
-# (2026-11-18, reduxthemes -- the user's decision C) WCW/nWo Revenge Redux's themes for the built-in ports (gen/reduxmusic.py
+# (2026-11-18, reduxthemes -- project decision C) WCW/nWo Revenge Redux's themes for the built-in ports (gen/reduxmusic.py
 # PORTS: the 15 the project once rendered MP3s for, and Jim Neidhart -- Bret Hart's and Mr Perfect's are the player's own
 # songs) are built from the player's Redux patch in roms\ (each clip at its own speed, as loud as the old themes): each takes
 # a slot of its own as a music file does, in order by name, unless a music file of his name is there (the player's file

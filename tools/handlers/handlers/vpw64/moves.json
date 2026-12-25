@@ -1,0 +1,82 @@
+{
+ "about": "Virtual Pro Wrestling 64's moves as No Mercy plays them: where VPW64 keeps each wrestler's moveset, and the rules that make a VPW64 animation and its record No Mercy's (tools\\romimport\\movelib_wt.py, its twin ri_movelib.cpp WtAnimConv). Addresses, numbers and rules only: no game bytes. Every rule was measured on the 'twins' -- the 1,125 VPW64 animations whose bytes past byte 0 equal a No Mercy animation's -- and the maps themselves are learned again from the player's two ROMs at every import. VPW64's 222-slot code_to_list table is identical to World Tour's, so it shares handlers\\worldtour\\nm_slots.json.",
+ "vpw64": {
+  "overlay_b_rom": "0xF6D170",
+  "overlay_b_ram": "0x80088000",
+  "moveset_table": "0x800E9F10",
+  "moveset_table_about": "overlay B data: a pointer per internal group (0-8) to u16 per row: the wrestler's moveset base file f (f+1 slot records, f+2 animation list)",
+  "groups": 9,
+  "records_file_offset": 1,
+  "record_bytes": 24,
+  "list_file_offset": 2,
+  "code_to_list": "0x800EA7B0",
+  "code_to_list_about": "overlay B data: s16 per slot, 100% identical to World Tour's 222-slot table (worldtour/nm_slots.json)",
+  "slots": 222,
+  "list_entries": 610,
+  "list_base": "0x1575",
+  "hold_block_slot": 190,
+  "carry_mask": "0x0C00",
+  "carry_corner": "0x0800",
+  "anim_records_file": "0x211",
+  "anim_first": "0x1347",
+  "anim_record_bytes": 32
+ },
+ "nomercy": {
+  "anim_records_file": "0x2BF",
+  "anim_first": "0x2DD9",
+  "anim_count": "0x169B",
+  "moves_to_anim": "0x1F0",
+  "moves_to_anim_about": "s16 per move: its attacker animation is 0x3322 + it, its defender's the next"
+ },
+ "rules": {
+  "twin": {
+   "rule": "a VPW64 animation whose bytes past byte 0 equal a No Mercy animation's IS that No Mercy animation: its bytes and its 36-byte record are No Mercy's. Of several such No Mercy files: the one whose record ends at the same level (byte 0, low half), then the one agreeing with VPW64's record in the most aligned bytes (bytes 0-12 and the 8 events), then the lowest number",
+   "measured": "1,125 of VPW64's 4,423 animations have a No Mercy twin; 1,120 of them (99.6%) end at the same level as the twin chosen"
+  },
+  "end_pose_kind": {
+   "rule": "byte 0 = the end pose's kind << 2 | the turn's top two bits. The kind's class (standing / lying / rising / the corner / a link pose) is the class of the No Mercy kind the twins give VPW64's byte 0 >> 2 most often; the kind is that of the No Mercy animation of that class whose last key pose is nearest the file's own. A VPW64 kind no twin has: the nearest of any class but the link poses. The turn bits kept.",
+   "measured": "on the 1,125 twins: the class right for 1,122 (99.7%, held out), the kind right for 1,096 (97.4%, held out), the turn bits equal for 1,117 (99.3%); VPW64 kinds 15 and 19 are in no twin"
+  },
+  "record_bytes": {
+   "rule": "No Mercy record bytes 0-12 are VPW64's bytes 0-12: byte 0's low half (the end level) kept; byte 0's high half and the bytes listed in 'map' through the No Mercy value the twins give VPW64's value most often (a value no twin has: kept); the others kept -- for each byte the way that agrees more with the twins, held out one twin at a time",
+   "map": [
+    1,
+    3,
+    4,
+    9,
+    10
+   ],
+   "keep": [
+    2,
+    5,
+    6,
+    7,
+    8,
+    11,
+    12
+   ],
+   "measured": "held out one twin at a time, of 1,125: end level kept 1,120 (99.6%); byte 0's high half mapped 995 (88.4%; kept 981); mapped -- byte 1 1,115 (99.1%; kept 1,027), 3 1,089 (96.8%; kept 1,085), 4 1,096 (97.4%; kept 1,094), 9 1,119 (99.5%; kept 1,118), 10 1,061 (94.3%; kept 694); kept -- byte 2 1,125 (100.0%), 5 1,121 (99.6%), 6 1,122 (99.7%), 7 1,120 (99.6%; mapped 1,118), 8 1,088 (96.7%), 11 1,124 (99.9%), 12 1,124 (99.9%)"
+  },
+  "nm_only_bytes": {
+   "rule": "No Mercy record bytes 13-19 have no VPW64 source: each takes No Mercy's do-nothing value (same as World Tour's moves.json)",
+   "values": {
+    "13": 0,
+    "14": 0,
+    "15": 0,
+    "16": 0,
+    "17": 255,
+    "18": 0,
+    "19": 0
+   }
+  },
+  "events": {
+   "rule": "VPW64's 8 events (record bytes 16-31: frame, code) are No Mercy's (bytes 20-35), pair for pair, frames kept. Codes: a sound (1-0xBD) through the No Mercy sound the twins play at the same frame most often; a sound no twin pair has: no event; VPW64's second sound kind (0xBE-0xC7): no event; a rope event (0xC8 and up) kept",
+   "measured": "on the twins: 1,267 frames with one sound each -- the sound map right for 1,079 (85.2%, held out; same number 539, 42.5%); second sound kind 0xBE-0xC7: no No Mercy event at that frame for 245 of 248 (98.8%); rope events: 106 of 119 (89.1%)"
+  },
+  "hand_pose": {
+   "rule": "No Mercy's records set the hands' pose by an event (codes 0xB0-0xC7); VPW64 has none. Under the 95% threshold, so none applied.",
+   "event": null,
+   "measured": "No Mercy's (frame 1, pose 0xB0) in the 8th pair: 1,009 of the 1,125 twins (89.7%), under 95%"
+  }
+ }
+}

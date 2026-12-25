@@ -47,7 +47,7 @@
    "check": "s0_phase == 131 and s0_move == 4630"
   },
   {
-   "name": "the man never left a double team, but to lie down (49 / 57 / 71, as No Mercy's own end), while its lead still played it (the user's: he ended up standing while they went on)",
+   "name": "the man never left a double team, but to lie down (49 / 57 / 71, as No Mercy's own end), while its lead still played it (the play test's: he ended up standing while they went on)",
    "when": "always",
    "check": "not ((s0_state == 133 and s0_phase != 133 and s0_phase != 49 and s0_phase != 57 and s0_phase != 71 and (s1_phase == 131 or s2_phase == 131)) or (s1_state == 133 and s1_phase != 133 and s1_phase != 49 and s1_phase != 57 and s1_phase != 71 and (s0_phase == 131 or s2_phase == 131)) or (s2_state == 133 and s2_phase != 133 and s2_phase != 49 and s2_phase != 57 and s2_phase != 71 and (s0_phase == 131 or s1_phase == 131)))"
   },

@@ -19,6 +19,10 @@ BANKS = {
     "nmplus_v3": (0x2E73826, 0x2E74E56, 0x2E77B56, 0x807BFB80, 0x807C11C0),
     "wm2000":    (0x143FD70, 0x14407C0, 0x1442E20, 0x80362B50, 0x803635B0),
     "baddblood": (0x140045C, 0x1400EAC, 0x140350C, 0x80362B50, 0x803635B0),   # (its select screen, imports2 vsel_ram: checked word for word)
+    # (worldtour, 2026-12-01) No Mercy's own music bank: the ROM pieces its sound start-up reads (start_sound_system: 0x01965C50
+    # -> *0x80062BFC, the bank start_music_from_bank plays from; 0x01967410 -> *0x80062C00, its instruments; wave data ROM
+    # 0x01969880); B and C any free addresses (our numbers: nothing copies its pointer words)
+    "nomercy":   (0x1965C50, 0x1967410, 0x1969880, 0x80700000, 0x80702000),
 }
 TUNE_DIV = 100.0           # (the double at 0x80055F08 in No Mercy; the same value in both games' banks: checked)
 

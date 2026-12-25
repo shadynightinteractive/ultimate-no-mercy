@@ -32,7 +32,7 @@ import compak
 from names import NAMES
 
 DEV = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-# (commentary2 2026-11-18, the user's decision: no transcripts in the release, and the game's move names are ROM text:
+# (commentary2 2026-11-18, a project decision: no transcripts in the release, and the game's move names are ROM text:
 #  the spreadsheet, its clips and the transcripts are the developer's own, in the private folder -- data\commentary_text,
 #  linked in as data\ -- never in the repository)
 WORK = os.path.join(DEV, "data", "commentary_text")

@@ -1,5 +1,5 @@
 """Wwise file packages (.pck, magic "AKPK"): list and pull out the sound banks and streamed .wem files inside.
-2026-11-14, commentary agent: a fresh reader (the sandbox's tools/akpk.py wasn't kept), written for the rebuild of the
+2026-11-14, commentary work: a fresh reader (the sandbox's tools/akpk.py wasn't kept), written for the rebuild of the
 commentary pack from the player's own WWE '13 (Wii) disc.
 
 Layout (Wwise's File Packager, both byte orders -- the Wii's packages are big-endian):

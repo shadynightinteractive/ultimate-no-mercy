@@ -14,17 +14,24 @@ Emu::Emu(const uint8_t* ram, size_t n) : m_(SIZE + 8, 0) {
     memcpy(m_.data(), ram, n < SIZE ? n : SIZE);
 }
 
+// Writes bytes into the emulated RAM; a write past the image stops the
+// import.
 void Emu::wbytes(uint32_t a, const uint8_t* p, size_t n) {
     size_t at = ix(a);
     if (at + n > SIZE) fail("write of %zu bytes at %08x is past the RAM image", n, a);
     memcpy(&m_[at], p, n);
 }
+// Reads bytes from the emulated RAM, cut short at the image's end.
 Bytes Emu::rbytes(uint32_t a, size_t n) const {
     size_t at = ix(a);
     if (at + n > SIZE) n = at < SIZE ? SIZE - at : 0;      // (Python's slice: what there is)
     return Bytes(m_.begin() + at, m_.begin() + at + n);
 }
 
+// Calls a function of the game's code in the emulator: arguments in the
+// argument registers (and on the stack, when given), the stack pointer set,
+// and instructions stepped until the function returns or the step limit is
+// reached. Returns the function's result register.
 uint32_t Emu::call(uint32_t fn, const std::vector<uint32_t>& args, const std::vector<uint32_t>& stack_args, uint32_t sp, uint64_t max_steps) {
     for (auto& x : r) x = 0;
     for (size_t i = 0; i < args.size(); i++) r[4 + i] = args[i];
@@ -43,8 +50,13 @@ uint32_t Emu::call(uint32_t fn, const std::vector<uint32_t>& args, const std::ve
     return r[2];
 }
 
+// A 32-bit word reinterpreted as a float.
 static float F(uint32_t w) { float v; memcpy(&v, &w, 4); return v; }
+// A float reinterpreted as a 32-bit word.
 static uint32_t W(float v) { uint32_t w; memcpy(&w, &v, 4); return w; }
+// The result of a MIPS floating-point compare for a condition code: its low
+// bits select "less than", "equal" and "unordered" (either operand not a
+// number).
 static bool fcmp(uint32_t fn, double a, double b) {          // c.cond.fmt: cond bits 4 less, 2 equal, 1 unordered
     uint32_t c = fn & 15; bool un = std::isnan(a) || std::isnan(b);
     return (c & 4 && !un && a < b) || (c & 2 && !un && a == b) || (c & 1 && un);
@@ -57,6 +69,9 @@ static uint32_t to_w(double x, uint32_t pc) {
     return (uint32_t)(uint64_t)(int64_t)std::fmod(t, 18446744073709551616.0);
 }
 
+// Executes one MIPS instruction, including the delay slot rules for branches
+// and the floating-point unit's instructions. Hooks registered for an address
+// run in place of the code there.
 void Emu::step() {
     const uint32_t w = r32(pc);
     const uint32_t op = w >> 26, rs = (w >> 21) & 31, rt = (w >> 16) & 31, rd = (w >> 11) & 31, sh = (w >> 6) & 31, fn = w & 63;
@@ -211,6 +226,76 @@ void Emu::step() {
     r[0] = 0;
     if (has_branch) { pc = npc; npc = branch; }       // the delay slot first
     else { pc = npc; npc = nn; }
+}
+
+// ---- libultra's long-long helpers (worldtour, 2026-12-01): mipsemu.py ll_hooks, line for line -------------------------------
+namespace {
+
+// an integer (sign and magnitude) to the nearest IEEE value of `mant` stored mantissa bits (ties to even) -- as cvt.s.l /
+// cvt.d.l round -- as its raw bits
+uint64_t round_int(bool neg, uint64_t a, int mant, int bias, int sign_bit) {
+    if (a == 0) return 0;
+    int e = 63;
+    while (!(a >> e)) e--;                                // (value = 1.f x 2^e)
+    uint64_t m;
+    if (e > mant) {
+        int sh = e - mant;
+        m = a >> sh;
+        uint64_t rem = a & ((1ull << sh) - 1), half = 1ull << (sh - 1);
+        if (rem > half || (rem == half && (m & 1))) m++;
+        if (m >> (mant + 1)) { m >>= 1; e++; }
+    } else m = a << (mant - e);
+    return (neg ? 1ull << sign_bit : 0) | ((uint64_t)(e + bias) << mant) | (m & ((1ull << mant) - 1));
+}
+
+// Stands in for one of the compiler's 64-bit helper routines (division,
+// remainder, multiply, shifts and conversions to float), by name, computing
+// the result directly.
+bool ll_hook(Emu& x, const std::string& name) {
+    const bool conv = name.size() > 5 && (name.compare(name.size() - 5, 5, "_to_f") == 0 || name.compare(name.size() - 5, 5, "_to_d") == 0);
+    for (int i = 0; i < (conv ? 2 : 4); i++) x.w32(x.r[29] + 4 * i, x.r[4 + i]);
+    const uint64_t a = (uint64_t)x.r[4] << 32 | x.r[5], b = (uint64_t)x.r[6] << 32 | x.r[7];
+    const int64_t sa = (int64_t)a, sb = (int64_t)b;
+    auto ret = [&](uint64_t v) { x.r[2] = (uint32_t)(v >> 32); x.r[3] = (uint32_t)v; };
+    auto nonzero = [&](uint64_t v) { if (!v) throw MipsStop(name + ": division by zero"); };
+    auto mag = [](int64_t v) { return v < 0 ? 0 - (uint64_t)v : (uint64_t)v; };
+    if (name == "__ull_div") { nonzero(b); ret(a / b); }
+    else if (name == "__ull_rem") { nonzero(b); ret(a % b); }
+    else if (name == "__ll_rem") { nonzero(b); ret(a % b); }                  // (libultra: an unsigned remainder, ddivu)
+    else if (name == "__ll_div") {
+        nonzero(b);
+        if (sa == INT64_MIN && sb == -1) throw MipsStop("__ll_div: overflow");
+        uint64_t q = mag(sa) / mag(sb);
+        ret((sa < 0) == (sb < 0) ? q : 0 - q);
+    }
+    else if (name == "__ll_mul") ret(a * b);
+    else if (name == "__ll_lshift") ret(a << (b & 63));
+    else if (name == "__ull_rshift") ret(a >> (b & 63));
+    else if (name == "__ll_rshift") ret((uint64_t)(sa >> (b & 63)));
+    else if (name == "__ll_to_f") x.f[0] = (uint32_t)round_int(sa < 0, mag(sa), 23, 127, 31);
+    else if (name == "__ull_to_f") x.f[0] = (uint32_t)round_int(false, a, 23, 127, 31);
+    else if (name == "__ll_to_d" || name == "__ull_to_d") {
+        uint64_t d = name == "__ll_to_d" ? round_int(sa < 0, mag(sa), 52, 1023, 63) : round_int(false, a, 52, 1023, 63);
+        x.f[1] = (uint32_t)(d >> 32); x.f[0] = (uint32_t)d;
+    }
+    else throw MipsStop("no such long-long helper: " + name);
+    return true;
+}
+
+}  // namespace
+
+// Registers the 64-bit helper hooks at the addresses a game has those
+// routines.
+void add_ll_hooks(Emu& e, const std::vector<std::pair<std::string, uint32_t>>& addrs) {
+    static const char* const NAMES[] = { "__ull_div", "__ull_rem", "__ll_rem", "__ll_div", "__ll_mul", "__ll_lshift",
+                                         "__ull_rshift", "__ll_rshift", "__ll_to_f", "__ull_to_f", "__ll_to_d", "__ull_to_d" };
+    for (const auto& [name, at] : addrs) {
+        bool known = false;
+        for (const char* n : NAMES) known |= name == n;
+        if (!known) throw MipsStop("no such long-long helper: " + name);
+        std::string nm = name;
+        e.hooks[at] = [nm](Emu& x) { return ll_hook(x, nm); };
+    }
 }
 
 }  // namespace ri

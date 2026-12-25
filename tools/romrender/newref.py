@@ -8,7 +8,7 @@ relative to private\\ as the old reference's files: chain.py / imports.py compar
 Allowed to differ:
   wmport.bin       only the files of the arenas' ARENA page photos (6 tiles each) and VS backdrops (40 each), the same size,
                    and Bret's / Neidhart's Revenge Titantron frames (TEX 64 x 64 CI8, 4624 bytes): all 144 of them now EMPTY
-                   (the user removed their Titantron, 2026-11-18: gen/wmport.py REV_TRON_RETIRED) -- every other file byte
+                   (their Titantron removed 2026-11-18: gen/wmport.py REV_TRON_RETIRED) -- every other file byte
                    for byte; the pack's size the old one's less the frames'
   wmport_files.h   only its files' table (the offsets), WMP_PACK_SIZE, and its videos without Bret's / Neidhart's rows
   wmport_videos.pkl  the reference's without brethart / neidhart     (both: written to the new reference too)
@@ -25,7 +25,7 @@ OLD_PACK = os.path.join(PRIV, "build", "mod", "build", "wmport.bin")
 OLD_IDX = os.path.join(PRIV, "generated", "mod", "src", "wmport_files.h")
 OLD_VIDEOS = os.path.join(PRIV, "data", "gen_data", "wmport_videos.pkl")
 NEW_VIDEOS = os.path.join(SRC, "data", "gen_data", "wmport_videos.pkl")
-GONE_VIDEOS = ("brethart", "neidhart")       # (the user removed their Titantron, 2026-11-18)
+GONE_VIDEOS = ("brethart", "neidhart")       # (their Titantron removed 2026-11-18)
 OLD_W = os.path.join(PRIV, "reference", "wrestlers_tested")
 NEW_REF = os.path.join(PRIV, "reference", "romrender")
 

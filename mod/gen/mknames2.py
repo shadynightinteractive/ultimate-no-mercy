@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Names cut by listening (as mkleads2): JR's own (WWE '13 + Legends, /tmp/devbox-0/names2/cands.json) and the AI
-voice's (the 2-hour model's "Here comes <name>!", /tmp/devbox-0/ainames). Word times: whisper.cpp DTW.
+"""Names cut by listening (as mkleads2): JR's own (WWE '13 + Legends, /tmp/devbox-0/names2/cands.json). Word times: whisper.cpp DTW.
 Start: cut points before the name's first sound (its DTW time -160..+20 ms) are each transcribed; then, the start
 chosen, its end the same way (line-final names: the line's end). The cut is the middle of those heard as exactly the
 name. Out: <dir>/cut/*.wav, <dir>/out.json"""
@@ -158,19 +157,7 @@ def real():
     return both(c, nmp("/tmp/devbox-0/names2/"))
 
 def ai():
-    # (2026-11-14: the AI voice is scrapped -- the user; its model and lines_names.json are deleted. What follows is
-    #  only the record of how the 13 AI names, since taken out of the pack, were cut.)
-    raise SystemExit("mknames2 ai: the AI voice is scrapped (2026-11-14); nothing to cut")
-    job = json.load(open(nmp("/mnt/user-data/outputs/voicelab5/lines_names.json")))
-    items = []
-    for ln in job["lines"]:
-        for t in range(len(job["takes"])):
-            b = "%s_%d" % (ln["id"], t)
-            items.append(dict(id=b, wid=int(ln["id"][1:4], 16), variant=ln["name"], src=nmp("/tmp/devbox-0/ainames/src/%s.wav") % b,
-                              dtw=nmp("/tmp/devbox-0/ainames/%s.16.wav.json") % b, pats=[ln["name"], ln["say"]], want=ln["name"]))
-    # (how whisper writes them back: the spelling it heard is fine when it's the sound asked for)
-    for x in items: x["pats"] = list(dict.fromkeys(x["pats"]))
-    return both(items, nmp("/tmp/devbox-0/ainames/"))
+    raise SystemExit("mknames2: retired")
 
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "real"

@@ -20,13 +20,17 @@ struct SongRow { int song, inst; Bytes script; int at; };     // (an empty scrip
 struct Slot { std::string key; int kind; int nm_slot; std::string arg; };   // kind 0 nm, 1 rev, 2 redux
 }  // namespace
 
-// (content2 2026-11-19, the user: the added themes play through OUR sound script, not No Mercy Plus's) -- the bytes of the
+// (content2 2026-11-19, decision: the added themes play through OUR sound script, not No Mercy Plus's) -- the bytes of the
 // mod's media.c theme_script (docs\THEME_SCRIPT.md: the game's script format, and why each byte), its instrument byte at 9.
 // 17 bytes: the length every row of the content index has had (firstrun\hdrfill.bin's layout counts a row's leaves).
 static const uint8_t THEME_SCRIPT[17] = { 0x84, 0x01, 0x00, 0x01, 0xFF, 0x01, 0xFF, 0x0F,  0x81, 0x00,  0xA3, 0x00, 0x00,
                                           0x1F,  0xFF, 0xFF,  0x80 };
 static const int THEME_SCRIPT_AT = 9;
 
+// Makes content.bin, the pack of themes and Titantron videos of the built-in
+// extras, from the source ROMs that are present. What a missing source would
+// have given is left out: its rows are empty in the shape the build expects,
+// and its instruments and frames aren't in the pack.
 ContentPack make_content(Roms& R, const fs::path& maps, const std::string& roster_base_json, const std::string& roster_ext_h,
                          size_t user_music_rows, const ContentShape* shape) {
     ContentPack out;

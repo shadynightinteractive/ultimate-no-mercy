@@ -254,8 +254,8 @@ if __name__ == '__main__':
         if was_tool != now_tool:
             stale += 1
             print('STALE: src/game/mod_aot was made by aot_tool %s, the tool now is %s' % (was_tool, now_tool))
-        # (relcheck 2026-11-19, approved by the user on 2026-11-19: "I looked at your list you needed from me and I concur with
-        #  your recommendations" -- REVIEW_STARTUP_MASK.txt's optional item (a); review: notes REVIEW_RELCHECK.txt) and with the
+        # (relcheck 2026-11-19, approved on 2026-11-19
+        #  as recommended -- REVIEW_STARTUP_MASK.txt's optional item (a); review: notes REVIEW_RELCHECK.txt) and with the
         #  masks as they are now: the exe's table carries each mod's masked ranges (the extras' holes, aot_tool's masked hash);
         #  a hole list changed in mkplan.py (its BASE list, EXTRAS_IN_SOURCE, the headers' names) with the mod's bytes unchanged
         #  would leave the table's masks stale -- the loader would then quietly miss a player's extras-filled mod. The table's

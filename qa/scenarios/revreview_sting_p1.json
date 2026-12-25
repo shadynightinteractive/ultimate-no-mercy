@@ -1,0 +1,74 @@
+{
+ "about": "revreview (2026-11-29): the playability check with Sting -- player 1 (Sting, the Revenge port 0x010B, controller 1: guestref.c's competitor, qa_gr_p1 4 -- after his opponent, striking, grappling, struggling when down; qa_gr_taunt 12 -- every 12 s where he is free, a taunt: the N64 stick flicked up / down / right / left in turn) against CPU The Rock, singles. Player 1 taunts (state 27 / 28 begun with his controller) and does moves of his own (grapple moves: 85), his model drawn whole; shots of him (his gloves).",
+ "match": "singles",
+ "wrestlers": [
+  "STING",
+  "THE ROCK"
+ ],
+ "costumes": [
+  0,
+  0
+ ],
+ "control": [
+  "pad1",
+  "cpu"
+ ],
+ "arena": "MONDAY NITRO",
+ "matches": 0,
+ "seconds": 420,
+ "speed": 2,
+ "shots": 20,
+ "shot_when": "$c.s0_phase -eq 27 -or $c.s0_phase -eq 28",
+ "options": {
+  "qa_gr_p1": 4,
+  "qa_gr_taunt": 12,
+  "qa_camprobe": 1
+ },
+ "expect": [
+  {
+   "name": "the match started",
+   "when": "any",
+   "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+  },
+  {
+   "name": "Sting against The Rock",
+   "when": "match",
+   "check": "s0_id == 0x010B and s1_id == 0x0001"
+  },
+  {
+   "name": "player 1 on controller 1, The Rock the computer's",
+   "when": "match",
+   "check": "s0_pad == 1 and s1_pad == 0"
+  },
+  {
+   "name": "player 1 played: his controller pressed for at least 60 steps",
+   "when": "match",
+   "check": "(lj_g & 0xFFFF) >= 60"
+  },
+  {
+   "name": "player 1 taunted (Sting in a taunt, state 27 / 28)",
+   "when": "any",
+   "check": "s0_phase in (27, 28)"
+  },
+  {
+   "name": "player 1 did a grapple move of his (85)",
+   "when": "any",
+   "check": "s0_phase == 85"
+  },
+  {
+   "name": "nobody under the ring (the floor's height inside the ropes)",
+   "when": "always",
+   "check": "stage != 2 or match_frames == 0xFFFF or match_frames < 30 or not any(y < 45 and abs(x) < 230 and abs(z) < 230 for x, y, z in ((s0_x, s0_y, s0_z), (s1_x, s1_y, s1_z)))"
+  },
+  {
+   "name": "no model's matrices ever went bad",
+   "when": "always",
+   "check": "bad_mtx == 0"
+  },
+  {
+   "name": "nobody's position went bad",
+   "when": "always",
+   "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+  }
+ ]
+}

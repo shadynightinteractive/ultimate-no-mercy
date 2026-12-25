@@ -1,0 +1,59 @@
+{
+  "about": "menus phase 1 (e), 2026-11-29: Regular, the game's Exhibition MATCH page, A on Tag Match (row 1): the game's tag match, nothing of ours asked for.",
+  "match": "arcade",
+  "wrestlers": [
+    "STEVE AUSTIN",
+    "THE ROCK",
+    "TRIPLE H",
+    "UNDERTAKER"
+  ],
+  "matches": 0,
+  "seconds": 300,
+  "speed": 6,
+  "shots": 6.0,
+  "options": {
+    "game_mode": "Regular",
+    "settings_version": 5,
+    "qa_modes": 1,
+    "qa_reg": 13,
+    "qa_m7_row": 1
+  },
+  "shot_when": "($c.mode -eq 0 -and $c.screen -in 2,6,7,21) -or ($c.mode -eq -2 -and $c.match_frames -ne 65535)",
+  "expect": [
+    {
+      "name": "menus: the stock menu tables as the ROM has them, every time they were compared (kinds, row lists, picture labels, Multi Play's and MATCH's definitions, their page table entries)",
+      "when": "any",
+      "check": "(mn_tables >> 31) == 1 and (mn_tables & 0xFFFF) == 0"
+    },
+    {
+      "name": "menus: no row drawn on a page it is not on (ours on a page of ours; a label of ours on a stock page)",
+      "when": "end",
+      "check": "mn_wrong == 0"
+    },
+    {
+      "name": "menus: the menu system's data and the mod's block there, Multi Play's rows of ours built",
+      "when": "any",
+      "check": "((mn_state >> 25) & 3) == 3 and ((mn_state >> 27) & 1) == 1"
+    },
+    {
+      "name": "menus: picture rows of ours drawn by the native drawer",
+      "when": "any",
+      "check": "mn_drawn > 0"
+    },
+    {
+      "name": "menus: the overrides reached (build rows, init page, match type, confirm, cursor, draw row)",
+      "when": "any",
+      "check": "(nat_menus & 0x77) == 0x77 and nat_calls > 0"
+    },
+    {
+      "name": "A on Tag Match: the game's tag match (0x2), nothing of ours asked for, PLAYER next",
+      "when": "any",
+      "check": "(mt_conf & 0xFFFF) == 0x2 and ((mt_conf >> 24) & 3) == 0 and ((mt_conf >> 16) & 0xFF) == 6"
+    },
+    {
+      "name": "the Superstar Select took four picks (a tag match's)",
+      "when": "any",
+      "check": "mode == 0 and screen in (26, 27)"
+    }
+  ]
+}

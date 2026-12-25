@@ -1,0 +1,43 @@
+{
+  "about": "svladder 2026-11-28: Regular, the Survivor Series MATCH page by presses only, Teams 8 on 8, R on the Team 2 row. On 0.87.0 the game confirms it (Ladder Match's label 0x8527): a Ladder TRIPLE THREAT (0x44), a third PLAYER page. The REPRO.",
+  "match": "arcade",
+  "wrestlers": [
+    "STEVE AUSTIN",
+    "THE ROCK",
+    "TRIPLE H",
+    "UNDERTAKER"
+  ],
+  "matches": 0,
+  "seconds": 300,
+  "speed": 6,
+  "shots": 6.0,
+  "options": {
+    "game_mode": "Regular",
+    "settings_version": 5,
+    "qa_modes": 1,
+    "qa_reg": 13,
+    "qa_sv_menu": 1,
+    "qa_sv_size": 8,
+    "qa_m7_walk": 1,
+    "qa_m7_key": 1,
+    "qa_m7_row": 3
+  },
+  "shot_when": "($c.mode -eq 0 -and $c.screen -in 2,6,7,21) -or ($c.mode -eq -2 -and $c.match_frames -ne 65535)",
+  "expect": [
+    {
+      "name": "the walk: DOWN from Tag Match landed on Teams, Teams set to 8 by RIGHT, the press made on row 3",
+      "when": "any",
+      "check": "((m7_walk >> 4) & 0xF) == 1 and ((m7_walk >> 8) & 0xF) == 3 and ((lj_n >> 24) & 0xF) == 8"
+    },
+    {
+      "name": "REPRO: R on the Team 2 row left the MATCH page for PLAYER as a LADDER TRIPLE THREAT (0x44), the Survivor Series not asked for",
+      "when": "any",
+      "check": "(mt_conf & 0xFFFF) == 0x44 and ((mt_conf >> 16) & 0xFF) == 6 and ((mt_conf >> 24) & 1) == 0 and ((mt_conf >> 28) & 0xF) == 3"
+    },
+    {
+      "name": "the match that followed started (the Ladder match)",
+      "when": "any",
+      "check": "mode == -2 and match_frames != 0xFFFF and match_frames > 30"
+    }
+  ]
+}

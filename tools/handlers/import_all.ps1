@@ -49,10 +49,10 @@ Step 'rev_all' @("$H\aki_import.py", 'revenge', '--out', $Out, '--all', '--rest-
 Step 'rev_refresh' @("$H\aki_import.py", 'revenge', '--out', $Out, '--refresh')
 if ($Ports) { Step 'rev_ports' @("$H\aki_import.py", 'revenge', '--out', $Out, '--ports-universal') }
 $env:NM_HANDLERS_RIG = "$rig\wm2000"
-# (romrender 2026-11-18, the user's decision A: the photos are rendered from each man's model by wm2k_import.py itself --
+# (romrender 2026-11-18, decision A: the photos are rendered from each man's model by wm2k_import.py itself --
 #  no screenshots; wm2k_photo.py's rig select pictures are no longer read)
 Step 'wm2k_import' @("$H\wm2k_import.py", '--out', $Out)
-# (wm2k_refresh.py, revfix 2026-11-15: each man's stance and winning taunt brought to the user's rule -- the installed folders
+# (wm2k_refresh.py, revfix 2026-11-15: each man's stance and winning taunt brought to the project's rule -- the installed folders
 #  have it. The two WrestleMania 2000 men the game has built in, Jeff Jarrett and The Blue Meanie, are not installed as
 #  folders (they would be twins of the built-ins): left out of the result, as the installed game has them.)
 Step 'wm2k_refresh' @("$H\wm2k_refresh.py", $Out)

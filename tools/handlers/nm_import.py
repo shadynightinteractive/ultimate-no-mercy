@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""nm_import.py (nmhandler, 2026-11-13): the stock No Mercy roster as standard wrestler folders, from the user's own ROM.
+"""nm_import.py (nmhandler, 2026-11-13): the stock No Mercy roster as standard wrestler folders, from the player's own ROM.
 
     python nm_import.py --out <wrestlers folder> [--rom <No Mercy ROM>] [--only id,id,...]
 
@@ -11,7 +11,7 @@ tables only as the fallback:
                   (a few have another name, size or theme in one costume); "looks": his four costumes' 38 looks fields (his
                   model reference: the game builds his model from them out of its built-in parts); "moveset": the packed
                   216 bytes (his moves file and abilities file, as the game reads them); "source": where each came from
-  moves.json      his moveset as a plain slot list (the movesets agent's format): 292 x [move, flag, flag, flag], each move
+  moves.json      his moveset as a plain slot list (the movesets work's format): 292 x [move, flag, flag, flag], each move
                   "nomercy:<number>" in No Mercy's own move library, and his 55 abilities -- the game's own unpack of his
                   packed moveset (func_80005EFC, run from the ROM)
   photo.bin       his select photo (16-colour palette + 64 x 64 4-bit picture), the ROM's own files for his photo number;

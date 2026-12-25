@@ -15,6 +15,7 @@ namespace arcade::platform {
     std::filesystem::path local_data_folder();    // where a program keeps its settings: %LOCALAPPDATA%, ~/.local/share, ~/Library/Application Support (empty: unknown)
     void message_box(const char* title, const char* text);     // an error the player must see (UTF-8), waits for OK
     uint64_t ticks();                             // a steady clock, for timing stretches of work
+    // How many ticks() make one second.
     uint64_t ticks_per_second();
     std::string utf8(const std::filesystem::path& p);          // a path as UTF-8 text, for the log (one way on every system)
     // [portable 2026-11-15] another program run, no console window, waited for: its exit code (-1: it could not be started).

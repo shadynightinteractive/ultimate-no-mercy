@@ -115,7 +115,7 @@ def plan(name, f, functions, analysis, relied, kept_floats, reload=()):
             (all the mirror registers but the callee-saved ones, which go back as they came), 'keep': callee-saved mirror registers,
             put back on the way out, 'inputs': registers it reads as it was handed them, other than its parameters and gp}"""
     wrote_all, own = set(), set()
-    # (2026-11-13, agent 78dc) A load from at or above the frame's top is no saved register put back: it is a stack parameter
+    # (2026-11-13, work item 78dc) A load from at or above the frame's top is no saved register put back: it is a stack parameter
     #  (func_801278DC's `lw $s7, 0x94($sp)`, its 6th, in a frame of 0x80). Such a register is the function's own value, and a
     #  callee that reads it has to be given it, as any other it writes. Until now it counted as put back, so a callee said to
     #  read s7 (func_800DD6C4, by final082's staged analysis) was neither kept in step nor refused: the tester found it.
@@ -331,7 +331,7 @@ def table_jumps(f, mirror, analysis, sure, bounds=False, exact=None):
     #  the addu that adds that register, where the other form's starts at its lui. `lui` below is the run's first instruction.)
     starts = {jr: lui for jr, (_, lui, _) in find_tables(f).items()}
     starts.update({jr: addu for jr, (_, _, _, addu, _) in find_kept_tables(f).items() if jr not in starts})
-    # (2026-11-12, agents "refused" and "refused2": and one whose slot address is kept in the frame, to_asm.py find_slot_tables:
+    # (2026-11-12, work items "refused" and "refused2": and one whose slot address is kept in the frame, to_asm.py find_slot_tables:
     #  its run starts at the first of the two loads it replaces with the lookup.)
     starts.update({jr: jr - 8 for jr in find_slot_tables(f) if jr not in starts})
     for jr, lui in starts.items():
@@ -594,7 +594,7 @@ def reads_own_v1_after_call(f, sure):
 
 
 def reload_load(r):
-    if r.startswith('d') and is_float(r[1:]):       # (a pair, read as a double: reload_sites. 2026-11-12, agent "refused2")
+    if r.startswith('d') and is_float(r[1:]):       # (a pair, read as a double: reload_sites. 2026-11-12, work item "refused2")
         return '    ldc1 $%s, lift_ctx_%s' % (r[1:], r)
     return '    %s $%s, lift_ctx_%s' % ('lwc1' if is_float(r) else 'lw', r, r)
 
@@ -613,7 +613,7 @@ def reload_sites(f, regs, unstored, analysis, mirror=()):
         u, d = uses_defs(mn, ops)
         if a in unstored and d & regs:
             return None, 'ABI: a register to reload is written by an instruction with no store'
-    # (2026-11-12, agent "refused2") Until now a register to reload that any double instruction touched anywhere was refused
+    # (2026-11-12, work item "refused2") Until now a register to reload that any double instruction touched anywhere was refused
     # here. But only a reload of half of a double is wrong: one lwc1 at a place that reads the pair, or an odd register. A
     # double instruction's write of the pair is stored whole (stores: one sdc1), so the context holds the even register's
     # single word as the original's register does; a reload where it is read as a single float (func_8013A63C's `mfc1 $a1,
@@ -685,7 +685,7 @@ def rewrite_asm(text, name, f, p, analysis, sure, bounds=False, results=None):
         if re.match(r'\.L[0-9A-F]{8}:$', line):
             pending.append(i)
         elif line.endswith(MORE):
-            pass        # (2026-11-12, agent "refused": part of the instruction on the line before -- to_asm.py find_slot_tables)
+            pass        # (2026-11-12, work item "refused": part of the instruction on the line before -- to_asm.py find_slot_tables)
         elif line.startswith('    ') and line.strip():
             if k >= len(addrs):
                 return None, 'ABI: its assembly has more lines than instructions'
@@ -723,7 +723,7 @@ def rewrite_asm(text, name, f, p, analysis, sure, bounds=False, results=None):
         if sites is None:
             return None, why
         doubles = sorted({r for regs in sites.values() for r in regs if r.startswith('d')})
-        if doubles:     # (only then, so every other plan is as it was: 2026-11-12, agent "refused2")
+        if doubles:     # (only then, so every other plan is as it was: 2026-11-12, work item "refused2")
             p['reload_doubles'] = doubles
         for a, regs in sorted(sites.items()):
             n = addrs.index(a)
@@ -875,7 +875,7 @@ def add_declarations(cpp, name, p):
     if not sig:
         return None
     # (2026-11-11: after the frame and its saves when there is one, so LiftFrame is made first and undone LAST. Its destructor puts the
-    #  saved registers back from their slots as the original's epilogue does -- the user's decision on frames a function overwrites
+    #  saved registers back from their slots as the original's epilogue does -- the project's decision on frames a function overwrites
     #  itself -- and a LiftAbiKeep undone after it would put back the entry value over that: lift_call.h LiftFrame.)
     at = sig.end()
     frame = re.compile(r'\n    LiftFrame frame\(ctx, 0x[0-9A-F]+\);((?:\n    frame\.keep(?:_double)?\(0x[0-9A-F]+, ctx->[\w.]+\);)*)')

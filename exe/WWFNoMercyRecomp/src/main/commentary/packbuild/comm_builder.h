@@ -18,6 +18,7 @@ public:
     // false + why when it can't be read, or holds none of the recipe's media
     static std::unique_ptr<Media> open(const std::filesystem::path& source, std::string& why);
     virtual ~Media() = default;
+    // Whether the medium with this Wwise id is here.
     virtual bool has(uint32_t id) const = 0;
     // the .wem's bytes (thread-safe: each call reads on its own)
     virtual bool read(uint32_t id, std::vector<uint8_t>& out, std::string& why) const = 0;
@@ -25,6 +26,7 @@ public:
     virtual std::string game_id() const = 0;    // the disc's 6-character id ("" for a folder)
 };
 
+// How a build came out: the clips counted by result, and the pack's hash.
 struct BuildReport {
     size_t identical = 0;    // the same bytes as the developer's clip
     size_t equivalent = 0;   // the same line, not the same bytes (length within 2 Vorbis blocks, loudness within 1 dB)

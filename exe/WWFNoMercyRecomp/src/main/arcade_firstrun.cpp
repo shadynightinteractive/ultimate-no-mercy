@@ -1,6 +1,6 @@
 // The first start's builder: the mod's game-data tables made again from the player's own ROM (firstrun, 2026-11-17).
 //
-// Why: a release of the game carries no game data (the user, 2026-11-14: "No game data shipped, rom(s) needed"). The mod as
+// Why: a release of the game carries no game data (project rule 2026-11-14: no game data shipped, ROMs needed). The mod as
 // it is built (build_mod.ps1) has tables made from the games compiled into it -- the six-man ROM's functions it patches, the
 // game's ten arenas' walls and maps, menu lettering, the song table, and the built-in extras' tables (the ported Superstars,
 // No Mercy Plus's media, the arcade's arenas). So the release ships the mod with every one of those bytes
@@ -41,6 +41,7 @@
 #include "arcade_host.h"
 #include "arcade_firstrun_ports.h"
 #include "arcade_startup_status.h"
+#include "arcade_enhanced_sprites.h"
 #include "../romimport/ri_build.h"
 #include "../romimport/ri_builtins.h"
 
@@ -100,7 +101,9 @@ struct Sha256 {
         return out;
     }
 };
+// The SHA-256 of a block of bytes.
 std::array<uint8_t, 32> sha256(std::span<const uint8_t> b) { Sha256 s; s.add(b.data(), b.size()); return s.digest(); }
+// The first n bytes of a block as lower-case hexadecimal text.
 std::string hex(std::span<const uint8_t> b, size_t n = 32) {
     static const char* d = "0123456789abcdef";
     std::string s;
@@ -119,17 +122,31 @@ template <class F> bool with_retries(F&& attempt) {
         std::this_thread::sleep_for(std::chrono::milliseconds(std::min(100 * (k + 1), 1000)));
     }
 }
+// Reads a whole file, trying again for a while if it is busy (another program
+// may have it open). A file that isn't there gives an empty result at once.
 Bytes read_all(const fs::path& p) {
     std::error_code ec;
     Bytes out;
     with_retries([&] {
-        std::ifstream f(p, std::ios::binary);
+        std::ifstream f(p, std::ios::binary | std::ios::ate);
         if (!f.good()) return !fs::exists(p, ec);   // (a file that isn't there: nothing to wait for)
-        out.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+        const std::streamoff sz = f.tellg();
+        if (sz < 0) return false;
+        out.resize(static_cast<size_t>(sz));
+        if (sz > 0) {
+            f.seekg(0, std::ios::beg);
+            f.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(sz));
+            if (f.gcount() != static_cast<std::streamsize>(sz)) {
+                out.clear();
+                return false;
+            }
+        }
         return !f.bad();
     });
     return out;
 }
+// Writes a whole file safely: to a ".tmp" beside it, then renamed into place,
+// with retries. Makes the folder if needed. Returns whether it worked.
 bool write_all(const fs::path& p, std::span<const uint8_t> b) {
     std::error_code ec;
     fs::create_directories(p.parent_path(), ec);
@@ -147,6 +164,7 @@ bool write_all(const fs::path& p, std::span<const uint8_t> b) {
     if (!ok) fs::remove(tmp, ec);
     return ok;
 }
+// Writes one line to the error log with the "[firstrun]" prefix.
 void log(const std::string& s) { fprintf(stderr, "[firstrun] %s\n", s.c_str()); fflush(stderr); }
 
 // ---- the player's ROM -----------------------------------------------------------------------------------------------
@@ -208,6 +226,7 @@ Bytes lzss(std::span<const uint8_t> src, size_t n) {
     }
     return out;
 }
+// Reads a big-endian 32-bit value.
 uint32_t be32(std::span<const uint8_t> b, size_t at) { return uint32_t(b[at]) << 24 | uint32_t(b[at + 1]) << 16 | uint32_t(b[at + 2]) << 8 | b[at + 3]; }
 // File i (1 .. 19458) of No Mercy (Rev 1)'s file table, unpacked (the table: 0x16C31D8, 19459 entries, from 0x1BD150).
 Bytes aki_file(std::span<const uint8_t> rom, uint32_t i) {
@@ -245,6 +264,9 @@ struct Reader {
     std::array<uint8_t, 32> sha() { std::array<uint8_t, 32> s{}; if (need(32)) { memcpy(s.data(), b.data() + at, 32); at += 32; } return s; }
     std::string str(size_t n) { if (!need(n)) return {}; std::string s(reinterpret_cast<const char*>(b.data() + at), n); at += n; s.resize(strnlen(s.c_str(), n)); return s; }
 };
+// Reads the build plan (firstrun\plan.bin): checks its "UNMPLAN1" signature
+// and version, then reads its holes and tables. why says what was wrong with
+// a file that can't be used.
 bool read_plan(const fs::path& p, Plan& plan, std::string& why) {
     plan.file = read_all(p);
     Reader r{ plan.file };
@@ -361,6 +383,10 @@ bool extras_there(const Plan& plan, const fs::path& content, bool check_sha, std
     }
     return true;
 }
+// Fills the holes that belong to the built-in extras from
+// content\modextra.bin. The file's signature and its payload's SHA-256 are
+// checked first, and each block must match one of the plan's extras holes
+// exactly.
 bool apply_extras(const Plan& plan, const fs::path& content, Bytes& image, std::string& why) {
     const Bytes x = read_all(content / "modextra.bin");
     Reader r{ x };
@@ -444,7 +470,7 @@ uint64_t arcade_firstrun_pack_size(const std::string& name) {
 }
 
 // ---- when to build: the record of processed inputs (content\firstrun.json) ------------------------------------------
-// (the user's rule, 2026-11-18) The builder works only on the first start, or when a later start finds a NEW input: a ROM or
+// (project rule, 2026-11-18) The builder works only on the first start, or when a later start finds a NEW input: a ROM or
 // pack in roms\ (or the game's folder), a content pack in content\. What it made stays the player's own: never made again
 // and never written over -- except the mod itself and content\wmport_base.bin, which the game can't run without, when a new
 // release (another plan) or new extras need them made again, or they are missing. Each start first lists the inputs by size
@@ -453,11 +479,15 @@ uint64_t arcade_firstrun_pack_size(const std::string& name) {
 // content\reimport.txt (the player's "make it again") makes everything again once and is removed.
 namespace {
 struct Input { std::string rel; uint64_t size = 0; long long time = 0; std::string sha; fs::path path; };
+// A file's last-write time as a plain number (0 if it can't be read), for
+// noticing a changed input.
 long long file_time(const fs::path& p) {
     std::error_code ec;
     const auto t = fs::last_write_time(p, ec);
     return ec ? 0 : (long long)t.time_since_epoch().count();
 }
+// Lists the files the build depends on, from roms\ and the game's own folder,
+// with their sizes and dates, sorted by name.
 std::vector<Input> list_inputs() {
     std::vector<Input> out;
     std::error_code ec;
@@ -479,6 +509,7 @@ std::vector<Input> list_inputs() {
     std::sort(out.begin(), out.end(), [](const Input& a, const Input& b) { return a.rel < b.rel; });
     return out;
 }
+// Writes the build's record (JSON) to its note file.
 void write_record(const fs::path& note, const nlohmann::json& rec) {
     const std::string s = rec.dump(1) + "\n";
     write_all(note, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(s.data()), s.size()));
@@ -515,13 +546,161 @@ bool arcade_firstrun_pack_fits(const fs::path& file, std::string& why) {
     return false;
 }
 
+// The entry point, run before the mod is loaded: makes the mod's file from
+// the shipped holes and plan and the player's ROM when it is missing or when
+// an input has changed. Does nothing when NM_FIRSTRUN=0 or when there is no
+// firstrun\ folder (a developer's install). It also starts the other games'
+// imports when their inputs are new, changed or asked for again.
+// QA-23: Safely retires the obsolete early Vader-only Badd Blood import (wrestlers/Other/Badd Blood/vader
+// or legacy wrestlers/Imported/vader) using strict manifest provenance checks, never touching the canonical
+// full Badd Blood pack (wrestlers/Mods/WWF WarZone - Badd Blood (USA) (v1.0)/) or user customizations,
+// and remaps legacy "vader" references to "wwf_warzone_badd_blood_usa_v1_0_vader" in custom groups & saves.
+static void retire_legacy_baddblood_vader(const fs::path& top, const fs::path& content,
+                                          nlohmann::json& rec, const fs::path& note) {
+    std::error_code ec;
+    const fs::path wrestlers = top / "wrestlers";
+    const fs::path full_vader_json = wrestlers / "Mods" / "WWF WarZone - Badd Blood (USA) (v1.0)" / "vader" / "wrestler.json";
+    const bool has_full_bb_vader = fs::is_regular_file(full_vader_json, ec);
+    const fs::path cand_dirs[2] = {
+        wrestlers / "Other" / "Badd Blood" / "vader",
+        wrestlers / "Imported" / "vader",
+    };
+    const bool has_ledger = rec.contains("romimport") && rec["romimport"].is_object() &&
+                            rec["romimport"].contains("folders") && rec["romimport"]["folders"].is_object() &&
+                            rec["romimport"]["folders"].contains("baddblood");
+    const bool has_cand = fs::is_directory(cand_dirs[0], ec) || fs::is_directory(cand_dirs[1], ec);
+    if (rec.value("baddblood_vader_retired", false) && !has_ledger && !has_cand) return;
+
+    bool changed_rec = false;
+    bool removed_legacy = false;
+    for (const fs::path& dir : cand_dirs) {
+        if (!fs::is_directory(dir, ec)) continue;
+        const fs::path wj_path = dir / "wrestler.json";
+        if (!fs::is_regular_file(wj_path, ec)) continue;
+        nlohmann::json wj;
+        try {
+            const Bytes b = read_all(wj_path);
+            wj = nlohmann::json::parse(std::string(b.begin(), b.end()));
+        } catch (...) { continue; }
+        if (!wj.is_object()) continue;
+        const auto& src = wj.contains("source") && wj["source"].is_object() ? wj["source"] : nlohmann::json::object();
+        // Strict provenance check: MUST be the obsolete early imports2 Vader-only pack, NEVER a Mod Importer pack!
+        if (src.contains("mod_id") || src.value("made_by", std::string()) == "Ultimate No Mercy Mod Importer") continue;
+        const std::string handler = src.value("handler", std::string());
+        const std::string game    = src.value("game", std::string());
+        const std::string id_str  = wj.value("id", std::string());
+        const bool is_legacy_provenance =
+            (handler == "baddblood (imports2, 2026-11-13)" ||
+             game == "WWF WarZone - Badd Blood (a WrestleMania 2000 mod)") &&
+            (id_str == "0x0391" || (src.value("roster_index", -1) == 19 && src.value("game_id", std::string()) == "0x0204"));
+        if (!is_legacy_provenance) continue;
+
+        // Protect user customizations (override json or user-added custom media files).
+        bool user_edited = fs::is_regular_file(dir / "wrestler.override.json", ec);
+        if (!user_edited) {
+            for (const char* uf : { "theme.mp3", "theme.ogg", "theme.wav", "theme.flac", "titantron.mp4", "photo.png" }) {
+                if (fs::is_regular_file(dir / uf, ec)) { user_edited = true; break; }
+            }
+        }
+        if (user_edited) {
+            log("[baddblood migration] keeping customized legacy folder: " + arcade::shown(dir));
+            continue;
+        }
+        fs::remove_all(dir, ec);
+        if (!ec) {
+            removed_legacy = true;
+            log("[baddblood migration] retired obsolete Vader-only Badd Blood folder: " + arcade::shown(dir));
+            // Clean empty parent directory (Other/Badd Blood) without touching sibling packs.
+            const fs::path parent = dir.parent_path();
+            if (fs::is_directory(parent, ec) && fs::is_empty(parent, ec)) {
+                fs::remove(parent, ec);
+            }
+        }
+    }
+
+    // Remove orphan cached pack logo for the retired pack name.
+    const fs::path orphan_logo = content / "pack_logos" / "v1_wwf_warzone_badd_blood_a_wrestlemania_2000_mod.png";
+    if (fs::is_regular_file(orphan_logo, ec)) {
+        fs::remove(orphan_logo, ec);
+    }
+
+    // Clean firstrun.json ledger entry and mark migration complete.
+    if (has_ledger) {
+        rec["romimport"]["folders"].erase("baddblood");
+        changed_rec = true;
+    }
+    if (!rec.value("baddblood_vader_retired", false)) {
+        rec["baddblood_vader_retired"] = true;
+        changed_rec = true;
+    }
+    if (changed_rec) {
+        write_record(note, rec);
+    }
+
+    // Non-destructively remap legacy "vader" SID references in custom_groups.json and saves/*.json
+    // when the obsolete pack was removed and the canonical full Badd Blood Vader is installed.
+    if (removed_legacy && has_full_bb_vader) {
+        const std::string kNewSid = "wwf_warzone_badd_blood_usa_v1_0_vader";
+        auto remap_json_sids = [&](nlohmann::json& j, auto&& self) -> bool {
+            bool mod = false;
+            if (j.is_string()) {
+                if (j.get<std::string>() == "vader") { j = kNewSid; return true; }
+                return false;
+            }
+            if (j.is_array()) {
+                for (auto& el : j) if (self(el, self)) mod = true;
+            } else if (j.is_object()) {
+                // Remap object values (and record keys named "vader" in saves).
+                if (j.contains("vader") && !j.contains(kNewSid)) {
+                    j[kNewSid] = j["vader"];
+                    j.erase("vader");
+                    mod = true;
+                }
+                for (auto it = j.begin(); it != j.end(); ++it) {
+                    if (self(it.value(), self)) mod = true;
+                }
+            }
+            return mod;
+        };
+        auto migrate_file = [&](const fs::path& fp) {
+            if (!fs::is_regular_file(fp, ec)) return;
+            try {
+                const Bytes b = read_all(fp);
+                if (b.empty()) return;
+                nlohmann::json j = nlohmann::json::parse(std::string(b.begin(), b.end()));
+                if (remap_json_sids(j, remap_json_sids)) {
+                    std::ofstream out_f(fp, std::ios::binary | std::ios::trunc);
+                    if (out_f) {
+                        const std::string s = j.dump(2);
+                        out_f.write(s.data(), static_cast<std::streamsize>(s.size()));
+                        log("[baddblood migration] remapped legacy 'vader' references in " + arcade::shown(fp));
+                    }
+                }
+            } catch (...) {}
+        };
+        migrate_file(content / "custom_groups.json");
+        const fs::path saves_dir = top / "saves";
+        if (fs::is_directory(saves_dir, ec)) {
+            for (const auto& entry : fs::directory_iterator(saves_dir, ec)) {
+                if (entry.is_regular_file(ec) && entry.path().extension() == ".json") {
+                    migrate_file(entry.path());
+                }
+            }
+        }
+    }
+}
+
 void arcade_firstrun_build() {
     const char* off = getenv("NM_FIRSTRUN");
     if (off && strcmp(off, "0") == 0) return;
     const fs::path top = arcade::program_folder(), dir = top / "firstrun", content = top / "content";
     const fs::path out = top / "assets" / "mods" / "nomercy_arcade.nrm", note = content / "firstrun.json", stage = content / "wmport_base.bin";
     std::error_code ec;
-    if (!fs::is_regular_file(dir / "plan.bin", ec)) return;                   // (no firstrun\: a developer's install)
+    const bool dev_reimport = fs::is_regular_file(content / "reimport.txt", ec);
+    if (!fs::is_regular_file(dir / "plan.bin", ec)) {
+        arcade_enhanced_sprites::ensure_built(top, content, dev_reimport);
+        return;                   // (no firstrun\: a developer's install)
+    }
     Plan plan;
     std::string why;
     if (!read_plan(dir / "plan.bin", plan, why)) give_up("firstrun\\plan.bin: " + why);
@@ -536,6 +715,7 @@ void arcade_firstrun_build() {
         if (!rec.is_object()) rec = nlohmann::json::object();
         if (!rec.contains("inputs") || !rec["inputs"].is_object()) rec["inputs"] = nlohmann::json::object();
     }
+    retire_legacy_baddblood_vader(top, content, rec, note);
     const bool reimport = fs::is_regular_file(content / "reimport.txt", ec);
     std::vector<Input> now;
     bool changed = false;
@@ -585,7 +765,15 @@ void arcade_firstrun_build() {
     const bool builtins_new = rec.contains("romimport") && rec["romimport"].is_object() &&
                               ri::builtin_folders_pending(rec["romimport"], rec["romimport"].value("packs_sources", 0u));
     if (builtins_new) log("the built-in Superstars' folders aren't made yet: the importer writes them");
-    if (fs::is_directory(dir / "romimport", ec) && (changed || reimport || layout_new || pack_gone || builtins_new || rec.value("romimport_state", std::string()) != "done")) {
+    // Changed for new features (Ultimate No Mercy) -- revdive, 2026-11-29: and a game's wrestler folders an older importer made
+    // (ri_build.cpp FolderMaker's format): made again -- the ones still as the game wrote them refreshed, the player's kept.
+    bool folders_new = false;
+    if (rec.contains("romimport") && rec["romimport"].is_object()) {
+        std::vector<std::string> why;
+        folders_new = !ri::folders_stale(rec["romimport"], rec["romimport"].value("packs_sources", 0u), &why).empty();
+        for (const std::string& w : why) log(w + ": made again");
+    }
+    if (fs::is_directory(dir / "romimport", ec) && (changed || reimport || layout_new || pack_gone || builtins_new || folders_new || rec.value("romimport_state", std::string()) != "done")) {
         rec["romimport_state"] = "failed";
         write_record(note, rec);
         ri::BuildPaths P{ top, top / "roms", content, top / "wrestlers", dir / "romimport" };
@@ -604,9 +792,21 @@ void arcade_firstrun_build() {
         write_record(note, rec);
         compare_inputs();
     }
+    // Round 8 Item #1: Extract per-wrestler No Mercy Plus V3 themes/videos into <wrestler>\nmplus\
+    // and perform one-time idempotent legacy migration (runs on existing installs too even when packs are up to date).
+    if (fs::is_directory(dir / "romimport", ec)) {
+        ri::BuildPaths P{ top, top / "roms", content, top / "wrestlers", dir / "romimport" };
+        std::vector<std::string> nmp_log;
+        ri::sync_nmplus_wrestler_media(P, rec, reimport, [&]() { write_record(note, rec); }, nmp_log);
+        for (const std::string& l : nmp_log) log("[romimport] " + l);
+    }
     const bool built = rec.value("plan", std::string()) == plan_sha && rec.value("state", std::string()) == "done" &&
                        fs::is_regular_file(out, ec) && fs::is_regular_file(stage, ec);
-    if (built && !changed && !reimport) return;                                // (nothing new: no work, no file written)
+    if (built && !changed && !reimport) {
+        // Build or load persistent 4x Enhanced Mode sprite pack once from the player's ROMs (0 ms skip when up to date).
+        arcade_enhanced_sprites::ensure_built(top, content, reimport);
+        return;                                                                // (nothing new: no work, no file written)
+    }
     // only the new and changed inputs fingerprinted
     for (Input& in : now) {
         if (!in.sha.empty()) continue;
@@ -678,7 +878,7 @@ void arcade_firstrun_build() {
             extras = false; w = rel + " isn't the one this game was made with"; break;
         }
     }
-    if (extras && !fs::is_regular_file(content / "modextra.bin", ec)) { extras = false; w = "content\modextra.bin isn't there"; }
+    if (extras && !fs::is_regular_file(content / "modextra.bin", ec)) { extras = false; w = "content\\modextra.bin isn't there"; }
     if (extras && stale_now("modextra.bin")) { extras = false; w = "content\\modextra.bin was made for another release's mod (its format stamp)"; }
     for (const char* k : { "content.bin", "wmport.bin" })
         if (extras && stale_now(k)) { extras = false; w = std::string("content\\") + k + " was made by another release's importer (its format stamp)"; }
@@ -687,7 +887,7 @@ void arcade_firstrun_build() {
     if (extras) {
         const uint32_t ALL_ROMS = 1 | 2 | 4 | 8;                    // (Revenge, WrestleMania 2000, No Mercy Plus, Redux)
         extras_bits = rec.contains("romimport") && rec["romimport"].contains("packs_sources") && !rec["romimport"]["packs"].empty()
-                          ? rec["romimport"].value("packs_sources", 0u) : ALL_ROMS;
+                          ? rec["romimport"].value("packs_sources", 0u) & ri::SRC_MOD_EXTRAS : ALL_ROMS;   // (worldtour: the importer's own bits out)
         if (!content_in) extras_bits &= ~(4u | 8u);           // (No Mercy Plus's and Redux's themes are the content pack's)
     }
     // (packstamp 2026-11-27) and when a pack the extras are filled from is another file than the one the mod was made with (the
@@ -707,6 +907,7 @@ void arcade_firstrun_build() {
         log("nothing to make from the new inputs in this version (their games' importers will)");
         rec["inputs"] = inputs_json();
         write_record(note, rec);
+        arcade_enhanced_sprites::ensure_built(top, content, reimport);
         return;
     }
     const Bytes rom = find_rom(plan.rom_sha);
@@ -722,7 +923,7 @@ void arcade_firstrun_build() {
     if (image.size() != plan.image_size || sha256(image) != plan.holed_sha) give_up("firstrun\\mod_binary.holes isn't the one this plan goes with");
     if (!apply_base(plan, rom, six, image, why)) give_up(why);
     if (sha256(image) != plan.base_sha) give_up("the mod made from this ROM isn't the one the plan says (SHA-256)");
-    // (the user's rule, 2026-11-18: what is in the game folder always comes first -- a file there that this builder did not
+    // (project rule, 2026-11-18: what is in the game folder always comes first -- a file there that this builder did not
     //  write, as its record says, is the player's and is never written over)
     auto ours = [&](const fs::path& p, const char* key) {
         if (!fs::exists(p, ec)) return true;
@@ -777,6 +978,8 @@ void arcade_firstrun_build() {
     rec["state"] = "done"; rec["extras_in"] = with_extras; rec["extras_bits"] = with_extras ? extras_bits : 0u; rec["mod_sha256"] = hex(sha256(image));
     rec.erase("why");                                                          // (an earlier start's reason for failing)
     write_record(note, rec);
+    // Run after the final write_record so firstrun.json["enhanced_sprites"] is never clobbered on Launch #1.
+    arcade_enhanced_sprites::ensure_built(top, content, reimport);
     if (reimport) fs::remove(content / "reimport.txt", ec);
     if (write_mod) log("the mod made: " + arcade::shown(out) + (with_extras ? ", with the built-in extras" : ", without the built-in extras") +
         " (SHA-256 " + hex(sha256(image), 8) + "..., the build's)");

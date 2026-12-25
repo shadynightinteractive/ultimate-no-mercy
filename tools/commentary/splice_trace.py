@@ -1,5 +1,5 @@
 """Where each splice piece (data/extracted/keep: JR's cut names, lead-ins, Rumble openings) was cut from.
-2026-11-14, commentary agent. Read-only outside this folder.
+2026-11-14, commentary work. Read-only outside this folder.
 
 The splice bank (keep.json) says a lead-in's source line ("key": [game, clip]) but not where in it the cut is, and
 says nothing about where a name was cut from. A rebuild from the player's disc needs both, so this finds them by

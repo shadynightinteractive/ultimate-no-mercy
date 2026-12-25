@@ -102,8 +102,13 @@ def rs_wall(i, a, b, fl_class, kind):
     dx, dz = bx - ax, bz - az
     assert dx or dz, "a wall of no length"
     nx, nz = dz, -dx                         # (the walkable side: its normal)
-    if abs(nx) >= abs(nz): d = 0x0200 if nx > 0 else 0x0100
-    else: d = 0x0400 if nz > 0 else 0x0800
+    l = math.hypot(dx, dz)
+    nx_u, nz_u = nx / l, nz / l
+    d = 0
+    if nx_u < -0.05: d |= 0x0100
+    elif nx_u > 0.05: d |= 0x0200
+    if nz_u > 0.05: d |= 0x0400
+    elif nz_u < -0.05: d |= 0x0800
     fl = d | fl_class
     assert fl & 0x30F8, "a wall a whipped man runs on the spot at (COLLISION.md section 3)"
     r = dict(id=i, fl=fl, kind=kind, c=[ax, 1000, az, bx, 1000, bz, bx, 0, bz, ax, 0, az])
@@ -119,7 +124,7 @@ def rs_path_door(res, n):
     ws = [(tuple(w["a"]), tuple(w["b"]), w["crash"], 0) for w in res["path"]]
     if n >= 10: return ws, None           # (the arcade's: no door in their pictures, so none in their walls: a whip at the back of the stage is a crash)
     door = DOOR_ID[n]
-    # (Ultimate No Mercy, the stages agent, 2026-11-20) The game's ten have their doorway in the middle of the stage's back:
+    # (Ultimate No Mercy, the stages work, 2026-11-20) The game's ten have their doorway in the middle of the stage's back:
     # the stage area's own door record, moved as the close set is, is RAW IS WAR's x -90..90 at z 2875 (the WWF doorway),
     # NO MERCY's -92..92 at 2785, SMACKDOWN's -155..155 at 2792 .. And the map's walls there are often short (RAW's alcove
     # 180 wide, KING OF THE RING's 180): the rule before -- the furthest-back wall 220 long or more -- put the door on a wing

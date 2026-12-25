@@ -1,0 +1,38 @@
+{
+  "about": "wwe13crowd step 11 (2026-12-02): the entrance's step picker (func_80109F88) into the exe -- lockstep parity of a stock arena's entrances with FULL SCREEN TITANTRONS on (each entrance opens with its full-screen video, then the stage: the video step's test answers with the video's list), RAW IS WAR, CPU only (NM_REPLAY_HASH before / after); step10_stock_rumble is the same with the option off",
+  "match": "rumble",
+  "wrestlers": [
+    "STEVE AUSTIN"
+  ],
+  "control": [
+    "cpu"
+  ],
+  "arena": "RAW IS WAR",
+  "options": {
+    "rumble_entrants": 4,
+    "rumble_interval": 45,
+    "titantron_screens": true,
+    "titantron_live": true,
+    "titantron": true
+  },
+  "matches": 1,
+  "seconds": 300,
+  "shots": 0.1,
+  "expect": [
+    {
+      "name": "the entrances ran",
+      "when": "any",
+      "check": "mode == 0 and screen == 42 and entrance_step >= 1 and entrance_step <= 29"
+    },
+    {
+      "name": "the arena in play",
+      "when": "any",
+      "check": "venue == 0 and stage == 2"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ]
+}

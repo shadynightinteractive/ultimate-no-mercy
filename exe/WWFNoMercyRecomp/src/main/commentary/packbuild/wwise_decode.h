@@ -14,4 +14,8 @@ namespace comm_build {
 // false + why: not a Wwise Vorbis file, more than one channel, a looping file, or a decode error.
 bool wem_decode(const uint8_t* data, size_t size, std::vector<int16_t>& out, int& rate, std::string& why);
 
+// [wwe13 2026-11-28] A theme (WWE '13's music: stereo, sometimes looping): any channel count, a looping file too (decoded
+// once through, its header's length). out: the samples as libvorbis gives them, float, interleaved (frames x channels).
+bool wem_decode_float(const uint8_t* data, size_t size, std::vector<float>& out, int& rate, int& channels, std::string& why);
+
 }  // namespace comm_build

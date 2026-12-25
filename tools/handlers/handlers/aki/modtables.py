@@ -1,7 +1,7 @@
 """The mod table diff and its remap (2026-11-13, modcheck): what a mod changed in every table an importer reads, and the guard
 that makes an importer fail loudly when it reads a value through the STOCK table of one the mod changed.
 
-Why (the user, 2026-11-13): Goldust, imported from No Mercy Plus V3, came out in Mideon's shirt. The handler set his top to
+Why (a play-test report, 2026-11-13): Goldust, imported from No Mercy Plus V3, came out in Mideon's shirt. The handler set his top to
 125, the stock game's "none" -- but No Mercy Plus had made the top list longer and put Mideon's T-shirt at 125. Nothing in
 the transfer was wrong; a stock number meant another item in the mod. "I ask not just for Goldust but for all texture mods."
 

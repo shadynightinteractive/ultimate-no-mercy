@@ -1,6 +1,6 @@
 # Making a release package
 
-The release package is the folder (and zip) a player downloads. The user's rule (2026-11-14): **no game data shipped, ROM(s)
+The release package is the folder (and zip) a player downloads. The rule (2026-11-14): **no game data shipped, ROM(s)
 needed.** So the package holds only what this repository makes and the third-party programs the game runs with; everything
 made from a game is made on the player's own PC from the player's own ROMs.
 

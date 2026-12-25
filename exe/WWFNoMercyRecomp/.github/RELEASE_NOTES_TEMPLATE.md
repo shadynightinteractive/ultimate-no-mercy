@@ -11,11 +11,11 @@
   it. The original USA release (Rev 0) and other regions are not accepted.
 - **Windows SmartScreen**: the exe is unsigned, so Windows may warn on first run.
   Click "More info" → "Run anyway".
-- **Saves and settings** live in `%LOCALAPPDATA%\NoMercyRecompiled\` — the cart's
+- **Saves and settings** live in `%LOCALAPPDATA%\UltimateNoMercy\` — the cart's
   flash save (progress, unlocks, created wrestlers) persists automatically. Save data is
   compatible across releases unless a release note says otherwise. For a portable
   install, create an empty `portable.txt` next to the exe.
 - **GPU**: D3D12 by default. If you hit rendering issues, update your GPU drivers
-  first, and please attach `%LOCALAPPDATA%\NoMercyRecompiled\NoMercyRecompiled.log`
+  first, and please attach `%LOCALAPPDATA%\UltimateNoMercy\UltimateNoMercy.log`
   to any bug report.
 - Known issues are tracked in the README.

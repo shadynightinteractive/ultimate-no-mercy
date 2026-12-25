@@ -251,7 +251,7 @@ class TestRound4(Base):
 
 
 class TestPairForm(Base):
-    """(startup 2026-11-19, the user's approval "Approve, with a review") the {"id", "game_number"} pair, as the exe reads it"""
+    """(startup 2026-11-19, approved with a review) the {"id", "game_number"} pair, as the exe reads it"""
     def pair(self, sid, number): return {"id": sid, "game_number": number}
 
     def test_pair_resolves_by_string_id(self):

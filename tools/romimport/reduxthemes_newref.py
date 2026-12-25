@@ -1,4 +1,4 @@
-"""reduxthemes_newref.py (reduxthemes, 2026-11-18): the NEW reference for the user's decision C (Revenge Redux's entrance themes
+"""reduxthemes_newref.py (reduxthemes, 2026-11-18): the NEW reference for decision C (Revenge Redux's entrance themes
 built from the player's Redux patch, gen/reduxmusic.py: each clip at its own speed, as loud as the old themes; every Revenge
 man Redux gives a song).
 

@@ -13,7 +13,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from mknames import load, quiet_point, save, norm
 DTW = nmp("/tmp/devbox-0/leads/dtw/")
-WHISPER = [nmp("/tmp/devbox-0/wwe13/wcpp/build/bin/whisper-cli"), "-m", "/mnt/user-data/uploads/WWE 13/extracted/ggml-small.en-q5_1.bin"]
+WHISPER = [nmp("/tmp/devbox-0/wwe13/wcpp/build/bin/whisper-cli"), "-m", nmp("/tmp/devbox-0/wwe13/ggml-small.en-q5_1.bin")]
 
 def dtw_words(js):
     """[(word, first token's time ms, last token's time ms, segment from, segment to)]"""

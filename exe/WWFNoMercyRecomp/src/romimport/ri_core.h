@@ -19,10 +19,12 @@
 namespace ri {
 
 namespace fs = std::filesystem;
+// A byte buffer: a file's or a ROM's contents.
 typedef std::vector<uint8_t> Bytes;
 
 // Something the importer can't do with what it was given: said plainly, never guessed around.
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
+// Throws Error with a printf-style message.
 [[noreturn]] void fail(const char* fmt, ...);
 
 // ---- big-endian access ---------------------------------------------------------------------------------------------
@@ -32,6 +34,7 @@ inline void put_be32(uint8_t* p, uint32_t v) { p[0] = v >> 24; p[1] = v >> 16; p
 inline void put_be16(uint8_t* p, uint32_t v) { p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
 inline uint32_t be32(const Bytes& b, size_t at) { return be32(b.data() + at); }
 inline uint16_t be16(const Bytes& b, size_t at) { return be16(b.data() + at); }
+// A word as a signed value: all 32 bits, or sign-extended from its low 16 / low 8 bits.
 inline int32_t s32(uint32_t v) { return (int32_t)v; }
 inline int32_t sx16(uint32_t v) { return (int16_t)(uint16_t)v; }
 inline int32_t sx8(uint32_t v) { return (int8_t)(uint8_t)v; }
@@ -61,9 +64,11 @@ struct ReadLog {
     ReadLog(const ReadLog&) = delete;
     ReadLog& operator=(const ReadLog&) = delete;
 };
+// Notes in every open ReadLog that a maker listed the folder dir.
 void note_listing(const fs::path& dir);
 
 // ---- hashes ---------------------------------------------------------------------------------------------------------
+// Digests as hex text (sha256 below gives the 32 raw bytes).
 std::string sha1_hex(const uint8_t* p, size_t n);
 inline std::string sha1_hex(const Bytes& b) { return sha1_hex(b.data(), b.size()); }
 std::string md5_hex(const uint8_t* p, size_t n);

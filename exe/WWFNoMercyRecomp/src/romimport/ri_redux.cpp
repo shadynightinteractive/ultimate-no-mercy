@@ -45,15 +45,32 @@ void walk(const fs::path& d, std::vector<Folder>& out) {
     for (auto& s : subs) walk(s, out);
 }
 
+// Reads a file if it is there.
 bool read_opt(const fs::path& p, Bytes& b) { return read_file_if(p, b); }
 }  // namespace
 
-ReduxResult redux_themes_apply(const fs::path& wrestlers, Roms& R, ojson& rec, const std::function<void()>& save) {
+// (the record says this step was done for this very input: nothing to do)
+static bool redux_done_for(const ojson& rec, const std::string& inp) {
+    return rec.is_object() && rec.value("input", std::string()) == inp && rec.value("state", std::string()) == "done";
+}
+// Whether the Revenge Redux themes still have to be applied: the patch is
+// present and the record doesn't show it done for this ROM.
+bool redux_themes_pending(Roms& R, const ojson& rec) {
+    auto rom = R.rom("revenge_redux");
+    return rom && !redux_done_for(rec, sha1_hex(*rom));
+}
+
+// Gives the Revenge Superstars' folders their Revenge Redux themes. Only
+// theme files that are still exactly what the importer wrote are replaced, so
+// a theme the player has put there himself is left alone. Without the patch
+// nothing is done.
+ReduxResult redux_themes_apply(const fs::path& wrestlers, Roms& R, ojson& rec, const std::function<void()>& save,
+                               const std::function<void(const std::string& rel)>& before_write) {
     ReduxResult res;
     auto rom = R.rom("revenge_redux");
     if (!rom) { res.log.push_back("no WCW/nWo Revenge Redux patch in roms\\: nothing to do (the Revenge Superstars keep Revenge's own theme)"); return res; }
     const std::string inp = sha1_hex(*rom);
-    if (rec.is_object() && rec.value("input", std::string()) == inp && rec.value("state", std::string()) == "done") {
+    if (redux_done_for(rec, inp)) {
         res.log.push_back("Revenge Redux's themes: nothing new (done for this patch already)");
         return res;
     }
@@ -91,6 +108,7 @@ ReduxResult redux_themes_apply(const fs::path& wrestlers, Roms& R, ojson& rec, c
             if (l.rfind("theme.", 0) == 0 && l != "theme.bin" && l != "theme.meta") others = true;
         }
         if (!ours || others) { res.log.push_back("  " + rel + ": kept the theme there (the player's: never written over)"); res.kept++; continue; }
+        if (before_write) before_write(rel);           // (starthang: the folder as it is before this step writes there)
         write_file(f.dir / "theme.bin", nw.bin); write_file(f.dir / "theme.meta", nw.meta);
         Bytes both = nw.bin; both.insert(both.end(), nw.meta.begin(), nw.meta.end());
         wrote[rel] = sha256_hex(both);

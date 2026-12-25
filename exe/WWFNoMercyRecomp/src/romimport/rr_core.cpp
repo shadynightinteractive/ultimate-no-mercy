@@ -30,7 +30,10 @@ static i64 fdiv(i64 a, i64 b) {           // a / b rounded toward minus infinity
     if ((a % b != 0) && (a < 0)) q -= 1;
     return q;
 }
+// Integer division rounded to nearest.
 static i64 rdiv(i64 a, i64 b) { return fdiv(2 * a + b, 2 * b); }
+// The integer square root (the largest whole number whose square doesn't
+// exceed n), by Newton's method; 0 for zero and negative values.
 i64 isqrt(i64 n) {
     if (n <= 0) return 0;
     i64 x = n, y = (x + 1) / 2;
@@ -38,6 +41,8 @@ i64 isqrt(i64 n) {
     return x;
 }
 static const i64 PI_Q30 = 3373259426LL;
+// The sine of a first-quadrant angle in 2.30 fixed point, by its Taylor
+// series in integer arithmetic.
 static i64 sin_q30(i64 x) {
     i64 x2 = (x * x) >> 30;
     i64 term = x, total = x;
@@ -48,25 +53,35 @@ static i64 sin_q30(i64 x) {
     }
     return total;
 }
+// The sine of an angle given in 65536ths of a turn, as a 16.16 fixed-point
+// value, using the symmetry of the four quadrants.
 i64 isin(i64 a) {
     a &= 0xFFFF;
     i64 quarter = a >> 14, r = a & 0x3FFF;
+    // In the second and fourth quarters the angle is measured back from the
+    // quarter's end.
     if (quarter & 1) r = 0x4000 - r;
     i64 x = (r * PI_Q30) >> 15;
     i64 s = (sin_q30(x) + (1 << 13)) >> 14;
     return quarter >= 2 ? -s : s;
 }
+// A 5-bit colour channel widened to 8 bits.
 static i64 c8(i64 c5) { return (c5 << 3) | (c5 >> 2); }
 
 // ---- textures -----------------------------------------------------------------------------------------------------------
 enum { WRAP = 0, MIRROR = 1, CLAMP = 2 };
 struct Texture { i64 w, h, ws, wt; std::vector<uint16_t> texels; };
+// Brings a texel index into range by the texture's wrap mode: clamped,
+// repeated or mirrored.
 static i64 wrapi(i64 i, i64 n, i64 mode) {
     if (mode == CLAMP) return i < 0 ? 0 : (i >= n ? n - 1 : i);
     i64 q = fdiv(i, n), r = i - q * n;
+    // Every other repeat runs backwards.
     if (mode == MIRROR && (q & 1)) r = n - 1 - r;
     return r;
 }
+// The texel at texture coordinates given in 32nds of a texel (nearest, no
+// filtering).
 static uint16_t texel(const Texture& t, i64 s, i64 u) {
     i64 x = wrapi(fdiv(s, 32), t.w, t.ws), y = wrapi(fdiv(u, 32), t.h, t.wt);
     return t.texels[(size_t)(y * t.w + x)];
@@ -78,6 +93,8 @@ typedef std::array<i64, 8> Vtx;           // x y z s t shade r g b
 struct Tri { i64 tex, flags; Vtx v[3]; };
 static const i64 CULL_BACK = 1;
 
+// A vertex moved into the camera's space: its position along the camera's
+// right, up and forward axes.
 static Vtx to_cam(const Camera& c, const Vtx& v) {
     i64 d[3] = { v[0] - c.eye[0], v[1] - c.eye[1], v[2] - c.eye[2] };
     i64 x = d[0] * c.right[0] + d[1] * c.right[1] + d[2] * c.right[2];
@@ -86,6 +103,8 @@ static Vtx to_cam(const Camera& c, const Vtx& v) {
     Vtx o = v; o[0] = fdiv(x, 256); o[1] = fdiv(y, 256); o[2] = fdiv(z, 256);
     return o;
 }
+// Clips a polygon against the near plane, interpolating the vertices'
+// attributes where an edge crosses it.
 static std::vector<Vtx> clip_near(const std::vector<Vtx>& poly, i64 near8) {
     std::vector<Vtx> out;
     size_t n = poly.size();
@@ -104,15 +123,22 @@ static std::vector<Vtx> clip_near(const std::vector<Vtx>& poly, i64 near8) {
     return out;
 }
 struct P8 { i64 v[8]; };                  // sx sy iz s t r g b
+// The edge function: which side of the line from a to b the point (px, py)
+// lies on, and by how much.
 static i64 edge(const P8& a, const P8& b, i64 px, i64 py) {
     return (b.v[0] - a.v[0]) * (py - a.v[1]) - (b.v[1] - a.v[1]) * (px - a.v[0]);
 }
+// Whether an edge is a top or left edge, for the fill rule that decides who
+// owns pixels exactly on an edge.
 static bool top_left(const P8& a, const P8& b) {
     i64 dy = b.v[1] - a.v[1], dx = b.v[0] - a.v[0];
     return (dy == 0 && dx < 0) || dy > 0;
 }
 struct Target { i64 WS, HS; std::vector<uint8_t> col; std::vector<uint8_t> cov; std::vector<i64> depth; };
 
+// Rasterises one triangle into the target with a depth test, texturing and
+// shading each covered sample. Back faces are skipped when the flags ask for
+// culling.
 static void raster(Target& T, const Texture& t, i64 flags, P8 p0, P8 p1, P8 p2) {
     i64 area = edge(p0, p1, p2.v[0], p2.v[1]);
     if (area == 0) return;
@@ -152,6 +178,10 @@ static void raster(Target& T, const Texture& t, i64 flags, P8 p0, P8 p1, P8 p2) 
     }
 }
 
+// Renders textured triangles from a camera into a W x H picture, drawing at S
+// times the size and averaging down, over the given background colour.
+// Everything is integer arithmetic, so the result is the same on every
+// machine.
 std::vector<uint8_t> render(const std::vector<Texture>& texs, const std::vector<Tri>& tris, const Camera& cam,
                                    const i64 bg[4], i64 W, i64 H, i64 S) {
     Target T; T.WS = W * S; T.HS = H * S;
@@ -192,6 +222,9 @@ std::vector<uint8_t> render(const std::vector<Texture>& texs, const std::vector<
 // ---- median cut -----------------------------------------------------------------------------------------------------------
 typedef std::array<i64, 3> C3;
 struct Entry { C3 c; i64 n; };
+// Reduces a list of colours to at most n by median cut over their histogram,
+// returning the palette and each input colour's index into it. Ties are
+// broken in a fixed order so the result is reproducible.
 void quantise(const std::vector<C3>& colours, i64 n, std::vector<C3>& pal, std::vector<i64>& index) {
     std::map<C3, i64> hist;                     // (ordered by the colour: the sorted keys)
     for (const C3& c : colours) hist[c] += 1;
@@ -284,6 +317,8 @@ struct Reader {
     std::vector<uint8_t> d; size_t o = 4;
     i64 w() { i64 v; memcpy(&v, &d[o], 8); o += 8; return v; }
 };
+// Command-line test: reads a render job file, renders or quantises as it
+// says, and writes the result. Returns 2 for bad usage or a malformed job.
 int main(int argc, char** argv) {
     if (argc < 3) { fprintf(stderr, "rr_core <job> <out>\n"); return 2; }
     FILE* f = fopen(argv[1], "rb"); if (!f) return 2;

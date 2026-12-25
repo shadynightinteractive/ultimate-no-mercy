@@ -1,0 +1,50 @@
+{
+  "about": "wwe13crowd step 10 S5 (2026-12-01): the announce table BROKEN in a stock arena (SMACKDOWN: No Mercy's own table, JR and King) the game's own way -- every so often both men are put up on the table's top (qa_table 4), THE ROCK (the CPU) grapples and does his move until the game breaks the table at the move's impact (its intact bit 0x8016B928 & 4 cleared: func_800EE1E4 -> func_8001B08C, func_8012DCC0 case 2); then JR and King stand (no table) and the match goes on",
+  "wrestlers": [
+    "THE ROCK",
+    "KANE"
+  ],
+  "costumes": [
+    0,
+    0
+  ],
+  "control": [
+    "cpu",
+    "pad2"
+  ],
+  "arena": "SMACKDOWN",
+  "matches": 1,
+  "seconds": 300,
+  "shots": 0.05,
+  "options": {
+    "qa_table": 4,
+    "announcers": true
+  },
+  "expect": [
+    {
+      "name": "the match started",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "the table whole at first",
+      "when": "any",
+      "check": "(bs_step & 0x104) == 0x104"
+    },
+    {
+      "name": "the table broken",
+      "when": "any",
+      "check": "(bs_step & 0x104) == 0x100"
+    },
+    {
+      "name": "JR and King built at the table (their bones in the frame's draw list)",
+      "when": "any",
+      "check": "stage == 2 and ann_listed > 0"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ]
+}

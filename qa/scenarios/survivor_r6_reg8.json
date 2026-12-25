@@ -1,5 +1,5 @@
 {
-  "about": "survivor round 6 (the user's play test), Regular through the menus: the Survivor Series MATCH page set to Teams 8 on 8, Team 1: Select, Team 2: Random (qa_sv_size 8, qa_sv_mask 5); the Superstar Select's panel with all 16 boxes while team 1's men are picked (the four, then team 1's six more: qa_lj_w1..4 then any box); team 2's six drawn at random; player 1 plays after his man is out and presses C-right every 3 s (qa_sv_p1 3): his targets never a teammate, the CPU's neither; the camera never after an eliminated man walking out.",
+  "about": "survivor round 6 (a play test), Regular through the menus: the Survivor Series MATCH page set to Teams 8 on 8, Team 1: Select, Team 2: Random (qa_sv_size 8, qa_sv_mask 5); the Superstar Select's panel with all 16 boxes while team 1's men are picked (the four, then team 1's six more: qa_lj_w1..4 then any box); team 2's six drawn at random; player 1 plays after his man is out and presses C-right every 3 s (qa_sv_p1 3): his targets never a teammate, the CPU's neither; the camera never after an eliminated man walking out.",
   "match": "arcade",
   "wrestlers": [
     "STEVE AUSTIN",

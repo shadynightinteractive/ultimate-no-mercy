@@ -9,6 +9,7 @@
 
 namespace ri {
 
+// A mesh in memory: points, texels, vertex colours, triangles (three point indices each), two flag bytes.
 struct Mesh {
     std::vector<std::array<double, 3>> pts;
     std::vector<std::array<int64_t, 2>> uv;
@@ -24,6 +25,7 @@ struct Mesh {
     std::optional<Bytes> file_opt() const;
     Bytes file() const;                                  // Error where the Python raises
 };
+// Every mesh of ms, one after the other.
 Mesh join(const std::vector<Mesh>& ms);
 double py_round_half_even(double x);                     // round(x) (to an int value, ties to even)
 inline int64_t py_int(double x) { return (int64_t)x; }  // int(x): toward zero

@@ -5,7 +5,7 @@
 // each frame, after the frame's own scene (see "the hard camera" below); RT64 has the image as its own colour image
 // and samples it whole (at its own resolution), so the screen's picture is sharp. During the entrances the image is
 // the video's frame, drawn by the CPU. (2026-10-27: first a second camera made by turning the frame's commands --
-// the Superstars came and went; then the TV's own picture made small -- the user asked for a hard camera.)
+// the Superstars came and went; then the TV's own picture made small -- a hard camera was asked for.)
 //
 // The arena's own screen is made to show the image: the screen's panels (their materials, in the arena's data) are
 // found in the frame's list and their texture loads replaced by ones of the image (the panels' texture coordinates
@@ -26,7 +26,120 @@
 int tron_live = 1, tron_screens = 1;       // the operator's options (logic.c)
 u32 dbg_tron[16];
 u32 dbg_tron_any;   // tests: the screen's mode (1 the match, 2 the video) whatever's on
+u32 dbg_zclears, dbg_zfill;
 
+#ifndef ARCADE_TEST
+// On PC, tron.c runs natively in exe/WWFNoMercyRecomp/src/main/native/native_tron.cpp.
+// Static panel tables stay in .nrm so all 597 firstrun extras holes remain intact.
+typedef struct { u8 venue; s16 gx0, gx1, gy0, gy1; u32 sig0, sig1; u8 framed; } TronPanel;
+_Static_assert(sizeof(TronPanel) == 24, "TronPanel layout");
+#define TRON_PANEL_EXT 1
+#ifndef TRON_SIDE_SCREENS
+#define TRON_SIDE_SCREENS 0
+#endif
+#define XRAW_SCREEN_ONLY
+#include "arena_raw_files.h"
+#define XSTAGE_SCREEN_ONLY
+#include "arena_stage_files.h"
+#include "arena_screen_files.h"
+#include "tron_panels_all.h"
+
+extern int arena_current(void);
+extern void plat_tron_share(u32 ptrs);
+extern void plat_tron_frame_begin(u32 picture);
+extern void plat_tron_scene_begin(u32 gfxp, s32 slot, s32 first);
+extern void plat_tron_scene_end(u32 gfxp);
+extern void plat_tron_hardcam_build(s32 slot);
+extern void plat_tron_forget_patches(void);
+extern void plat_tron_native_cancel(void);
+extern int plat_tron_ring_song(u32 id);
+extern int plat_tron_music(int on);
+extern void plat_tron_video_picked(s32 v);
+extern void plat_tron_story(s32 v);
+extern int plat_tron_story_on(void);
+extern void plat_tron_story_arena(int a);
+extern int plat_tron_screen_place(int a, float* xyz, float* width);
+extern u32 plat_tron_qa(void);
+extern void plat_tron_main(void);
+
+s32 tron_v;
+static int vid_k, vid_left, vid_ready;
+static int music_on, native_bits, ring_song_bits;
+s32 tron_stop_fade;
+static s32 story_v;
+static s16 story_a = -1;
+static float hc_vp_all[16] __attribute__((aligned(8)));
+static float hc_vp_in[16] __attribute__((aligned(8)));
+static u32 hc_item_of[2][1024] __attribute__((aligned(8)));
+static int tron_scratch_t;
+static u32 tron_share_ptrs[27] __attribute__((aligned(8)));
+static int tron_shared;
+static void tron_ensure_shared(void) {
+    if (tron_shared) return;
+    tron_shared = 1;
+    tron_share_ptrs[0]  = (u32)&tron_live;
+    tron_share_ptrs[1]  = (u32)&tron_screens;
+    tron_share_ptrs[2]  = (u32)dbg_tron;
+    tron_share_ptrs[3]  = (u32)&dbg_tron_any;
+    tron_share_ptrs[4]  = (u32)&dbg_zclears;
+    tron_share_ptrs[5]  = (u32)&dbg_zfill;
+    tron_share_ptrs[6]  = (u32)&tron_v;
+    tron_share_ptrs[7]  = (u32)&vid_k;
+    tron_share_ptrs[8]  = (u32)&vid_left;
+    tron_share_ptrs[9]  = (u32)&vid_ready;
+    tron_share_ptrs[10] = (u32)&music_on;
+    tron_share_ptrs[11] = (u32)&native_bits;
+    tron_share_ptrs[12] = (u32)&ring_song_bits;
+    tron_share_ptrs[13] = (u32)&tron_stop_fade;
+    tron_share_ptrs[14] = (u32)&story_v;
+    tron_share_ptrs[15] = (u32)&story_a;
+    tron_share_ptrs[16] = (u32)hc_vp_all;
+    tron_share_ptrs[17] = (u32)hc_vp_in;
+    tron_share_ptrs[18] = (u32)hc_item_of;
+    tron_share_ptrs[19] = (u32)tron_panels;
+    tron_share_ptrs[20] = (u32)(sizeof(tron_panels) / sizeof(tron_panels[0]));
+    tron_share_ptrs[21] = (u32)&tron_scratch_t;
+    tron_share_ptrs[22] = 0u;   // (arena_current is native in arcade_arenas.cpp)
+    tron_share_ptrs[23] = 0u;   // (roster_folder_number is native in native_roster.cpp)
+    tron_share_ptrs[24] = 0u;   // (arcade_entrant_video is native in native_logic_core.cpp)
+    tron_share_ptrs[25] = 0u;   // (media_entrance_song_plays is native in native_media.cpp)
+    tron_share_ptrs[26] = 0u;   // (media_tron_frame is native in native_media.cpp)
+    plat_tron_share((u32)tron_share_ptrs);
+}
+void tron_share(void) { tron_ensure_shared(); }
+void tron_media_share_fill(u32* ptrs) {
+    ptrs[36] = (u32)&tron_v;
+    ptrs[37] = (u32)&vid_k;
+    ptrs[38] = (u32)&vid_left;
+    ptrs[39] = (u32)&vid_ready;
+    ptrs[40] = (u32)&music_on;
+    ptrs[41] = (u32)&native_bits;
+    ptrs[42] = (u32)&ring_song_bits;
+}
+void tron_story_share_fill(u32* ptrs) {
+    ptrs[62] = (u32)&story_v;
+    ptrs[63] = (u32)&story_a;
+    ptrs[64] = (u32)&tron_v;
+    ptrs[65] = (u32)&vid_k;
+    ptrs[66] = (u32)&vid_left;
+    ptrs[67] = (u32)&vid_ready;
+}
+void tron_frame_begin(u32 picture) { tron_ensure_shared(); plat_tron_frame_begin(picture); }
+void tron_scene_begin(u32 gfxp, s32 slot, s32 first) { tron_ensure_shared(); plat_tron_scene_begin(gfxp, slot, first); }
+void tron_scene_end(u32 gfxp) { tron_ensure_shared(); plat_tron_scene_end(gfxp); }
+void tron_hardcam_build(s32 slot) { tron_ensure_shared(); plat_tron_hardcam_build(slot); }
+void tron_forget_patches(void) { tron_ensure_shared(); plat_tron_forget_patches(); }
+void tron_native_cancel(void) { tron_ensure_shared(); plat_tron_native_cancel(); }
+int tron_ring_song(u32 id) { tron_ensure_shared(); return plat_tron_ring_song(id); }
+int tron_music(int on) { tron_ensure_shared(); return plat_tron_music(on); }
+void tron_video_picked(s32 v) { tron_ensure_shared(); plat_tron_video_picked(v); }
+void tron_story(s32 v) { tron_ensure_shared(); plat_tron_story(v); }
+int tron_story_on(void) { tron_ensure_shared(); return plat_tron_story_on(); }
+void tron_story_arena(int a) { tron_ensure_shared(); plat_tron_story_arena(a); }
+int tron_screen_place(int a, float* xyz, float* width) { tron_ensure_shared(); return plat_tron_screen_place(a, xyz, width); }
+u32 tron_qa(void) { tron_ensure_shared(); return plat_tron_qa(); }
+void tron_main(void) { tron_ensure_shared(); plat_tron_main(); }
+#else
 // ---- the frame's runs of the scene -------------------------------------------------------------------
 // A frame's scene is drawn in runs (func_800028B4(&gfx, slot, first group) each: the groups 0x80061D40[k] from
 // `first` while they share a camera); the frame's picture is its colour image (func_80002BB4's).
@@ -45,19 +158,17 @@ static u32 group_cam(s32 k) {
 void tron_frame_begin(u32 picture) {
     if (GAME_PTR(picture)) frame_pic = RD32(picture);
 }
-// JR and King's own depth buffer (announce.c ann_zwrap): cleared, and made the depth image, where the frame's scene
+// JR and King's own depth buffer (the exe's native_announce.cpp zwrap): cleared, and made the depth image, where the frame's scene
 // starts -- the frame's size (480 x 240, 16-bit), past the screen's video memory in the expansion RAM's empty part
 #define ANN_ZBUF 0x80700000u
-u32 dbg_zclears, dbg_zfill;
 static void ann_zclear(u32 gfxp) {
-    extern int ann_zbuf_wanted(void);
     extern int hd_zbuf_wanted(void);
-    if ((!ann_zbuf_wanted() && !hd_zbuf_wanted()) || !frame_pic || !GAME_PTR(gfxp)) return;
+    if ((!plat_announce_zbuf_wanted() && !hd_zbuf_wanted()) || !frame_pic || !GAME_PTR(gfxp)) return;
     u32 o = RD32(gfxp);
     if (!GAME_PTR(o)) return;
     // The game's fill colour, put back after ours: it sets it once and fills the background with it later (Austin's
     // entrance close-up in the Rumble arena: the background filled with our 0xFFFC, white -- 255, 255, 247 -- inside
-    // the game's scissor, now and then; the user, 2026-10-29). Its last one in the list so far (a 16-bit fill's word
+    // the game's scissor, now and then; 2026-10-29). Its last one in the list so far (a 16-bit fill's word
     // is the colour twice); black, as the game's, if none.
     u32 fill = 0x00010001u;
     for (u32 p = o - 8u, n = 0; p >= 0x80000400u && n < 4096; p -= 8u, n++) {
@@ -92,8 +203,8 @@ void tron_scene_begin(u32 gfxp, s32 slot, s32 first) {
     if (first == 0) { last_first_was = last_first; last_first = 0; ann_zclear(gfxp); }   // (a new frame)
     if (first > last_first) last_first = first;
     // Where this run ends, as func_800028B4 ends it (exe arcade_scene.cpp build: the groups from `first` while their first
-    // item is of the first one's kind, up to the groups' count). [tronflicker 2026-11-21] (the user, 2026-11-21: "the
-    // titantron is clipping to black again every couple of seconds briefly". This stopped at group 64; a match has
+    // item is of the first one's kind, up to the groups' count). [tronflicker 2026-11-21] (2026-11-21: the
+    // titantron clipped to black again for a moment every couple of seconds. This stopped at group 64; a match has
     // hundreds of groups -- one a chain of items, up to 900 -- so it was never the run's real end. Now it is, and the run
     // that reaches the count is the scene's last: tron_scene_end)
     layer_next = first + 1;
@@ -109,7 +220,7 @@ void tron_scene_begin(u32 gfxp, s32 slot, s32 first) {
 // screen (its extent in the model, tron_panels.h): the picture once across all of it. The arena's own
 // coordinates mirror a quarter of its picture into every part of the screen -- kept so, ours came out in flipped
 // tiles (2026-10-27). The originals (material, coordinates) kept to put back -- and to draw the arena's own
-// picture of the screen into ours (panels_draw): its steel truss frame around what we show (the user, 2026-10-28;
+// picture of the screen into ours (panels_draw): its steel truss frame around what we show (2026-10-28;
 // a quad of ours over the arena's picture, in its place in the scene, broke the stage in the entrances' close
 // shots: the vertex slots and matrix there aren't the screen's).
 typedef struct { u8 venue; s16 gx0, gx1, gy0, gy1; u32 sig0, sig1; u8 framed; } TronPanel;   // (framed: its picture has the frame)
@@ -454,6 +565,23 @@ static void music_off(void) {
 void tron_native_cancel(void) {
     if (native_bits || ring_song_bits) { plat_entrance_media(0, 0, 0); native_bits = 0; ring_song_bits = 0; }
 }
+void tron_media_share_fill(u32* ptrs) {
+    ptrs[36] = (u32)&tron_v;
+    ptrs[37] = (u32)&vid_k;
+    ptrs[38] = (u32)&vid_left;
+    ptrs[39] = (u32)&vid_ready;
+    ptrs[40] = (u32)&music_on;
+    ptrs[41] = (u32)&native_bits;
+    ptrs[42] = (u32)&ring_song_bits;
+}
+void tron_story_share_fill(u32* ptrs) {
+    ptrs[62] = (u32)&story_v;
+    ptrs[63] = (u32)&story_a;
+    ptrs[64] = (u32)&tron_v;
+    ptrs[65] = (u32)&vid_k;
+    ptrs[66] = (u32)&vid_left;
+    ptrs[67] = (u32)&vid_ready;
+}
 int tron_ring_song(u32 id) {
     ring_song_bits = plat_entrance_media(roster_folder_number(id & 0xFFFFu), 1, 1) & NATIVE_THEME;   // (folderdata: whose folder)
     return ring_song_bits;
@@ -461,7 +589,7 @@ int tron_ring_song(u32 id) {
 int tron_music(int on) {
     int ent = RDS16(NM_SCREEN) == 42 && RDS32(NM_ENTRANCE_STEP) >= 1 && RDS32(NM_ENTRANCE_STEP) <= 29;
     if (on && ent) {                                  // his video (whose music this is: the one entering), from its start
-        // (2026-11-02, the user: no video of his own, none at all -- it kept the last one picked: the opponent's, or
+        // (2026-11-02: no video of his own, none at all -- it kept the last one picked: the opponent's, or
         // the last man's of an earlier match, for the moment before the entrance's step picks again)
         s32 v = arcade_entrant_video();
         tron_v = v > 0 ? v : 0;
@@ -473,7 +601,7 @@ int tron_music(int on) {
     else if (!on) music_off();
     return 0;
 }
-// Changed for new features (Ultimate No Mercy): [bigshow 2026-11-26] (the user: "look into why Big Show seems to override a
+// Changed for new features (Ultimate No Mercy): [bigshow 2026-11-26] (Big Show seemed to override a
 // titantron" -- WrestleMania 2000's Big Show, with a titantron.mp4 in his folder, entered without it). tron_music above is
 // the one way the exe is asked for an entrant's folder theme and video, and it runs only when his song reaches
 // func_800037EC (media.c media_play_sound). A song that is none, or one of the game's streamed music files, never does
@@ -501,8 +629,8 @@ void tron_video_picked(s32 v) { if (v >= 0 && v != tron_v) { tron_v = v; vid_k =
 #define TM_NONE 0
 #define TM_LIVE 1
 #define TM_VIDEO 2
-// A story scene's Titantron shot (2026-11-02, the user: "a closeup of the titan tron in the arena, not just a full screen
-// titantron"): the man's video on the arena's own screen while the shot lasts (story.c SO_TRON). 0: off.
+// A story scene's Titantron shot (2026-11-02, requirement: a close-up of the Titantron in the arena, not just a full-screen
+// Titantron): the man's video on the arena's own screen while the shot lasts (story.c SO_TRON). 0: off.
 void tron_story(s32 v) {
     story_v = v;
     if (v <= 0) story_a = -1;
@@ -516,7 +644,7 @@ static const struct { s16 arena, x, y, z, w; } tron_place[] = {
     { 1, 0, 508, 2656, 1024 },     // NO MERCY
     { 2, -990, 450, 2434, 500 },   // SMACKDOWN: the oval sign
     { 3, 0, 1240, 2652, 720 },     // KING OF THE RING
-    // (SURVIVOR SERIES: none yet -- its disc is the arena's own logo, the user, 2026-11-01, its Titantron above the stage to come: the full-screen cut, as SUMMERSLAM)
+    // (SURVIVOR SERIES: none yet -- its disc is the arena's own logo, 2026-11-01, its Titantron above the stage to come: the full-screen cut, as SUMMERSLAM)
     { 7, 776, 200, 2380, 496 },    // WRESTLEMANIA: the right side screen
     { 8, 0, 620, 2716, 600 },      // BACKLASH
     { 12, 277, 135, 1375, 254 },   // BASH AT THE BEACH: its picture board under the hut
@@ -595,7 +723,7 @@ void tron_main(void) {                     // (the main thread's, each frame: it
 #define HC_VPORT 0x806B8000u       // its viewport: the screen's picture (all of it; +0x10 its inner part)
 #define HC_VPORT_IN (HC_VPORT + 0x10u)
 #define HC_ITEMS 640
-static const float hc_eye[3] = { 820.0f, 420.0f, 0.0f }, hc_at[3] = { 0.0f, 150.0f, 0.0f };   // the ring's side, high, looking down (the user's TV picture; the near apron just in)
+static const float hc_eye[3] = { 820.0f, 420.0f, 0.0f }, hc_at[3] = { 0.0f, 150.0f, 0.0f };   // the ring's side, high, looking down (the play test's TV picture; the near apron just in)
 #define HC_COT   3.7320508f        // the lens: 30 degrees high (cot 15); TRON_W : TRON_H wide
 #define HC_NEAR  16.0f             // as the game's (func_8000E098)
 #define HC_FAR   8192.0f
@@ -657,7 +785,7 @@ static u32 inner_begin(u32 o) {
 // hide him (group 0) by the side of the ring he's on: a side facing the camera or not (func_800151A0, the side's
 // table 0x80084620 made by func_800231A4 from the ring's edges seen by the frame's camera -- the TV's). For the hard
 // camera the sides are its own: else a man outside on the TV's near side was drawn over the ring in the screen's
-// picture (the user, 2026-10-28).
+// picture (2026-10-28).
 #define NM_RING_EDGE_A 0x800528BCu  // the ring's four sides, each from A to B (x, y, z): +x, +z, -z, -x
 #define NM_RING_EDGE_B 0x8005288Cu
 static u8 hc_side[4];
@@ -675,7 +803,7 @@ static void hc_sides(const float* vp) {    // (func_8000214C's: the side's two e
 }
 // The arena's own pieces are sided the same way (the barricades, the crowd's near rows, the table: 0 / 5 by the TV's
 // side table, func_80025F40 and the venue's): in the screen's picture the table and a barricade on the TV's near side
-// were drawn over the crowd behind them (the user, 2026-10-28 evening). Which nodes are sided isn't in one table:
+// were drawn over the crowd behind them (2026-10-28 evening). Which nodes are sided isn't in one table:
 // a node seen both 0 and 5 (the TV's camera going round the ring) is one; it gets the hard camera's side of its
 // centre. (Nodes always 0 or always 5 -- the stage, the far crowd -- are left as the game has them.)
 #define SIDED_N 512
@@ -757,15 +885,14 @@ static u32 mask_compose(u32 o, u32 end) {
     return o;
 }
 static int tron_mode(void);
-extern u32 ann_zdl_orig(u32 dl);
 extern u32 hd_zdl_orig(u32 dl);
 // the graphics thread takes the frame (its matrices' slot): the hard camera's list for it
 void tron_hardcam_build(s32 slot) {
     hc_slot = -1;
     tron_hold_anim();
-    if (slot < 0 || slot > 1 || tron_mode() != 1 || !(n_patch || dbg_tron_any)) return;
+    if (slot < 0 || slot > 1 || tron_mode() != 1 || !(n_patch || dbg_tron_any || plat_arena_has_screens())) return;
     if (!hc_made) { hc_camera(); hc_made = 1; }
-    int framed = tron_framed;
+    int framed = n_patch ? tron_framed : 0;
     hc_vp = framed ? hc_vp_in : hc_vp_all;
     hc_sides(hc_vp);
     plat_view_tron((u32)hc_vp, (u32)hc_item_of);
@@ -780,9 +907,8 @@ void tron_hardcam_build(s32 slot) {
         if (!GAME_PTR(node) || kind > 1) continue;
         u8 f = RD8(node + 0x18);
         if ((f & 0x80) || RD8(node + 0x19)) continue;           // (hidden; the HUD's)
-        extern int ann_free; extern u32 announce_owner(u32 node);
         if (kind == 1 && (f == 0 || f == 5) && ((node >= SIXA_80091CC0 && node < SIXA_80091CC0 + 0x1810u * NM_SLOTS_CAP) ||
-                                                (ann_free && announce_owner(node) - 1u < 2u))) {   // (JR, King on their feet)
+                                                (plat_announce_free() && plat_announce_owner(node) - 1u < 2u))) {   // (JR, King on their feet)
             float X = F32(node + 0x5C + 48), Z = F32(node + 0x5C + 56);   // (a Superstar's bone outside the ring:
             f = hc_side[quadrant(X, Z)];                                    //  the hard camera's side of it)
         } else if ((f == 0 || f == 5) && sided_find(node, f)) {         // (an arena piece the TV's camera sides)
@@ -854,7 +980,7 @@ void tron_hardcam_build(s32 slot) {
             // their triangles (in the venue's light)
             for (u32 it = h; GAME_PTR(it); it = RD32(it + 8)) {
                 if (o >= end) goto full;
-                u32 node = RD32(it + 4), dl = hd_zdl_orig(ann_zdl_orig(RD32(it + 0x34)));   // (JR's, King's: the game's own)
+                u32 node = RD32(it + 4), dl = hd_zdl_orig(plat_announce_zdl_orig(RD32(it + 0x34)));   // (JR's, King's: the game's own)
                 if (hc_it[k].kind == 0 && RD32(node + 0x10)) dl = RD32(node + 0x10);   // (func_800025B0's)
                 if (!dl) continue;
                 if (RD8(node + 0x19) == 0) {
@@ -926,7 +1052,7 @@ static void video_pass(u32 gfxp) {
     if (vid_ready) {
         // the video's frame onto the inner part as it is: 64 x 64 CI8 through its palette (TMEM's upper half), in
         // two halves of 64 x 32 (2 KB, the lower half's room) -- RT64 draws it at its own resolution, filtered.
-        // (Until 2026-10-28 the CPU made it 64 x 32, every other row dropped: "horrible", the user.)
+        // (Until 2026-10-28 the CPU made it 64 x 32, every other row dropped: it looked bad.)
         u32 fr = vid_buf_at(vid_front), pal = fr + 16u, tex = fr + 16u + 512u, ym = (y0 + y1) / 2u;
         EMIT(0xE7000000u, 0);
         EMIT(0xEF00ACF0u, 0x0F0A4000u);                                // 1 cycle, a palette (RGBA16), bilinear; opaque
@@ -993,3 +1119,4 @@ void tron_scene_end(u32 gfxp) {
     if (m == TM_VIDEO && last_run) video_pass(gfxp);
     scene_head = 0;
 }
+#endif

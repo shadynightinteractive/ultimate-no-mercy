@@ -5,7 +5,7 @@
 
 The mod as built (build_mod.ps1) has tables made from games compiled into it: the mod's game-data headers (mod/src, made by
 mod/gen from the games' files: tools/layout/private_links.txt lists them) and gen/asmpatch.py's patched copies of the six-man
-ROM's functions (patches.o). A release may hold no game data (the user, 2026-11-14), so:
+ROM's functions (patches.o). A release may hold no game data (a project decision, 2026-11-14), so:
 
   firstrun/mod_binary.holes   the mod's image (mod_binary.bin) with every byte of those tables zero -- the HOLES
   firstrun/mod.json, mod_syms.bin   the mod's other two members, as built (the manifest and the symbol table: ours)
@@ -59,8 +59,8 @@ BASE = [
     (r'xraw_(set_mesh|set_pal|fist_tex|fist_pal)', None),                                # (RAW IS WAR's)
     (r'label_custom_story', None), (r'label_versus', None), (r'label_lumberjack', None), (r'label_lj_count', None), (r'label_lj_pick', None), (r'label_survivor', None), (r'label_sv_size', None), (r'label_sv_pick', None), (r'hdr_exhibition', None), (r'hdr_versus', None),   # (menu lettering)
     (r'media_songs', None),                                                              # (the song table: the game's, longer)
-    (r'wmp_files', (0x1075 * 8, 0x1198 * 8)),   # (the pack's file table's rows of the stage sets' files 0x6075-0x6197: where they are in wmport.bin / wmport_base.bin;
-                                                # stagescale 2026-11-20: 5 rows on, the WM2000 close scenes' pieces before them now 5 more -- was 0x1070-0x1193)
+    (r'wmp_files', (0x10C5 * 8, 0x11E8 * 8)),   # (the pack's file table's rows of the stage sets' files 0x60C5-0x61E7: where they are in wmport.bin / wmport_base.bin;
+                                                # stagescale 2026-11-20: 5 rows on -> 0x1075-0x1198; revmoves 2026-12-04: +0x50 rows from 40 added Revenge move anim pairs -> 0x10C5-0x11E8)
 ]
 # (romimport's finding, 2026-11-17) The 15 part tables of parts_ext.h are the game's own tables made longer: the patched
 # func_80018A3C / func_8001858C (always on) read them for EVERY Superstar's parts, so their entries before the new ones are
@@ -325,7 +325,7 @@ STRING_TAG = '@str'
 
 
 def extras_strings(elf, secs, image, holes, relocs):
-    """(relclean 2026-11-19; the user's decision of 2026-11-19: the names the extras' tables point at go into the first
+    """(relclean 2026-11-19; a project decision of 2026-11-19: the names the extras' tables point at go into the first
     start's holes too) The strings an extras table points at: a table in a game-data header with a string in it (ext_late's
     names, xarena_names' arena names) holds a POINTER, and the string itself is a literal the compiler put in .rodata.str*,
     outside every table -- so it shipped in mod_binary.holes. Each such string becomes an EXTRAS hole of its own, filled at

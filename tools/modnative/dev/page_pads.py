@@ -1,5 +1,5 @@
-"""(2026-11-13, modnative5: the user's rule (6), "compound-literal padding: make the native code write padding exactly as the
-original") Which of page_items' compound literals write MI's padding bytes on the N64, site by site, from the original's own
+"""(2026-11-13, modnative5: project rule (6), compound-literal padding: the native code writes padding exactly as the
+original) Which of page_items' compound literals write MI's padding bytes on the N64, site by site, from the original's own
 stores: page_sites.py gives each instruction's source line (the mod's debug build) and the instruction (Stage 1's original);
 a site writes the padding when its stores cover MI's padding bytes (6-7, 18-19, 26-27 of each 28-byte element).
 

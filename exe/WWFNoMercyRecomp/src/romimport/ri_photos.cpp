@@ -107,11 +107,14 @@ const OnePhoto ONE_PHOTOS[] = {
 // CI8 ones, in file order (the frames of its Titantron videos). Each one's 32 signature bytes are its palette's first 32
 // (the file's bytes 16-48: the first 16 colours).
 constexpr uint32_t TV_FIRST = 0x4859, TV_LAST = 0x48C4;   // (the header's own comment: "files 0x4859-0x48C4")
+// Whether a file is a 64 x 64, 256-colour Titantron frame.
 bool ci8_frame(const Bytes* b) {
     // "TEX\0", width 64, height 64 (u16 each), then 8 bits a pixel, and 256 colours (u16 at 10); 4624 bytes in all
     return b && b->size() == 16 + 512 + 4096 && !memcmp(b->data(), "TEX\0", 4) && be16(*b, 4) == 64 && be16(*b, 6) == 64 &&
            (*b)[8] == 8 && be16(*b, 10) == 0x100;
 }
+// Makes the header text listing No Mercy's Titantron frame files, which the
+// mod uses as carriers; there must be exactly 72 of them.
 std::string tv_carriers_h(const RomFiles& nm) {
     std::vector<uint32_t> ids;
     for (uint32_t f = TV_FIRST; f <= TV_LAST; f++) if (ci8_frame(nm.get(f))) ids.push_back(f);

@@ -48,6 +48,7 @@ Sha1 sha1(const uint8_t* p, size_t n) {
     return out;
 }
 
+// Bytes as lower-case hexadecimal text.
 std::string hex(const uint8_t* p, size_t n) {
     static const char* d = "0123456789abcdef";
     std::string s;
@@ -58,6 +59,7 @@ std::string hex(const uint8_t* p, size_t n) {
 // ---- the recipe -------------------------------------------------------------------------------------------------
 namespace {
 
+// Reads a whole file as text. Returns false if it can't be opened.
 bool read_text(const std::filesystem::path& p, std::string& out) {
     std::ifstream in(p, std::ios::binary);
     if (!in) return false;
@@ -67,6 +69,7 @@ bool read_text(const std::filesystem::path& p, std::string& out) {
     return true;
 }
 
+// Splits a line into its tab-separated fields.
 std::vector<std::string> tabs(const std::string& line) {
     std::vector<std::string> f;
     size_t q = 0;
@@ -79,6 +82,8 @@ std::vector<std::string> tabs(const std::string& line) {
     return f;
 }
 
+// Converts hexadecimal text of exactly 2n digits to n bytes. Returns false if
+// the length or a digit is wrong.
 bool unhex(const std::string& s, uint8_t* out, size_t n) {
     if (s.size() != 2 * n) return false;
     for (size_t i = 0; i < n; i++) {
@@ -93,6 +98,9 @@ bool unhex(const std::string& s, uint8_t* out, size_t n) {
 
 }  // namespace
 
+// Loads the recipe from its folder: recipe.json and the tab-separated tables
+// of clips, lines and move references. Every malformed piece fails with a
+// message naming the file.
 bool load_recipe(const std::filesystem::path& dir, Recipe& r, std::string& why) {
     std::string js, clips;
     std::string refs;
@@ -172,7 +180,7 @@ bool load_recipe(const std::filesystem::path& dir, Recipe& r, std::string& why) 
             if (!unhex(col("disc_sha1"), c.disc_sha.data(), c.disc_sha.size())) { why = "clips.tsv: bad disc_sha1"; return false; }
             c.has_disc_sha = true;
         }
-        if (c.clip != (int)r.clips.size()) { why = "clips.tsv: clips out of order"; return false; }
+        if (c.clip < 0 || (!r.clips.empty() && c.clip <= r.clips.back().clip)) { why = "clips.tsv: clips out of order"; return false; }
         r.clips.push_back(c);
     }
     if (r.clips.empty()) { why = "clips.tsv has no clips"; return false; }
@@ -208,11 +216,15 @@ std::vector<uint8_t> pack_build(const std::string& rows, const std::string& move
     return out;
 }
 
+// Assembles the pack from the clips that were made: clips that are missing
+// are left out, the rest renumbered, and the index lines that refer to them
+// kept. lines_kept reports how many.
 std::vector<uint8_t> pack_from_recipe(const Recipe& r, const std::vector<std::vector<uint8_t>>& have, size_t& lines_kept) {
-    std::vector<int> renum(r.clips.size(), -1);
+    const size_t max_id = r.clips.empty() ? 0 : (size_t)r.clips.back().clip + 1;
+    std::vector<int> renum(max_id, -1);
     std::vector<std::vector<uint8_t>> clips;
     for (size_t i = 0; i < r.clips.size() && i < have.size(); i++)
-        if (!have[i].empty()) { renum[i] = (int)clips.size(); clips.push_back(have[i]); }
+        if (!have[i].empty()) { renum[(size_t)r.clips[i].clip] = (int)clips.size(); clips.push_back(have[i]); }
     std::string rows;
     lines_kept = 0;
     size_t p = 0;

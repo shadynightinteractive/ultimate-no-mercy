@@ -1,5 +1,5 @@
 # wm.py (wm2kall, 2026-11-13): a WWF WrestleMania 2000 session in the project's libretro rig (rig\harness\n64.py), as bb.py
-# drives Badd Blood -- the same steps -- with two differences: the ROM is read straight out of the user's archive
+# drives Badd Blood -- the same steps -- with two differences: the ROM is read straight out of the player's archive
 # (roms\WWF_WrestleMania_2000.zip, in memory: nothing is unpacked to disk), and the session writes only into the rig folder
 # (handlers RIG: cap\, sys_wm\).
 #   python wm.py <from> steps...      from: "boot" or a state name in cap\

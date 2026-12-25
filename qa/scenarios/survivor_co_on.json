@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-27 svfix (the user's play test: 'Leaving the ring or getting thrown out of the ring results in an instant count-out loss'): a 4-on-4 Survivor Series with the count-out ON (the tag rules 'normal': the 20 count), player 1 at his controller on team A (slot 0, qa_sv_p1 4) walking out of the ring and staying on the floor with every man he has -- each of his men must get the referee's full count and be counted out only at its end (the count's 20 numbers shown), never the step he lands outside; and the HUD (four power bars) and the score (each team's eliminations, the game's own numbers beside the top panels)",
+  "about": "2026-11-27 svfix (a play-test report: leaving the ring, or being thrown out of it, gave an instant count-out loss): a 4-on-4 Survivor Series with the count-out ON (the tag rules 'normal': the 20 count), player 1 at his controller on team A (slot 0, qa_sv_p1 4) walking out of the ring and staying on the floor with every man he has -- each of his men must get the referee's full count and be counted out only at its end (the count's 20 numbers shown), never the step he lands outside; and the HUD (four power bars) and the score (each team's eliminations, the game's own numbers beside the top panels)",
   "match": "tag",
   "rules": "normal",
   "wrestlers": [

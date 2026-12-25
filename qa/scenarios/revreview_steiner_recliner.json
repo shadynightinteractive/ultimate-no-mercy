@@ -1,0 +1,75 @@
+{
+ "match": "singles",
+ "costumes": [
+  0,
+  0
+ ],
+ "control": [
+  "cpu",
+  "cpu"
+ ],
+ "arena": "RAW IS WAR",
+ "matches": 0,
+ "seconds": 420,
+ "speed": 4,
+ "shots": 60.0,
+ "shot_when": "($c.s0_move -eq 12050 -or $c.s0_move -eq 12051)",
+ "about": "revreview holds and pins for the built-in ports (2026-11-30, a player report: Scott Steiner's Recliner warped into the armbar's loop): Scott Steiner (built-in port 0x010F, slot 0, CPU) against The Rock; his entry 238 (the ground grapple at a face-down man's head) forced where he picks a move of the same place (qa_fsub 4). Revenge's Recliner (revenge:1a87_1a88) ends where No Mercy's 12050 Camel Clutch's hold begins: his moveset has 12050 there now (11710 Sitting Reverse Armbar before, whose hold 11711 is the armbar's loop).",
+ "wrestlers": [
+  "0x010F",
+  "THE ROCK"
+ ],
+ "force": {
+  "slot": 0,
+  "entries": [
+   0,
+   291
+  ],
+  "as": 238
+ },
+ "expect": [
+  {
+   "name": "the match started",
+   "when": "any",
+   "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+  },
+  {
+   "name": "Scott Steiner against The Rock",
+   "when": "match",
+   "check": "s0_id == 0x010F and s1_id == 0x0001"
+  },
+  {
+   "name": "his entry 238 was forced (once or more)",
+   "when": "any",
+   "check": "(forced & 0xFFFF) >= 1"
+  },
+  {
+   "name": "his entry 238 played on 12050 Camel Clutch (11710 before the fix)",
+   "when": "any",
+   "check": "s0_move == 12050"
+  },
+  {
+   "name": "the Recliner went on to the camel clutch's hold (12051)",
+   "when": "any",
+   "check": "s0_move == 12051"
+  },
+  {
+   "name": "never the armbar or its loop (11710 / 11711)",
+   "when": "always",
+   "check": "s0_move != 11710 and s0_move != 11711"
+  },
+  {
+   "name": "no model's matrices ever went bad",
+   "when": "always",
+   "check": "bad_mtx == 0"
+  },
+  {
+   "name": "nobody's position went bad",
+   "when": "always",
+   "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+  }
+ ],
+ "options": {
+  "qa_fsub": 4
+ }
+}

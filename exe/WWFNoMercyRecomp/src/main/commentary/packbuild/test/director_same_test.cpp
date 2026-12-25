@@ -13,6 +13,7 @@
 
 #include "../../director.h"
 
+// Reads a whole file into memory.
 static std::vector<uint8_t> slurp(const char* p) {
     std::ifstream in(p, std::ios::binary);
     std::ostringstream ss;
@@ -21,6 +22,10 @@ static std::vector<uint8_t> slurp(const char* p) {
     return std::vector<uint8_t>(s.begin(), s.end());
 }
 
+// Test program: loads two packs (one indexed by text, one by tags) into two
+// directors, feeds both the same long pseudo-random sequence of events and
+// ticks, and reports any point where they choose differently. Exit code 0
+// means they never differed.
 int main(int argc, char** argv) {
     if (argc < 3) { std::fprintf(stderr, "usage: director_same_test <pack with text> <pack with tags> [events]\n"); return 2; }
     const std::vector<uint8_t> a = slurp(argv[1]), b = slurp(argv[2]);

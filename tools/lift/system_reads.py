@@ -37,6 +37,74 @@ def bodies():
             found.setdefault(m.group(1), []).append((path, t[m.end():i - 1]))
     return found
 
+# ---- The stack pointer (2026-12-01, wwe13crowd) ----
+# ctx->r29 is the MIPS stack pointer. Reading the stack through it (MEM_W(0x10, ctx->r29): a stack parameter) is memory, which
+# reads() does not model (stack_words() takes those words out for model()). Reading sp's VALUE is a read of sp alone, which is no
+# parameter (readcheck.NOT_INPUTS: sp, ra). Since 608c32db the runtime's thread and message calls (librecomp ultra_translation.cpp)
+# start with `ultramodern::lockstep::CallSp call_sp_{ ctx->r29 };` -- lockstep notes where the caller waits -- and reads() took
+# that as "ctx used some other way", so they became unknown (every caller then read a0-a3, f12, f14). sp_value_only() tells the
+# value case from the source itself: the value is the whole initialiser of an object whose type is defined in the runtime's or
+# the port's sources with no way to the game's memory in its definition (no rdram, no MEM_ access, no load_/store_ helper).
+# Anything else (sp handed to a function, used in arithmetic, a type not found or one that can reach memory) stays unknown.
+TYPE_DEF = r'(?:struct|class)\s+%s\b[^;{()]*\{'
+MEMORY_WAYS = re.compile(r'\brdram\b|\bMEM_\w+\s*\(|\b(?:load|store)_\w+\s*\(|\bTO_PTR\b|\bPTR\s*\(')
+
+
+def _strip(t):
+    t = re.sub(r'//[^\n]*|/\*.*?\*/', '', t, flags=re.S)
+    return re.sub(r'"(?:\\.|[^"\\])*"', '""', t)
+
+
+_TYPES = None
+
+
+def type_body(name):
+    """The body of the struct / class `name` defined in the runtime's or the port's sources (headers included), or None unless
+    there is exactly one definition."""
+    global _TYPES
+    if _TYPES is None:
+        _TYPES = []
+        for ext in ('h', 'hpp', 'cpp'):
+            for base in (os.path.join(PORT, 'lib', 'N64ModernRuntime'), os.path.join(PORT, 'src')):
+                for path in glob.glob(os.path.join(base, '**', '*.' + ext), recursive=True):
+                    _TYPES.append(_strip(open(path, encoding='utf8', errors='replace').read()))
+    found = []
+    for t in _TYPES:
+        for m in re.finditer(TYPE_DEF % re.escape(name), t):
+            i, d = m.end(), 1
+            while d and i < len(t):
+                d += {'{': 1, '}': -1}.get(t[i], 0)
+                i += 1
+            found.append(t[m.end():i - 1])
+    return found[0] if len(found) == 1 else None
+
+
+def sp_value_only(b, at):
+    """True when the ctx at `at` in body b (comments and strings out) is `ctx->r29` as the whole initialiser of an object,
+    `Type name{ ctx->r29 }` or `Type name( ctx->r29 )`, whose type's definition has no way to the game's memory (above)."""
+    d, i = 0, at - 1
+    while i >= 0:
+        c = b[i]
+        if c in ')]}':
+            d += 1
+        elif c in '([{':
+            if d == 0:
+                break
+            d -= 1
+        i -= 1
+    if i < 0 or b[i] not in '({':
+        return False
+    close = {'(': ')', '{': '}'}[b[i]]
+    j = b.find(close, at)
+    if j < 0 or not re.fullmatch(r'\s*ctx\s*->\s*r29\s*', b[i + 1:j]):
+        return False
+    decl = re.search(r'(?:^|[;{}])\s*((?:\w+\s*::\s*)*\w+)\s+\w+\s*$', b[:i])
+    if not decl:
+        return False
+    body = type_body(re.split(r'\s*::\s*', decl.group(1))[-1])
+    return body is not None and not MEMORY_WAYS.search(body)
+
+
 def reads(body):
     """The registers the body reads, or None if it can't be told."""
     b = re.sub(r'//[^\n]*|/\*.*?\*/', '', body, flags=re.S)
@@ -61,6 +129,10 @@ def reads(body):
         field, assign = f.group(1), f.group(2)
         if assign == '=' and field in ('r2', 'r3', 'f0'):
             continue             # (writing the result)
+        if field == 'r29' and not assign:
+            if sp_value_only(b, m.start()):
+                continue         # (sp itself, no parameter: see sp_value_only)
+            return None          # (the stack through sp: its memory, not modelled here -- stack_words takes the MEM_W ones)
         m2 = re.fullmatch(r'r(\d+)', field)
         if m2 and 4 <= int(m2.group(1)) <= 7 and not assign:
             out.add(ARGS[int(m2.group(1)) - 4])

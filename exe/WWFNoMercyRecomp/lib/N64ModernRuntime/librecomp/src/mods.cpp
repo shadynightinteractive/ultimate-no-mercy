@@ -766,6 +766,31 @@ namespace recomp::mods {
     private:
         const NmAotMod* entry;
     };
+
+    // Data/config-only handle for built-in mods whose runtime logic has been 100% migrated to native C++.
+    // Their data sections and config schema still load normally, but zero MIPS functions are linked or JIT-compiled.
+    class NativeDataOnlyCodeHandle final : public ModCodeHandle {
+    public:
+        explicit NativeDataOnlyCodeHandle(uint32_t base_event_index) : base_event(base_event_index) {}
+        bool good() final { return true; }
+        uint32_t get_api_version() final { return 1; }
+        void set_imported_function(size_t, GenericFunction) final {}
+        CodeModLoadError populate_reference_symbols(const N64Recomp::Context&, std::string&) final {
+            return CodeModLoadError::Good;
+        }
+        uint32_t get_base_event_index() final { return base_event; }
+        void set_local_section_address(size_t, int32_t) final {}
+        GenericFunction get_function_handle(size_t) final { return GenericFunction{ static_cast<recomp_func_t*>(nullptr) }; }
+    private:
+        uint32_t base_event;
+    };
+
+    static bool is_native_replaced_mod(const std::string& mod_id) {
+        return mod_id == "nomercy_arcade" ||
+               mod_id == "aki_camera" ||
+               mod_id == "aki_cheats" ||
+               mod_id == "aki_quickmatch";
+    }
 }
 
 // The table's entry for this mod, if it can stand in for it; else nullptr, with why. The hash says the mod is the build the
@@ -1865,6 +1890,21 @@ recomp::config::ConfigValueVariant recomp::mods::ModContext::get_mod_config_valu
     }
 
     return get_mod_config_value(find_it->second, option_id);
+}
+
+uint32_t recomp::mods::ModContext::get_mod_section_address(const std::string &mod_id, size_t section_index) const {
+    auto find_it = loaded_mods_by_id.find(mod_id);
+    if (find_it == loaded_mods_by_id.end()) {
+        find_it = opened_mods_by_id.find(mod_id);
+        if (find_it == opened_mods_by_id.end()) {
+            return 0;
+        }
+    }
+    const ModHandle &mod = opened_mods[find_it->second];
+    if (section_index >= mod.section_load_addresses.size()) {
+        return 0;
+    }
+    return mod.section_load_addresses[section_index];
 }
 
 void recomp::mods::ModContext::set_mods_config_path(const std::filesystem::path &path) {
@@ -3099,6 +3139,16 @@ recomp::mods::CodeModLoadError recomp::mods::ModContext::load_mod_code(uint8_t* 
     };
 
     const char* aot_why_not = nullptr;   // [aot] (why a mod's linked translation was not taken: for the log)
+    // Native-replaced built-in mods: data sections and config schema stay loaded,
+    // while 100% of their logic runs natively in C++ with zero MIPS code linked or JIT-compiled.
+    if (is_native_replaced_mod(mod.manifest.mod_id)) {
+        fprintf(stderr, "[aot] %s: 100%% native C++ (0 MIPS functions; data/config only)\n",
+            mod.manifest.mod_id.c_str());
+        mod.code_handle = std::make_unique<NativeDataOnlyCodeHandle>(base_event_index);
+        nm_aot_linked_mods++;
+        return CodeModLoadError::Good;
+    }
+
     // Use a dynamic library code handle. This feature isn't meant to be used by end users, but provides a more debuggable
     // experience than the live recompiler for mod developers.
     // Enabled if the mod's filename ends with ".offline.nrm".
@@ -3198,6 +3248,10 @@ recomp::mods::CodeModLoadError recomp::mods::ModContext::load_mod_code(uint8_t* 
 }
 
 recomp::mods::CodeModLoadError recomp::mods::ModContext::resolve_code_dependencies(recomp::mods::ModHandle& mod, size_t mod_index, const std::unordered_map<recomp_func_t*, overlays::BasePatchedFunction>& base_patched_funcs, std::string& error_param) {
+    if (is_native_replaced_mod(mod.manifest.mod_id)) {
+        return CodeModLoadError::Good;
+    }
+
     // Reference symbols.
     std::string reference_syms_error_param{};
     CodeModLoadError reference_syms_error = mod.code_handle->populate_reference_symbols(*mod.recompiler_context, reference_syms_error_param);

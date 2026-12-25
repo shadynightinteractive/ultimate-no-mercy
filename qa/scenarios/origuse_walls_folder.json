@@ -1,0 +1,44 @@
+{
+  "about": "origuse / wwe13 step 3 (2026-11-29): the same in an arena folder (arenas\\parity_folder, 'PARITY FOLDER', based on arena 13: the first folder arena, arena 24) -- an arcade arena's own walls",
+  "wrestlers": [
+    "THE ROCK",
+    "STEVE AUSTIN"
+  ],
+  "costumes": [
+    0,
+    0
+  ],
+  "arena": 24,
+  "control": [
+    "cpu",
+    "cpu"
+  ],
+  "special": [
+    true,
+    false
+  ],
+  "matches": 1,
+  "seconds": 420,
+  "shots": 4,
+  "options": {
+    "qa_outfight": 600,
+    "qa_walls": 1
+  },
+  "expect": [
+    {
+      "name": "the match started",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "the fight put outside by the barricade (qa_outfight)",
+      "when": "match",
+      "check": "abs(s0_x) > 380 or abs(s0_z) > 380"
+    },
+    {
+      "name": "no position ever went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ]
+}

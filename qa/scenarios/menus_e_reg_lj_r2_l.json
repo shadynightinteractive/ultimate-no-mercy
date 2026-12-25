@@ -1,0 +1,61 @@
+{
+  "about": "menus phase 1 (e), 2026-11-29: Regular, the Lumberjack MATCH page (the menu system's) worked by presses (qa_m7_walk), L on row 2.",
+  "match": "arcade",
+  "wrestlers": [
+    "STEVE AUSTIN",
+    "THE ROCK",
+    "TRIPLE H",
+    "UNDERTAKER"
+  ],
+  "matches": 0,
+  "seconds": 300,
+  "speed": 6,
+  "shots": 6.0,
+  "options": {
+    "game_mode": "Regular",
+    "settings_version": 5,
+    "qa_modes": 1,
+    "qa_reg": 16397,
+    "qa_m7_walk": 1,
+    "qa_m7_key": 2,
+    "qa_m7_row": 2
+  },
+  "shot_when": "($c.mode -eq 0 -and $c.screen -in 2,6,7,21) -or ($c.mode -eq -2 -and $c.match_frames -ne 65535)",
+  "expect": [
+    {
+      "name": "menus: the stock menu tables as the ROM has them, every time they were compared (kinds, row lists, picture labels, Multi Play's and MATCH's definitions, their page table entries)",
+      "when": "any",
+      "check": "(mn_tables >> 31) == 1 and (mn_tables & 0xFFFF) == 0"
+    },
+    {
+      "name": "menus: no row drawn on a page it is not on (ours on a page of ours; a label of ours on a stock page)",
+      "when": "end",
+      "check": "mn_wrong == 0"
+    },
+    {
+      "name": "menus: the menu system's data and the mod's block there, Multi Play's rows of ours built",
+      "when": "any",
+      "check": "((mn_state >> 25) & 3) == 3 and ((mn_state >> 27) & 1) == 1"
+    },
+    {
+      "name": "menus: picture rows of ours drawn by the native drawer",
+      "when": "any",
+      "check": "mn_drawn > 0"
+    },
+    {
+      "name": "menus: the overrides reached (build rows, init page, match type, confirm, cursor, draw row)",
+      "when": "any",
+      "check": "(nat_menus & 0x77) == 0x77 and nat_calls > 0"
+    },
+    {
+      "name": "the press made on row 2",
+      "when": "any",
+      "check": "((m7_walk >> 8) & 0xF) == 2"
+    },
+    {
+      "name": "L on the row (2) confirmed it as Lumberjack match (triple threat): set-up bits 0x4, the Lumberjack match (triple threat) asked for, the next screen in (12, 21)",
+      "when": "any",
+      "check": "(mt_conf & 0xFFFF) == 0x4 and ((mt_conf >> 25) & 1) == 1 and ((mt_conf >> 28) & 0xF) == 2 and ((mt_conf >> 16) & 0xFF) in (12, 21)"
+    }
+  ]
+}

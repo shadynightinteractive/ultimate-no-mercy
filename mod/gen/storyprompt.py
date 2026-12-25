@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# storyprompt.py: mod\stories\AI_STORY_PROMPT.md, the prompt the user gives an AI to write a story, made from the
+# storyprompt.py: mod\stories\AI_STORY_PROMPT.md, the prompt a player gives an AI to write a story, made from the
 # compiler's own tables (gen/storyc.py), the roster, the groups, the voices and the samples -- so every limit it states
 # is the one the compilers enforce. Run again when any of them changes:
 #   python mod/gen/storyprompt.py mod/stories/AI_STORY_PROMPT.md
 # (build_mod.ps1 refuses a build whose mod\stories\AI_STORY_PROMPT.md isn't what this makes now.)
 #
-# (storyprompt 2026-11-27, the user: "Could add a generator for the prompt to actually reference the users folders") The
+# (storyprompt 2026-11-27: a generator for the prompt, so it names the player's own folders) The
 # player's own copy is the exe's: it writes stories\AI_STORY_PROMPT.md, with his real roster (every wrestler folder in his
 # game but the hidden ones, each by his string ID, with his voice) and the groups of it, at a start where they changed
 # (exe src\main\arcade_storyprompt.cpp). It fills the TEMPLATE this makes -- the same text with the ROSTER and GROUPS
@@ -17,7 +17,7 @@
 #   python mod/gen/storyprompt.py --check <game>         the install's stories\AI_STORY_PROMPT.md and template are what this
 #                                                          makes for them (exit 1 if not)
 #
-# STATUS below says what QA has shown (STORY_UPGRADE_REPORT.md). A line starting "@name " is kept only if STATUS[name] is
+# STATUS below says what QA has shown. A line starting "@name " is kept only if STATUS[name] is
 # on; "exp" keeps it, marked EXPERIMENTAL. Nothing goes in as working until its scenario passed in the real game.
 import os, sys, json, runpy, re
 HERE = os.path.dirname(os.path.abspath(__file__))

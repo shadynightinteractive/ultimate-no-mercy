@@ -1,78 +1,12 @@
-// Gameplay touches: the entrance camera and getting up sooner.
+// Gameplay touches: getting up sooner, the Royal Rumble's computer, the scene's matrices kept numbers.
 #include "arcade.h"
 #include "gamefn.h"
 
-// ---- entrance camera ------------------------------------------------------------------------------
-// The game builds its camera with guLookAtF(view, eye, at, up) and then
-// func_80001580(gfx, proj, view): CAMERA_MATRIX = view x proj (row vectors). During the stage walk
-// (entrance steps 5 and 11) the camera is rebuilt here: low in front of the wrestler, looking up.
-// The entering wrestler's model matrix sits at NM_ENTRANT_MTX (translation in row 3).
-typedef float Mtx4[4][4];
-
-static float sqrt_f(float x) {
-    if (x <= 0.0f) return 0.0f;
-    float r = x > 1.0f ? x * 0.5f : 1.0f;
-    for (int i = 0; i < 20; i++) r = 0.5f * (r + x / r);
-    return r;
-}
-
-static void look_at(Mtx4 out, const float from[3], const float at[3]) {
-    float f[3] = { at[0] - from[0], at[1] - from[1], at[2] - from[2] };
-    float len = sqrt_f(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
-    if (len < 1e-3f) len = 1e-3f;
-    for (int k = 0; k < 3; k++) f[k] /= len;
-    float r[3] = { -f[2], 0.0f, f[0] };
-    len = sqrt_f(r[0] * r[0] + r[2] * r[2]);
-    if (len < 1e-3f) len = 1e-3f;
-    r[0] /= len; r[2] /= len;
-    const float u[3] = { r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0] };
-    for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) out[i][j] = (i == j) ? 1.0f : 0.0f;
-    for (int k = 0; k < 3; k++) { out[k][0] = r[k]; out[k][1] = u[k]; out[k][2] = -f[k]; }
-    out[3][0] = -(from[0] * r[0] + from[1] * r[1] + from[2] * r[2]);
-    out[3][1] = -(from[0] * u[0] + from[1] * u[1] + from[2] * u[2]);
-    out[3][2] = (from[0] * f[0] + from[1] * f[1] + from[2] * f[2]);
-}
-
-static int cam_frames;     // frames into this stage walk
-static s32 cam_step;
-static float cam_eye[3], cam_at[3];
-
-void arcade_camera(const float* proj, float* out) {
-    s32 step = RDS32(NM_ENTRANCE_STEP);
-    int stage = RDS32(NM_MODE) == 0 && RDS16(NM_SCREEN) == 42 && (step == 5 || step == 11) && arcade_entrance_cam();
-    if (!stage) { cam_step = -1; return; }
-    volatile float* m = (volatile float*)NM_ENTRANT_MTX;
-    float wx = m[12], wy = m[13], wz = m[14];
-    if (!(wy > -20.0f && wy < 20.0f) || !(wx > -600.0f && wx < 600.0f) || !(wz > -2500.0f && wz < 600.0f)) return;
-    if (step != cam_step) { cam_step = step; cam_frames = 0; }
-    cam_frames++;
-    // they walk towards -z, out from the stage: the camera waits ahead of them, near the floor,
-    // a little off to one side, and keeps its distance as they come
-    float side = step == 5 ? 55.0f : -55.0f;
-    float eye[3] = { wx + side, wy + 14.0f, wz - 245.0f };
-    float at[3] = { wx, wy + 112.0f, wz };
-    if (cam_frames <= 1) {
-        for (int k = 0; k < 3; k++) { cam_eye[k] = eye[k]; cam_at[k] = at[k]; }
-    } else {
-        for (int k = 0; k < 3; k++) { cam_eye[k] += (eye[k] - cam_eye[k]) * 0.25f; cam_at[k] += (at[k] - cam_at[k]) * 0.25f; }
-    }
-    Mtx4 view, p;
-    look_at(view, cam_eye, cam_at);
-    for (int i = 0; i < 16; i++) p[i / 4][i % 4] = proj[i];
-    for (int i = 0; i < 4; i++)
-        for (int j = 0; j < 4; j++)
-            out[i * 4 + j] = view[i][0] * p[0][j] + view[i][1] * p[1][j] + view[i][2] * p[2][j] + view[i][3] * p[3][j];
-}
-
 // ---- no slow get-ups ------------------------------------------------------------------------------
-// A wrestler knocked down (state 0x4f, ovl_e func_8013FBB8) lies for the animation func_8013FEF4
-// picks, then gets up with the same get-up (0x2f7d). The base animation is 0x2f79 (+0x8a & 1:
-// 0x2f7e; +0x80 & 0x10: 0x2fbc / 0x2fd5) and the level on top of it is how hurt he is (+0xbe,
-// +0xaa): 0 the quick one (about 32 steps of the match's logic), 2 and 3 the long, slow ones (81 and
-// more). The arcade (FAST GET UP, on by default) keeps him at level 0 -- the game's own quick
-// animation all the way, nothing cut short -- unless someone with SPECIAL up (+0xee & 6) has him as
-// their target (+0x08): then the slow one, the opening for the finisher, as the game has it.
-// This is func_8013FEF4 itself, with that rule (hooks: RECOMP_PATCH / the test rig's jump).
+// On PC, func_8013FEF4 (knocked_down_animation) runs natively in
+// exe/WWFNoMercyRecomp/src/main/native/native_gameplay.cpp (native::gameplay_knocked_down_animation).
+// Kept under ARCADE_TEST only for the headless N64 emulator test rig (mod/test/hooks_test.c).
+#ifdef ARCADE_TEST
 #define WR_BASE (NM_WRESTLERS - 8u)          // (the struct itself; the arcade's offsets are from +8)
 static int special_on(u32 w) {
     u32 me = (w - WR_BASE) / NM_WRESTLER_SIZE;
@@ -102,6 +36,9 @@ s32 arcade_down_anim(u32 w, int on) {
     dbg_down_level[1] = (u32)level;
     return (s16)(base + level);
 }
+#else
+#define WR_BASE (NM_WRESTLERS - 8u)
+#endif
 
 // ---- the Royal Rumble: the computer goes for eliminations -----------------------------------------
 // Only what the computer wants changes: nothing about how anyone gets thrown out. The game's computer
@@ -120,6 +57,21 @@ s32 arcade_down_anim(u32 w, int on) {
 //   - a hold wins nothing in a Rumble (submissions off): he lets go of it (R) after a little punishment.
 // Slots a controller drives (the player, even while the arcade has the computer walk him back into
 // the ring) are left alone.
+#ifndef ARCADE_TEST
+// On PC, arcade_rumble_ai runs natively in exe/WWFNoMercyRecomp/src/main/native/native_gameplay.cpp.
+u8 dbg_rr_phase[NM_SLOTS_CAP];
+int dbg_no_rumble_ai;
+u32 dbg_rr_runs, dbg_rr_aprons;
+extern void plat_gameplay_rumble_ai(s32 slot, int on);
+
+void arcade_rumble_ai(s32 slot) {
+    u32 ai = RD32(0x8015A6F0u);
+    { extern int qa_table_input(s32 slot, u16* held, u16* pressed);
+      u16 h = 0, pr = 0;
+      if (GAME_PTR(ai) && qa_table_input(slot, &h, &pr)) { RD16(ai + 0x0C) = h; RD16(ai + 0x0E) = pr; return; } }
+    plat_gameplay_rumble_ai(slot, (!dbg_no_rumble_ai && arcade_rumble_ai_on()) ? 1 : 0);
+}
+#else
 #define RR_EDGE     200.0f             // the ropes: the ring's half-size where wrestlers stop
 #define RR_NEAR     45.0f              // "at the ropes"
 #define RR_RUNUP    120.0f             // the run starts this far straight in from him
@@ -255,15 +207,12 @@ void arcade_rumble_ai(s32 slot) {
     RD16(ai + 0x0C) = held;
     RD16(ai + 0x0E) = pressed;
 }
+#endif
 
 // ---- the scene's matrices, kept numbers -------------------------------------------------------------
-// func_80002268(node): a model's (and every prop's) world matrices, down its tree -- each node's its own
-// (+0x1C) times its parent's (+0x5C of the node at +0x00; none: its own), then its children (+0x04) and the
-// nodes after it (+0x08). Here in C, the same, with each result checked: a matrix with a value that isn't a
-// number, infinite or out of all reason (a part flung to the ends of the world) is replaced by its parent's
-// (the part drawn where its parent is), or none at all. On the PC a NaN that reaches a model makes a
-// part of it a giant (the matrices go to fixed point): the ray tracer's slowdowns, its card hanging, its
-// memory running out in the Royal Rumble (0.35.10). Counted in the arcade's log (FLIGHT +0x6C..).
+// On PC, func_80002268 runs natively in exe/WWFNoMercyRecomp/src/main/native/native_gameplay.cpp
+// (native::gameplay_scene_world_matrices). Kept under ARCADE_TEST only for mod/test/hooks_test.c.
+#ifdef ARCADE_TEST
 #define FLIGHT_BADMTX 0x807F206Cu   // count, the last node, the frame (logic.c's FLIGHT + 0x6C)
 static int mtx_bad(u32 m) {
     for (u32 i = 0; i < 16; i++) {
@@ -321,3 +270,4 @@ static void positions_keep(void) {
     }
 }
 void scene_world(u32 n) { positions_keep(); scene_tree(n, 0); }
+#endif

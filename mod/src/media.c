@@ -20,7 +20,7 @@
 // Big Show's theme (song 0x18) and video (5) are there while he is (bigshow_frame); the rest while the
 // option is on. Off, everything is put back as the game had it.
 //
-// THE ADDED THEMES' SCRIPT (content2 2026-11-19, the user: our own, not No Mercy Plus's). Every theme the arcade adds --
+// THE ADDED THEMES' SCRIPT (content2 2026-11-19: our own, not No Mercy Plus's). Every theme the arcade adds --
 // the built-in ports' (Revenge's song 0x214, Revenge Redux's songs), Jeff Jarrett's and The Blue Meanie's (WrestleMania
 // 2000's samples), a wrestler folder's theme.bin, and the silent song below -- is one long sample played by one sound
 // script of the game's own format, theme_script below: written here from the game's script interpreter (exe lifted.cpp:
@@ -104,6 +104,9 @@ static int silent_on;                // the bank has it
 // (themes_audio_dma), so each theme gets its own 16 MB of made-up addresses from FOLDER_THEME_ROM.
 // The record the exe fills: wrestler_theme_get in arcade_wrestlers.cpp.
 typedef struct { u32 id, pack; u8 wave[0xD0]; u8 level, loop, spare[2]; u32 tune; } FolderTheme;
+_Static_assert(sizeof(CtInstrument) == 0xE4, "CtInstrument size mismatch with native_media.cpp");
+_Static_assert(sizeof(CtSong) == 28, "CtSong size mismatch with native_media.cpp");
+_Static_assert(sizeof(FolderTheme) == 0xE0, "FolderTheme size mismatch with native_media.cpp");
 #define FOLDER_THEME_ROM  0x10000000u
 #define FOLDER_SONG0      SONGS_N
 #define FOLDER_SOUND0     (SOUND_EXT0 + EXT_SLOTS_N)
@@ -125,7 +128,9 @@ static int folder_theme_count(void) {
 static int folder_themes_on;     // How many are in the bank. Fewer than the folders hold if the bank ran out of room.
 
 static u32 inst_bank, inst_ctl;      // the bank it's installed in (0: none)
+#ifdef ARCADE_TEST
 static u32 orig_count, orig_level, orig_tune, orig_waves, orig_maps, orig_map;
+#endif
 static u32 orig_sound[CT_SONGS];     // the sounds' own scripts (0: not redirected)
 static s16 orig_song[CT_SONGS];
 static u32 orig_fx;
@@ -133,7 +138,9 @@ static u32 tv_orig[CT_VIDEOS + 1];
 static u16 tv_list[CT_VIDEOS + 1][CT_VIDEO_FRAMES + 1][2];
 static int active_video;             // the video being shown (as the game last picked one)
 static u16 pv_list[WMP_VIDEOS_N][WMP_VIDEO_LEN][2];   // the ported Superstars' videos' lists (carriers)
+#ifdef ARCADE_TEST
 static int port_video(int v) { return v >= WMP_VIDEO0 && v < WMP_VIDEO0 + WMP_VIDEOS_N; }
+#endif
 
 // ---- Titantron videos from wrestler folders ------------------------------------------------------------
 // Video numbers after the built-in ones. His frames are a content pack, read straight from memory. The small panel some
@@ -155,22 +162,27 @@ static int folder_video_count(void) {
     // (2026-11-14: 0..FOLDER_VIDEOS in the game; kept to it where it is read, as folder_theme_count's. Nothing changes in the game.)
     return folder_videos_read < FOLDER_VIDEOS ? folder_videos_read : FOLDER_VIDEOS;
 }
+#ifdef ARCADE_TEST
 static int is_folder_video(int v) { return v >= FOLDER_VIDEO0 && v < FOLDER_VIDEO0 + folder_video_count(); }
+#endif
 // The video number of this wrestler's own video, or -1 (roster.c).
 int media_folder_video(u32 id) {
     for (int i = 0, n = folder_video_count(); i < n; i++) if (folder_videos[i].id == id) return FOLDER_VIDEO0 + i;
     return -1;
 }
+#ifdef ARCADE_TEST
 // Frame k of folder video v into dest.
 static void folder_video_frame(int v, int k, u32 dest) {
     const FolderVideo* fv = &folder_videos[v - FOLDER_VIDEO0];
     const u8* from = (const u8*)plat_pack((int)fv->pack) + (u32)k * CT_FRAME_SIZE;
     for (u32 i = 0; i < CT_FRAME_SIZE; i++) RD8(dest + i) = from[i];
 }
+#endif
 static int want_bs, want_media;
 static u32 want_late;                // the themes (and videos) of Jarrett, Droz, Mideon, the Meanie: bit each
 u32 dbg_theme_installs, dbg_theme_reads, dbg_tv_swaps, dbg_theme_last_off, dbg_tv_dest, dbg_tv_frame;
 
+#ifdef ARCADE_TEST
 static int ram_ptr(u32 p) { return GAME_PTR(p); }
 // a song's script wanted: No Mercy Plus's (with its media, Big Show's with him); the Superstars' after
 // Benoit (Jarrett's, Droz's, Mideon's, the Meanie's) while each is on, over No Mercy Plus's for its song
@@ -364,6 +376,7 @@ int entrance_table_loaded(void) {
         if (RD16(NM_ENTRANCES + 12u * i) != 0x16u + i || RD16(NM_ENTRANCES + 12u * i + 2) != 0xF1F0u) return 0;
     return 1;
 }
+#endif
 
 static void lists_init(void) {
     if (tv_list[1][0][0]) return;
@@ -373,6 +386,7 @@ static void lists_init(void) {
     }
 }
 
+#ifdef ARCADE_TEST
 // Each frame, and just before the game reads the table (a video picked, an entrance's effects).
 void media_entrance_tables(void) {
     if (!entrance_table_loaded()) return;
@@ -386,8 +400,10 @@ void media_entrance_tables(void) {
         else if (RD32(at) == ours) RD32(at) = tv_orig[v];
     }
 }
+#endif
 
 // The game picks a video (func_8010C998 with v >= 0, or a menu's func_8011E488): that one's frames.
+#ifdef ARCADE_TEST
 void media_video_picked(s32 v) {
     tron_video_picked(v);
     media_entrance_tables();
@@ -442,7 +458,36 @@ s32 media_video_select(s32 v) {
     RD32(VID_TIME) = 0; RD32(VID_AT) = 0;
     return (s32)RD32(VID_LIST);
 }
+#else
+extern void plat_media_video_picked(s32 v);
+void media_share(void);
+void media_video_picked(s32 v) { media_share(); plat_media_video_picked(v); }
+#endif
 
+void media_files_share_fill(u32* ptrs) {
+    folder_video_count();
+    ptrs[60] = (u32)&active_video;
+    ptrs[61] = (u32)tv_carrier;
+    ptrs[62] = TV_CARRIERS;
+    ptrs[63] = (u32)tv_carrier_sig;
+    ptrs[64] = CT_FRAME_SIZE;
+    ptrs[65] = CONTENT_FRAMES;
+    ptrs[66] = (u32)ct_video;
+    ptrs[67] = CT_VIDEO_FRAMES;
+    ptrs[68] = WMP_VIDEO0;
+    ptrs[69] = WMP_VIDEOS_N;
+    ptrs[70] = WMP_VIDEO_FRAMES;
+    ptrs[71] = (u32)wmp_video_frames;
+    ptrs[72] = FOLDER_VIDEO0;
+    ptrs[73] = (u32)folder_videos;
+    ptrs[74] = (u32)&folder_videos_read;
+    ptrs[75] = FOLDER_VIDEOS;
+    ptrs[76] = (u32)&dbg_tv_swaps;
+    ptrs[77] = (u32)&dbg_tv_dest;
+    ptrs[78] = (u32)&dbg_tv_frame;
+}
+
+#ifdef ARCADE_TEST
 // ---- frames, as the game reads their files (func_80003C94 pre / post) --------------------------
 #define PENDING_MAX 8
 static struct { u32 dest, age; int video, frame; } pend[PENDING_MAX];
@@ -478,6 +523,10 @@ void media_file_post(void) {
         else i++;
     }
 }
+#else
+extern void plat_files_media_post(void);
+void media_file_post(void) { plat_files_media_post(); }
+#endif
 
 // ---- the music slots made (EXT_SLOT0 on) ------------------------------------------------------------
 // Their songs (SONG_EXT0 on) play sounds SOUND_EXT0 on: the music bank's 200 and these, in a copy of the
@@ -491,6 +540,10 @@ void media_file_post(void) {
 #define THEME_PRIORITY_SOUND 0u
 static u8 ext_bank[0x18 + 8 * (BANK_SOUNDS_GAME + EXT_SLOTS_N + FOLDER_THEMES + 1)] __attribute__((aligned(8)));   // (+ 1: the silent song's sound)
 #define SILENT_SOUND (FOLDER_SOUND0 + folder_themes_on)   // (2026-11-10: the silent song's sound: the one after the folder themes')
+static s32 asked_id = -1, asked_song = -1;
+s32 dbg_last_snd = -1, dbg_last_snd_h;
+u32 dbg_silent_songs;      // (QA: how many entrances played the silent song)
+#ifdef ARCADE_TEST
 s32 media_slot_song(u32 slot) {        // a music slot's song (func_8000AAF4): -1, the game's table's
     return slot >= EXT_SLOT0 && slot < EXT_SLOT0 + EXT_SLOTS_N ? SONG_EXT0 + (s32)(slot - EXT_SLOT0) : -1;
 }
@@ -504,20 +557,6 @@ s32 media_user_song(u32 id) {          // a music file's theme for him (gen_data
 // but for the songs made too.
 #define SONGS_END (SONG_EXT0 + EXT_SLOTS_N + FOLDER_THEMES)
 s32 roster_entrance_song(u32 id, s32 c);
-// Changed for new features (Ultimate No Mercy): [bigshow 2026-11-26] (the user: "look into why Big Show seems to override a
-// titantron": WrestleMania 2000's Big Show entered without the titantron.mp4 in his folder; Bradshaw's played.) His theme
-// and video files are asked for when his song reaches func_800037EC (media_play_sound -> tron_music). Big Show's record is
-// a copy of the one he's based on, Andre the Giant's: music slot 57, song 79, whose sound is 728 -- one of the game's
-// streamed music files (>= 0x2C0: songs 73-79, music slots 51-57: Earl Hebner, Howard Finkel, Paul Bearer, the valets,
-// Michael Cole, Andre), which the game plays another way, never through func_800037EC; and a song of -1, or a sound of
-// -1 (slots 0, 2, 23, 29, 31), plays nothing at all. Either way his folder's files were never asked for. Bradshaw's
-// (slot 38, song 60, sound 37) is a bank sound: his worked. Now (the user's rule: his folder's files always win):
-//  - a man whose song isn't a bank sound, and whose folder has a theme or a video with sound, has the song MEDIA_SONG in
-//    its place: its sound, MEDIA_SOUND, reaches media_play_sound like any song, his files are asked for and play, and
-//    no sound of the game's plays with them (the silent song, else none) -- the streamed file would have played over them;
-//  - a man whose song still isn't a bank sound (no folder files, or a silent video only: the game's own song as before,
-//    rule 1) is asked for at his song's steps by tron.c (tron_songless_entrance) instead.
-// MEDIA_SONG is the song table's last row (a folder theme's only with all FOLDER_THEMES of them: then this isn't done).
 #define MEDIA_SONG   (SONGS_N + FOLDER_THEMES - 1)
 #define MEDIA_SOUND  (FOLDER_SOUND0 + FOLDER_THEMES + 1)     // (past the folder themes' and the silent song's sounds)
 static int song_by_bank(s32 s) {       // song s plays a sound of the music bank (func_800037EC)
@@ -532,11 +571,6 @@ s32 media_song_for_folder(u32 id, s32 s) {      // roster_entrance_song's answer
     return MEDIA_SONG;
 }
 int media_entrance_song_plays(u32 id, s32 c) { return song_by_bank(roster_entrance_song(id, c)); }
-// 2026-11-12: whose song the game last asked for in the ring -- a Rumble run-in's (below) or the winner's after the bell
-// (media_winner_song) -- so that when it plays (media_play_sound), his own theme file plays natively there too, as it does
-// on the entrance screen (tron.c tron_music). Any theme file of his: theme.mp3 ... or theme.bin, which the exe plays
-// itself now, with no count of them (the mod's 64-theme bank isn't needed for them).
-static s32 asked_id = -1, asked_song = -1;
 static void song_asked(s32 id, s32 song) { asked_id = id; asked_song = song; }
 // func_800E22D8(id, costume): a Royal Rumble entrant's song after the first two (none: -1); is there one
 s32 media_entrant_song(s32 id, u32 c) {
@@ -573,8 +607,6 @@ int media_slot_fx(u32 slot, u32* fx) {  // ... and its entrance effects (func_80
 // func_800037EC(sound): a sound of the music bank played (none while 0x80043626 says no)
 #define SND_HANDLE 0x80043620u
 #define SND_LOCK   0x80043626u
-s32 dbg_last_snd = -1, dbg_last_snd_h;
-u32 dbg_silent_songs;      // (QA: how many entrances played the silent song)
 s32 media_play_sound(s32 snd) {
     dbg_last_snd = (s16)snd;
     {   // (QA: the last 8 sounds asked for: 0x807F33B0.., the count at 0x807F33AC)
@@ -632,18 +664,17 @@ s32 media_play_sound(s32 snd) {
     dbg_last_snd_h = h;
     return h;
 }
+#endif
 
 // ---- each frame ------------------------------------------------------------------------------
-// (content2) something of ours for the bank: a made music slot's song in the pack (the ports' themes), or a wrestler folder's
-// theme
+void media_share(void);
+#ifdef ARCADE_TEST
 static int ours_to_play(void) {
     for (int i = CT_SONG_EXT0; i < CT_SONGS; i++) if (*(volatile const u8*)&ct_song[i].len) return 1;
     return folder_theme_count() > 0;
 }
 void media_frame(int on, int bs, int media, u32 late) {
-    // (content2 2026-11-19) The content pack holds the added themes of every source game the first start had (No Mercy Plus's
-    // themes and videos only with it; the ports' themes with Revenge, Redux and WrestleMania 2000), each added one playing
-    // through our script (theme_script). No Mercy Plus's media and Big Show's (there only with it) need No Mercy Plus.
+    media_share();
     if (!arcade_extras_has(EXTRAS_NMPLUS)) { bs = 0; media = 0; }
     want_bs = bs; want_media = media; want_late = late;
     u32 bank = RD32(NM_MUSIC_BANK);
@@ -655,7 +686,114 @@ void media_frame(int on, int bs, int media, u32 late) {
     media_entrance_tables();
     media_file_post();
 }
+#else
+extern void plat_media_frame(int on, int bs, int media, u32 late);
+void media_frame(int on, int bs, int media, u32 late) { media_share(); plat_media_frame(on, bs, media, late); }
+#endif
 
+// On PC, media runtime and overrides run natively in exe/WWFNoMercyRecomp/src/main/native/native_media.cpp
+// and func_8002B0C0 in native_audio_dma.cpp using the shared RDRAM pointers below.
+extern void plat_audio_dma_share(u32 ptrs);
+extern void plat_media_share(u32 ptrs);
+extern void tron_media_share_fill(u32* ptrs);
+extern u32 bigshow_is_on_addr(void);
+static u32 media_share_ptrs[76] __attribute__((aligned(8)));
+static int media_shared;
+void media_share(void) {
+    if (media_shared) return;
+    media_shared = 1;
+    folder_theme_count();
+    folder_video_count();
+    lists_init();
+    media_share_ptrs[0]  = (u32)media_songs;
+    media_share_ptrs[1]  = (u32)(sizeof media_songs / sizeof media_songs[0]);
+    media_share_ptrs[2]  = (u32)folder_themes;
+    media_share_ptrs[3]  = (u32)sizeof(FolderTheme);
+    media_share_ptrs[4]  = (u32)&folder_themes_read;
+    media_share_ptrs[5]  = (u32)&folder_themes_on;
+    media_share_ptrs[6]  = (u32)user_music;
+    media_share_ptrs[7]  = USER_MUSIC_N;
+    media_share_ptrs[8]  = (u32)ext_slot_fx;
+    media_share_ptrs[9]  = EXT_SLOT0;
+    media_share_ptrs[10] = EXT_SLOTS_N;
+    media_share_ptrs[11] = SONG_EXT0;
+    media_share_ptrs[12] = SOUND_EXT0;
+    media_share_ptrs[13] = SONGS_N;
+    media_share_ptrs[14] = CT_SONGS;
+    media_share_ptrs[15] = CT_SONG_EXT0;
+    media_share_ptrs[16] = CT_VIDEOS;
+    media_share_ptrs[17] = (u32)&want_bs;
+    media_share_ptrs[18] = (u32)&want_media;
+    media_share_ptrs[19] = (u32)&orig_fx;
+    media_share_ptrs[20] = (u32)tv_orig;
+    media_share_ptrs[21] = (u32)tv_list;
+    media_share_ptrs[22] = (u32)sizeof(tv_list[0]);
+    media_share_ptrs[23] = (u32)&arcade_extras_in;
+    media_share_ptrs[24] = bigshow_is_on_addr();
+    media_share_ptrs[25] = (u32)&asked_id;
+    media_share_ptrs[26] = (u32)&asked_song;
+    media_share_ptrs[27] = (u32)&silent_on;
+    media_share_ptrs[28] = (u32)&inst_bank;
+    media_share_ptrs[29] = (u32)&inst_ctl;
+    media_share_ptrs[30] = (u32)waves;
+    media_share_ptrs[31] = (u32)ext_bank;
+    media_share_ptrs[32] = (u32)scripts;
+    media_share_ptrs[33] = (u32)&dbg_last_snd;
+    media_share_ptrs[34] = (u32)&dbg_last_snd_h;
+    media_share_ptrs[35] = (u32)&dbg_silent_songs;
+    tron_media_share_fill(media_share_ptrs);
+    media_share_ptrs[43] = (u32)&active_video;
+    media_share_ptrs[44] = (u32)tv_carrier;
+    media_share_ptrs[45] = TV_CARRIERS;
+    media_share_ptrs[46] = WMP_VIDEO0;
+    media_share_ptrs[47] = WMP_VIDEOS_N;
+    media_share_ptrs[48] = WMP_VIDEO_LEN;
+    media_share_ptrs[49] = (u32)pv_list;
+    media_share_ptrs[50] = (u32)wmp_video;
+    media_share_ptrs[51] = FOLDER_VIDEO0;
+    media_share_ptrs[52] = FOLDER_VIDEOS;
+    media_share_ptrs[53] = (u32)folder_videos;
+    media_share_ptrs[54] = (u32)&folder_videos_read;
+    media_share_ptrs[55] = (u32)fv_list;
+    media_share_ptrs[56] = (u32)lvl;
+    media_share_ptrs[57] = (u32)tune;
+    media_share_ptrs[58] = (u32)map;
+    media_share_ptrs[59] = (u32)ct_inst;
+    media_share_ptrs[60] = CT_INSTRUMENTS;
+    media_share_ptrs[61] = (u32)ct_song;
+    media_share_ptrs[62] = CT_SONG_LATE0;
+    media_share_ptrs[63] = CT_SONG_LATE_N;
+    media_share_ptrs[64] = (u32)&want_late;
+    media_share_ptrs[65] = (u32)&dbg_theme_installs;
+    media_share_ptrs[66] = CT_VIDEO_FRAMES;
+    media_share_ptrs[67] = CT_FRAME_SIZE;
+    media_share_ptrs[68] = CONTENT_FRAMES;
+    media_share_ptrs[69] = (u32)ct_video;
+    media_share_ptrs[70] = WMP_FILE0;
+    media_share_ptrs[71] = (u32)wmp_files;
+    media_share_ptrs[72] = WMP_VIDEO_FRAMES;
+    media_share_ptrs[73] = (u32)wmp_video_frames;
+    media_share_ptrs[74] = (u32)orig_sound;
+    media_share_ptrs[75] = (u32)orig_song;
+    plat_media_share((u32)media_share_ptrs);
+}
+static u32 audio_dma_share_ptrs[7] __attribute__((aligned(8)));
+static int audio_dma_shared;
+void media_audio_share(void) {
+    media_share();
+    if (audio_dma_shared) return;
+    audio_dma_shared = 1;
+    audio_dma_share_ptrs[0] = (u32)&folder_themes_on;
+    audio_dma_share_ptrs[1] = (u32)&silent_on;
+    audio_dma_share_ptrs[2] = (u32)folder_themes;
+    audio_dma_share_ptrs[3] = (u32)sizeof(FolderTheme);
+    audio_dma_share_ptrs[4] = CONTENT_THEMES_SIZE;
+    audio_dma_share_ptrs[5] = (u32)&dbg_theme_last_off;
+    audio_dma_share_ptrs[6] = (u32)&dbg_theme_reads;
+    plat_audio_dma_share((u32)audio_dma_share_ptrs);
+}
+
+#ifdef ARCADE_TEST
 static u32 phys(u32 a) { return (a >= 0x80000000u && a < 0xC0000000u) ? (a & 0x1FFFFFFFu) : a; }
 
 // The audio DMA callback (func_8002B0C0, replaced): the physical address of `len` bytes of sample
@@ -710,8 +848,10 @@ u32 themes_audio_dma(u32 addr, s32 len) {
     dbg_theme_reads++;
     return phys(buf + addr - start);
 }
+#endif
 
 // ---- the arena screen's video (tron.c) -------------------------------------------------------------
+#ifdef ARCADE_TEST
 // A TEX picture's header (16 bytes, then its palette, then its texels): "TEX\0", u16 width, u16 height, u8 bits per
 // texel, u8 -, u16 colours in its palette.
 #define TEX_MAGIC    0x54455800u     // "TEX\0"
@@ -721,7 +861,7 @@ u32 themes_audio_dma(u32 addr, s32 len) {
 #define TEX_COLOURS  10u
 #define TEX_HEAD     16u
 #define FRAME_TEXELS (64u * 64u)     // a video frame's: 64 x 64
-// (tronfix 2026-11-25, the user: "No Mercy stock titantrons are glitching on the titantron" -- a garbled picture, scrambled
+// (tronfix 2026-11-25: No Mercy's stock Titantron videos glitched on the screen -- a garbled picture, scrambled
 // with wrong colours and pieces of another, in the entrances of No Mercy's own Superstars while "No Mercy Plus themes and
 // videos" is off.) The game's own videos' frames (files 0x4859-0x4992) are two kinds of 64 x 64 TEX: CI8 with 256 colours
 // (4624 bytes, CT_FRAME_SIZE) and CI4 with 16 (2096 bytes: 0x4862-0x4865, 0x487E-0x4888 ... -- the game's own player reads
@@ -782,3 +922,4 @@ int media_tron_frame(int v, int k, u32 dest, int rom, int* time) {
     frame_make_ci8(dest);
     return 1;
 }
+#endif

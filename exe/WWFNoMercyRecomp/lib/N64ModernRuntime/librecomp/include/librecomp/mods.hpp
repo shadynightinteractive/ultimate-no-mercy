@@ -372,6 +372,7 @@ namespace recomp {
             void set_mod_config_value(const std::string &mod_id, const std::string &option_id, const config::ConfigValueVariant &value);
             config::ConfigValueVariant get_mod_config_value(size_t mod_index, const std::string &option_id) const;
             config::ConfigValueVariant get_mod_config_value(const std::string &mod_id, const std::string &option_id) const;
+            uint32_t get_mod_section_address(const std::string &mod_id, size_t section_index) const;
             void set_mods_config_path(const std::filesystem::path &path);
             void set_mod_config_directory(const std::filesystem::path &path);
             std::string get_latest_game_mode_id() const;
@@ -674,6 +675,7 @@ namespace recomp {
         void set_mod_config_value(const std::string &mod_id, const std::string &option_id, const config::ConfigValueVariant &value);
         config::ConfigValueVariant get_mod_config_value(size_t mod_index, const std::string &option_id);
         config::ConfigValueVariant get_mod_config_value(const std::string &mod_id, const std::string &option_id);
+        uint32_t get_mod_section_address(const std::string &mod_id, size_t section_index);
         std::string get_latest_game_mode_id();
         void set_latest_game_mode_id(const std::string& game_mode_id);
         std::string get_mod_id_from_filename(const std::filesystem::path& mod_filename);

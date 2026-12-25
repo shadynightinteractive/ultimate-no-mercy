@@ -22,10 +22,14 @@ int variant_hidden(u16 id);
 u16 variant_slot_heir(u16 id);          // (2026-11-14, families: variants.c -- a removed / hidden first one's place, its next one)
 int variant_wrestler_hidden(u16 id);    // (... families.json "hidden": no box, never drawn)
 int variants_any_hidden(void);
+#ifdef ARCADE_TEST
 static u16 box_heir(u16 id) { const u16 e = variant_slot_heir(id); return e ? e : id; }   // (variants.c: a costume variant of another Superstar -- no box of his own)
+#endif
 s32 roster_id_to_ord(u32 id);
 u32 roster_ord_to_id(s32 ord);
+#ifdef ARCADE_TEST
 static void rivals_fill(void);    // (rostertags, 2026-11-21: roster tags, after roster_build_all)
+#endif
 int bigshow_is_on(void);      // (bigshow.c: Big Show has Benoit's box -- whose moveset is in it, moves_whose below)
 
 #define ROSTER_TABLE  0x80047124u   // [ordinal 0..101] -> 4 costume structs (0x14 bytes)
@@ -38,8 +42,8 @@ int bigshow_is_on(void);      // (bigshow.c: Big Show has Benoit's box -- whose 
 #define PAGE_LISTS    0x80047784u   // 12 x { u8* ordinals, u32 name }
 // The pages, moved here: the select screens' and page editor's code reads them here (gen/patches.py "the
 // Superstar Select's pages"; func_8000A6DC / A758 / A7D8 below), and how many there are from roster_pages_n.
-// The game's own: its twelve (0x800A9990 in the game) and one more, WCW (the Revenge Superstars, the user,
-// 2026-10-30). Or <program folder>\select_pages.json's (the user, 2026-10-30: any number of pages, any number on
+// The game's own: its twelve (0x800A9990 in the game) and one more, WCW (the Revenge Superstars, request
+// 2026-10-30). Or <program folder>\select_pages.json's (requirement 2026-10-30: any number of pages, any number on
 // each -- up to the select's 32 pages of nine; exe arcade_pages.cpp reads it): see "the pages from the file".
 #define MAX_PAGES     32            // (the select's page list keeps a page in five bits)
 #define DEF_PAGES     13
@@ -114,11 +118,11 @@ extern int plat_wrestler_count(void);
 extern void plat_wrestler_get(int i, u32 dst);
 
 // ---- staging seats (2026-11-13, seatsroot) ------------------------------------------------------------------------
-// TEMPORARY: a shim over the game's one-byte roster ordinals. The root fix is Stage 2's native records (scratch\agents\
+// TEMPORARY: a shim over the game's one-byte roster ordinals. The root fix is Stage 2's native records (scratch\work\
 // stage2\PLAN.md, step 4: the wrestler and roster records), then Stage 3's wide fields, which give a wrestler an ID of any
 // width and retire all of this.
 //
-// The user (2026-11-13): no limit at all on how many wrestlers there can be. The game knows a wrestler by a one-byte ordinal,
+// (2026-11-13) No limit at all on how many wrestlers there can be. The game knows a wrestler by a one-byte ordinal,
 // and the ordinals left after the game's own (0-101) and the built-in ports' are FOLDER_MAX = 112. Until now each folder
 // wrestler had one of them for good, so there could be 112 (0.81 kept the rest off the roster: seatable()). Now those
 // ordinals are SEATS: a seat holds one folder wrestler at a time, and a wrestler gets one when the game asks for him -- by
@@ -130,7 +134,7 @@ extern void plat_wrestler_get(int i, u32 dst);
 // With no more folders than seats nothing of this changes anything: seat i holds folder i from the start, no seat is ever
 // taken back, and every ordinal is what it was ("staging" stays 0). Only past FOLDER_MAX folders are seats handed out and
 // taken back. How many can be in play at once is then 112 (the select's window of pages, the match, the Rumble's field, the
-// champions): an "at once" limit, which the user's rule allows -- it bounds what the game holds, not what can exist.
+// champions): an "at once" limit, which the rule allows -- it bounds what the game holds, not what can exist.
 #define SEATS FOLDER_MAX
 static s32 seat_folder[SEATS];     // the folder (the exe's number for it) in each seat; -1: empty
 static u32 seat_used[SEATS];       // seat_tick when the game last asked for him
@@ -148,8 +152,10 @@ extern void plat_seat_note(int kind, int seat, int folder, int other);   // ... 
 #define SEAT_NOTE_TAKE    2         // (other: the folder that had it, or -1)
 #define SEAT_NOTE_FULL    3         // (no seat free: every one is in use at once)
 #define SEAT_NOTE_MATCH   4         // (taken while the roster's records are gone: built when the menus are back)
+#ifdef ARCADE_TEST
 static void folder_finish(int k);
 static int seat_take(int f);
+#endif
 static void seat_fill(int s, int f) {
     seat_folder[s] = f;
     seat_used[s] = seat_tick;
@@ -175,19 +181,23 @@ static int ext_total(void) {
     //  total for every value the game has, and a defined one for any other. Nothing changes in the game.
     return EXT_ALL + (folder_n < 0 ? 0 : folder_n > FOLDER_MAX ? FOLDER_MAX : folder_n);
 }
+#ifdef ARCADE_TEST
 static int ext_is_folder(int k) { return k >= EXT_ALL; }
 static int seat_of_folder(int f) { for (int s = 0; s < folder_n; s++) if (seat_folder[s] == f) return s; return -1; }
+#endif
 
 // Whose moveset it is (2026-11-10). A moveset used to be known by its bytes, so every moveset had to differ from every
 // other. The 2K15 Stone Cold (a test slot, removed since: no2k15) had stock Austin's moves, so two of his taunts were swapped
-// just to make him different, and the swap put his standing taunt where his special taunt belongs. The user: "His taunts should match stock Austins."
+// just to make him different, and the swap put his standing taunt where his special taunt belongs. His taunts must match stock Austin's.
 // And of a rule that movesets must differ: "Wait, what, that sounds like a limit. We don't want limits." So a moveset
 // is known by whose it is, and two may be the same byte for byte. How it's told: moves_whose, near the end of this file.
 #define WHOSE_UNKNOWN 0             // Can't be told. (0, so a folder wrestler who isn't built yet is this.)
 #define WHOSE_GAME    1             // One of the game's own Superstars: no cells and no move rows of ours.
 #define WHOSE_ROW0    2             // WHOSE_ROW0 + r: the man of roster_ext.h's moveset row r (moveset_key, moveset_cells).
 static u8 folder_whose[FOLDER_MAX]; // Each folder wrestler's moveset: whose it was when he was built (folder_finish).
+#ifdef ARCADE_TEST
 static int moves_whose(u32 moves);
+#endif
 // (2026-11-13, movesets) A folder wrestler's moveset can be a list of slots (his folder's moves.json: any move in any
 // slot), not only the packed bytes: moveset_unpack.h, and "movesets as slot lists" below. Whose list his moveset is, as
 // a folder number + 1: his own, or his base's (a folder wrestler based on one with a list, with no moveset of his own);
@@ -202,6 +212,11 @@ static s32 folder_list[FOLDER_MAX];
 // top of the 0-255 range, so folder wrestlers count down from 255. FOLDER_PHOTO_MIN is below every folder's number.
 #define FOLDER_PHOTO(i) (255 - (i))
 #define FOLDER_PHOTO_MIN (255 - (FOLDER_MAX - 1))
+#define FOLDER_KEY_MARK0 0xF0u
+#define FOLDER_KEY_MARK1 0x46u
+#define FOLDER_KEY_LAST  0x80u
+static u8 folder_real_key[FOLDER_MAX][4][0x17];
+#ifdef ARCADE_TEST
 // The photo files' pictures (files.c), or 0 if this photo isn't a folder wrestler's.
 // (2026-11-13, seatsroot: "folder number" in these is the SEAT -- the photo is the seat's while he has it; a seat no one
 //  has is no one's photo)
@@ -227,16 +242,6 @@ int roster_folder_of_photo(int photo) {
 // The folder (the exe's number) in a seat, or -1: for the exe's calls that name a folder wrestler by his folder, from a
 // seat found in a looks marker or a photo (handlers1's model calls, parts.c parts_model_folder).
 int roster_seat_folder(int seat) { return seat >= 0 && seat < folder_n ? seat_folder[seat] : -1; }
-// The packed looks in a record are 23 bytes. For a wrestler with his own photo they're a marker instead: this is what
-// marks it, then the folder number and costume, with the top bit of the last byte set as the built-in ports' keys have
-// it (parts.c). parts_unpack finds his real looks from here.
-// (2026-11-13, handlers1) A wrestler whose folder gives his looks as numbers ("looks", RTW_LOOKS) has the marker too,
-// photo or not: those numbers are his looks, kept as they are (RTW_LOOKS in his buffer) -- not packed, so they may hold parts
-// past the packing's widths and be the same as anyone's.
-#define FOLDER_KEY_MARK0 0xF0u
-#define FOLDER_KEY_MARK1 0x46u
-#define FOLDER_KEY_LAST  0x80u
-static u8 folder_real_key[FOLDER_MAX][4][0x17];
 static int folder_has_looks(int i) { return i >= 0 && i < folder_n && seat_folder[i] >= 0 && (folder_w[i][RTW_FLAGS] & 0x10u); }
 // His real packed looks, first costume, for the photo of the wrestler he's based on (parts.c).
 const u8* roster_folder_real_key(int i) { return folder_real_key[i][0]; }
@@ -273,10 +278,12 @@ int roster_folder_looks(u32 src, u32 dst) {
     if (folder_w[i][RTW_FLAGS] & 4u) RD8(dst + 0x3C) = (u8)FOLDER_PHOTO(i);
     return 1;
 }
-static u32 folder_u16(int k, u32 at) { const u8* w = folder_w[k - EXT_ALL]; return (u32)w[at] << 8 | w[at + 1]; }
-
+#endif
 static const ExtWrestler* ext_w(int k) { return k >= EXT_LATE0 ? &ext_late[k - EXT_LATE0] : &ext_wrestlers[k]; }
+#ifdef ARCADE_TEST
+static u32 folder_u16(int k, u32 at) { const u8* w = folder_w[k - EXT_ALL]; return (u32)w[at] << 8 | w[at + 1]; }
 static u16 ext_id(int k) { return ext_is_folder(k) ? (u16)folder_u16(k, RTW_ID) : k == EXT_BENOIT ? ID_BENOIT_NEW : ext_w(k)->id; }
+#endif
 // (2026-11-14, revfix) A built-in Superstar a folder replaces ("replaces" in its wrestler.json: the exe gives that folder
 // wrestler the built-in's own number) is not built: the number is the folder's, and ext_of_id finds his seat. Asked of the
 // exe once per built-in (the folders don't change while the game runs).
@@ -286,6 +293,7 @@ static int ext_replaced(int k) {
     if (!ext_rep[k]) { const u16 id = k == EXT_BENOIT ? ID_BENOIT_NEW : ext_w(k)->id; ext_rep[k] = id && plat_wrestler_find(id) >= 0 ? 1 : -1; }
     return ext_rep[k] > 0;
 }
+#ifdef ARCADE_TEST
 static int ext_wanted(int k) {
     if (ext_is_folder(k)) return seat_folder[k - EXT_ALL] >= 0;     // (Having the folder is what puts him on the roster; his seat, in it now.)
     if (ext_replaced(k)) return 0;                                 // (2026-11-14, revfix: his folder is he)
@@ -294,9 +302,11 @@ static int ext_wanted(int k) {
     return (ext_mask >> k) & 1u;
 }
 static const u8* ext_moveset(int k) { return moveset_key[k >= EXT_LATE0 ? MOVESET_LATE0 + (k - EXT_LATE0) : k]; }
+#endif
 static int ext_media;           // No Mercy Plus's themes and videos are on
 static int ext_built;           // records made for this media setting (bit 1: valid)
 
+#ifdef ARCADE_TEST
 static int ext_index(s32 ord) {
     u32 k = (u32)(ord - EXT_ORD0);
     if (!(k < (u32)ext_total() && ext_wanted((int)k))) return -1;
@@ -323,11 +333,16 @@ static int folder_id_of(u32 id) {
     if (!staging) { for (int s = 0; s < folder_n; s++) if (folder_u16(EXT_ALL + s, RTW_ID) == id) return s; return -1; }
     return plat_wrestler_find(id);
 }
+#endif
 // More folder wrestlers than seats: the select's pages are a window, the Rumble draws from every page (logic.c).
 int roster_staging(void) { ext_total(); return staging; }
 // While on, a folder wrestler without a seat is given none by func_8000AE78 (a check of the game's -- the Rumble's
 // eligibility, func_80134830 -- asks for his ordinal only to see it isn't one of its own hidden ones). (logic.c)
 void roster_probe(int on) { seat_probe = on; }
+void roster_share(void);
+int roster_id_removed(u32 id);
+u32 roster_seat_probe_addr(void) { return (u32)&seat_probe; }
+#ifdef ARCADE_TEST
 // A folder wrestler by the exe's number for his folder: his game number (no seat taken) -- QA's Rumble of folder wrestlers.
 u16 roster_folder_id_at(u32 r) {
     ext_total();
@@ -337,9 +352,6 @@ u16 roster_folder_id_at(u32 r) {
     return (u16)plat_wrestler_id(f);
 }
 int roster_is_folder_id(u32 id) { ext_total(); return folder_id_of(id) >= 0; }
-// (2026-11-14, families) On the roster now and not removed -- a family's wrestler in play (variants.c) -- asked without
-// giving a folder wrestler a seat (only one the game then shows takes one).
-int roster_id_removed(u32 id);
 int roster_id_on(u32 id) {
     const int probe = seat_probe;
     seat_probe = 1;
@@ -348,11 +360,21 @@ int roster_id_on(u32 id) {
     return o > 0 && !roster_id_removed(id);
 }
 int roster_ord_is_new(s32 ord) { return ord >= EXT_ORD0; }   // (on the roster or not)
+#else
+extern u16 plat_roster_folder_id_at(u32 r);
+extern int plat_roster_is_folder_id(u32 id);
+extern int plat_roster_id_on(u32 id);
+u16 roster_folder_id_at(u32 r) { roster_share(); return plat_roster_folder_id_at(r); }
+int roster_is_folder_id(u32 id) { roster_share(); return plat_roster_is_folder_id(id); }
+int roster_id_on(u32 id) { roster_share(); return plat_roster_id_on(id); }
+#endif
+#ifdef ARCADE_TEST
 static int ext_ord(s32 o) { return o >= EXT_ORD0 && o < EXT_ORD0 + ext_total(); }
+#endif
 
 // ---- removed stock Superstars (2026-11-13, removal) --------------------------------------------------------------------
-// The user, 2026-11-13: every wrestler is a folder, the game's own too; deleting a stock man's folder REMOVES him from the
-// game; the importer brings him back (nm_import.py --only <id>: his folder written again -- the only way back, the user's R17).
+// (2026-11-13) Every wrestler is a folder, the game's own too; deleting a stock man's folder REMOVES him from the
+// game; the importer brings him back (nm_import.py --only <id>: his folder written again -- the only way back, decision R17).
 // The exe says who is removed (arcade_wrestlers.cpp: a man his collection's stock_roster.json lists, whose folder is gone).
 // Removed means he can't be picked, drawn or cast:
 //   - his box is off the Superstar Select (the game's pages and select_pages.json's: rm_boxes_off, box_ord), and the save's
@@ -360,10 +382,10 @@ static int ext_ord(s32 o) { return o >= EXT_ORD0 && o < EXT_ORD0 + ext_total(); 
 //   - Random (roster_random_ord), the attract's demo picks (logic.c) and the Royal Rumble's draws (the pages) pass him over;
 //   - his stand-in (roster_stand_in: the man after him on his select page) plays wherever something still asks for him:
 //     Story Mode's own tables (bigshow.c), the roles of any story and the parts of a custom story (story.c), an
-//     exhibition preset (save.c), Regular's attract demos (logic.c) -- the user's R6, R8, R9, R10 (2026-11-13);
+//     exhibition preset (save.c), Regular's attract demos (logic.c) -- decisions R6, R8, R9, R10 (2026-11-13);
 //   - a title he holds is vacated at once (save.c: empty, no champion, until someone wins it; his return doesn't give it
-//     back, the user's R3);
-//   - other men's ties to him are emptied while he is away (rm_relations, the user's R13);
+//     back, decision R3);
+//   - other men's ties to him are emptied while he is away (rm_relations, decision R13);
 //   - a costume variant of his (variants.c: Undertaker 1999 on The Undertaker's box) goes with him: removed too (R14).
 // Nothing of him is deleted: the game builds his records and moveset from its own tables as ever, and the save keeps what
 // names him -- former titles, presets (him in them, not the stand-in), the story in progress, his edited costumes (save.c
@@ -376,6 +398,7 @@ extern void plat_removal_text(const char* text);
 static u16 rm_id[RM_MAX];
 static int rm_n = -1;               // how many (-1: not asked yet)
 static int rm_qa = -1;              // qa_removal: 1 the QA set-up (save.c), 2 the QA dump of pages, titles, roles, slots
+#ifdef ARCADE_TEST
 static void rm_read(void) {
     if (rm_n >= 0) return;
     rm_n = 0;
@@ -385,19 +408,30 @@ static void rm_read(void) {
 }
 int roster_removed_n(void) { rm_read(); return rm_n; }
 int roster_removed_qa(void) { rm_read(); return rm_qa; }
+u32 roster_rm_qa_addr(void) { rm_read(); return (u32)&rm_qa; }
 static int rm_listed(u32 id) { for (int k = 0; k < rm_n; k++) if (rm_id[k] == (u16)id) return 1; return 0; }
-// Removed: one the exe says. (2026-11-13 R14 had a removed man's costume variants go with him; 2026-11-14 the user: his
+// Removed: one the exe says. (2026-11-13 R14 had a removed man's costume variants go with him; 2026-11-14 decision: his
 // family stays, headed by the next one -- variants.c.)
 int roster_id_removed(u32 id) {
     rm_read();
     if (rm_n <= 0) return 0;
     if (rm_listed(id)) return 1;
-    // (2026-11-14, the user: a removed head's family members in folders of their own are NOT removed with him -- the family
+    // (2026-11-14: a removed head's family members in folders of their own are NOT removed with him -- the family
     //  stays in his box, headed by the next one (variants.c variant_slot_heir); folders nested in his go, being inside it.)
     return 0;
 }
+#else
+extern int plat_roster_removed_n(void);
+extern int plat_roster_removed_qa(void);
+extern int plat_roster_id_removed(u32 id);
+int roster_removed_n(void) { roster_share(); return plat_roster_removed_n(); }
+int roster_removed_qa(void) { roster_share(); return plat_roster_removed_qa(); }
+u32 roster_rm_qa_addr(void) { roster_removed_n(); return (u32)&rm_qa; }
+int roster_id_removed(u32 id) { roster_share(); return plat_roster_id_removed(id); }
+#endif
 // A box's man is removed: by his ID -- and ordinal 14, Benoit's own box, while it is Benoit's (Big Show off): his folder's
 // number is 0x205, the one he has in this game (bigshow.c).
+#ifdef ARCADE_TEST
 static int box_removed(u16 id, s32 o) {
     if (roster_removed_n() <= 0) return 0;   // (removal2: asks the exe first -- rm_n alone was -1 at the boot's first layout, so he was on it)
     if (roster_id_removed(id)) return 1;
@@ -405,6 +439,7 @@ static int box_removed(u16 id, s32 o) {
     //  is where `&&` promises 0 or 1 for any result -- the C now says what is done. The same result for every value.)
     return o == ORD_BENOIT && !bigshow_is_on() ? roster_id_removed(ID_BENOIT_NEW) : 0;
 }
+#endif
 // The lines for the log, built here (no printf in the mod): "@" + four hex digits is a game number, which the exe writes
 // as his string ID.
 static char rm_line[320];
@@ -426,6 +461,7 @@ void removal_num(s32 v) {
 void removal_say(void) { plat_removal_text(rm_line); rm_len = 0; rm_line[0] = 0; }
 // the Superstar Select's Random (ovl_c func_8010A9E8): an ordinal from a random number, the game's
 // 0-64 (0 is drawn again) and the new Superstars' when they're on (gen/patches.py)
+#ifdef ARCADE_TEST
 s32 roster_random_ord(s32 r) {
     { extern u16 variant_qa_random; if (variant_qa_random) return roster_id_to_ord(variant_qa_random); }   // (QA: variants.c)
     s32 on[EXT_CAP], m = 0;
@@ -456,60 +492,66 @@ s32 roster_random_ord(s32 r) {
     if (k >= 65) return EXT_ORD0 + on[k - 65];
     return k;
 }
+#else
+extern s32 plat_roster_random_ord(s32 r);
+s32 roster_random_ord(s32 r) { roster_share(); return plat_roster_random_ord(r); }
+#endif
 
 static u32 table_struct(s32 ord, s32 c) { return RD32(ROSTER_TABLE + 16u * (u32)ord + 4u * (u32)c); }
 
 // ---- ordinal <-> ID -----------------------------------------------------------------------------
+void roster_share(void);
 // func_8000AE38
+#ifdef ARCADE_TEST
 u32 roster_ord_to_id(s32 ord) {
     if ((u32)(ord - 0x54) < 0x12) return (u32)(ord + 0xAAD);
     if ((u32)(ord - 1) < 0x53) return RD16(table_struct(ord, 0));
     int k = ext_index(ord);
     return k >= 0 ? ext_id(k) : 0;
 }
+#else
+u32 roster_ord_to_id(s32 ord) {
+    roster_share();
+    return func_8000AE38(ord);
+}
+#endif
 // func_8000AE78
+#ifdef ARCADE_TEST
 s32 roster_id_to_ord(u32 id) {
+    roster_share();
     if ((id & 0xF00u) == 0xB00u) return (s32)id - 0xAAD;
     for (s32 o = 0; o < 0x54; o++) if (RD16(table_struct(o, 0)) == id) return o;
     int k = ext_of_id(id);
     return k >= 0 ? EXT_ORD0 + k : 0;
 }
+#else
+s32 roster_id_to_ord(u32 id) {
+    roster_share();
+    return func_8000AE78(id);
+}
+#endif
 
 // func_8000AAF4(id, costume): a Superstar's entrance song (his music slot's); func_8000AB64: its effects.
 // Music slots EXT_SLOT0 on are media.c's (more music slots: the new Superstars').
+#ifdef ARCADE_TEST
 s32 media_slot_song(u32 slot); int media_slot_fx(u32 slot, u32* fx); void media_entrance_tables(void);
 s32 media_user_song(u32 id);
 u32 roster_record(s32 ord, s32 c);
-// His entry in the match's list (0x800BD4D0: an ID per entry, 0x800A9358: its costume), whose record at 0x80097FE0 holds
-// his song once the select's records are gone (in a match). 2026-11-11: the game's lookup, func_8000A690, matches the
-// costume too, and was called here with the ID alone -- so it compared against whatever was left in a register, missed,
-// and gave entry 0: a Rumble run-in played the first entrant's theme (QA: HBK and Andre came in to the folder wrestler's
-// theme.bin). Now his costume is passed, and if that still misses (a costume the list holds differently), he's found by
-// ID alone: a run-in plays his own theme on purpose, never somebody else's.
 static u32 match_entry(u32 id, s32 c) {
     u32 i = func_8000A690(id, (u32)c);
     if (RD16(0x800BD4D0u + 2u * i) == (u16)id) return i;
     for (u32 k = 0; k < 0x65u; k++) if (RD16(0x800BD4D0u + 2u * k) == (u16)id) return k;
-    return i;       // (not in the list at all: the game's own answer, entry 0, as it always was)
+    return i;
 }
-// (bigshow 2026-11-26: each answer through media_song_for_folder -- a song that never reaches func_800037EC, for a man whose
-//  folder has a theme or a video with sound, is media.c's MEDIA_SONG, so that his own files play. The match records keep a
-//  song in a byte (s8): MEDIA_SONG comes back from them as another number below 0, and is made MEDIA_SONG again here.)
 s32 media_song_for_folder(u32 id, s32 s);
 s32 roster_entrance_song(u32 id, s32 c) {
-    s32 us = media_user_song(id);                // (a music file for him: its theme; his slot's effects)
+    s32 us = media_user_song(id);
     if (us >= 0) return us;
     if (!RD32(ROSTER_RECS)) return media_song_for_folder(id, (s8)RD8(0x80097FE0u + 0x114u * match_entry(id, c)));
     u32 slot = RD8(roster_record(roster_id_to_ord(id), c) + 0x4Bu);
     s32 s = media_slot_song(slot);
     return media_song_for_folder(id, s >= 0 ? s : (s16)RD16(0x800F50D0u + 12u * slot));
 }
-// Changed for new features (Ultimate No Mercy): the stagescale agent, 2026-11-20. Bits 8-15 of the effects are the colour of
-// the light his close shots are lit with -- the whole close scene and him (0: white; Hogan's purple, Jarrett's green: the rig,
-// vanilla No Mercy, those bits cleared -> white light, the rest of his entrance's effects, its flares, as they were). WCW/nWo
-// Revenge and WrestleMania 2000 light their entrance stages white (the user, 2026-11-20: "ensure the closeup stages look
-// identical to how they look in Revenge"): in the mod's arenas from them (arena_current() 10 on, a folder arena by the one
-// it plays as) his colour is taken off; in No Mercy's own arenas, his own.
 #define FX_COLOUR 0xFF00u
 extern int arena_current(void);
 u32 roster_entrance_fx(u32 id, s32 c) {
@@ -518,9 +560,17 @@ u32 roster_entrance_fx(u32 id, s32 c) {
     if (!media_slot_fx(slot, &fx)) fx = RD32(0x800F50D4u + 12u * slot);
     return arena_current() >= 10 ? fx & ~FX_COLOUR : fx;
 }
+#else
+extern void media_share(void);
+s32 roster_entrance_song(u32 id, s32 c) {
+    media_share();
+    return func_8000AAF4(id, c);
+}
+#endif
 
 // ---- the getters ---------------------------------------------------------------------------------
 // func_8000B4B8(ordinal, costume)
+#ifdef ARCADE_TEST
 u32 roster_record(s32 ord, s32 c) {
     u32 caw = RD32(ROSTER_CAWREC);
     if ((u32)(ord - 0x54) < 0x12 && caw) return caw + (u32)(((ord - 0x54) * 4 + (c & 3)) * REC_SIZE);
@@ -540,8 +590,19 @@ u32 roster_moves(s32 ord) {
     if (ord < 1 || !base || ord >= 0x55) return DUMMY_MOVES;
     return base + (u32)(ord * MOVES_SIZE);
 }
+#else
+u32 roster_record(s32 ord, s32 c) {
+    roster_share();
+    return func_8000B4B8(ord, c);
+}
+u32 roster_moves(s32 ord) {
+    roster_share();
+    return func_8000B560(ord);
+}
+#endif
 
 // ---- building them --------------------------------------------------------------------------------
+#ifdef ARCADE_TEST
 static void put_str(u32 dst, const char* s, int size) {
     int i = 0;
     for (; s[i] && i < size - 1; i++) RD8(dst + (u32)i) = (u8)s[i];
@@ -562,8 +623,10 @@ static void ext_build(int k, int c, u32 rec) {
     RD8(rec + 0x4C) = w->video[ext_media ? 1 : 0];
     stock_ext_apply(k, c, rec);   // (folderdata 2026-11-26: his own folder's fields over the built-in's, if it gives any)
 }
+#endif
 // Benoit among the new ones: his records and moves as the game has them (bigshow.c keeps them when
 // Big Show takes his box)
+#ifdef ARCADE_TEST
 u32 bigshow_benoit(const u8** recs, const u8** moves);
 static u32 benoit_ver_built;
 static void benoit_build(void) {
@@ -575,9 +638,12 @@ static void benoit_build(void) {
     benoit_ver_built = v;
     benoit_built = 1;
 }
+#endif
 // A wrestler from a folder: a copy of the one he's based on, then whatever his folder overrides.
 void roster_build_record(u32 id, s32 c, u32 rec);
 void roster_load_moves(u32 id, u32 buf);
+extern int plat_wrestler_slots(int i, u32 dst);
+#ifdef ARCADE_TEST
 static void folder_finish(int k) {
     const u8* w = folder_w[k - EXT_ALL];
     const s32 base = roster_id_to_ord(folder_u16(k, RTW_BASED_ON));
@@ -620,7 +686,6 @@ static void folder_finish(int k) {
 // (2026-11-13, movesets) Whose slot list each folder wrestler's moveset is (folder_list). His own if his folder has one.
 // Otherwise, with no packed moveset of his own either, he has his base's moveset -- so his base's list, when his base is a
 // folder wrestler with one (followed down a chain of such bases, as far as there are folders).
-extern int plat_wrestler_slots(int i, u32 dst);
 // (2026-11-13, final082: per seat -- s is a seat, the exe is asked by the folder in it, seat_folder; seat_take makes a seat's
 //  again when a new wrestler takes it after the roster's records were built)
 static void folder_list_set(int s) {
@@ -654,9 +719,10 @@ static void ext_build_all(void) {
     if (roster_removed_n() > 0)              // (2026-11-13, removal: the added Superstars' ties too -- below, rm_relations)
         for (int k = 0, n = ext_total(); k < n; k++) rm_relations(ext_id(k), (u32)ext_moves[k]);
 }
+#endif
 // ---- stock folders (2026-11-13, nmhandler) --------------------------------------------------------------------------
-// Every stock Superstar is a folder too (the user, 2026-11-13: "We gotta do the folder thing with No Mercy wrestlers too").
-// The No Mercy handler (tools\handlers\nm_import.py) writes one for each of the game's 64 from the user's own
+// Every stock Superstar is a folder too (2026-11-13: No Mercy's own wrestlers get folders too).
+// The No Mercy handler (tools\handlers\nm_import.py) writes one for each of the game's 64 from the player's own
 // ROM -- his record, his costumes' looks (the game builds his model from them, out of its own parts), his moveset, his
 // photos -- and the exe hands this mod each folder that has data (exe arcade_wrestlers.cpp, "stock folders"). Here the game
 // still builds his record and moveset from its own tables first, exactly as before -- that is the fallback, so a missing
@@ -684,7 +750,7 @@ static void ext_build_all(void) {
 #define STK_C_LOOKS  (STK_C_VIDEO + 1)
 #define STK_MOVES    (STK_COSTUME + 4 * STK_C_SIZE)
 #define STK_BYTES    (STK_MOVES + MOVES_SIZE)
-// Changed for new features (Ultimate No Mercy) -- folderdata, 2026-11-26. The user: "FULL edits now" -- every built-in
+// Changed for new features (Ultimate No Mercy) -- folderdata, 2026-11-26. Full edits now -- every built-in
 // Superstar's folder, not only No Mercy's own 64. A stock folder is now one of three kinds, by his number (stock_target):
 //   - one of the game's own ordinals 1-83 (No Mercy's men; Chris Benoit, 0x205, at the ROM's ordinal 14): as above;
 //   - one of the built-in extras (ext 0..EXT_ALL-1 but Benoit: No Mercy Plus's men, the Revenge ports, WrestleMania 2000's
@@ -761,6 +827,11 @@ static void stock_read(void) {
     }
     stock_twin = (int)plat_config("qa_stock_twin", 0);
 }
+static u8 stock_rom_rec[REC_SIZE] __attribute__((aligned(8)));
+static u8 stock_model_a[0x270] __attribute__((aligned(8))), stock_model_b[0x270] __attribute__((aligned(8)));
+static u8 stock_un_a[0x40] __attribute__((aligned(8))), stock_un_b[0x40] __attribute__((aligned(8)));
+static u8 stock_photo_said[128];
+#ifdef ARCADE_TEST
 static int stock_index(s32 ord) { stock_read(); return (ord > 0 && ord < STOCK_ORDS) ? stock_of_ord[ord] : -1; }
 static int stock_ext_row(int k) { if (k < 0 || k >= EXT_ALL || k == EXT_BENOIT) return -1; stock_read(); return stock_of_ext[k]; }
 static int stock_big_row(void) { stock_read(); return stock_big; }
@@ -768,12 +839,6 @@ static int stock_exe(int k) { return stock_exe_i[k]; }
 static int stock_has_moves(int k) { return stock_w[k][STK_FLAGS + 1] & 1u; }
 static u32 stock_c_flags(int k, int c) { const u8* s = stock_w[k] + STK_COSTUME + c * STK_C_SIZE; return (u32)s[0] << 8 | s[1]; }
 
-// His folder's fields over the record the game just built at rec, costume c: each the way the game's builder writes it --
-// the names zeroed and copied (func_8000B780), the looks packed by the game's own func_8000B60C from an appearance entry made
-// of his 38 fields, the size, music and video bytes. Byte 0x4D, which the game's builder never writes, stays.
-// (folderdata 2026-11-26) numbers: a built-in extra's -- his looks kept as numbers (the marker below, roster_builtin_looks),
-// not packed: his parts are the mod's, past the packing's widths (parts.c). Then each costume's photo number as the record
-// now has it (stock_photo_no: which photo files are his folder's, roster_stock_photo_file / roster_stock_photo_pic).
 #define BUILTIN_KEY_ROW 0x80u      // (a looks marker's third byte: 0x80 | his stock row; a folder wrestler's seat is below 0x80)
 static void stock_apply_how(int k, int c, u32 rec, int numbers) {
     const u8* s = stock_w[k] + STK_COSTUME + c * STK_C_SIZE;
@@ -789,8 +854,6 @@ static void stock_apply_how(int k, int c, u32 rec, int numbers) {
         static u8 app[0x28] __attribute__((aligned(8)));
         for (int i = 0; i < 38; i++) app[stock_app_of_field[i]] = s[STK_C_LOOKS + i];
         func_8000B60C(rec, (u32)app);
-        // A value past what the game's packed looks hold is cut by its packing: said in the log, never silently (the folder
-        // wrestlers' looks-as-numbers keep such values: handlers1; a stock folder needing them is the next step).
         static u8 un[0x40] __attribute__((aligned(8)));
         parts_unpack(rec + 0x31, (u32)un);
         if (!(stock_looks_said[k] & (1u << c)))
@@ -808,8 +871,6 @@ static void stock_apply_how(int k, int c, u32 rec, int numbers) {
     }
 }
 static void stock_apply(int k, int c, u32 rec) { stock_apply_how(k, c, rec, 0); }
-// (folderdata) A built-in extra's looks marker -> his folder's 38 looks fields for that costume into the looks struct at dst,
-// and 1; otherwise 0 (parts.c parts_unpack, func_8001AC44's).
 void parts_fields_put(const u8* values, u32 dst);
 int roster_builtin_looks(u32 src, u32 dst) {
     if (RD8(src) != FOLDER_KEY_MARK0 || RD8(src + 1u) != FOLDER_KEY_MARK1 || RD8(src + 0x16u) != FOLDER_KEY_LAST) return 0;
@@ -821,9 +882,6 @@ int roster_builtin_looks(u32 src, u32 dst) {
     return 1;
 }
 static void stock_twin_record(int k, int c, u32 rec);
-static u8 stock_rom_rec[REC_SIZE] __attribute__((aligned(8)));
-// (folderdata 2026-11-26) A built-in extra's folder (No Mercy Plus's men, the Revenge ports, WrestleMania 2000's two): his
-// fields over the record ext_build just made from the mod's tables, as a No Mercy man's over the ROM's (his looks as numbers).
 static void stock_ext_apply(int k, int c, u32 rec) {
     const int sk = stock_ext_row(k);
     if (sk < 0) return;
@@ -831,7 +889,6 @@ static void stock_ext_apply(int k, int c, u32 rec) {
     stock_apply_how(sk, c & 3, rec, 1);
     if (stock_twin) stock_twin_record(sk, c & 3, rec);
 }
-// ... and his moveset: his folder's packed one ("moveset") if it gives one, else the mod's own (roster_ext.h).
 static const u8* ext_moveset_now(int k) {
     const int sk = stock_ext_row(k);
     if (sk >= 0 && stock_has_moves(sk)) {
@@ -845,9 +902,6 @@ static const u8* ext_moveset_now(int k) {
     }
     return ext_moveset(k);
 }
-// (folderdata) Big Show (bigshow.c, while No Mercy Plus is in: the ROM's ordinal 14, 0x201): his folder's fields over the
-// record bigshow.c just built, as a No Mercy man's (his looks are the game's own parts: packed), his name as it is then (the
-// name bigshow.c knows his record by), his moveset.
 void roster_bigshow_apply(int c, u32 rec) {
     const int sk = stock_big_row();
     if (sk < 0) return;
@@ -860,10 +914,6 @@ const char* roster_bigshow_name(int c) {
     if (sk < 0 || !(stock_c_flags(sk, c & 3) & 1u)) return 0;
     return (const char*)stock_w[sk] + STK_COSTUME + (c & 3) * STK_C_SIZE + STK_C_NAME;
 }
-// QA: the record his folder made against the one the game built from its tables (rom), the models the game builds from
-// each one's looks, the music slot. Once per costume.
-static u8 stock_model_a[0x270] __attribute__((aligned(8))), stock_model_b[0x270] __attribute__((aligned(8)));
-static u8 stock_un_a[0x40] __attribute__((aligned(8))), stock_un_b[0x40] __attribute__((aligned(8)));
 static void stock_twin_record(int k, int c, u32 rec) {
     if (stock_said[k] & (1u << c)) return;
     stock_said[k] |= (u8)(1u << c);
@@ -871,8 +921,6 @@ static void stock_twin_record(int k, int c, u32 rec) {
     for (int i = 0; i < REC_SIZE; i++) if (RD8(rec + (u32)i) != stock_rom_rec[i]) { if (!n) first = i; n++; }
     plat_stock_note(stock_exe(k), 1, c, n, (u32)first);
     plat_stock_note(stock_exe(k), 7, c, RD8(rec + 0x4Bu) != stock_rom_rec[0x4B], RD8(rec + 0x4Bu));
-    // His model: the game's model builder on the looks the game unpacks from each record (the descriptor names his parts'
-    // files by number: the built-in parts both ways).
     parts_unpack((u32)stock_rom_rec + 0x31u, (u32)stock_un_a);
     parts_unpack(rec + 0x31u, (u32)stock_un_b);
     for (int i = 0; i < 0x270; i++) { stock_model_a[i] = 0; stock_model_b[i] = 0; }
@@ -882,22 +930,14 @@ static void stock_twin_record(int k, int c, u32 rec) {
     for (int i = 0; i < 0x270; i++) n += stock_model_a[i] != stock_model_b[i];
     plat_stock_note(stock_exe(k), 3, c, n, 0);
 }
-
-// (folderdata 2026-11-26) A costume's photo number: his folder's looks' if it gives them, else the one his record has as the
-// game built it (stock_photo_no: every built-in's, not only one whose folder gives "looks"), -1 not known yet.
 static int stock_photo_of(int k, int c) {
     if (stock_c_flags(k, c) & 0x80u) return stock_w[k][STK_COSTUME + c * STK_C_SIZE + STK_C_LOOKS + PHOTO_FIELD];
     return stock_photo_no[k][c] == 0xFF ? -1 : stock_photo_no[k][c];
 }
-// A stock man's photo: if a stock folder gives photo p (the photo number in a costume's looks), the photo's three files --
-// its TEX (0x45B3 + p), palette (0x4AAD + 2p) and picture (0x4AAE + 2p) -- are his folder's, laid out as the game's (the
-// same headers as files.c's folder photos). The game's own file is read first (the fallback; and for the QA twin). Returns
-// 1 if dest now holds the folder's file.
 static const u8 stock_tex_header[16] = { 'T', 'E', 'X', 0, 0x00, 0x40, 0x00, 0x40, 0x04, 0x02, 0x00, 0x10, 0, 0, 0, 0 };
 static const u8 stock_ci4_header[8] = { 0x3F, 0x3F, 0x00, 0x20, 0x00, 0x00, 0x06, 0x06 };
 static u8 stock_photo_buf[32 + 2048] __attribute__((aligned(8)));
-static int stock_pic_p = -1;        // (folderdata: the photo stock_photo_buf holds for roster_stock_photo_pic, -1 none)
-static u8 stock_photo_said[128];
+static int stock_pic_p = -1;
 int roster_stock_photo_file(u32 file, u32 dest) {
     stock_read();
     if (!stock_n || file < 0x45B3u || file >= 0x4AAEu + 2u * 100u) return 0;
@@ -908,8 +948,8 @@ int roster_stock_photo_file(u32 file, u32 dest) {
     for (int k = 0; k < stock_n; k++)
         for (int c = 0; c < 4; c++) {
             if (stock_photo_of(k, c) != p) continue;
-            stock_pic_p = -1;                                        // (folderdata: the buffer is this photo's now)
-            if (!plat_stock_photo(stock_exe(k), c, (u32)stock_photo_buf)) continue;   // (folderdata: another of his may have it)
+            stock_pic_p = -1;
+            if (!plat_stock_photo(stock_exe(k), c, (u32)stock_photo_buf)) continue;
             const u8* head = part == 0 ? stock_tex_header : part == 2 ? stock_ci4_header : 0;
             const u32 nh = part == 0 ? 16u : part == 2 ? 8u : 0u;
             const u32 from = part == 2 ? 32u : 0u, len = part == 0 ? 2080u : part == 1 ? 32u : 2048u;
@@ -924,19 +964,14 @@ int roster_stock_photo_file(u32 file, u32 dest) {
         }
     return 0;
 }
-// (folderdata 2026-11-26) Photos 100-255 are the mod's own files (files.c: No Mercy Plus's men, the Revenge ports,
-// WrestleMania 2000's two): a built-in's folder photo for photo p -- its palette (32 bytes), then its picture (2048) -- or 0.
-// files.c asks this before its own pictures, as it asks roster_folder_photo for a folder wrestler's.
 const u8* roster_stock_photo_pic(int p) {
-    if (p < 100 || p > 255 || stock_n < 0) return 0;   // (not read before the roster is built -- roster_build_record reads them)
+    if (p < 100 || p > 255 || stock_n < 0) return 0;
     if (p == stock_pic_p) return stock_photo_buf;
     for (int k = 0; k < stock_n; k++)
         for (int c = 0; c < 4; c++)
             if (stock_photo_of(k, c) == p && plat_stock_photo(stock_exe(k), c, (u32)stock_photo_buf)) { stock_pic_p = p; return stock_photo_buf; }
     return 0;
 }
-// QA: every photo a stock folder gives, read once through the game's own file reader (func_80003C94, as the select screen
-// reads it), so each one's three files go through roster_stock_photo_file's check at start-up, not only those a test shows.
 static void stock_twin_photos(void) {
     static int done;
     if (done || stock_n <= 0 || !stock_twin) return;
@@ -955,6 +990,7 @@ static void stock_twin_photos(void) {
         }
     func_8000093C(buf);
 }
+#endif
 
 // ---- staging seats: given and taken back (2026-11-13, seatsroot; TEMPORARY, see "staging seats" above) ---------------
 // Where the game keeps a wrestler while it is using him: a seat whose wrestler is named in any of these is never taken
@@ -975,6 +1011,7 @@ static void stock_twin_photos(void) {
 #define SAVE_IMAGE_PTR  0x80062C20u
 #define SAVE_STORY      0x6F90u
 #define SEAT_RECENT     300u          // frames (5 s): a seat asked for this recently is taken back only if nothing else is free
+#ifdef ARCADE_TEST
 static u8 seat_pin[SEATS];
 static void pin_id(u32 id) {
     id &= 0x0FFFu;
@@ -1057,8 +1094,12 @@ static void seats_pages_heal(void) {
         }
     }
 }
+#endif
 // func_8000B834(id, costume, record): a costume record from the ROM's tables
+void roster_share(void);
+#ifdef ARCADE_TEST
 void roster_build_record(u32 id, s32 c, u32 rec) {
+    roster_share();
     s32 ord = id ? roster_id_to_ord(id) : 0;
     if (id == 0xC00u) { func_80036A30(rec, 0x15); return; }
     int k = ext_index(ord);
@@ -1079,11 +1120,18 @@ void roster_build_record(u32 id, s32 c, u32 rec) {
         if (stock_twin) stock_twin_record(sk, c & 3, rec);
     }
 }
+#else
+void roster_build_record(u32 id, s32 c, u32 rec) {
+    roster_share();
+    func_8000B834(id, c, rec);
+}
+#endif
 // (2026-11-13, removal) A moveset's four relations -- the abilities' fields 37-40, four 12-bit IDs at bits 149.. of the
 // packed abilities (0xB8 on), most significant bit first (read_ability_fields' widths; checked on every stock moveset
 // against the game's own unpack: the handler's moves.json): the men he is tied to, whom the game's run-ins and partners
 // come from (The Rock's: Triple H, Big Show, The Undertaker). A removed man is taken out (0, as an empty one), said once
 // each; the moveset as built here is the roster's in memory only -- a stock man's moveset never goes into the save.
+#ifdef ARCADE_TEST
 static u32 rel_get(u32 a, u32 pos) { u32 v = 0; for (u32 i = 0; i < 12; i++, pos++) v = v << 1 | ((RD8(a + (pos >> 3)) >> (7 - (pos & 7))) & 1u); return v; }
 static void rel_clear(u32 a, u32 pos) { for (u32 i = 0; i < 12; i++, pos++) RD8(a + (pos >> 3)) &= (u8)~(1u << (7 - (pos & 7))); }
 static void rm_relations(u32 id, u32 moves) {
@@ -1100,7 +1148,9 @@ static void rm_relations(u32 id, u32 moves) {
         }
     }
 }
+#endif
 // func_8000B914(id, moveset): a moveset from the ROM (its moves file and abilities file)
+#ifdef ARCADE_TEST
 void roster_load_moves(u32 id, u32 buf) {
     u8 info[2][0x10] __attribute__((aligned(8)));
     func_80036A30(buf, MOVES_SIZE);
@@ -1124,8 +1174,16 @@ void roster_load_moves(u32 id, u32 buf) {
     //  moveset is still this one (list_of) -- a Create-a-Wrestler edit of his moves, kept in the save, plays as edited
     if (sk >= 0 && stock_list[sk]) for (int i = 0; i < MOVES_SIZE; i++) stock_built_moves[sk][i] = RD8(buf + (u32)i);
 }
+#else
+void roster_load_moves(u32 id, u32 buf) {
+    roster_share();
+    func_8000B914(id, buf);
+}
+#endif
 // func_8000B9B0: the whole roster from the ROM
+#ifdef ARCADE_TEST
 void roster_build_all(void) {
+    roster_share();
     func_8000B168();
     u32 recs = RD32(ROSTER_RECS), moves = RD32(ROSTER_MOVES);
     for (s32 o = 0; o < 0x54; o++) {
@@ -1138,9 +1196,10 @@ void roster_build_all(void) {
     stock_twin_photos();       // (2026-11-13, nmhandler: QA only)
     rivals_fill();             // (rostertags, 2026-11-21: the game's own Rival 1-3, for a match to ask -- below)
 }
+#endif
 
 // ---- roster tags: who is what, who is whose rival (New feature (Ultimate No Mercy) -- rostertags, 2026-11-21) --------------
-// The user (2026-11-21): the imported wrestlers carry what they are -- women, announcers, managers -- and every random pool
+// (2026-11-21) The imported wrestlers carry what they are -- women, announcers, managers -- and every random pool
 // (the Royal Rumble's draw, a Lumberjack match's lumberjacks, any other random fill) takes the same rule from it, for the game's
 // own men, the built-in ports and the folders alike; and rivals for the imports, from each game's own data or its real feuds.
 //
@@ -1169,10 +1228,10 @@ u32 variant_base_of(u16 id);
 // calls 0x201 is asked for as 0x205: his theme.mp3, titantron.mp4, "class" and rivals are Benoit's folder's, never Big
 // Show's. Every other number is his own. (Before, the exe took Benoit's folder for 0x201 when no folder had 0x201 -- and
 // Big Show's folder's files played for Benoit when that folder was there without No Mercy Plus.) The costume bits stay.
+#ifdef ARCADE_TEST
 u32 roster_folder_number(u32 id) {
     return ((id & 0x0FFFu) == ID_BENOIT && !bigshow_is_on()) ? (id & ~0x0FFFu) | ID_BENOIT_NEW : id;
 }
-// what he is (CLASS_*): his folder's "class", else his number's
 int roster_class(u16 id) {
     id &= 0x0FFFu;
     if (!id) return 0;
@@ -1186,25 +1245,22 @@ int roster_class(u16 id) {
     if (id == 0x904) return CLASS_ANNOUNCER;
     return CLASS_WRESTLER;
 }
-// THE rule of every random pool: never drawn at random -- a woman, a valet, a manager, an announcer, a referee, an official.
-// A wrestler or an owner who wrestles can be. (The Rumble asks it with its NO WOMEN / ANNOUNCERS on; a Lumberjack match's
-// lumberjacks always. Whom the player picks is never asked.)
 int roster_not_drawn(u16 id) {
     const int c = roster_class(id);
     return !(c == CLASS_WRESTLER || c == CLASS_AUTHORITY);
 }
-// RIVALS: either says so --
-//   - a rivals.json (the wrestlers folder's, each collection's: exe rivals_read), which can also say a pair is NOT; or
-//   - the game's own "Rival 1-3" (each moveset's abilities 31-33, twelve-bit Superstar IDs at bits 149, 161, 173 of the
-//     packed abilities -- rel_get above), for the men whose movesets are No Mercy's own: its 64, its built-in additions (No
-//     Mercy Plus's, Benoit) and a stock folder's. Not the built-in Revenge ports' (mkroster.py put their allies
-//     there) nor WrestleMania 2000's two (none there): their rivals are their game's rivals.json. Not a folder wrestler's
-//     (the imports have none there; rivals.json is theirs).
-// Read from the roster as the menus build it (rivals_fill, at the end of roster_build_all), so a match can ask without the
-// roster's records: by man (a variant is his family's head too).
+#else
+extern u32 plat_roster_folder_number(u32 id);
+extern int plat_roster_class(u16 id);
+extern int plat_roster_not_drawn(u16 id);
+u32 roster_folder_number(u32 id) { roster_share(); return plat_roster_folder_number(id); }
+int roster_class(u16 id) { roster_share(); return plat_roster_class(id); }
+int roster_not_drawn(u16 id) { roster_share(); return plat_roster_not_drawn(id); }
+#endif
 #define RV_N 256
 static u16 rv_id[RV_N], rv_of[RV_N][3];
 static int rv_n;
+#ifdef ARCADE_TEST
 static int rv_port(u16 id) { return (id >= 0x0105 && id <= 0x0119) || (id >= 0x060D && id <= 0x060F) || id == 0x030B || id == 0x060B; }
 static void rv_add(u16 id, u32 moves) {
     if (!id || id >= 0x1000 || rv_port(id) || rv_n >= RV_N) return;
@@ -1227,7 +1283,6 @@ static int rv_names(u16 a, u16 b) {        // (a's own Rival 1-3 name b, as a ma
     }
     return 0;
 }
-// are a and b rivals? (game numbers; 1 yes)
 int roster_rivals(u16 a, u16 b) {
     a &= 0x0FFFu; b &= 0x0FFFu;
     if (!a || !b || rv_man(a) == rv_man(b)) return 0;
@@ -1244,8 +1299,21 @@ int roster_rivals(u16 a, u16 b) {
     for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) if (rv_names(xa[i], xb[j]) || rv_names(xb[j], xa[i])) return 1;
     return 0;
 }
+#else
+extern int plat_roster_rivals(u16 a, u16 b);
+int roster_rivals(u16 a, u16 b) { roster_share(); return plat_roster_rivals(a, b); }
+#endif
 
 // ---- the Superstar Select's pages ---------------------------------------------------------------
+#define RM_BOXES 64
+static struct { u8 page, box, ord, put; u16 id; } rm_box[RM_BOXES];
+static int rm_boxes;
+static int jp_on;                    // the pages are the file's
+static int pages_built;              // (the game has made its pages: at boot)
+static u8 base_tab[N_PAGES * PAGE_STRIDE] __attribute__((aligned(8)));   // the game's twelve
+#define BASE ((u32)base_tab)
+void arcade_rr_offer(u16 id);       // (logic.c: the Rumble's draw from every page)
+#ifdef ARCADE_TEST
 static u32 page(int p) { return PAGES + (u32)(p * PAGE_STRIDE); }
 static void page_name_set(u32 pg, const char* s) {
     for (u32 i = 0; i < 0x12; i++) RD8(pg + PAGE_NAME + i) = *s ? (u8)*s++ : 0;
@@ -1264,12 +1332,6 @@ static void box_remove(u32 pg, int i) {
     RD32(pg + 4u * 8u) = 0;
     if (RD16(pg + PAGE_COUNT)) RD16(pg + PAGE_COUNT)--;
 }
-// (2026-11-13, removal) The removed men's boxes off the game's pages (the page closes up), each kept as it was -- its page,
-// its place on it, his ordinal -- for the save, which gets the pages as if he had never gone (roster_pages_to_save). Kept
-// afresh each time the pages are laid out from the game's twelve (default_layout).
-#define RM_BOXES 64
-static struct { u8 page, box, ord, put; u16 id; } rm_box[RM_BOXES];
-static int rm_boxes;
 static u8 rm_box_said[RM_MAX];      // (the log has been told of his box)
 static void rm_boxes_off(void) {
     if (roster_removed_n() <= 0 && !variants_any_hidden()) return;     // (2026-11-14, families: and the hidden ones' boxes)
@@ -1294,7 +1356,9 @@ static void rm_boxes_off(void) {
 }
 static void benoit_swap(void);       // (2026-11-19, roster: below, after the game's own twelve -- BASE)
 static int benoit_into_own_box(u16 id, int k);
+#ifdef ARCADE_TEST
 static int benoit_swapped(void);
+#endif
 // the new Superstars into the pages' free boxes (SUPERSTARS 6, 7, then any Superstars page), or out
 // of them when they're off
 static void place_ext(void) {
@@ -1343,15 +1407,12 @@ static void place_ext(void) {
 // Wrestler's boxes -- shown once made, as on EDIT 1 / 2 -- so it's those the 32 pages leave out first). Nobody
 // on any page: the game's own pages. The game's twelve (the ROM's, or the save's) are kept as they were: the
 // save gets those.
-#define PACK_MAX (8 + MAX_PAGES * 36)
+#define MAX_PACK_PAGES 128           // (matches exe arcade_pages.cpp MAX_PAGES; <= 255 for the pack's 1-byte page count)
+#define PACK_MAX (8 + MAX_PACK_PAGES * 36)
 static u8 jp_pack[PACK_MAX] __attribute__((aligned(8)));
 static int jp_len = -1;              // the pack's size (-1: not asked yet; 0: none)
-static int jp_on;                    // the pages are the file's
-static int pages_built;              // (the game has made its pages: at boot)
-static u8 base_tab[N_PAGES * PAGE_STRIDE] __attribute__((aligned(8)));   // the game's twelve
-#define BASE ((u32)base_tab)
 
-// (2026-11-19, roster -- the user: Chris Benoit back in his own box on the Superstar Select, Big Show in the box Benoit had
+// (2026-11-19, roster: Chris Benoit back in his own box on the Superstar Select, Big Show in the box Benoit had
 // among the new Superstars; Story Mode as before, bigshow.c.) With Big Show in Benoit's place (ordinal 14) and Benoit among the
 // new ones (ext 4, 0x205), the two boxes change places: Benoit's ext box goes where ordinal 14's box is on the game's own twelve
 // (BASE: the ROM's pages, or the save's), and ordinal 14 -- Big Show -- into the first free box of Shawn Michaels' page (the
@@ -1361,12 +1422,14 @@ static u8 base_tab[N_PAGES * PAGE_STRIDE] __attribute__((aligned(8)));   // the 
 // The save gets the game's own pages back: roster_pages_to_save writes ordinal 14 where Benoit's box is and leaves Big Show's
 // out, as it leaves every new Superstar out (benoit_swapped).
 static int box_at(int p, int i) { return (int)RD16(page(p) + 4u * (u32)i + 2); }
+#ifdef ARCADE_TEST
 static int benoit_swapped(void) {
     if (!bigshow_is_on()) return 0;
     for (int p = 0; p < DEF_PAGES; p++)
         for (int i = 0; i < 9 && i < (int)RD16(page(p) + PAGE_COUNT); i++) if (box_at(p, i) == EXT_ORD0 + EXT_BENOIT) return 1;
     return 0;
 }
+#endif
 // Shawn Michaels' page (0x0009) with a free box, not page `not_p`: -1 none
 static int hbk_page(int not_p) {
     for (int p = 0; p < DEF_PAGES; p++)
@@ -1460,8 +1523,8 @@ static void box_put(u32 pg, u16 id, s32 o) {
     RD16(pg + PAGE_COUNT) = (u16)(m + 1);
 }
 static int json_cut;                 // (json_layout ran out of the select's 32 pages: someone left out -- the window then)
-// (romsets 2026-11-24, the user: "the select pages for WM2000 and Revenge should be grouped correctly, with as many wrestler
-// thumbnails as a page allows ... like auto arrange apps on a phone") One page of select_pages.json is one GROUP: the exe
+// (romsets 2026-11-24: the select pages for WM2000 and Revenge grouped by game, with as many wrestler
+// thumbnails as a page allows, filled in order like an auto-arranged grid) One page of select_pages.json is one GROUP: the exe
 // sends it as pages of nine, the ones after its first marked PAGE_CONT (arcade_pages.cpp). Whoever has no box here -- a
 // wrestler merged into another's box (MERGE SAME WRESTLERS, a family), hidden, removed, a built-in whose source game isn't
 // there -- used to leave his page short (WM 2000's pages with 2 or 3 boxes once its men were merged into No Mercy's). Now
@@ -1589,7 +1652,7 @@ static int ring_page[MAX_PAGES];    // the page of the whole layout each slot ho
 static int ring_shown = -1;         // the slot shown when the window was last filled
 static u8 gp_page[PAGE_STRIDE] __attribute__((aligned(8)));   // a page as glayout_run makes it (IDs, no ordinals yet)
 static u8 gp_flags;
-static u16 fp_folder[MAX_PAGES * 9];   // folder wrestlers the file's pages have placed (none twice)
+static u16 fp_folder[MAX_PACK_PAGES * 9];   // folder wrestlers the file's pages have placed (none twice)
 static int fp_n;
 static int fp_has(u16 id) { for (int i = 0; i < fp_n; i++) if (fp_folder[i] == id) return 1; return 0; }
 // A wrestler who can have a box, without taking a seat: a folder wrestler not hidden as another's variant, or box_ord's.
@@ -1611,7 +1674,6 @@ static void gp_put(u16 id) { int m = gp_count(); *(u16*)&gp_page[4 * m] = id; *(
 static int gl_mode;                 // 0 count them; 1 the page ring_want_k into the table (ring_put); 2 each box to the Rumble
 static int ring_want_k = -1;
 static void ring_put(int k);
-void arcade_rr_offer(u16 id);       // (logic.c: the Rumble's draw from every page)
 static void gl_emit(int k);
 static int glayout_run(void) {
     static u8 placed[256];
@@ -1639,7 +1701,7 @@ static int glayout_run(void) {
             if (!box_ok(id)) continue;
             const u16 raw = id;
             id = box_heir(raw);           // (2026-11-14, families)
-            if (folder_id_of(id) >= 0) { if (fp_has(id) || fp_n >= MAX_PAGES * 9) continue; }
+            if (folder_id_of(id) >= 0) { if (fp_has(id) || fp_n >= MAX_PACK_PAGES * 9) continue; }
             else { s32 o = box_ord(raw); if (placed[o]) continue; }
             if (open && gp_count() >= 9) { gl_emit(n); n++; open = 0; }
             if (!open) { group_page_name(name, base, ++part); gp_start(name, gflags); open = 1; }
@@ -1831,9 +1893,199 @@ u16 roster_stand_in(u32 id, int nth) {
     return 0;
 }
 static void base_keep(void) { for (u32 i = 0; i < N_PAGES * PAGE_STRIDE; i += 4) RD32(BASE + i) = RD32(PAGES + i); }
+#else
+extern int plat_roster_pages_from_file(void);
+extern int plat_roster_boxes_to_rumble(void);
+extern u16 plat_roster_stand_in(u32 id, int nth);
+int roster_pages_from_file(void) { roster_share(); return plat_roster_pages_from_file(); }
+int roster_boxes_to_rumble(void) { roster_share(); return plat_roster_boxes_to_rumble(); }
+u16 roster_stand_in(u32 id, int nth) { roster_share(); return plat_roster_stand_in(id, nth); }
+#endif
+
+// On PC, func_8000AE38/8000B4B8/8000B560/8000A6DC/8000A758/8000A7D8/800E4450/800E31C4/800E3330/800E5A44
+// run natively in exe/WWFNoMercyRecomp/src/main/native/native_roster.cpp; func_8001AC44 in native_parts.cpp.
+extern void plat_roster_share(u32 ptrs);
+extern void parts_share(void);
+extern u32 bigshow_is_on_addr(void);
+void roster_parts_share_fill(u32* ptrs) {
+    ext_total();
+    ptrs[4]  = (u32)folder_w;
+    ptrs[5]  = (u32)&folder_n;
+    ptrs[6]  = (u32)seat_folder;
+    ptrs[7]  = (u32)folder_real_key;
+    ptrs[8]  = (u32)stock_w;
+    ptrs[9]  = (u32)&stock_n;
+    ptrs[10] = RTW_BYTES;
+    ptrs[11] = RTW_LOOKS;
+    ptrs[12] = STK_BYTES;
+    ptrs[13] = STK_C_LOOKS;
+}
+void roster_files_share_fill(u32* ptrs) {
+    ext_total();
+    stock_read();
+    ptrs[44] = (u32)folder_w;
+    ptrs[45] = (u32)&folder_n;
+    ptrs[46] = (u32)seat_folder;
+    ptrs[47] = RTW_BYTES;
+    ptrs[48] = RTW_FLAGS;
+    ptrs[49] = RTW_PHOTO;
+    ptrs[50] = (u32)stock_w;
+    ptrs[51] = (u32)&stock_n;
+    ptrs[52] = (u32)stock_exe_i;
+    ptrs[53] = (u32)stock_photo_no;
+    ptrs[54] = (u32)&stock_twin;
+    ptrs[55] = (u32)stock_photo_said;
+    ptrs[56] = STK_BYTES;
+    ptrs[57] = STK_COSTUME;
+    ptrs[58] = STK_C_SIZE;
+    ptrs[59] = STK_C_LOOKS + PHOTO_FIELD;
+}
+extern u32 parts_ext_looks_key_addr(void);
+extern u32 parts_fields_addr(void);
+extern u16 variant_qa_random;
+static u16 ext_builtin_ids[EXT_ALL] __attribute__((aligned(4)));
+u32 dbg_whose[2];
+u32 dbg_moves_list[4];
+#define ML_ENTRIES_SH 292
+#define ML_BYTES_SH   (ML_ENTRIES_SH * 8)
+static u8 list_buf[ML_BYTES_SH] __attribute__((aligned(8)));
+#ifdef NM_SIX
+static u8 twin_list[ML_BYTES_SH] __attribute__((aligned(8)));
+static u8 twin_slots[6 * ML_ENTRIES_SH] __attribute__((aligned(8)));
+static u8 twin_bits[0x40] __attribute__((aligned(8)));
+static s16 twin_kind[2] __attribute__((aligned(8)));
+static u8 sweep_bits[2][0x40] __attribute__((aligned(8)));
+#endif
+static u32 roster_share_ptrs[100] __attribute__((aligned(8)));
+static int roster_shared;
+void roster_share(void) {
+    if (roster_shared) return;
+    roster_shared = 1;
+    ext_total();
+    stock_read();
+    for (int k = 0; k < EXT_ALL; k++) {
+        ext_builtin_ids[k] = (k == EXT_BENOIT) ? (u16)ID_BENOIT_NEW : ext_w(k)->id;
+        ext_replaced(k);
+    }
+    roster_share_ptrs[0]  = (u32)roster_pages_tab;
+    roster_share_ptrs[1]  = (u32)&roster_pages_n;
+    roster_share_ptrs[2]  = EXT_ORD0;
+    roster_share_ptrs[3]  = EXT_ORD0 + EXT_CAP;
+    roster_share_ptrs[4]  = EXT_N;
+    roster_share_ptrs[5]  = EXT_BENOIT;
+    roster_share_ptrs[6]  = EXT_LATE0;
+    roster_share_ptrs[7]  = EXT_ALL;
+    roster_share_ptrs[8]  = FOLDER_MAX;
+    roster_share_ptrs[9]  = (u32)ext_rec;
+    roster_share_ptrs[10] = (u32)ext_moves;
+    roster_share_ptrs[11] = (u32)ext_builtin_ids;
+    roster_share_ptrs[12] = (u32)ext_rep;
+    roster_share_ptrs[13] = (u32)&ext_mask;
+    roster_share_ptrs[14] = bigshow_is_on_addr();
+    roster_share_ptrs[15] = (u32)&benoit_built;
+    roster_share_ptrs[16] = (u32)folder_w;
+    roster_share_ptrs[17] = (u32)&folder_n;
+    roster_share_ptrs[18] = (u32)seat_folder;
+    roster_share_ptrs[19] = (u32)seat_used;
+    roster_share_ptrs[20] = (u32)&seat_tick;
+    roster_share_ptrs[21] = RTW_BYTES;
+    roster_share_ptrs[22] = (u32)&jp_on;
+    roster_share_ptrs[23] = (u32)base_tab;
+    roster_share_ptrs[24] = (u32)rm_box;
+    roster_share_ptrs[25] = (u32)&rm_boxes;
+    roster_share_ptrs[26] = (u32)sizeof(rm_box[0]);
+    roster_share_ptrs[27] = (u32)&pages_built;
+    roster_share_ptrs[28] = (u32)ext_wrestlers;
+    roster_share_ptrs[29] = (u32)ext_late;
+    roster_share_ptrs[30] = (u32)sizeof(ExtWrestler);
+    roster_share_ptrs[31] = (u32)&ext_media;
+    roster_share_ptrs[32] = (u32)moveset_key;
+    roster_share_ptrs[33] = MOVESET_LATE0;
+    roster_share_ptrs[34] = (u32)stock_w;
+    roster_share_ptrs[35] = (u32)&stock_n;
+    roster_share_ptrs[36] = (u32)stock_of_ord;
+    roster_share_ptrs[37] = (u32)stock_of_ext;
+    roster_share_ptrs[38] = (u32)stock_exe_i;
+    roster_share_ptrs[39] = (u32)&stock_twin;
+    roster_share_ptrs[40] = (u32)stock_said;
+    roster_share_ptrs[41] = (u32)stock_looks_said;
+    roster_share_ptrs[42] = (u32)stock_list;
+    roster_share_ptrs[43] = (u32)stock_photo_no;
+    roster_share_ptrs[44] = (u32)stock_built_moves;
+    roster_share_ptrs[45] = STK_BYTES;
+    roster_share_ptrs[46] = STK_COSTUME;
+    roster_share_ptrs[47] = STK_C_SIZE;
+    roster_share_ptrs[48] = STK_MOVES;
+    roster_share_ptrs[49] = (u32)stock_app_of_field;
+    roster_share_ptrs[50] = parts_ext_looks_key_addr();
+    roster_share_ptrs[51] = parts_fields_addr();
+    roster_share_ptrs[52] = (u32)stock_rom_rec;
+    roster_share_ptrs[53] = (u32)stock_model_a;
+    roster_share_ptrs[54] = (u32)stock_model_b;
+    roster_share_ptrs[55] = (u32)stock_un_a;
+    roster_share_ptrs[56] = (u32)stock_un_b;
+    roster_share_ptrs[57] = (u32)&ext_built;
+    roster_share_ptrs[58] = (u32)folder_real_key;
+    roster_share_ptrs[59] = (u32)folder_whose;
+    roster_share_ptrs[60] = (u32)folder_list;
+    roster_share_ptrs[61] = (u32)ext_late_moveset;
+    roster_share_ptrs[62] = MOVESET_BIG_SHOW;
+    roster_share_ptrs[63] = (u32)&stock_big;
+    roster_share_ptrs[64] = (u32)stock_photo_said;
+    roster_share_ptrs[65] = (u32)rv_id;
+    roster_share_ptrs[66] = (u32)rv_of;
+    roster_share_ptrs[67] = (u32)&rv_n;
+    roster_share_ptrs[68] = EXT_CAP;
+    roster_share_ptrs[69] = STK_C_LOOKS + PHOTO_FIELD;
+    roster_share_ptrs[70] = (u32)&folder_read;
+    roster_share_ptrs[71] = (u32)&folder_total;
+    roster_share_ptrs[72] = (u32)&staging;
+    roster_share_ptrs[73] = (u32)&seat_busy;
+    roster_share_ptrs[74] = (u32)&seat_probe;
+    roster_share_ptrs[75] = (u32)&seats_taken;
+    roster_share_ptrs[76] = (u32)&seats_given_back;
+    roster_share_ptrs[77] = (u32)&seats_refused;
+    roster_share_ptrs[78] = (u32)seat_photo_dirty;
+    roster_share_ptrs[79] = MAX_PAGES;
+    roster_share_ptrs[80] = NM_SLOT_WRESTLER;
+    roster_share_ptrs[81] = NM_SLOTS_CAP;
+    roster_share_ptrs[82] = (u32)moveset_cells;
+    roster_share_ptrs[83] = (u32)moveset_ncells;
+    roster_share_ptrs[84] = MOVESETS_N;
+    roster_share_ptrs[85] = MOVESET_CELLS;
+    roster_share_ptrs[86] = (u32)list_buf;
+    roster_share_ptrs[87] = (u32)dbg_whose;
+    roster_share_ptrs[88] = (u32)dbg_moves_list;
+    roster_share_ptrs[89] = (u32)&variant_qa_random;
+    roster_share_ptrs[90] = (u32)rm_id;
+    roster_share_ptrs[91] = (u32)&rm_n;
+    roster_share_ptrs[92] = (u32)&rm_qa;
+#ifdef NM_SIX
+    roster_share_ptrs[93] = (u32)twin_list;
+    roster_share_ptrs[94] = (u32)twin_slots;
+    roster_share_ptrs[95] = (u32)twin_bits;
+    roster_share_ptrs[96] = (u32)twin_kind;
+    roster_share_ptrs[97] = (u32)sweep_bits;
+#else
+    roster_share_ptrs[93] = 0u;
+    roster_share_ptrs[94] = 0u;
+    roster_share_ptrs[95] = 0u;
+    roster_share_ptrs[96] = 0u;
+    roster_share_ptrs[97] = 0u;
+#endif
+    roster_share_ptrs[98] = (u32)roster_pages_flags;
+    roster_share_ptrs[99] = 0u;   // (arcade_rr_offer is native in native_logic_rumble.cpp)
+    plat_roster_share((u32)roster_share_ptrs);
+    parts_share();
+#ifndef ARCADE_TEST
+    media_share();
+    { extern void files_share(void); files_share(); }
+#endif
+}
 
 // func_8000A6DC(id) / func_8000A758(id): a Superstar's page and box (page << 8 | box; -1: none), from the first
 // page on / from the last back; func_8000A7D8(page, box): the box (the game's empty one if there's none)
+#ifdef ARCADE_TEST
 s32 roster_page_of(u32 id, int back) {
     for (int k = 0; k < roster_pages_n; k++) {
         int p = back ? roster_pages_n - 1 - k : k;
@@ -1847,8 +2099,16 @@ u32 roster_page_box(u32 p, s32 i) {
     if (p >= (u32)roster_pages_n || i < 0 || i >= (s32)RD16(page((int)p) + PAGE_COUNT) || i >= 9) return 0x800459A0u;
     return page((int)p) + 4u * (u32)i;
 }
+#else
+u32 roster_page_box(u32 p, s32 i) {
+    roster_share();
+    return func_8000A7D8(p, i);
+}
+#endif
 // func_8000B004: the pages from the ROM's lists, and the ten event names
+#ifdef ARCADE_TEST
 void roster_build_pages(void) {
+    roster_share();
     func_80036A30(PAGES, MAX_PAGES * PAGE_STRIDE);
     for (int p = 0; p < N_PAGES; p++) {
         u32 pg = page(p), list = RD32(PAGE_LISTS + 8u * (u32)p);
@@ -1874,6 +2134,7 @@ void roster_build_pages(void) {
 }
 // func_800E30DC: the pages from the save
 void roster_pages_from_save(void) {
+    roster_share();
     u32 sv = RD32(SAVE_IMAGE) + SAVE_PAGES;
     func_80036A30(PAGES, MAX_PAGES * PAGE_STRIDE);
     for (int p = 0; p < N_PAGES; p++, sv += 0x17) {
@@ -1894,6 +2155,8 @@ void roster_pages_from_save(void) {
     { void save_removal_report(void); save_removal_report(); }   // (2026-11-13, removal: what the save names of a removed man)
     { void save_sidecar_loaded(void); save_sidecar_loaded(); }   // (the save was read: its sidecar next frame, save.c -- 2026-11-13)
 }
+#endif
+#ifdef ARCADE_TEST
 // (2026-11-13, removal) Page p's removed boxes into the save's list at sv, in the places they had: each whose place has come
 // (its box number no more than the list's length so far), or with rest set every one left.
 static void rm_boxes_back(int p, u32 sv, u32* n, int rest) {
@@ -1927,7 +2190,9 @@ void roster_pages_to_save(void) {
         if (!jp_on) rm_boxes_back(p, sv, &n, 1);
     }
 }
+#endif
 
+#ifdef ARCADE_TEST
 // ---- the save: one Superstar's data -------------------------------------------------------------
 // func_800E31C4(id): a Superstar's records (and a Create-a-Wrestler's moveset) into the save image,
 // and the save written; an edit buffer's into the edit area instead.
@@ -1980,6 +2245,7 @@ void roster_stats_alloc(void) {
     func_800E450C(RD32(0x800F612Cu));
     for (u32 i = 0; i < N_STATS; i++) RD8(RD32(0x800F6130u) + i) = (u8)i;
 }
+#endif
 
 // ---- movesets as the game unpacks them --------------------------------------------------------------
 // A moveset is packed: per slot an index into one of the slot's lists of moves (0x80045500: list ->
@@ -1987,34 +2253,13 @@ void roster_stats_alloc(void) {
 // Superstars' and Big Show's movesets (roster_ext.h) are packed with those slots reading cells of
 // their lists that hold nothing and that no moveset of the game reads; while the game unpacks one of
 // them -- the menus (func_80005EFC) or the match (ovl_e func_8013CBAC) -- those cells hold its moves.
+#ifdef ARCADE_TEST
 #define MOVE_LISTS 0x80045500u
 static int cells_k = -1;
 static u16 cells_was[MOVESET_CELLS];
 static int same(u32 a, const u8* b, int n) { for (int i = 0; i < n; i++) if (RD8(a + (u32)i) != b[i]) return 0; return 1; }
 static int ram_ptr(u32 p) { return (GAME_PTR(p)) || 0; }
 
-// ---- whose moveset it is (2026-11-10) ---------------------------------------------------------------
-// The cells above, and movex.c's move rows, belong to a man. Which man's moveset the game is unpacking is told by whose
-// it is, not by what's in it, so two wrestlers may have the same moveset byte for byte (the user: "two Stone Cold Steve
-// Austins that are exactly alike"). In order:
-//
-//  1. By where the moveset lives (moves_whose). The roster hands the game a pointer into its own storage (roster_moves),
-//     and each place there is one man's:
-//      - an extra wrestler's place here (ext_moves): his row of roster_ext.h. A second ID (gen/revbanks.py) is the same
-//        man as his base, so his row is his base's (ext_late_moveset): the same cells, and the base's move rows. Benoit
-//        among the extras is the game's Benoit;
-//      - a folder wrestler's place here: whose it was when he was built (folder_finish, folder_whose);
-//      - the game's Superstars (ordinals 1-64 of its own table): the game's own, nothing of ours. Benoit's box is Big
-//        Show's while Big Show has it (bigshow.c).
-//  2. In the match only, when the moveset is somewhere else: by the wrestler in the slot (slot_whose). If the bytes
-//     are a copy of that wrestler's moveset in the roster, it is his, and is told as in 1.
-//  3. Only when neither tells -- by its bytes, as before: the first row of roster_ext.h with the same bytes. That is:
-//     a Create-a-Wrestler's moveset (his slot, 65-82, or his edit buffer) and the special slot 83, which can hold a copy
-//     of anyone's (a clone, an edit in progress); a folder wrestler's own moveset, or one based on such a man; and any
-//     copy the game makes outside the roster. Rows with the same bytes have the same cells unless gen/mkroster.py
-//     printed a warning; a second ID's is found as his base's, as it always was.
-u32 dbg_whose[2];   // tests: the last moveset unpacked -- how it was told (1 where it lives, 2 the match's slot, 3 its
-                    // bytes; 0: not ours to tell, or no row has its bytes), and its row + 1 (0: the game's own / none)
 // Extra wrestler k's moveset (his place in ext_moves): whose it is.
 static int ext_whose(int k) {
     if (k == EXT_BENOIT) return WHOSE_GAME;
@@ -2102,14 +2347,13 @@ static void cells_off(void) {
 // the game's own Superstars, the built-in ports with their cells, a folder wrestler without a list -- is left as it was.
 //
 // Where the packed form is still all there is (the root fix for each: his slot list kept beside the save, by his string
-// ID -- the save sidecar, scratch\agents\limits\LIMITS.md row 19 -- and the editor's choice lists past the game's):
+// ID -- the save sidecar, scratch\work\limits\LIMITS.md row 19 -- and the editor's choice lists past the game's):
 //  - Create-a-Wrestler: the editor shows and saves a moveset as the game's packing (each slot a pick from its own
 //    lists), so a moveset copied into an edit keeps only the moves the lists have.
 //  - The special slot 83 and any copy outside the roster: told by its bytes alone, so it gets the packed bytes' moves.
 //  - The save: folder wrestlers' movesets never go in it (save_one: not ours to save), so nothing is lost there.
 #include "moveset_unpack.h"
-static u8 list_buf[ML_BYTES] __attribute__((aligned(8)));
-#define MATCH_LIST 0x80097FE0u   // the match's list: each entrant's record, 0x114 bytes (announce.c MATCH_RECS)
+#define MATCH_LIST 0x80097FE0u   // the match's list: each entrant's record, 0x114 bytes (the exe's native_announce.cpp MATCH_RECS)
 #define MATCH_IDS  0x800BD4D0u   // ... and his ID (u16; the costume in the top bits: logic.c NM_RR_LIST)
 // The wrestler a match moveset is: the match's list entry it's the copy in, else the wrestler slot's (0: neither says).
 static u32 match_id(u32 moves, s32 slot) {
@@ -2175,22 +2419,11 @@ static int stock_row_of_moves(u32 moves, s32 slot) {
     if (sk < 0 || !stock_list[sk] || !built || !same(moves, built, MOVES_SIZE)) return -1;
     return sk;
 }
-u32 dbg_moves_list[4];   // tests: lists put in by the menus, lists put in by the match, the last folder, its slot
-// QA (option qa_moves_twin): every moveset the match unpacks the game's way is also made from a list -- the game's own
-// menus' unpack of it (func_800075DC, with the same cells) -- in a wrestler slot no match uses, and the two compared byte
-// for byte; written to the exe's log ("[moves] twin ..."). And a folder wrestler's list: how many of his slots it changed
-// from what his packed bytes gave. Off in play.
-// (The match's part is the six-man engine's, which ships: the stock-engine test build, -NoSix, keeps the packed bytes'
-//  moves in a match -- its table addresses aren't proved here -- and has the list in the menus only.)
 #ifdef NM_SIX
 GAMEFN(void, func_800075DC, 0x800075DCu, (u32 moves, u32 slots, u32 abilities));   // (the menus' unpack of the moves)
 extern void plat_moves_note(u32 what, u32 id, u32 a, u32 b);
 #define TWIN_SLOT (NM_SLOTS_CAP - 1)
 static int twin_on = -1;
-static u8 twin_list[ML_BYTES] __attribute__((aligned(8)));
-static u8 twin_slots[6 * ML_ENTRIES] __attribute__((aligned(8)));
-static u8 twin_bits[0x40] __attribute__((aligned(8)));
-static s16 twin_kind[2] __attribute__((aligned(8)));
 static int twin_ready;
 #endif
 
@@ -2288,7 +2521,6 @@ static void moves_twin(void) {
 // TWIN_SLOT - 1) against mu_match_build from the game's own menus' unpack (into TWIN_SLOT). So every moveset the roster
 // has is proved in the game, not only the ones a match happens to draw.
 GAMEFN(void, func_8013CBAC, 0x8013CBACu, (s32 slot, u32 moves, u32 bits));   // (ovl_e: the match's unpack)
-static u8 sweep_bits[2][0x40] __attribute__((aligned(8)));
 static int swept;
 static void moves_sweep(void) {
     const s32 g = TWIN_SLOT - 1, t = TWIN_SLOT;
@@ -2353,7 +2585,7 @@ void roster_match_moves_post(void) {
     if (twin_on > 0 && !swept) {
         swept = 1; moves_sweep();
 #if __has_include("movex_twin.h")
-        movex_twin_sweep();   // (QA build only, scratch\agents\movelib: the move rows as they were against the library's)
+        movex_twin_sweep();   // (QA build only, scratch\work\movelib: the move rows as they were against the library's)
 #endif
     }
 #endif
@@ -2365,11 +2597,10 @@ const u8* roster_bigshow_moveset(void) {
     const int sk = stock_big_row();
     return sk >= 0 && stock_has_moves(sk) ? stock_w[sk] + STK_MOVES : moveset_key[MOVESET_BIG_SHOW];
 }
+#endif
 
 // ---- each frame -------------------------------------------------------------------------------------
-// (2026-11-13, removal) The match's men, each time a slot takes someone (a Royal Rumble's entrants too): a removed man in a
-// match means something still put him there -- said, never hidden (he plays as he was: his records are the game's). QA
-// (qa_removal 2): every man who comes into a match, for comparing runs.
+#ifdef ARCADE_TEST
 static void rm_match_watch(void) {
     static u16 last[NM_SLOTS_CAP];
     const u16 frames = RD16(NM_MATCH_FRAMES);
@@ -2383,10 +2614,10 @@ static void rm_match_watch(void) {
         else if (rm_qa & 2) { removal_s("qa match slot "); removal_num(s + 1); removal_s(": "); removal_who(id); removal_say(); }
     }
 }
-// on: the new Superstars are wanted; media: No Mercy Plus's themes and videos are on.
 void save_sidecar_frame(void);
 static void qa_seats_frame(void);
 void roster_frame(u64 mask, int media) {
+    roster_share();
     seat_tick++;                // (staging seats: how long ago each was asked for)
     save_sidecar_frame();       // (the save just read: its sidecar's champions back -- save.c; every roster, staging or not)
     qa_seats_frame();
@@ -2408,14 +2639,8 @@ void roster_frame(u64 mask, int media) {
     { int save_vacate_due(void);   // (no2k15: or a title a retired champion held, vacated from the sidecar -- save.c)
       if (roster_removed_n() > 0 || rm_qa > 0 || save_vacate_due()) { void save_removal_frame(void); save_removal_frame(); } }   // (save.c: the save written after a title is vacated; presets; QA)
 }
-// Each frame while the menus are up (logic.c arcade_roster_service; 2026-11-13, seatsroot -- staging only, TEMPORARY): the
-// select's window of pages follows the page shown; boxes whose wrestler lost his seat in a match get it back; a seat with a
-// new wrestler in it has its photo let go by the game's sprite cache (it would go on drawing the last one's -- its file
-// numbers are the seat's: files.c FILE_PHOTO2_*).
 #define SEAT_PHOTO_TEX(p)  (0x7C00u + (u32)((p) - 128))
 #define SEAT_PHOTO_TLUT(p) (0x7C80u + 2u * (u32)((p) - 128))
-void save_sidecar_frame(void);
-static void qa_seats_frame(void);
 void roster_menus_frame(void) {
     if (!pages_built || !RD32(ROSTER_RECS)) return;
     if (roster_staging()) seats_pages_heal();
@@ -2424,8 +2649,6 @@ void roster_menus_frame(void) {
     for (int s = 0; s < folder_n; s++) {
         if (!seat_photo_dirty[s]) continue;
         seat_photo_dirty[s] = 0;
-        // (the menus' record of who did what is by ordinal: the new man starts with none, not the last one's -- ovl_a's
-        //  table, roster_stats_alloc; kept per wrestler only once the sidecar holds them too: the plan's)
         const u32 stats = RD32(0x800F612Cu);
         if (GAME_PTR(stats)) for (u32 i = 0; i < 10; i++) RD8(stats + 10u * (u32)(EXT_ORD0 + EXT_ALL + s) + i) = 0;
         const int p = FOLDER_PHOTO(s);
@@ -2434,10 +2657,14 @@ void roster_menus_frame(void) {
         plat_game_call(GF_SPRITE_RELEASE, SEAT_PHOTO_TLUT(p) + 1u, 0, 0);
     }
 }
-// (tests and the log: seats taken, taken back, refused)
+#else
+extern void plat_roster_frame(u64 mask, int media);
+extern void plat_roster_menus_frame(void);
+void roster_frame(u64 mask, int media) { roster_share(); plat_roster_frame(mask, media); }
+void roster_menus_frame(void) { roster_share(); plat_roster_menus_frame(); }
+#endif
+#ifdef ARCADE_TEST
 u32 roster_seat_counts(int which) { return which == 0 ? seats_taken : which == 1 ? seats_given_back : seats_refused; }
-// The save sidecar's (save.c; 2026-11-13, seatsroot): the folder (the exe's number) of the wrestler with this ordinal, if
-// it's a seat's, else -1; and a folder wrestler's ordinal, a seat given him if need be (0: none free).
 int roster_folder_of_ord(u32 ord) {
     ext_total();
     const u32 s = ord - (u32)(EXT_ORD0 + EXT_ALL);
@@ -2449,10 +2676,17 @@ s32 roster_ord_of_folder(int f) {
     const int s = seat_take(f);
     return s >= 0 ? EXT_ORD0 + EXT_ALL + s : 0;
 }
+#else
+extern int plat_roster_folder_of_ord(u32 ord);
+extern s32 plat_roster_ord_of_folder(int f);
+int roster_folder_of_ord(u32 ord) { roster_share(); return plat_roster_folder_of_ord(ord); }
+s32 roster_ord_of_folder(int f) { roster_share(); return plat_roster_ord_of_folder(f); }
+#endif
 // QA (2026-11-13, seatsroot: the save sidecar's scenarios). qa_seat_save 1: 200 frames after the save was read, folder qa_seat_folder is
 // made the first title's champion (title record 0, costume 0) and the save written (func_80004EE8: the sidecar with it);
 // 2: nothing changed. Both then log every title's champion ("[seats] title" lines: whose folder, or the game's ordinal).
 extern u32 plat_config(const char* key, u32 fallback);
+#ifdef ARCADE_TEST
 static void qa_seats_frame(void) {
     static int read, mode, folder, frames, done;
     if (!read) { read = 1; mode = (int)plat_config("qa_seat_save", 0); folder = (int)plat_config("qa_seat_folder", 0); }
@@ -2468,3 +2702,4 @@ static void qa_seats_frame(void) {
         plat_seat_note(6, t, roster_folder_of_ord(o), (int)o);
     }
 }
+#endif

@@ -64,6 +64,11 @@ void pace_to(uint64_t ticks) {
     const auto due = pace.base_wall + std::chrono::microseconds(ahead_us);
     if (due > wall) {
         std::this_thread::sleep_until(due);
+        // (whiteq 2026-11-30: a sleep that ran long -- the PC gave the clock's thread no time -- is said in the log, so a
+        //  stall can be told from the game's own threads holding the clock)
+        const auto late = std::chrono::steady_clock::now() - due;
+        if (late > std::chrono::seconds(1))
+            fprintf(stderr, "[lockstep] the pace's sleep ended %.1f s late (the clock's thread got no time)\n", std::chrono::duration<double>(late).count());
     } else if (wall - due > std::chrono::milliseconds(250)) {
         pace.base_ticks = ticks; pace.base_wall = wall;     // (behind by a quarter of a second: go on from here)
     }
@@ -110,6 +115,25 @@ const HostBytes* host_bytes(size_t* count) {
     std::lock_guard lock{ host_bytes_mutex };
     *count = host_bytes_list.size();
     return host_bytes_list.data();
+}
+
+// (whiteq 2026-11-30: the waiting threads' stack pointers -- lockstep.hpp WaitSp)
+static thread_local uint32_t the_call_sp = 0;
+static std::mutex waiting_mutex;
+static std::vector<WaitSp> waiting_list;
+void set_call_sp(uint32_t sp) { the_call_sp = sp; }
+uint32_t call_sp() { return the_call_sp; }
+void note_waiting(uint32_t thread, bool waiting) {
+    std::lock_guard lock{ waiting_mutex };
+    auto it = std::find_if(waiting_list.begin(), waiting_list.end(), [&](const WaitSp& w) { return w.thread == thread; });
+    if (it != waiting_list.end()) waiting_list.erase(it);
+    if (waiting) waiting_list.push_back({ thread, the_call_sp });
+}
+size_t waiting_sps(WaitSp* out, size_t max) {
+    std::lock_guard lock{ waiting_mutex };
+    const size_t n = std::min(max, waiting_list.size());
+    std::copy(waiting_list.begin(), waiting_list.begin() + n, out);
+    return n;
 }
 
 void post_foreign(PTR(OSMesgQueue) mq, OSMesg msg, bool jam, bool retry) {

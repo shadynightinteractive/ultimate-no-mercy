@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Every arena's ramp and stage playable where it stands, from its models (the user, 2026-11-02: "making every stage playable on the closeup ramp
-without transition, even the Revenge and WM 2000 ones. Use collision detection based on the models on the ramp. Irish whips should crash opponents
-into them"). data/stagecollide/COLLISION.md has what the game's wall engine allows; src/arena_ringstage.c runs what this makes.
+"""Every arena's ramp and stage playable where it stands, from its models (requirement 2026-11-02: every stage playable on the close-up ramp
+with no transition, the Revenge and WM 2000 ones too, with collision from the models on the ramp; Irish whips crash opponents
+into them). data/stagecollide/COLLISION.md has what the game's wall engine allows; the exe's src/main/native/native_ringstage.cpp runs what this makes.
 
 From the arena's stage set (the parts the match draws, in the ring's world: gen/wmport.py's pack + the generated headers) and its crowd and barricades:
   - a grid of CELL units over the stage. A cell's floors are the up-facing triangles over it. The ground is flooded from the aisle's mouth, a step of
@@ -31,7 +31,7 @@ PACK = os.path.join(HERE, "..", "build", "wmport.bin")
 CELL = 20
 GRID = 40             # (the running game's map: u8 per cell)
 STEP = 24             # (rise between neighbouring cells: RAW's ramp is 4 a cell)
-BODY0, BODY1 = 12, 110  # (what a man runs into, above his feet: his legs and body. Higher reads RAW's arches, which curve in over his head, as solid: the user's whips would crash in the open)
+BODY0, BODY1 = 12, 110  # (what a man runs into, above his feet: his legs and body. Higher reads RAW's arches, which curve in over his head, as solid: whips would crash in the open)
 LOW_TOP = 170         # (a top lower than this over the floor: a box, too high to step on)
 UP = 0.70             # (a triangle's normal's y: a floor)
 X0, X1 = -2400, 2400
@@ -313,6 +313,21 @@ def simplify_loop(lp, tol):
 def area2(lp):
     return sum(lp[i][0] * lp[(i + 1) % len(lp)][1] - lp[(i + 1) % len(lp)][0] * lp[i][1] for i in range(len(lp)))
 
+def convex_hull(lp):
+    ps = sorted(set(lp))
+    if len(ps) <= 2: return ps
+    def cross(o, a, b): return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, hi = [], []
+    for p in ps:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], p) <= 0: lo.pop()
+        lo.append(p)
+    for p in reversed(ps):
+        while len(hi) >= 2 and cross(hi[-2], hi[-1], p) <= 0: hi.pop()
+        hi.append(p)
+    out = lo[:-1] + hi[:-1]
+    if (area2(out) > 0) != (area2(lp) > 0): out.reverse()
+    return out
+
 def wall_kind(a, b, r):
     """what a wall is: 1 a crash (a model behind it, in a man's way), 0 a drop (the floor's edge, nothing there). A model off the ground counts: the logo board at the back of
     MONDAY NITRO's stage stands past the floor's edge"""
@@ -356,8 +371,10 @@ def result_of(set_tris, crowd_tris):
     path = dp(path, SIMPLIFY)
     props = []
     for lp in loops:
-        s = simplify_loop(lp, SIMPLIFY)
-        if len(s) < 3: s = lp          # (too small to simplify away: as it is)
+        h = convex_hull(lp)
+        if len(h) < 3 or area2(h) == 0: h = lp
+        s = simplify_loop(h, SIMPLIFY)
+        if len(s) < 3: s = h          # (too small to simplify away: as it is)
         assert area2(s) != 0
         props.append(s)
     out_walls = [dict(a=a, b=b, crash=wall_kind(a, b, r)) for a, b in segs_of(path)]
@@ -377,7 +394,7 @@ def result_of(set_tris, crowd_tris):
             row.append(None if len(hs) * 2 < len(cs) else round(sum(hs) / len(hs)))
         grid.append(row)
     front = min(r["front"], max(zs) + CELL - 100)      # (an aisle that ends at a doorway, nothing behind: SUMMERSLAM WM 2000)
-    # the crowd's rows by the aisle: how far back they come and how high: the stage's camera is to look over them (src/arena_ringstage.c cam_over_crowd)
+    # the crowd's rows by the aisle: how far back they come and how high: the stage's camera is to look over them (the exe's native_ringstage.cpp cam_over_crowd)
     rows = [t for t in crowd_tris if max(v[1] for v in t) <= 300 and max(v[2] for v in t) > DOOR_LINE and min(abs(v[0]) for v in t) <= 1200]
     crowd_z = max([v[2] for t in rows for v in t] or [0]); crowd_y = max([v[1] for t in rows for v in t] or [0])
     return dict(path=out_walls, props=prop_walls, front=front, grid=dict(x0=gx0, z0=gz0, w=gw, h=gh, cells=grid),

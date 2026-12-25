@@ -13,6 +13,7 @@
 
 namespace ri {
 
+// An encoded sound, as vadpcm_encode returns it.
 struct VadpcmOut {
     Bytes book;          // the codebook tabledesign designs for this sound (0x88 bytes)
     Bytes data;          // the ADPCM frames vadpcm_enc writes (9 per 16 samples, the last one zero-padded; even length)

@@ -1,0 +1,441 @@
+{
+ "about": "Ultimate No Mercy's recipe for Titantron videos and entrance themes from the player's own WWE '13 (Wii) disc: which disc file or sound gives which built-in wrestler his titantron.bik / theme.ogg. No disc material: names, numbers, sizes and SHA-1s only. Made by tools/wwe13/media_recipe.py; used by src/main/wwe13.",
+ "game_ids": [
+  "S3XE78"
+ ],
+ "theme_quality": 0.5,
+ "men": [
+  {
+   "builtin": "the_rock",
+   "titantron": {
+    "file": "movies/titantron/344.bik",
+    "bytes": 6977592,
+    "sha1": "6527ca3039e9499e78eace2cd584b0571b68816c"
+   },
+   "theme": {
+    "event": "Play_MUS_0344_0_0",
+    "media": 259051482,
+    "bytes": 696678,
+    "sha1": "442c3bb36620e5fa95bc5bbd9fea728ab31453bd"
+   },
+   "note": "WWE '13's Attitude Era Rock"
+  },
+  {
+   "builtin": "steve_austin",
+   "titantron": {
+    "file": "movies/titantron/101.bik",
+    "bytes": 7011028,
+    "sha1": "3fd6e30f0754ccf388c753e9a77ec1f6257f7007"
+   },
+   "theme": {
+    "event": "Play_MUS_0101_0_0",
+    "media": 270796738,
+    "bytes": 970934,
+    "sha1": "23e35645269844982ea4d57a87003fd0d0ee5edc"
+   }
+  },
+  {
+   "builtin": "undertaker",
+   "titantron": {
+    "file": "movies/titantron/103.bik",
+    "bytes": 5608720,
+    "sha1": "3035593aa9625e35a28515f3fcd7a8f2ba0349d4"
+   },
+   "theme": {
+    "event": "Play_MUS_0103_0_0",
+    "media": 940729921,
+    "bytes": 838123,
+    "sha1": "507c1bc51af2da836e665377d99631de2d29cb20"
+   },
+   "note": "WWE '13's modern Undertaker (No Mercy's is the 2000 biker)"
+  },
+  {
+   "builtin": "undertaker_1999",
+   "titantron": {
+    "file": "movies/titantron/410.bik",
+    "bytes": 5608844,
+    "sha1": "265b6a8fae54efd4c00bdcc7f66de3393d125599"
+   },
+   "note": "the Ministry-era video (picked by its picture); no theme of that era on the disc"
+  },
+  {
+   "builtin": "kane",
+   "titantron": {
+    "file": "movies/titantron/348.bik",
+    "bytes": 5609252,
+    "sha1": "27acf567993412be5f1f32c810aee1f1d537413d"
+   },
+   "theme": {
+    "event": "Play_MUS_0348_0_0",
+    "media": 466968279,
+    "bytes": 972106,
+    "sha1": "1d472f6ef0a682c75a11fa1ec03db95161e46729"
+   },
+   "note": "WWE '13's Attitude Era Kane"
+  },
+  {
+   "builtin": "mankind",
+   "titantron": {
+    "file": "movies/titantron/246.bik",
+    "bytes": 5608836,
+    "sha1": "e9bfe072148b0d61fc12a5609907ea2b9aa75da9"
+   },
+   "theme": {
+    "event": "Play_MUS_0246_0_0",
+    "media": 24907073,
+    "bytes": 729215,
+    "sha1": "8bd644ed92547e208b6df6378abb8b32692fbe28"
+   }
+  },
+  {
+   "builtin": "cactus_jack",
+   "titantron": {
+    "file": "movies/titantron/245.bik",
+    "bytes": 5610036,
+    "sha1": "55c9db09180ac4030b510cad249af615e2ea0cec"
+   },
+   "theme": {
+    "event": "Play_MUS_0245_0_0",
+    "media": 493072554,
+    "bytes": 966238,
+    "sha1": "12a0def84e5f85963ccf15f8aec3354eacdd425e"
+   }
+  },
+  {
+   "builtin": "shawn_michaels",
+   "titantron": {
+    "file": "movies/titantron/145.bik",
+    "bytes": 5608828,
+    "sha1": "013257890ce6d31117935e230251efc8e1297ac3"
+   },
+   "theme": {
+    "event": "Play_MUS_0145_0_0",
+    "media": 971522191,
+    "bytes": 874813,
+    "sha1": "5d7ddf23fde83f39b5f22c57d859ede0823c93ca"
+   },
+   "note": "WWE '13's DX Shawn Michaels"
+  },
+  {
+   "builtin": "triple_h",
+   "titantron": {
+    "file": "movies/titantron/358.bik",
+    "bytes": 5608788,
+    "sha1": "8df633c0a7e38ec5a5bb56143df12aa5153e2ec1"
+   },
+   "note": "WWE '13's Attitude Era Triple H video; his theme of that era isn't a numbered one"
+  },
+  {
+   "builtin": "x_pac",
+   "titantron": {
+    "file": "movies/titantron/314.bik",
+    "bytes": 5609068,
+    "sha1": "5780c7e61a3231cae6801a056e384c199a29406b"
+   },
+   "theme": {
+    "event": "Play_MUS_0314_0_0",
+    "media": 626324673,
+    "bytes": 1064432,
+    "sha1": "383c16ca20e998f74142d3a5615b949830058c94"
+   }
+  },
+  {
+   "builtin": "road_dogg",
+   "titantron": {
+    "file": "movies/titantron/312.bik",
+    "bytes": 5608860,
+    "sha1": "5c0a9787e9b65100feee0cc2429001fb4268a19c"
+   },
+   "note": "the New Age Outlaws video; no theme numbered his"
+  },
+  {
+   "builtin": "mr_ass",
+   "titantron": {
+    "file": "movies/titantron/313.bik",
+    "bytes": 5608860,
+    "sha1": "5c0a9787e9b65100feee0cc2429001fb4268a19c"
+   },
+   "note": "the New Age Outlaws video (Billy Gunn); his numbered theme is left out: Mr. Ass's isn't on the disc"
+  },
+  {
+   "builtin": "chris_jericho",
+   "titantron": {
+    "file": "movies/titantron/347.bik",
+    "bytes": 5609644,
+    "sha1": "8659eb1d4d0dde22f7568e60a3f09066cafd2725"
+   },
+   "theme": {
+    "event": "Play_MUS_0347_0_0",
+    "media": 195510293,
+    "bytes": 900754,
+    "sha1": "bde8934de9bb45fd151737500771780dbd44ed7b"
+   },
+   "note": "WWE '13's classic Jericho"
+  },
+  {
+   "builtin": "edge",
+   "titantron": {
+    "file": "movies/titantron/349.bik",
+    "bytes": 5608788,
+    "sha1": "dc760b79290a7b2ddf9037b78f0ecc1fdfcfe10c"
+   },
+   "note": "the Brood-era video (WWE '13's 'alt gear' Edge); no theme numbered it"
+  },
+  {
+   "builtin": "christian",
+   "titantron": {
+    "file": "movies/titantron/350.bik",
+    "bytes": 5608788,
+    "sha1": "dc760b79290a7b2ddf9037b78f0ecc1fdfcfe10c"
+   },
+   "note": "the Brood-era video (WWE '13's 'alt gear' Christian); no theme numbered it"
+  },
+  {
+   "builtin": "faarooq",
+   "titantron": {
+    "file": "movies/titantron/315.bik",
+    "bytes": 5586724,
+    "sha1": "dd14111c447ea57b4b2dfcc2f486d664ad241165"
+   },
+   "note": "the APA video; no theme numbered his"
+  },
+  {
+   "builtin": "bradshaw",
+   "titantron": {
+    "file": "movies/titantron/124.bik",
+    "bytes": 5586724,
+    "sha1": "dd14111c447ea57b4b2dfcc2f486d664ad241165"
+   },
+   "note": "the APA video; no theme numbered his"
+  },
+  {
+   "builtin": "godfather",
+   "titantron": {
+    "file": "movies/titantron/316.bik",
+    "bytes": 5608996,
+    "sha1": "aff013b83fb72ad237c1ee36ef6de7c85456379c"
+   },
+   "theme": {
+    "event": "Play_MUS_0316_0_0",
+    "media": 486247291,
+    "bytes": 580662,
+    "sha1": "2a53693df83fd86b9b2ea305fd96f8e142efbe1e"
+   }
+  },
+  {
+   "builtin": "ken_shamrock",
+   "titantron": {
+    "file": "movies/titantron/311.bik",
+    "bytes": 5608820,
+    "sha1": "56300126df1911080685c308fb5bc8df5bf67912"
+   },
+   "theme": {
+    "event": "Play_MUS_0311_0_0",
+    "media": 293994666,
+    "bytes": 963961,
+    "sha1": "bc95f1ff7e8a7b7778dd2b516e4b9eba076638b8"
+   }
+  },
+  {
+   "builtin": "british_bulldog",
+   "titantron": {
+    "file": "movies/titantron/212.bik",
+    "bytes": 5609372,
+    "sha1": "5068ad7881d47e89f403e59b89b16bd817b31e74"
+   },
+   "theme": {
+    "event": "Play_MUS_0212_0_0",
+    "media": 977445650,
+    "bytes": 330990,
+    "sha1": "d519e5fe5c4e655db6c5adeb6065e72242093770"
+   }
+  },
+  {
+   "builtin": "big_boss_man",
+   "titantron": {
+    "file": "movies/titantron/238.bik",
+    "bytes": 4647272,
+    "sha1": "8d8a71ec3d46e9e38591a9e179afc7a70ed23b7d"
+   },
+   "theme": {
+    "event": "Play_MUS_0238_0_0",
+    "media": 809744693,
+    "bytes": 737756,
+    "sha1": "07a107c8119bf5156a6a4a044108fd574a5b1029"
+   }
+  },
+  {
+   "builtin": "mark_henry",
+   "titantron": {
+    "file": "movies/titantron/179.bik",
+    "bytes": 5608824,
+    "sha1": "2f174288f7293c3dcd83e427c115aa54e1d3a04d"
+   },
+   "theme": {
+    "event": "Play_MUS_0179_0_0",
+    "media": 326837384,
+    "bytes": 1027363,
+    "sha1": "1cb9a30a5dfef94040e30d11c5882a9503d12bd4"
+   },
+   "note": "WWE '13's modern Mark Henry"
+  },
+  {
+   "builtin": "trish_stratus",
+   "titantron": {
+    "file": "movies/titantron/302.bik",
+    "bytes": 5608848,
+    "sha1": "9909ae823ca28ec764ec85cd73b81d003feed6d4"
+   },
+   "theme": {
+    "event": "Play_MUS_0302_0_0",
+    "media": 1013665167,
+    "bytes": 966910,
+    "sha1": "c2743107a27ad519e5ee51a7b0fdde11f3854bb7"
+   }
+  },
+  {
+   "builtin": "lita",
+   "titantron": {
+    "file": "movies/titantron/305.bik",
+    "bytes": 4259980,
+    "sha1": "487478de7e627bc2f317d8e83dcee6a029b3137f"
+   },
+   "theme": {
+    "event": "Play_MUS_0305_0_0",
+    "media": 204185590,
+    "bytes": 679187,
+    "sha1": "7bd62f3d3c68848808eb65dcdbdd6d173f912652"
+   }
+  },
+  {
+   "builtin": "stephanie_mcmahon",
+   "titantron": {
+    "file": "movies/titantron/147.bik",
+    "bytes": 5041336,
+    "sha1": "9b6c911ee8914a7dd8e47dc5c8adad916f9a3da6"
+   },
+   "theme": {
+    "event": "Play_MUS_0147_0_0",
+    "media": 439630287,
+    "bytes": 877178,
+    "sha1": "42e3033f534516965b0dbb03dcaa3af9723104cd"
+   }
+  },
+  {
+   "builtin": "vince_mcmahon",
+   "titantron": {
+    "file": "movies/titantron/115.bik",
+    "bytes": 7011184,
+    "sha1": "84701193a106dac259ea45dbd414a4e5ccd6d1b7"
+   },
+   "theme": {
+    "event": "Play_MUS_0115_0_0",
+    "media": 186397323,
+    "bytes": 953465,
+    "sha1": "7106430f77fb7eb3850aa1028e9260d5cb125806"
+   }
+  },
+  {
+   "builtin": "shane_mcmahon",
+   "titantron": {
+    "file": "movies/titantron/152.bik",
+    "bytes": 5608924,
+    "sha1": "3e7df53dc47db0bdee480add9e3b32b4c0400d39"
+   },
+   "theme": {
+    "event": "Play_MUS_0152_0_0",
+    "media": 981733780,
+    "bytes": 953312,
+    "sha1": "bd84517b2c730c7627099be57362c913b89f9a37"
+   }
+  },
+  {
+   "builtin": "big_show",
+   "titantron": {
+    "file": "movies/titantron/351.bik",
+    "bytes": 3906292,
+    "sha1": "435e55a18673567fe746084ffbc440807de7614f"
+   },
+   "theme": {
+    "event": "Play_MUS_0351_0_0",
+    "media": 569379124,
+    "bytes": 670478,
+    "sha1": "77f6e65913ee99df648d2038bc9006457f856c16"
+   },
+   "note": "WWE '13's Attitude Era Big Show"
+  },
+  {
+   "builtin": "bret_hart",
+   "titantron": {
+    "file": "movies/titantron/177.bik",
+    "bytes": 5608908,
+    "sha1": "8477ee8e1a4a27070f66847b112102cb97604ff7"
+   },
+   "theme": {
+    "event": "Play_MUS_0177_0_0",
+    "media": 65454669,
+    "bytes": 879707,
+    "sha1": "b52aca0c586af20cc03ba35ed240767920530350"
+   }
+  },
+  {
+   "builtin": "kevin_nash",
+   "titantron": {
+    "file": "movies/titantron/335.bik",
+    "bytes": 5608900,
+    "sha1": "c2869a778d2fc630e86a0949a4107f0d0dcecb73"
+   },
+   "theme": {
+    "event": "Play_MUS_0335_0_0",
+    "media": 950343530,
+    "bytes": 900367,
+    "sha1": "78ea477f97bc5aad155e647fdea849e1642c2a16"
+   },
+   "note": "WWE '13's later Kevin Nash (the Revenge port's is 1998)"
+  },
+  {
+   "builtin": "booker_t",
+   "titantron": {
+    "file": "movies/titantron/338.bik",
+    "bytes": 5608580,
+    "sha1": "8ebba1e98b7ce5473f51fb16e71dd8671ca8c884"
+   },
+   "theme": {
+    "event": "Play_MUS_0338_0_0",
+    "media": 387011664,
+    "bytes": 1098932,
+    "sha1": "091bebe334c746cabf6fa64d83bb52245cf36ee7"
+   },
+   "note": "WWE '13's modern Booker T (the Revenge port's is 1998)"
+  },
+  {
+   "builtin": "rey_mysterio",
+   "titantron": {
+    "file": "movies/titantron/123.bik",
+    "bytes": 5608788,
+    "sha1": "680443483bb52681a7907c554ecf3f6abb6f5569"
+   },
+   "theme": {
+    "event": "Play_MUS_0123_0_0",
+    "media": 445782252,
+    "bytes": 882920,
+    "sha1": "7412f1d56680941452f1d537099b6cb6c1027e30"
+   },
+   "note": "WWE '13's modern Rey Mysterio (the Revenge port's is 1998)"
+  },
+  {
+   "builtin": "eddie_guerrero",
+   "titantron": {
+    "file": "movies/titantron/156.bik",
+    "bytes": 5608812,
+    "sha1": "fb32a1f5a14be3f869fa14ceafe98e09cb1b4730"
+   },
+   "theme": {
+    "event": "Play_MUS_0156_0_0",
+    "media": 344385387,
+    "bytes": 808494,
+    "sha1": "f1adf34652d8dacf17f1f90941d7dc15d7b23b96"
+   }
+  }
+ ]
+}

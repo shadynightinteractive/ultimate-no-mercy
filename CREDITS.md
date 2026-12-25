@@ -27,7 +27,7 @@ build's Python side (`mod/gen/vadpcm.py`) runs the same tools themselves; it doe
   restricts redistributing its code. So the port does not follow them: the two functions were written from scratch from
   the mathematics (an LU factorisation with partial pivoting and row scaling, then forward and back substitution), not from
   that code, keeping only the order of the floating-point operations the results depend on. Every theme the importer
-  encodes is still the same bytes (relclean, 2026-11-19, the user's decision of that day).
+  encodes is still the same bytes (relclean, 2026-11-19, a project decision of that day).
 
-(Recorded 2026-11-19, relcheck: publishing the VADPCM port was approved by the user on 2026-11-19 -- "I looked at your
-list you needed from me and I concur with your recommendations" -- with this credit.)
+(Recorded 2026-11-19, relcheck: publishing the VADPCM port was approved on 2026-11-19,
+with this credit.)

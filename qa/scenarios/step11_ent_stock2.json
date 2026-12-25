@@ -1,0 +1,33 @@
+{
+  "about": "wwe13crowd step 11 (2026-12-02): entrances in the full arena -- the close shots show the arena in play (its stage, set, ramp and crowd), the close set not built: a Royal Rumble's first two entrances (the two who start it; QA's driven singles and tag matches have none) at RAW IS WAR (No Mercy's own venue with a stage), CPU only; shots through the entrances (two of the five close shots a run, each entrant his own); with THE ROCK first (other entrants: other close shots)",
+  "match": "rumble",
+  "wrestlers": [
+    "THE ROCK"
+  ],
+  "arena": "RAW IS WAR",
+  "control": [
+    "cpu"
+  ],
+  "matches": 1,
+  "seconds": 70,
+  "shots": 10,
+  "shot_when": "$c.mode -eq 0 -and $c.screen -eq 42 -and $c.entrance_step -ge 3 -and $c.entrance_step -le 28",
+  "expect": [
+    {
+      "name": "the entrances ran",
+      "when": "any",
+      "check": "mode == 0 and screen == 42 and entrance_step >= 1 and entrance_step <= 29"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ],
+  "options": {
+    "rumble_entrants": 4,
+    "rumble_interval": 45,
+    "titantron_screens": true,
+    "titantron_live": true
+  }
+}

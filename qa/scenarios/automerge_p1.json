@@ -1,5 +1,5 @@
 {
-  "about": "automerge (2026-11-23): F2's MERGE SAME WRESTLERS on -- a one-on-one PLAYED: player 1 (slot 0) is WrestleMania 2000's PRINCE ALBERT (0x03C0, in Albert's box as his variants) at his controller (qa_gr_p1 4: the guest referee test's player, after his opponent in and out of the ring, striking, grappling, struggling when down), the Undertaker the computer's, on RAW IS WAR. The playability check (the user's rule: no test build without a player-1 check): he plays as himself (his own number in slot 0, his theme from his folder), hits his opponent, and the match ends with a decision.",
+  "about": "automerge (2026-11-23): F2's MERGE SAME WRESTLERS on -- a one-on-one PLAYED: player 1 (slot 0) is WrestleMania 2000's PRINCE ALBERT (0x03C0, in Albert's box as his variants) at his controller (qa_gr_p1 4: the guest referee test's player, after his opponent in and out of the ring, striking, grappling, struggling when down), the Undertaker the computer's, on RAW IS WAR. The playability check (project rule: no test build without a player-1 check): he plays as himself (his own number in slot 0, his theme from his folder), hits his opponent, and the match ends with a decision.",
   "match": "singles",
   "wrestlers": [
     "0x03C0",

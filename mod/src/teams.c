@@ -127,10 +127,13 @@ typedef struct {
                                         //  on the floor before one, the longest a legal man stayed out, legal-man steps outside)
 } Teams;
 static Teams tm;
+#ifdef ARCADE_TEST
 static s8 hud_corner[NM_SLOTS_CAP], hud_pic[NM_SLOTS_CAP];   // (the HUD: each panel's corner and picture -- teams_hud, below)
+#endif
 static int tm_pending_n, tm_pending_elim;
 int teams_trace;                 // (QA: the game's log traces every man every 5 s -- logic.c sets it for a QA team match)
 
+#ifdef ARCADE_TEST
 static u32 rec(int s) { return T_REC(s); }
 static int present(int s) { return RDS16(rec(s) + T_ID) != -1; }
 static int cpu(int s) { return (RD8(rec(s) + T_ROLE) & 8) != 0; }   // (the computer plays him: the game runs his AI)
@@ -140,7 +143,37 @@ static float fabs_f(float v) { return v < 0 ? -v : v; }
 static float sqrt_f(float v) { if (v <= 0) return 0; float x = v > 1 ? v : 1; for (int i = 0; i < 20; i++) x = 0.5f * (x + v / x); return x; }
 static float dist2(int a, int b) { float dx = wx(a) - wx(b), dz = wz(a) - wz(b); return sqrt_f(dx * dx + dz * dz); }
 static int other(int t) { return t ^ 1; }
+#endif
 
+// Shared RDRAM state accessed by logic.c, native_story.cpp, native_teams.cpp, and native_teams_rt.cpp:
+int sv_size = 4, sv_pick, sv_pick_b;       // F2 > SURVIVOR SERIES > MEN A SIDE (2..8), TEAM 1 / TEAM 2 PICKED (0 random, 1 select)
+static int sv_armed;
+u32 sv_rules_word; int sv_rules_set;        // (logic.c keeps them: config survivor_rules_lo / _hi / _set)
+u32 dbg_sv_rules;                           // (QA: loads given ours | stores taken << 8 | defaults made << 16 | count-out row << 24)
+u32 dbg_sv_rules_qa;                        // (QA, logic.c: the RULES page driver -- qa_sv_rules_co)
+u32 dbg_sv_boxes;                           // (QA: the boxes the panel was last given | frames drawn so << 8)
+u32 dbg_sv_panel_calls, dbg_sv_panel_last;  // (QA: calls | their last kind & 0xF << 16 | count << 20 | asked for << 24 | n << 28)
+static s32 sv_box_frame[16][4], sv_box_photo[16][4], sv_box_mark[16][4], sv_box_idle[16][4];
+static char sv_caption_text[64], sv_sole_name[24], sv_result_text[64];
+static int sv_sole, sv_result;
+static const char sv_cap_default[] = "Survivor Series";
+int arcade_draw_lumberjacks(u16* ids, u8* looks, int n, const u16* not_these, int n_not);   // (logic.c: the pool, wrestlers only)
+
+void teams_story_share_fill(u32* ptrs) {
+    ptrs[23] = (u32)&sv_result;
+    ptrs[24] = (u32)&sv_sole;
+    ptrs[25] = (u32)sv_caption_text;
+    ptrs[26] = (u32)sv_sole_name;
+    ptrs[27] = (u32)sv_result_text;
+    ptrs[28] = (u32)&tm.live;
+    ptrs[29] = (u32)&tm.elim;
+    ptrs[30] = (u32)&sv_armed;
+    ptrs[31] = (u32)&tm_pending_n;
+    ptrs[32] = (u32)&tm_pending_elim;
+    ptrs[33] = (u32)sv_cap_default;
+}
+
+#ifdef ARCADE_TEST
 // the slots of a side for n a side: team A 0, 1, 4, 5, 8, 9 ..., team B 2, 3, 6, 7, 10, 11 ... (slot & 2: the side)
 static int side_slot(int t, int k) { return ((k >> 1) << 2) | (t << 1) | (k & 1); }
 static int count_for(int n) { int a = side_slot(0, n - 1), b = side_slot(1, n - 1); return (a > b ? a : b) + 1; }
@@ -171,18 +204,8 @@ int teams_arm(int n, int elim, const u16* ids, const u8* looks) {
 void teams_disarm(void) { tm_pending_n = 0; }
 
 // ---- the request from the menus (round 3): a Survivor Series chosen -- Multi Play's / Versus's Survivor Series row ------
-// F2 > SURVIVOR SERIES keeps the defaults (logic.c reads and saves them); the Survivor Series MATCH page's rows set this
-// request's own (-1: F2's). The match is the game's tag match: its select takes the first four (team A slots 0 / 1, team B
-// 2 / 3, as the game's tag select gives them); the men past two a side are drawn at random from the select's pages
-// (wrestlers only: arcade_draw_lumberjacks keeps women, announcers and the four out -- the Royal Rumble's pool) or picked by
-// the player on the select after the first four (team A's, then team B's: any man he picks).
-// (round 6, the user: "allow user to select random for only opponent CPU team": each team its own -- TEAM 1 PICKED / TEAM 2
-//  PICKED in F2, "Team 1: Random / Select" and "Team 2: ..." on the MATCH page; the picks taken are the select's team 1's men
-//  past two, then team 2's, for each team that is Select)
-int sv_size = 4, sv_pick, sv_pick_b;       // F2 > SURVIVOR SERIES > MEN A SIDE (2..8), TEAM 1 / TEAM 2 PICKED (0 random, 1 select)
-static int sv_armed, sv_m_size = -1, sv_m_pick = -1, sv_drawn, sv_n, sv_rule10 = -1, sv_drawn_mask = -1;
+static int sv_m_size = -1, sv_m_pick = -1, sv_drawn, sv_n, sv_rule10 = -1, sv_drawn_mask = -1;
 static u16 sv_pair[4], sv_ids[16]; static u8 sv_looks[16];
-int arcade_draw_lumberjacks(u16* ids, u8* looks, int n, const u16* not_these, int n_not);   // (logic.c: the pool, wrestlers only)
 int arcade_picked_lumberjacks(u16* ids, u8* looks, int from, int n);                     // (logic.c: the select's picks from `from`)
 int arcade_not_a_wrestler(u16 id);
 static int eff_size(void) { int n = sv_m_size >= 2 ? sv_m_size : sv_size; return n < 2 ? 2 : n > 8 ? 8 : n; }
@@ -194,10 +217,10 @@ int survivor_armed(void) { return sv_armed; }
 int survivor_size(void) { return eff_size(); }
 
 // ---- the Superstar Select in TEAM order (svfix) ---------------------------------------------------------------------------
-// The user's play test of 7a574258: "It allows you to select the first two of your team and then you have to select the
-// first two of the opposing team, even if that team was set to random? It should allow you select the full team for player
-// 1, and then the full team for CPU or player 2 .. It shouldn't move to the next team selection unless all of the first team
-// is selected .. If any team is random, bypass that team entirely and leave them as 'CPU' boxes."
+// The play test of 7a574258: the select took the first two of the player's team, then the
+// first two of the opposing team, even with that team on random. Wanted: the whole team for player
+// 1, then the whole team for the CPU or player 2, with no move to the next team's selection until all of the first team
+// is picked; a random team is passed over entirely, its boxes left as CPU.
 // Why it ran in pairs: the select is the game's tag select -- its picks 0 / 1 are team 1's men (slots 0 / 1), 2 / 3 team 2's
 // (slots 2 / 3), and set_up_match_from_picks (func_80136784) puts pick k in slot k; round 3 only added picks past the four
 // for the men past two a side. So the game asked for A1 A2 B1 B2 and then the rest, and a Random team's first two were still
@@ -331,7 +354,7 @@ static void sel_to_game_order(void) {
     removal_s("; drawn "); removal_num((s32)dbg_sel_drawn); removal_say();
 }
 // ---- the Survivor Series' own RULES (svfix, launch) -------------------------------------------------------------------------
-// The coordinator / the user ("We definitely need the 'count-out' eliminations solved"; the real rules eliminate by
+// (Count-out eliminations are required; the real rules eliminate by
 // count-out): a Survivor Series starts with the game's 20 count-out ON. The game keeps each match type's RULES in its save --
 // 14 packed words (the save image *0x800F6134 + 0x6E28, 4 bytes a slot) -- the RULES page opens on the type's slot
 // (load_rules_for_context -> apply_rules_preset(0x4B + slot) -> load_rules_preset unpacks it into the page's rows
@@ -348,15 +371,12 @@ static void sel_to_game_order(void) {
 #define SV_RULES_WORDS 0x6E28u              // + 4 x slot: the packed rules a match type
 #define SV_ROM_PRESETS 0x800F5E78u          // 12 bytes a preset (the game's own)
 #define SV_COUNT_OUT_20 1                   // the COUNT OUT row's choice for the 20 count
-u32 sv_rules_word; int sv_rules_set;        // (logic.c keeps them: config survivor_rules_lo / _hi / _set)
 static int sv_rules_slot = -1, sv_load_swap, sv_apply_swap;
 static u32 sv_slot_saved, sv_apply_words[14];
 static u32 sv_tag_first; static int sv_tag_seen;   // (QA: the tag slot's word as first seen this run)
 static u8 sv_tag_rows[12] __attribute__((aligned(8)));
 static u32 sv_q_loads, sv_q_stores, sv_q_defaults, sv_q_tag_ok, sv_q_tag_co = 0xF;
 GAMEFN(void, func_800E2B44, 0x800E2B44u, (s32 e, u32 dst));   // load_rules_preset
-u32 dbg_sv_rules;                           // (QA: loads given ours | stores taken << 8 | defaults made << 16 | count-out row << 24)
-u32 dbg_sv_rules_qa;                        // (QA, logic.c: the RULES page driver -- qa_sv_rules_co)
 static u32 sv_word_at(int slot) { u32 img = RD32(SV_SAVE_IMAGE); return GAME_PTR(img) ? img + SV_RULES_WORDS + 4u * (u32)slot : 0; }
 // load_rules_preset (func_800E2B44) is about to put preset e into rows dst
 void survivor_rules_load_pre(s32 e, u32 dst) {
@@ -423,11 +443,9 @@ void survivor_finalize_pre(void) {
 }
 void survivor_finalize_post(void) { if (sv_rule10 >= 0) RD8(T_RULE_ROWS + 10) = (u8)sv_rule10; sv_rule10 = -1; }
 // The match card's caption (story.c story_card_text: the tag match's text 0xF0F1): "Survivor Series" while one is asked for
-// After the match (round 3, the user: "the results naming the sole survivor"): with one man of the winning side left, the
+// After the match (round 3: the results name the sole survivor): with one man of the winning side left, the
 // caption names him -- "Survivor Series: Sole Survivor <his name>" (his name as his match record has it, +0xDC, kept when
 // the match ends: the records are the menus' again after it).
-static char sv_caption_text[64], sv_sole_name[24], sv_result_text[64];
-static int sv_sole, sv_result;
 static void note_sole_survivor(void) {
     sv_sole = 0; sv_result = 1;
     int wt = tm.winner - 1, n = 0, who = -1;
@@ -468,7 +486,7 @@ u32 survivor_caption(s32 id) {
     if (id != 0xF0F1) return 0;
     if (sv_sole && !tm.live) return (u32)sv_caption_text;          // (the match over: the results)
     if (!(sv_armed || (tm_pending_n >= 2 && tm_pending_elim) || (tm.live && tm.elim))) return 0;
-    return (u32)"Survivor Series";
+    return (u32)sv_cap_default;
 }
 // The match records have been built (slots.c's return hook; the menus build them as the select ends and again as they leave
 // for the match): a Survivor Series asks for its men past two a side -- the same ones while the four are the same. 1: asked.
@@ -607,10 +625,229 @@ static void zone_team(int on) {
     zone_set = on;
 }
 void teams_zone_reset(void) { zone_set = -1; zone_team(0); }   // (slots.c match_slots_setup: every match starts with the ROM's)
+#endif
 // ---- set-up (slots.c match_slots_setup, after the game's set_up_match_wrestlers) --------------------------------------
+extern void plat_teams_elim_mask(u32 mask);
+extern void plat_teams_share(u32 ptrs);
+extern void plat_teams_eliminate(s32 slot, u32 how);
+extern u32 dbg_rt_calls, dbg_pm_calls, dbg_tl_calls, dbg_tl_dropped, dbg_tl_partner;
+u32 dbg_rb_calls, dbg_rb_spared;      // (QA: the rebound/dive steps reached; teammates within reach (66) kept on the apron)
+u32 dbg_ho_steps, dbg_ho_kept;        // (QA: the 147 steps in a team match; targets put back to their pair's man)
+static u32 teams_share_ptrs[39] __attribute__((aligned(8)));
+static int teams_shared;
+static void teams_share_once(void) {
+    if (teams_shared) return;
+    teams_shared = 1;
+    teams_share_ptrs[0]  = (u32)&tm.live;
+    teams_share_ptrs[1]  = (u32)&tm.per_side;
+    teams_share_ptrs[2]  = (u32)&tm.slots;
+    teams_share_ptrs[3]  = (u32)tm.team;
+    teams_share_ptrs[4]  = (u32)&dbg_rb_calls;
+    teams_share_ptrs[5]  = (u32)&dbg_rb_spared;
+    teams_share_ptrs[6]  = (u32)&dbg_ho_steps;
+    teams_share_ptrs[7]  = (u32)&dbg_ho_kept;
+    teams_share_ptrs[8]  = (u32)&tm.elim;
+    teams_share_ptrs[9]  = (u32)&tm.over;
+    teams_share_ptrs[10] = (u32)&tm.winner;
+    teams_share_ptrs[11] = (u32)&tm.co_final;
+    teams_share_ptrs[12] = (u32)&tm.last_out;
+    teams_share_ptrs[13] = (u32)tm.legal;
+    teams_share_ptrs[14] = (u32)tm.left;
+    teams_share_ptrs[15] = (u32)tm.state;
+    teams_share_ptrs[16] = (u32)tm.since;
+    teams_share_ptrs[17] = (u32)tm.exit;
+    teams_share_ptrs[18] = (u32)tm.leg;
+    teams_share_ptrs[19] = (u32)tm.exit_t;
+    teams_share_ptrs[20] = (u32)&tm.steps;
+    teams_share_ptrs[21] = (u32)&tm.q_elims;
+    teams_share_ptrs[22] = (u32)&tm.q_elim_mask;
+    teams_share_ptrs[23] = (u32)&tm.q_next_legal;
+    teams_share_ptrs[24] = (u32)&tm.q_legal_seen;
+    teams_share_ptrs[25] = (u32)&tm.q_picks;
+    teams_share_ptrs[26] = (u32)&tm.q_takeovers;
+    teams_share_ptrs[27] = (u32)&tm.q_player_slot;
+    teams_share_ptrs[28] = (u32)&tm.q_player_acts;
+    teams_share_ptrs[29] = (u32)&tm.q_player_steps;
+    teams_share_ptrs[30] = (u32)&sv_sole;
+    teams_share_ptrs[31] = (u32)&sv_result;
+    teams_share_ptrs[32] = (u32)sv_caption_text;
+    teams_share_ptrs[33] = (u32)sv_sole_name;
+    teams_share_ptrs[34] = (u32)&dbg_rt_calls;
+    teams_share_ptrs[35] = (u32)&dbg_tl_calls;
+    teams_share_ptrs[36] = (u32)&dbg_tl_dropped;
+    teams_share_ptrs[37] = (u32)&dbg_tl_partner;
+    teams_share_ptrs[38] = 0u;   // (sv_panel_args is native in native_teams_rt.cpp)
+    plat_teams_share((u32)teams_share_ptrs);
+}
+void teams_share(void) { teams_share_once(); }
+#ifndef ARCADE_TEST
+extern void plat_tm_rt_share(u32 ptrs);
+extern int plat_tm_arm(int n, int elim, const u16* ids, const u8* looks);
+extern void plat_tm_disarm(void);
+extern void plat_tm_sv_arm(int on);
+extern void plat_tm_sv_menu_set(int size, int pick);
+extern int plat_tm_sv_armed(void);
+extern int plat_tm_sv_size(void);
+extern int plat_tm_sv_select_picks(void);
+extern void plat_tm_sv_select_step(int on_select, s32 scr);
+extern void plat_tm_sv_rules_load_pre(s32 e, u32 dst);
+extern void plat_tm_sv_rules_load_post(void);
+extern void plat_tm_sv_rules_apply_pre(s32 apply);
+extern void plat_tm_sv_rules_apply_post(void);
+extern void plat_tm_sv_finalize_pre(void);
+extern void plat_tm_sv_finalize_post(void);
+extern int plat_tm_on_records(void);
+extern int plat_tm_armed(void);
+extern int plat_tm_live(void);
+extern int plat_tm_elim_live(void);
+extern int plat_tm_qa_on(void);
+extern void plat_tm_sv_panel_args(u32 area);
+extern void plat_tm_zone_reset(void);
+extern void plat_tm_setup(int slots);
+extern void plat_tm_area_change(void);
+extern int plat_tm_co_call(void);
+extern int plat_tm_on_elim(s32 slot);
+extern void plat_tm_cpu(s32 s);
+extern void plat_tm_cpu_pre(s32 s);
+extern void plat_tm_step(void);
+extern void plat_tm_after(void);
+extern int plat_tm_hud(void);
+extern void plat_tm_qa(u32 q);
+extern void plat_tm_qa_more(u32 q);
+extern void plat_tm_qa_pad(u32 pad);
+extern void plat_tm_dodge(s32 s, int from_hook);
+extern void plat_tm_dodge_watch(s32 s);
+extern void plat_tm_aa_cpu(s32 s);
+extern void plat_tm_aa_step(void);
+extern void plat_tm_aa_qa(u32 q);
+extern void plat_tm_aa_pad(u32 pad, int q);
+extern void plat_tm_taunt_note(s32 s);
+extern void plat_tm_taunt_measure(void);
+int qa_sv_p1;
+int qa_tag_reach;
+int qa_apron;
+int qa_sv_taunt_stock;
+u32 dbg_taunt_kept, dbg_taunt_dropped;
+static u32 tm_rt_share_ptrs[63] __attribute__((aligned(8)));
+static u32 tm_rt_scratch[48] __attribute__((aligned(8)));
+static int tm_rt_shared;
+static void tm_rt_ensure_shared(void) {
+    if (tm_rt_shared) return;
+    tm_rt_shared = 1;
+    teams_share_once();
+    tm_rt_share_ptrs[0]  = (u32)&tm.live;
+    tm_rt_share_ptrs[1]  = (u32)&tm.per_side;
+    tm_rt_share_ptrs[2]  = (u32)&tm.slots;
+    tm_rt_share_ptrs[3]  = (u32)tm.team;
+    tm_rt_share_ptrs[4]  = (u32)&dbg_rb_calls;
+    tm_rt_share_ptrs[5]  = (u32)&dbg_rb_spared;
+    tm_rt_share_ptrs[6]  = (u32)&dbg_ho_steps;
+    tm_rt_share_ptrs[7]  = (u32)&dbg_ho_kept;
+    tm_rt_share_ptrs[8]  = (u32)&tm.elim;
+    tm_rt_share_ptrs[9]  = (u32)&tm.over;
+    tm_rt_share_ptrs[10] = (u32)&tm.winner;
+    tm_rt_share_ptrs[11] = (u32)&tm.co_final;
+    tm_rt_share_ptrs[12] = (u32)&tm.last_out;
+    tm_rt_share_ptrs[13] = (u32)tm.legal;
+    tm_rt_share_ptrs[14] = (u32)tm.left;
+    tm_rt_share_ptrs[15] = (u32)tm.state;
+    tm_rt_share_ptrs[16] = (u32)tm.since;
+    tm_rt_share_ptrs[17] = (u32)tm.exit;
+    tm_rt_share_ptrs[18] = (u32)tm.leg;
+    tm_rt_share_ptrs[19] = (u32)tm.exit_t;
+    tm_rt_share_ptrs[20] = (u32)&tm.steps;
+    tm_rt_share_ptrs[21] = (u32)&tm.q_elims;
+    tm_rt_share_ptrs[22] = (u32)&tm.q_elim_mask;
+    tm_rt_share_ptrs[23] = (u32)&tm.q_next_legal;
+    tm_rt_share_ptrs[24] = (u32)&tm.q_legal_seen;
+    tm_rt_share_ptrs[25] = (u32)&tm.q_picks;
+    tm_rt_share_ptrs[26] = (u32)&tm.q_takeovers;
+    tm_rt_share_ptrs[27] = (u32)&tm.q_player_slot;
+    tm_rt_share_ptrs[28] = (u32)&tm.q_player_acts;
+    tm_rt_share_ptrs[29] = (u32)&tm.q_player_steps;
+    tm_rt_share_ptrs[30] = (u32)&sv_sole;
+    tm_rt_share_ptrs[31] = (u32)&sv_result;
+    tm_rt_share_ptrs[32] = (u32)&dbg_rt_calls;
+    tm_rt_share_ptrs[33] = (u32)&dbg_tl_calls;
+    tm_rt_share_ptrs[34] = (u32)&dbg_tl_dropped;
+    tm_rt_share_ptrs[35] = (u32)&tm.q_qa;
+    tm_rt_share_ptrs[36] = (u32)&tm_pending_n;
+    tm_rt_share_ptrs[37] = (u32)&tm_pending_elim;
+    tm_rt_share_ptrs[38] = (u32)&teams_trace;
+    tm_rt_share_ptrs[39] = (u32)&qa_sv_p1;
+    tm_rt_share_ptrs[40] = (u32)&qa_tag_reach;
+    tm_rt_share_ptrs[41] = (u32)&qa_apron;
+    tm_rt_share_ptrs[42] = (u32)&dbg_taunt_kept;
+    tm_rt_share_ptrs[43] = (u32)&dbg_taunt_dropped;
+    tm_rt_share_ptrs[44] = (u32)&qa_sv_taunt_stock;
+    tm_rt_share_ptrs[45] = (u32)tm_rt_scratch;
+    tm_rt_share_ptrs[46] = (u32)&sv_size;
+    tm_rt_share_ptrs[47] = (u32)&sv_pick;
+    tm_rt_share_ptrs[48] = (u32)&sv_pick_b;
+    tm_rt_share_ptrs[49] = (u32)&sv_armed;
+    tm_rt_share_ptrs[50] = (u32)&sv_rules_word;
+    tm_rt_share_ptrs[51] = (u32)&sv_rules_set;
+    tm_rt_share_ptrs[52] = (u32)&dbg_sv_rules;
+    tm_rt_share_ptrs[53] = (u32)&dbg_sv_rules_qa;
+    tm_rt_share_ptrs[54] = (u32)&dbg_sv_boxes;
+    tm_rt_share_ptrs[55] = (u32)&dbg_sv_panel_calls;
+    tm_rt_share_ptrs[56] = (u32)&dbg_sv_panel_last;
+    tm_rt_share_ptrs[57] = (u32)sv_box_frame;
+    tm_rt_share_ptrs[58] = (u32)sv_box_photo;
+    tm_rt_share_ptrs[59] = (u32)sv_box_mark;
+    tm_rt_share_ptrs[60] = (u32)sv_box_idle;
+    tm_rt_share_ptrs[61] = 0u;   // (arcade_draw_lumberjacks is native in native_logic_rumble.cpp)
+    tm_rt_share_ptrs[62] = (u32)&dbg_pm_calls;
+    plat_tm_rt_share((u32)tm_rt_share_ptrs);
+}
+void teams_rt_share(void) { tm_rt_ensure_shared(); }
+int teams_arm(int n, int elim, const u16* ids, const u8* looks) { tm_rt_ensure_shared(); return plat_tm_arm(n, elim, ids, looks); }
+void teams_disarm(void) { tm_rt_ensure_shared(); plat_tm_disarm(); }
+void survivor_arm(int on) { tm_rt_ensure_shared(); plat_tm_sv_arm(on); }
+void survivor_menu_set(int size, int pick) { tm_rt_ensure_shared(); plat_tm_sv_menu_set(size, pick); }
+int survivor_armed(void) { tm_rt_ensure_shared(); return plat_tm_sv_armed(); }
+int survivor_size(void) { tm_rt_ensure_shared(); return plat_tm_sv_size(); }
+int survivor_select_picks(void) { tm_rt_ensure_shared(); return plat_tm_sv_select_picks(); }
+void survivor_select_step(int on_select, s32 scr) { tm_rt_ensure_shared(); plat_tm_sv_select_step(on_select, scr); }
+void survivor_rules_load_pre(s32 e, u32 dst) { tm_rt_ensure_shared(); plat_tm_sv_rules_load_pre(e, dst); }
+void survivor_rules_load_post(void) { tm_rt_ensure_shared(); plat_tm_sv_rules_load_post(); }
+void survivor_rules_apply_pre(s32 apply) { tm_rt_ensure_shared(); plat_tm_sv_rules_apply_pre(apply); }
+void survivor_rules_apply_post(void) { tm_rt_ensure_shared(); plat_tm_sv_rules_apply_post(); }
+void survivor_finalize_pre(void) { tm_rt_ensure_shared(); plat_tm_sv_finalize_pre(); }
+void survivor_finalize_post(void) { tm_rt_ensure_shared(); plat_tm_sv_finalize_post(); }
+int teams_on_records(void) { tm_rt_ensure_shared(); return plat_tm_on_records(); }
+int teams_armed(void) { tm_rt_ensure_shared(); return plat_tm_armed(); }
+int teams_live(void) { tm_rt_ensure_shared(); return plat_tm_live(); }
+int teams_elim_live(void) { tm_rt_ensure_shared(); return plat_tm_elim_live(); }
+int teams_qa_on(void) { tm_rt_ensure_shared(); return plat_tm_qa_on(); }
+void sv_panel_args(u32 area) { tm_rt_ensure_shared(); plat_tm_sv_panel_args(area); }
+void teams_qa_more(u32 q) { tm_rt_ensure_shared(); plat_tm_qa_more(q); }
+void teams_zone_reset(void) { tm_rt_ensure_shared(); plat_tm_zone_reset(); }
+void teams_setup(int slots) { tm_rt_ensure_shared(); plat_tm_setup(slots); }
+void teams_area_change(void) { tm_rt_ensure_shared(); plat_tm_area_change(); }
+int teams_co_call(void) { tm_rt_ensure_shared(); return plat_tm_co_call(); }
+int teams_on_elim(s32 slot) { tm_rt_ensure_shared(); return plat_tm_on_elim(slot); }
+void teams_cpu(s32 s) { tm_rt_ensure_shared(); plat_tm_cpu(s); }
+void teams_cpu_pre(s32 s) { tm_rt_ensure_shared(); plat_tm_cpu_pre(s); }
+void teams_step(void) { tm_rt_ensure_shared(); plat_tm_step(); }
+void teams_after(void) { tm_rt_ensure_shared(); plat_tm_after(); }
+int teams_hud(void) { tm_rt_ensure_shared(); return plat_tm_hud(); }
+void teams_qa(u32 q) { tm_rt_ensure_shared(); plat_tm_qa(q); }
+void teams_qa_pad(u32 pad) { tm_rt_ensure_shared(); plat_tm_qa_pad(pad); }
+void teams_dodge(s32 s, int from_hook) { tm_rt_ensure_shared(); plat_tm_dodge(s, from_hook); }
+void teams_dodge_watch(s32 s) { tm_rt_ensure_shared(); plat_tm_dodge_watch(s); }
+void apron_audit_cpu(s32 s) { tm_rt_ensure_shared(); plat_tm_aa_cpu(s); }
+void apron_audit_step(void) { tm_rt_ensure_shared(); plat_tm_aa_step(); }
+void apron_audit_qa(u32 q) { tm_rt_ensure_shared(); plat_tm_aa_qa(q); }
+void apron_audit_pad(u32 pad, int q) { tm_rt_ensure_shared(); plat_tm_aa_pad(pad, q); }
+void teams_taunt_note(s32 s) { tm_rt_ensure_shared(); plat_tm_taunt_note(s); }
+void teams_taunt_measure(void) { tm_rt_ensure_shared(); plat_tm_taunt_measure(); }
+#else
 void teams_setup(int slots) {
+    teams_share_once();
     zone_team(0);
     tm.live = 0;
+    plat_teams_elim_mask(0);
     int n = tm_pending_n;
     tm_pending_n = 0;
     u32 mf = RD32(NM_MATCH_FLAGS);
@@ -670,6 +907,7 @@ void teams_setup(int slots) {
     for (int s = 0; s < NM_SLOTS_CAP; s++) tm.prev_tgt[s] = s < slots ? RDS32(rec(s) + T_TARGET) : -1;
     for (int s = 0; s < NM_SLOTS_CAP; s++) { hud_corner[s] = -1; hud_pic[s] = -1; }   // (every panel placed by teams_hud at its first call: rc1 showed UNDERTAKER at 0:05 in team A's lower corner -- the game's own corners are not slot k at k)
     tm.live = 1; tm.armed = 1; tm.q_qa = 1; sv_sole = 0; tm.co_final = -1;
+    plat_teams_elim_mask(0);
     removal_s("teams: set up "); removal_num(n); removal_s(" a side, slots "); removal_num(slots); removal_s(", elimination "); removal_num(tm.elim);
     removal_s(", tag spots "); for (int i = 0; i < 4; i++) { removal_num(RDS16(T_TAG_SPOTS + 4u * (u32)i)); removal_s(","); removal_num(RDS16(T_TAG_SPOTS + 4u * (u32)i + 2u)); removal_s(" "); }
     removal_say();
@@ -695,6 +933,7 @@ void teams_area_change(void) {
 
 // ---- the elimination ---------------------------------------------------------------------------------------------------
 static void begin_waiting(int s) { tm.state[s] = MS_WAITING; tm.since[s] = 1000u + tm.steps; }
+#ifdef ARCADE_TEST
 static void make_legal(int t, int s) {
     u32 r = rec(s);
     tm.legal[t] = s; tm.state[s] = MS_LEGAL;
@@ -702,7 +941,7 @@ static void make_legal(int t, int s) {
     RDS16(r + T_LEGAL_TIME) = 0; RDS16(r + T_TAG_STAMINA) = RDS16(r + T_STAMINA);
     tm.q_legal_seen |= 1u << s;
 }
-// THE TAKE-OVER (the user, 2026-11-26: when a human's man is eliminated, the human takes over his team's next man still in
+// THE TAKE-OVER (2026-11-26: when a human's man is eliminated, the human takes over his team's next man still in
 // and plays on until his whole team is out). The game's own way, as its tag hand-over passes a player from one man to the
 // other (hand_over_legal_man): the computer bit +0xE9 8 moves -- the eliminated man becomes the computer's (his walk out is
 // its), the man taking over loses it, and the game reads the player's controller for him from then on (read_slot_controls:
@@ -733,6 +972,7 @@ static void eliminate(int s, const char* how) {
     int was_legal = tm.state[s] == MS_LEGAL, was_player = !cpu(s);
     tm.state[s] = MS_ELIMINATED; tm.exit[s] = T_EXIT_RING; tm.exit_t[s] = 0; tm.leg[s] = 0;
     tm.left[t]--; tm.q_elims++; tm.q_elim_mask |= 1u << s; tm.last_out = s;
+    plat_teams_elim_mask(tm.q_elim_mask);
     RD8(rec(s) + T_ROLE) &= (u8)~0x10u;
     removal_s("teams: ELIMINATED slot "); removal_num(s); removal_s(" (team "); removal_num(t); removal_s(", "); removal_s(how);
     removal_s(") at "); removal_num((s32)(tm.steps / T_SECOND)); removal_s(" s; left "); removal_num(tm.left[0]); removal_s(" - "); removal_num(tm.left[1]);
@@ -747,6 +987,13 @@ static void eliminate(int s, const char* how) {
     relink(t); relink(other(t));
     aim_all();
 }
+#else
+static void eliminate(int s, const char* how) {
+    teams_share_once();
+    u32 kind = (how && how[0] == 'c') ? 1u : (how && how[0] == 'o') ? 2u : 0u;
+    plat_teams_eliminate((s32)s, kind);
+}
+#endif
 // The match over by our own count (the count-out above): the game's end -- end_match_with_result with the winners (the side
 // left, its legal man first, three at most: the game's lists) and the last man out, the count-out and the match's end -- and
 // the bell, as a story's scripted count-out ends it (story.c story_co_call).
@@ -773,6 +1020,7 @@ int teams_co_call(void) {
     return 1;
 }
 // func_8011723C (logic.c arcade_elim_check): slot is out (a fall on him) -> 1 the match is over, 0 it goes on; -1 not ours
+#ifdef ARCADE_TEST
 int teams_on_elim(s32 slot) {
     if (!tm.live || !tm.elim) return -1;
     if (slot < 0 || slot >= tm.slots || tm.team[slot] == 0xFF) return -1;
@@ -780,6 +1028,7 @@ int teams_on_elim(s32 slot) {
     eliminate(slot, slot == tm.co_final ? "count-out" : "a fall");
     return tm.over ? 1 : 0;
 }
+#endif
 
 // ---- the eliminated man's walk out -------------------------------------------------------------------------------------
 static u16 dpad_to(float dx, float dz) {                         // (the eight ways: up +z, right +x -- gameplay.c)
@@ -825,7 +1074,7 @@ static void put_away(int s) {
     removal_s("teams: slot "); removal_num(s); removal_s(back ? " walked to the back after " : " put away (not back by himself) after "); removal_num(tm.exit_t[s] / T_SECOND); removal_s(" s"); removal_say();
 }
 
-// ---- more than three a side (apronaudit fixes, 2026-11-28, the user's approval) ---------------------------------------
+// ---- more than three a side (apronaudit fixes, approved 2026-11-28) ---------------------------------------
 // The apron line of a team of four or more covers most of each rope side; the audit (STATE_apronaudit.md) measured what
 // the stock rules do to it: a rebound knocks off every man on the apron within 66 whatever his team (knock_men_off_apron,
 // 0x801211F8), a man knocked off climbs back at his team's corner (state 146's fixed points), and a player's legal man's
@@ -842,9 +1091,10 @@ static void put_away(int s) {
 //      to the man tagged out.
 #define T_BUSY          0x80u    // u16: bit 0 -- a state step / state change under way (knock_men_off_apron leaves such a man be)
 static int big_teams(void) { return tm.live && tm.per_side > 3; }
-// (1) the rebound's own team spared
+// (1) the rebound's own team spared: runs natively in exe/WWFNoMercyRecomp/src/main/native/native_teams.cpp
+//     (func_8010F624, func_8013BB78, func_8013B0B4). Kept under ARCADE_TEST for headless N64 tests only.
+#ifdef ARCADE_TEST
 static u16 rb_marked;
-u32 dbg_rb_calls, dbg_rb_spared;      // (QA: the hooked state steps reached; teammates within the reach (66) kept on the apron)
 void teams_rebound_pre(u32 step) {
     dbg_rb_calls++;
     if (rb_marked) { for (int o = 0; o < NM_SLOTS_CAP; o++) if (rb_marked & (1u << o)) RD16(rec(o) + T_BUSY) &= (u16)~1u; rb_marked = 0; }
@@ -865,6 +1115,7 @@ void teams_rebound_post(void) {
     for (int o = 0; o < NM_SLOTS_CAP; o++) if (rb_marked & (1u << o)) RD16(rec(o) + T_BUSY) &= (u16)~1u;
     rb_marked = 0;
 }
+#endif
 // (2) a player's legal man keeps his partner (stock relinks only when the partner is no longer waiting)
 static int teams_steady_partner(void) { return big_teams(); }
 // (3) back to his own place on the apron
@@ -938,8 +1189,9 @@ static void home_cpu(int s) {
 // of the match whose target the step changed is given his pair's man back when the two were such a pair as the step
 // began -- human or computer alike: the game's own pairing kept, not a choice of target -- except the tag's own two men
 // (the man tagged in and his +0x0C, the man tagged out), whom the hand-over aims as it means to.
+// On PC, func_8013874C (tag handover pair guard) runs natively in exe/WWFNoMercyRecomp/src/main/native/native_teams.cpp.
+#ifdef ARCADE_TEST
 static s32 ho_tg[NM_SLOTS_CAP], ho_st[NM_SLOTS_CAP]; static s32 ho_in = -1, ho_out = -1;
-u32 dbg_ho_steps, dbg_ho_kept;          // (QA: the 147 steps hooked in a team match; targets put back to their pair's man)
 void teams_handover_pre(u32 step) {
     ho_in = -1;
     if (!tm.live) return;
@@ -964,6 +1216,7 @@ void teams_handover_post(void) {
     }
     ho_in = -1;
 }
+#endif
 
 // the computer player has decided slot s's buttons (slots.c match_slots_cpu): an eliminated man's walk out is his role
 void teams_cpu(s32 s) {
@@ -1005,18 +1258,26 @@ static void target_fix(int s) {
     if (o >= 0) { RDS32(rec(s) + T_TARGET) = o; tm.q_targets_fixed++; }
 }
 // the computer player is about to decide slot s (run_cpu_step's start, hooks_recomp.c arcade_on_cpu): his target a man present
+#ifdef ARCADE_TEST
 s32 teams_retarget(u32 self, u32 flags);
+#endif
 void teams_cpu_pre(s32 s) {
     if (!tm.live || s < 0 || s >= tm.slots) return;
     target_fix(s);
-    // (round 6, the user: "players shouldn't be able to 'focus' at their team members ... Check the CPU's target choice keeps
-    //  the same rule too") A computer man in the ring, standing, whose target is a teammate (b25: a waiting man's target is
+    // (round 6: players can't focus on their own team members, and the CPU's target choice keeps
+    //  the same rule) A computer man in the ring, standing, whose target is a teammate (b25: a waiting man's target is
     //  his legal partner -- the tag's, as in a stock tag match -- and a man who came in for a save kept it and grappled him):
     //  the game's own target switch for him (func_800EC484, as C-right: the nearest man of the other side). A waiting man on
     //  the apron keeps his partner (the tag). Never a player's man.
     s32 tg = RDS32(rec(s) + T_TARGET), st = RDS32(rec(s) + T_STATE);
     if (cpu(s) && tg >= 0 && tg < tm.slots && tg != s && tm.team[tg] == tm.team[s] && tm.state[s] != MS_ELIMINATED &&
-        (RD16(rec(s) + T_AREA) & 1u) && st >= 1 && st <= 3 && teams_retarget(rec(s), 1)) tm.q_targets_fixed++;
+        (RD16(rec(s) + T_AREA) & 1u) && st >= 1 && st <= 3 &&
+#ifdef ARCADE_TEST
+        teams_retarget(rec(s), 1))
+#else
+        plat_game_call(GF_RETARGET, rec(s), 1, 0))
+#endif
+        tm.q_targets_fixed++;
 }
 
 // (svfix QA) how long each legal man has been on the floor outside the ring, and the count-outs as they come: the number the
@@ -1087,8 +1348,8 @@ void teams_step(void) {
     // on the floor is counted out -- eliminated as the game's own count-out records a man out (end_match_with_result, the
     // count-out, not the match's end) -- and the count starts again; the last man of a side out ends the match (b5's first
     // elimination run: slot 1 counted out in a brawl outside ended the whole match at 77 s).
-    // (svfix, the user's play test of 7a574258: "Leaving the ring or getting thrown out of the ring results in an instant
-    //  count-out loss". The count's numbers still to come (0x8016B594) are the count's length while no count runs: update_
+    // (svfix, the play test of 7a574258: leaving the ring or being thrown out of it gave an instant
+    //  count-out loss. The count's numbers still to come (0x8016B594) are the count's length while no count runs: update_
     //  count_out's reset (mode 1) sets them from the table 0x80146568 by the count-out kind 0x800A9462 -- { 0, 10, 20 } -- and
     //  mode 3 takes one off per number shown. With count-outs off (kind 0: the RULES page's COUNT OUT row on its last
     //  choices -- the game's own tag preset has it so) they are 0 at every step, and a legal man was "counted out" the step
@@ -1220,6 +1481,7 @@ void teams_after(void) {
       removal_s(" (partner "); removal_num((s32)dbg_dodge_partner); removal_s("), runners met "); removal_num((s32)dbg_dodge_runners);
       removal_s("; plan-choice hook calls "); removal_num((s32)dbg_dodge_hook); removal_s(", late path "); removal_num((s32)dbg_dodge_late); removal_say(); }
     tm.live = 0;
+    plat_teams_elim_mask(0);
 }
 
 // ---- the HUD (round 3): the panels of the legal men -------------------------------------------------------------------
@@ -1275,8 +1537,8 @@ static void hud_place(int p, int c) {
     hud_corner[p] = (s8)c; dbg_hud_moves++;
 }
 // ---- the score (svfix): each team's eliminations, on screen ---------------------------------------------------------------
-// The user: "In the match, lets add a score to show how many pins each team has. Look at how additional on screen text is
-// handled in Royal Rumble for placement." The game's own numbers beside the HUD panels: show_player_hud_counts
+// Requested: in the match, a score of how many pins each team has, placed the way the Royal Rumble places its
+// extra on-screen text. The game's own numbers beside the HUD panels: show_player_hud_counts
 // (func_800E0A0C, ovl_e) -- a two-digit number a side in the HUD's digit pictures (0x80153730), which the game's match HUD
 // (update_hud_popups_and_counts, func_800E0304) shows for the Royal Rumble's counts (the men left to enter) and, under the
 // falls rule 0x80000, for a tag match's falls a side (slot_fall_count of the side's two slots summed: counts[0] team 1's,
@@ -1319,8 +1581,8 @@ int teams_hud(void) {
     if (!tm.live) return 0;
     int want[NM_SLOTS_CAP];
     for (int s = 0; s < NM_SLOTS_CAP; s++) want[s] = -1;
-    // (svfix, the user: "Power bars - keep to 4. Always show the active wrestlers who are legal in the match, and then the next
-    //  two in line. Swap as wrestlers are tagged in, eliminated, etc." Each side's legal man at its top corner and its NEXT IN
+    // (svfix: power bars kept to 4 -- always the legal wrestlers in the match, then the next
+    //  two in line, swapped as wrestlers are tagged in, eliminated, etc. Each side's legal man at its top corner and its NEXT IN
     //  LINE under him: the waiting man who has waited longest -- the one who comes in when the legal man is eliminated
     //  (pick_next's order). It was the legal man's partner, which for a player's legal man is the waiting man nearest him,
     //  so the lower panels changed as he walked about the ring. Four panels at most; every other one hidden.)
@@ -1596,7 +1858,7 @@ u32 qa_tag_reach_word(void) {
 }
 // (svfix, qa_sv_p1 & 4) player 1 LEAVES THE RING and stays out on the floor, from the bell on and with every man he takes over:
 // the referee's count is what is tried -- with the count-out on, his man is counted out at the count's end (not the step he
-// lands outside: the user's play test of 7a574258), with it off he stays out as long as he likes. Buttons only: through the
+// lands outside: the play test of 7a574258), with it off he stays out as long as he likes. Buttons only: through the
 // ropes the way he came in (the stick out from the ring's middle, C-up at the ropes; off the apron the stick out), then on
 // the floor a few steps out from the apron and nothing more. Back in the ring (thrown in): out again.
 static void qa_pad_leave(u32 pad) {
@@ -1641,8 +1903,8 @@ void teams_qa_pad(u32 pad) {
 }
 
 // ---- the waiting men's dodge (svfix item 5) --------------------------------------------------------------------------------
-// The user: "AI much stronger in Survivor Series matches with more than 3 people on a team - they should dodge like 50% more
-// at least." The apron audit (2026-11-27, its QA block below): a waiting man is knocked off the apron by a man rebounding off the
+// Requested: the AI much stronger in Survivor Series matches with more than 3 men a team -- dodging about 50% more
+// at least. The apron audit (2026-11-27, its QA block below): a waiting man is knocked off the apron by a man rebounding off the
 // ropes beside him (knock_men_off_apron, 0x801211F8: every man on the apron within 66 of the rebounder, team-blind), and the
 // line of three to seven waiting men covers most of a side's ropes -- rebounds with a waiting man within reach: stock 3 in
 // 93, 4-on-4 14 in 43, 8-on-8 28 in 60. The game's own answer is the dodge: when a computer man on the apron picks a new
@@ -1735,14 +1997,17 @@ void teams_dodge_watch(s32 s) {
     }
 }
 
-// ---- who a man may target, and whom the camera frames (survivor round 6, the user's play test) ----------------------------
-// The user (rc2): "In Match, players shouldn't be able to 'focus' at their team members. Defer to how tag matches work."
+// ---- who a man may target, and whom the camera frames (survivor round 6, a play test) ----------------------------
+// (rc2) In a match, players can't focus on their own team members, as in tag matches.
 // The target switch (C-right, the CPU's too: ai_press_c_right_when_free) is func_800EC484 -- in this build the six-man
 // engine's rewrite (six-engine/work/rw/r_800EC484.c): the men in play by distance, never himself, his current target
 // (+0x08) or his partner (+0x0C). That is the stock tag match's rule: a side of two, the other man his +0x0C. A team of
 // up to eight has one +0x0C (the man he tags with: teams.c ONE PARTNER), so his other teammates were targetable. Here the
 // same function, the rewrite's own steps, with the partner rule taken per side: in a team match nobody of his own team,
 // and nobody eliminated (out of the match, +0x94 & 1, walking out); every other match exactly as before.
+#endif
+u32 dbg_rt_calls, dbg_pm_calls;            // (QA: the target switch's and the camera mask's calls -- the replacements reached)
+#ifdef ARCADE_TEST
 GAMEFN(float, func_8012EA74, 0x8012EA74u, (u32 a, u32 b));   // distance_xz between two body points
 static inline s32 gp_slots(void) { s32 n; __asm__ volatile("move %0, $gp" : "=r"(n)); return n; }   // (the match's count: as the rewrite reads it)
 static int rt_skip(u32 self, int i) {
@@ -1752,7 +2017,6 @@ static int rt_skip(u32 self, int i) {
     if (tm.team[i] == 0xFF || tm.team[me] == 0xFF) return 0;
     return tm.team[i] == tm.team[me] || tm.state[i] == MS_ELIMINATED;
 }
-u32 dbg_rt_calls, dbg_pm_calls;            // (QA: the target switch's and the camera mask's calls -- the replacements reached)
 s32 teams_retarget(u32 self, u32 flags) {
     dbg_rt_calls++;
     struct { s32 slot; float d; } e[NM_SLOTS_CAP], t;
@@ -1787,27 +2051,13 @@ s32 teams_retarget(u32 self, u32 flags) {
         if (e[i].slot != -1) { RDS32(self + 0x8) = e[i].slot; return 1; }
     return 0;
 }
-// The user (rc2): "When a player is eliminated ... camera should remove them from factoring into view ... It shouldn't
-// focus on anyone eliminated." A tag match's camera frames slots_in_play_mask (func_800EE594: every slot whose +0xA0 isn't
-// -1 -- the match flags 0x01C82000 take it in match_camera_keep_all_in_view / frame_camera_on_men / update_match_camera),
-// which is how a stock tag partner on the apron stays in the shot. The Royal Rumble leaves its eliminated men out by the
-// out-of-play bit (+0x94 & 1, camera_slot_mask); a tag match never had one. Here the same mask with a team match's
-// eliminated men left out from the moment of elimination (the waiting men on the apron framed as stock partners are).
-u32 teams_play_mask(void) {
-    dbg_pm_calls++;
-    s32 n = gp_slots();
-    u32 m = 0;
-    for (s32 i = 0; i < n && i < 16; i++) {
-        if (RDS16(rec(i) + 0xA0) == -1) continue;
-        if (tm.live && i < tm.slots && tm.team[i] != 0xFF && tm.state[i] == MS_ELIMINATED) continue;
-        m |= 1u << i;
-    }
-    return m & 0xFFFFu;
-}
+#endif
+// (auditfix 2026-12-03: slots_in_play_mask func_800EE594 moved native into exe src/main/native/native_teams.cpp;
+//  eliminated mask pushed via plat_teams_elim_mask above. dbg_pm_calls stays 0.)
 
 // ---- the Superstar Select's match panel: every member of both teams (survivor round 6) ----------------------------------
-// The user (rc2): "We need to be able to see the team we're selecting in the select menu. It caps at 4 right now, I'm not
-// even sure what I'm selecting. We need to see each team member icon. And the opponent icon." The panel's boxes are drawn
+// (rc2) The select menu must show the whole team being picked: it stopped at 4, so the picks
+// weren't clear; each team member's icon and the opponents' icons must show. The panel's boxes are drawn
 // each frame by draw_match_mode_panel (ovl_c func_80114FBC; its mod copy has the photo numbers): box i is pick i (0x800A95A0
 // + 12 i) -- a picked man's photo and short name, the pick being made now highlighted (picks_placed 0x800BD948), a pick to
 // come its controller's mark -- placed by four tables of { left, top, right, bottom } in the menus' 640 x 480 space
@@ -1818,15 +2068,10 @@ u32 teams_play_mask(void) {
 // then each Select team's men past two), a Random team's men past two its last boxes, their picks empty with the
 // computer's mark (drawn after the select). Kind -1 (no "VS" / "&" of the kind's: their places are a pair's); "VS" drawn
 // at the kind's own place, the game's picture.
+#ifdef ARCADE_TEST
 GAMEFN(s32, func_80114294, 0x80114294u, (u32 dl, s32 file, s32 l, s32 t, s32 r, s32 b, s32 a));   // draw_screen_picture
 #define SEL_PICKS    0x800A95A0u           // the select's picks: 12 bytes each (u16 Superstar, costume, controller at +3)
 #define SEL_VS_RECTS 0x8014A4E4u           // "VS" by kind: { l, t, r, b } s32
-static s32 sv_box_frame[16][4], sv_box_photo[16][4], sv_box_mark[16][4], sv_box_idle[16][4];
-u32 dbg_sv_boxes;                          // (QA: the boxes the panel was last given | frames drawn so << 8)
-// (the panel's room on the select, in its tables' units (x about 2.6 screen pixels of 1280, y 4 of 960: b25's shots): right of
-//  the Superstar's model and the name bar, from under the top edge to above the Random prompt -- team 1's block, "VS", team
-//  2's block; each block's rows and columns the arrangement that gives the
-//  biggest boxes, a box the stock tag box's shape, 3 : 2, with its name strip of 12)
 #define SVP_X0 330
 #define SVP_X1 478
 #define SVP_A0 8
@@ -1863,9 +2108,6 @@ static void sv_box_rect(int team, int k, int n, int i) {
     if (team == 0) { m[1] = ft - 12; m[3] = ft + 4; } else { m[1] = fb - 2; m[3] = fb + 14; }
     s32* d = sv_box_idle[i]; d[0] = fl + fw / 5; d[2] = fr - fw / 5; d[1] = ft + fh * 17 / 50; d[3] = ft + fh * 33 / 50;
 }
-// (the panel's arguments as draw_match_mode_panel starts: `area` the caller's argument area -- +0 the display list's place
-//  (a0), +4 the vertices (a1), +8 the kind (a2), +0xC the box count (a3), +0x10.. the four tables, its stack arguments)
-u32 dbg_sv_panel_calls, dbg_sv_panel_last;   // (QA: calls | their last kind & 0xF << 16 | count << 20 | asked for << 24 | n << 28)
 void sv_panel_args(u32 area) {
     s32 kind = RDS32(area + 8), count = RDS32(area + 0xC);
     int n = eff_size();
@@ -1901,9 +2143,10 @@ void sv_panel_args(u32 area) {
     RD32(area + 0x10) = (u32)sv_box_frame; RD32(area + 0x14) = (u32)sv_box_photo; RD32(area + 0x18) = (u32)sv_box_mark; RD32(area + 0x1C) = (u32)sv_box_idle;
     dbg_sv_boxes = (u32)i | ((dbg_sv_boxes >> 8) + 1u) << 8;
 }
+#endif
 
 // ---- whom a man's moves can reach: a team's own men (survivor round 7) ----------------------------------------------------
-// The user (rc2 / rc8): "players shouldn't be able to 'focus' at their team members. Defer to how tag matches work." Two of
+// (rc2 / rc8) Players can't focus on their own team members, as in tag matches. Two of
 // the game's own rules point a man at another: a strike that lands turns the man struck to the striker (apply_strike_to_
 // target: "unless the striker's partner, +0x0C, is the man struck"), and a grab sets both men's targets (pick_grab_outcome).
 // Who a strike or a grab can reach is one list, build_action_target_list (func_80120D98, ovl_e) through the six-man engine's
@@ -1915,8 +2158,9 @@ void sv_panel_args(u32 area) {
 // partner rule taken per side: a grab reaches nobody of his own team; a strike nobody of it but his own partner (+0x0C:
 // the stock tag match's one teammate a strike can reach, whose hits the game never turns a man to). Every other match: the
 // list as the game made it.
-GAMEFN(void, func_80120D98, 0x80120D98u, (u32 wrestler, s32 arg1, u32 kind, u32 list));   // build_action_target_list
 u32 dbg_tl_calls, dbg_tl_dropped, dbg_tl_partner;   // (QA: the lists built, the teammates taken off them, strike lists holding his partner)
+#ifdef ARCADE_TEST
+GAMEFN(void, func_80120D98, 0x80120D98u, (u32 wrestler, s32 arg1, u32 kind, u32 list));   // build_action_target_list
 void teams_target_list(u32 w, s32 arg1, u32 kind, u32 list) {
     s32 n = gp_slots();
     if (n >= 12) for (s32 i = 11; i < n && i < 64; i++) RDS32(list + 4u * (u32)i) = -1;   // (rw_tl_call's own: the list's end past 11)
@@ -1940,6 +2184,7 @@ void teams_target_list(u32 w, s32 arg1, u32 kind, u32 list) {
     }
     for (int i = o; i < len; i++) RDS32(list + 4u * (u32)i) = -1;   // (the list closed up: its end where the kept ones stop)
 }
+#endif
 
 // ==== QA (apronaudit, 2026-11-27): the men on the apron and the ropes -- in any tag match, a stock 2v2 too ===============
 // The question: with up to seven waiting men a side along the apron, what do rope runs and Irish whips do to them? Only
@@ -1949,6 +2194,7 @@ void teams_target_list(u32 w, s32 arg1, u32 kind, u32 list) {
 // his way back (146, the out-of-place walk; back on the apron where, how far from where he stood); each act of a waiting
 // man on the apron (a state not standing / waiting) and each blow landed by one; the tags and where; men on the apron
 // standing on each other; a man 30 s in one state. A summary every 30 s. QA lj_s .. lj_x (apron_audit_qa).
+#ifdef ARCADE_TEST
 int qa_apron;                            // (logic.c: plat_config "qa_apron": 1 the measure; + 2 the players' legal men driven)
 #define AA_N NM_SLOTS_CAP
 static struct {
@@ -2257,7 +2503,7 @@ void apron_audit_pad(u32 pad, int q) {
     RD16(pad) |= b;
 }
 
-// ==== svfix (2026-11-28, the user's play test of f374ed3): the player's tag and the waiting men's taunts =====================
+// ==== svfix (2026-11-28, the play test of f374ed3): the player's tag and the waiting men's taunts =====================
 // (1) "it seems very hard to tag in a teammate on your Survivor Series team. The default button also controls getting out of
 // the ring, and I get out of the ring instead of tagging, even if I'm in front of a partner ... It should work based on who
 // you're closest to." The game's tag at the ropes (C-up toward the ropes: try_c_up_at_ropes -> try_corner_tag, else out
@@ -2382,3 +2628,4 @@ void teams_taunt_measure(void) {
     }
     if (tt_steps % (60 * T_SECOND) == 0) tt_say("t ");
 }
+#endif

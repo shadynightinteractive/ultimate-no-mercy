@@ -41,6 +41,25 @@ void purge_deferred_controller_profiles() {
 }
 
 bool sdl_event_filter(void* userdata, SDL_Event* event) {
+    // [arcade 2026-12-01] A scripted run (input_state.h) takes nothing from the PC: its keyboard and mouse aren't read and
+    // its controllers aren't opened (so they send nothing); only the script's virtual pads are.
+    if (scripted_input()) {
+        switch (event->type) {
+        case SDL_EventType::SDL_KEYDOWN: case SDL_EventType::SDL_KEYUP:
+        case SDL_EventType::SDL_TEXTINPUT: case SDL_EventType::SDL_TEXTEDITING:
+        case SDL_EventType::SDL_MOUSEMOTION: case SDL_EventType::SDL_MOUSEWHEEL:
+        case SDL_EventType::SDL_MOUSEBUTTONDOWN: case SDL_EventType::SDL_MOUSEBUTTONUP:
+            return false;
+        case SDL_EventType::SDL_CONTROLLERDEVICEADDED:
+            if (!is_scripted_device(event->cdevice.which)) {
+                printf("Controller not opened (a scripted run): %d\n", event->cdevice.which);
+                return false;
+            }
+            break;
+        default:
+            break;
+        }
+    }
     switch (event->type) {
     case SDL_EventType::SDL_KEYDOWN:
     {
@@ -76,17 +95,26 @@ bool sdl_event_filter(void* userdata, SDL_Event* event) {
         SDL_ControllerDeviceEvent* controller_event = &event->cdevice;
         SDL_GameController* controller = SDL_GameControllerOpen(controller_event->which);
         printf("Controller added: %d\n", controller_event->which);
-        if (controller != nullptr) {
-            printf("  Instance ID: %d\n", SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)));
-            // [arcade privacy 2026-11-23] no device path in the log: it names this PC's own device instance
-            recompinput::add_controller_state(SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)), controller);
-
-            if (SDL_GameControllerHasSensor(controller, SDL_SensorType::SDL_SENSOR_GYRO) && SDL_GameControllerHasSensor(controller, SDL_SensorType::SDL_SENSOR_ACCEL)) {
-                SDL_GameControllerSetSensorEnabled(controller, SDL_SensorType::SDL_SENSOR_GYRO, SDL_TRUE);
-                SDL_GameControllerSetSensorEnabled(controller, SDL_SensorType::SDL_SENSOR_ACCEL, SDL_TRUE);
-            }
+        if (controller == nullptr) {
+            break;
         }
-        
+        if (recompinput::is_duplicate_physical_controller(controller)) {
+            SDL_Joystick* dup_joy = SDL_GameControllerGetJoystick(controller);
+            printf("  Skipping duplicate physical controller (VID=%04X PID=%04X)\n",
+                   dup_joy ? SDL_JoystickGetVendor(dup_joy) : 0,
+                   dup_joy ? SDL_JoystickGetProduct(dup_joy) : 0);
+            SDL_GameControllerClose(controller);
+            break;
+        }
+        printf("  Instance ID: %d\n", SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)));
+        // [arcade privacy 2026-11-23] no device path in the log: it names this PC's own device instance
+        recompinput::add_controller_state(SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)), controller);
+
+        if (SDL_GameControllerHasSensor(controller, SDL_SensorType::SDL_SENSOR_GYRO) && SDL_GameControllerHasSensor(controller, SDL_SensorType::SDL_SENSOR_ACCEL)) {
+            SDL_GameControllerSetSensorEnabled(controller, SDL_SensorType::SDL_SENSOR_GYRO, SDL_TRUE);
+            SDL_GameControllerSetSensorEnabled(controller, SDL_SensorType::SDL_SENSOR_ACCEL, SDL_TRUE);
+        }
+
         ControllerGUID guid = profiles::get_guid_from_sdl_controller(controller);
         if (profiles::get_controller_by_guid(guid) < 0) {
             if (players::is_single_player_mode()) {
@@ -109,8 +137,12 @@ bool sdl_event_filter(void* userdata, SDL_Event* event) {
         printf("Controller removed: %d\n", controller_event->which);
         // [wcw fix] Clear the pad from any player slot before its state (and the underlying
         // SDL_GameController) is destroyed, so the slot doesn't keep a dangling pointer.
-        players::handle_controller_removed(recompinput::get_controller_from_joystick_id(controller_event->which));
+        SDL_GameController* controller = recompinput::get_controller_from_joystick_id(controller_event->which);
+        players::handle_controller_removed(controller);
         recompinput::remove_controller_state(controller_event->which);
+        if (controller != nullptr) {
+            SDL_GameControllerClose(controller);
+        }
     }
     break;
     case SDL_EventType::SDL_QUIT: {
@@ -122,6 +154,18 @@ bool sdl_event_filter(void* userdata, SDL_Event* event) {
         ultramodern::quit();     // (the window closed: the game too, and its saves flushed)
         return true;
     }
+    case SDL_EventType::SDL_MOUSEBUTTONDOWN:
+    {
+        if (event->button.button == SDL_BUTTON_LEFT &&
+            event->button.clicks == 2 &&
+            !binding::is_binding() &&
+            !recompinput::mouse_capture_requested() &&
+            SDL_GetRelativeMouseMode() == SDL_FALSE) {
+            host::toggle_fullscreen();
+        }
+    }
+    queue_if_enabled(event);
+    break;
     case SDL_EventType::SDL_MOUSEWHEEL:
     {
         SDL_MouseWheelEvent* wheel_event = &event->wheel;

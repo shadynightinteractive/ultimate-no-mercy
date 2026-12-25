@@ -1,0 +1,62 @@
+{
+ "about": "Virtual Pro Wrestling 64's wrestlers' entrance themes (VPW64 has none of its own), in the World Tour handler's 4-tier order: (1) a theme file of the player's own in his folder -- never written over; (2) with the WCW/nWo Revenge ROM, when he is also in Revenge (by the editor's match key or 'revenge_same'), the theme his Revenge folder gets (Revenge Redux's song when the Redux patch is there, else Revenge's 0x214); (3) with the Revenge ROM, anyone else: a stock Revenge song by his VPW64 select-screen federation (0-8), below; (4) with no Revenge ROM: the song of No Mercy's stock record named in 'last_resort', read from the player's No Mercy ROM at first start.",
+ "revenge_song_by_group": {
+  "0": {
+   "group": "WCW",
+   "song": "0x214",
+   "why": "Revenge's first entrance song: WCW's"
+  },
+  "1": {
+   "group": "nWo",
+   "song": "0x215",
+   "why": "Revenge's second entrance song: nWo men sound apart from WCW's"
+  },
+  "2": {
+   "group": "New Japan",
+   "song": "0x214",
+   "why": "Revenge's first entrance song"
+  },
+  "3": {
+   "group": "All Japan",
+   "song": "0x214",
+   "why": "Revenge's first entrance song"
+  },
+  "4": {
+   "group": "Shoot Style",
+   "song": "0x214",
+   "why": "Revenge's first entrance song"
+  },
+  "5": {
+   "group": "Indies",
+   "song": "0x214",
+   "why": "Revenge's first entrance song"
+  },
+  "6": {
+   "group": "Michinoku",
+   "song": "0x214",
+   "why": "Revenge's first entrance song"
+  },
+  "7": {
+   "group": "Legends",
+   "song": "0x214",
+   "why": "Revenge's first entrance song"
+  },
+  "8": {
+   "group": "Extra",
+   "song": "0x214",
+   "why": "Revenge's first entrance song"
+  }
+ },
+ "last_resort": {
+  "no_mercy_record_name": "UNDERTAKER",
+  "costume": 0,
+  "why": "No Mercy's generic entrance song, the one its record UNDERTAKER plays -- the song only, not his music slot's entrance lights or effects"
+ },
+ "revenge_same": {
+  "about": "VPW64 men who are a Revenge man of another name: VPW64's string ID -> Revenge's full name. Names only.",
+  "ddp_vpw64": "Diamond Dallas Page",
+  "eddie_guerrero_vpw64": "Eddy Guerrero",
+  "marcus_bagwell_vpw64": "Buff Bagwell",
+  "randy_savage_vpw64": "Macho Man Randy Savage"
+ }
+}

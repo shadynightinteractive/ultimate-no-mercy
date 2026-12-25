@@ -1,0 +1,17 @@
+{
+ "about": "revreview (2026-11-29): Sting's look in a match (gloves) -- Sting (Revenge port, costume 0) against Goldberg (Revenge port, REV_SKIN: Revenge's own hands kept), both CPU; the game's cameras for 40 s, then a close camera on the ring's middle. Shots to look at.",
+ "match": "singles",
+ "wrestlers": ["STING", "GOLDBERG"],
+ "costumes": [0, 0],
+ "control": ["cpu", "cpu"],
+ "arena": "MONDAY NITRO",
+ "matches": 0,
+ "seconds": 150,
+ "shots": 3,
+ "camera": { "eye": [0, 215, -240], "at": [0, 150, 0], "from": 20 },
+ "expect": [
+  { "name": "the match started", "when": "any", "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30" },
+  { "name": "Sting and Goldberg", "when": "match", "check": "s0_id == 0x010B and s1_id == 0x010D" },
+  { "name": "nobody's position went bad", "when": "always", "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)" }
+ ]
+}

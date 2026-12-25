@@ -1,0 +1,34 @@
+{
+  "about": "wwe13 (2026-11-29): No Mercy's own WRESTLEMANIA walk measured (for WrestleMania XV '99 from WWE '13): a Royal Rumble's entrants coming down the aisle every 10 s (CPU), shots every 2 s for the match's first 60 s; the men's x, y, z along the aisle are in state.csv. Run with WCW_WWE13_ARENA set to draw a WWE '13 arena, unset for the game's own.",
+  "match": "rumble",
+  "wrestlers": [
+    "0x0001"
+  ],
+  "control": [
+    "cpu"
+  ],
+  "arena": "WRESTLEMANIA",
+  "options": {
+    "rumble_entrants": 6,
+    "rumble_interval": 10,
+    "titantron_screens": true,
+    "titantron_live": true,
+    "qa_rr_first": 2
+  },
+  "matches": 1,
+  "seconds": 150,
+  "shots": 30,
+  "expect": [
+    {
+      "name": "the Rumble started",
+      "when": "any",
+      "check": "stage == 2 and mode == -2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z, s2_x, s2_y, s2_z)"
+    }
+  ],
+  "shot_when": "$c.mode -eq -2 -and $c.match_frames -gt 30 -and $c.match_frames -lt 1800"
+}

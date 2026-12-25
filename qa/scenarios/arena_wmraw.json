@@ -1,5 +1,5 @@
 {
-  "about": "WM2000's RAW IS WAR as the arcade's arena 13 (data/wmarena/WMARENA.md): a CPU singles match with the game's own cameras -- the ring (WM2000's mat, RAW IS WAR aprons, red ropes, black posts), barricades open on the stage side, WM2000's crowd (walls, tiers, the sign holders, the hands), the 3D entrance set as the stage with WM2000's ramp; No Mercy's announce table with JR and King and its steel steps (the user: 'Add JR and King here'), WM2000's -z barricade side out at -690 behind the table. Compare data/wmarena/port_*.png and rig/cap/fly1.png / cam26.png",
+  "about": "WM2000's RAW IS WAR as the arcade's arena 13 (data/wmarena/WMARENA.md): a CPU singles match with the game's own cameras -- the ring (WM2000's mat, RAW IS WAR aprons, red ropes, black posts), barricades open on the stage side, WM2000's crowd (walls, tiers, the sign holders, the hands), the 3D entrance set as the stage with WM2000's ramp; No Mercy's announce table with JR and King and its steel steps (JR and King added here), WM2000's -z barricade side out at -690 behind the table. Compare data/wmarena/port_*.png and rig/cap/fly1.png / cam26.png",
   "wrestlers": [
     "STEVE AUSTIN",
     "THE ROCK"

@@ -15,10 +15,10 @@
 // Rows under TRON_PANEL_EXT need tron.c's changes (TRON_ALL.md section 4: the fold over the texture's own size, the
 // extent check, 32 vertices, the twin and animated pieces); TRON_SIDE_SCREENS: the second screens (optional:
 // Backlash's lower one).
-// Which screen of an arena: the user's choice where there are several (2026-11-01, Titantron Placement QA\To Fix).
+// Which screen of an arena: the chosen one where there are several (2026-11-01, Titantron Placement QA\To Fix).
 // No screen (left out): SUMMERSLAM (4: light cranes, a sign), ROYAL RUMBLE (6: the taxi, the garage), ARMAGEDDON's
 // close-up scene, and the arcade's MONDAY NITRO, HALLOWEEN HAVOC (its crypts' "screens" are painted into their fronts).
-// SURVIVOR SERIES' round disc keeps its own logo (the user's word): its screen is a Titantron of its own (2026-11-01).
+// SURVIVOR SERIES' round disc keeps its own logo (as decided): its screen is a Titantron of its own (2026-11-01).
 #ifndef TP_TWIN
 #define TP_TWIN 2
 #define TP_ANIM 4
@@ -76,7 +76,7 @@ static const TronPanel tron_panels[] = {
     { 1, XSTAGE_SCREEN1_X0, XSTAGE_SCREEN1_X1, XSTAGE_SCREEN1_Y0, XSTAGE_SCREEN1_Y1, 0x00000000u, 0x00000000u, 0 },   // match: texture 0x0E75 (64x64) -- the close set's big screen (blank); texture all colour 0
     { 1, -550, 550, 260, 840, 0x00000000u, 0x00000000u, 0 },   // close-up: mesh 0xB07, texture 0x0E75 (64x64) -- the close set's big screen (blank); texture all colour 0
 #endif
-    // SMACKDOWN (venue 2): the "SMACKDOWN" oval sign at the right of the shell (the user, 2026-11-01: not the oval
+    // SMACKDOWN (venue 2): the "SMACKDOWN" oval sign at the right of the shell (2026-11-01: not the oval
     // doorway in the shell's mouth -- mesh 0xB79, the close set's animated logo, and its copy in the match's set, which
     // show the arena's own picture again). One sign, no twin on the left (the old set has only the one at -x, the close
     // set's extra list only the one pair of halves). The picture cut to the oval (TP_MASK): the sign is a flat quad in
@@ -96,11 +96,11 @@ static const TronPanel tron_panels[] = {
     // meshes 0x5A8 / 0x5A9, textures 0x0874 / 0x0876, framed: 84CC199E / C8051309, C966AA84 / 25BC11E1)
     { 3, XSTAGE_SCREEN3_X0, XSTAGE_SCREEN3_X1, XSTAGE_SCREEN3_Y0, XSTAGE_SCREEN3_Y1, 0xB65A1FE9u, 0x4D7292E1u, 0 },   // match: texture 0x0EF7 (64x64) -- the close set's big screen
     { 3, -360, 360, 1020, 1460, 0xB65A1FE9u, 0x4D7292E1u, 0 },   // close-up: mesh 0xBF7, texture 0x0EF7 (64x64) -- the close set's big screen (high: y 1020..1460, its 3D truss round it)
-    // SURVIVOR SERIES (venue 5): none for now (the user, 2026-11-01: the round disc in the hexagon -- mesh 0xCBF,
+    // SURVIVOR SERIES (venue 5): none for now (2026-11-01: the round disc in the hexagon -- mesh 0xCBF,
     // the close set's animated logo, textures 0x0F57..0x0F6B, and its first frame in the match's set -- stays the
     // arena's own logo, in the close shots too; its own Titantron over the stage is to come as a new piece of the set).
-    // WRESTLEMANIA (venue 7): the two big side screens on their truss over the crowd, left and right (the user,
-    // 2026-11-01: not the panel in the middle at the ramp's end -- mesh 0xD50, texture 0x0FED, and its copy in the
+    // WRESTLEMANIA (venue 7): the two big side screens on their truss over the crowd, left and right (2026-11-01:
+    // not the panel in the middle at the ramp's end -- mesh 0xD50, texture 0x0FED, and its copy in the
     // match's set, which show the arena's own picture again). A mirrored pair: one TP_TWIN row, each the whole picture.
     // (WrestleMania's own set only: the arcade's arenas in venue 7 are arena_current() 10.., no rows.)
 #if TRON_PANEL_EXT

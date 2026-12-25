@@ -34,7 +34,7 @@ constexpr int TRUSS_TEX = 1;                  // the truss picture (its back fac
 constexpr double SET_SCALE = 0.3;
 constexpr double DECK_FRONT_SET = -1000.0;    // the set's deck front: the walkway cut here
 constexpr double CLOSE_POSE_Z = -100.0;       // WM2000's close shots: the Superstars at z ~-100
-// Changed for new features (Ultimate No Mercy): the stagescale agent, 2026-11-20 (arenas_wm.py NM_POSE_Z): WM2000's pose spot at
+// Changed for new features (Ultimate No Mercy): the stagescale work, 2026-11-20 (arenas_wm.py NM_POSE_Z): WM2000's pose spot at
 // No Mercy's (its Superstar poses at z -515 of the close scene, not the origin: the set stood 515 too far behind him); the
 // grate deck no longer carried on toward the camera, its front skirt no longer left out (WrestleMania 2000's own as they are)
 constexpr double NM_POSE_Z = -515.0;
@@ -73,7 +73,9 @@ const VenueCfg VENUES[7] = {
     { "SUMMERSLAM WM 2000",       1.0, 0.0, 1700.0, { 0x6DC, 0x68D, 0, false }, 0x68B, false },
 };
 
+// Reads a byte as a signed 8-bit number.
 int s8(uint8_t b) { return b > 127 ? (int)b - 256 : (int)b; }
+// Integer division rounding toward minus infinity.
 int64_t floordiv(int64_t a, int64_t b) { int64_t q = a / b; if ((a % b != 0) && ((a < 0) != (b < 0))) q--; return q; }
 
 // ---- encode / fits (arenas_wm.encode: the plain form, else the alternate 16-bit-texel form) ------------------------------
@@ -114,11 +116,15 @@ std::optional<Bytes> encode_opt(const Mesh& m) {
     if (out.size() & 1) out.push_back(0);
     return out;
 }
+// Encodes a mesh as a mesh file, stopping the import if no mesh file can hold
+// it.
 Bytes encode(const Mesh& m) {
     auto b = encode_opt(m);
     if (!b) fail("arenas_wm: a mesh no No Mercy mesh file holds (%zu points, %zu triangles)", m.pts.size(), m.tris.size());
     return *b;
 }
+// Whether a mesh's file comes out in the alternative layout (the flag in its
+// first byte).
 bool is_alt(const Mesh& m) { return (encode(m)[0] & 0x80) != 0; }
 
 // merge_greedy: meshes with one key put together in order while the result still encodes
@@ -147,6 +153,7 @@ Mesh empty_mesh() {
     return m;
 }
 
+// A copy of a mesh with a function applied to every point.
 template <class F> Mesh map_pts(const Mesh& m, F f) { Mesh o = m; for (auto& p : o.pts) p = f(p); return o; }
 
 // roty: turned about y by a multiple of 90 degrees ((x, z) -> (z, -x) at 90)
@@ -182,6 +189,8 @@ WmPic brighter(const WmPic& pic) {
     return o;
 }
 
+// Splits a container file into its entries, using the offset table at its
+// start.
 std::vector<Bytes> entries(const Bytes& d) {
     uint32_t n = be32(d, 0);
     std::vector<size_t> offs;
@@ -200,6 +209,8 @@ struct Model {
     Tex tex{}; int w = 0, h = 0, cms = 0, cmt = 0;
 };
 
+// The depth a piece is sorted by for drawing: minus the mean z of its points,
+// so that far pieces come first.
 double depth_of(const std::vector<P3>& verts) {       // depth(): the mean z, the far first (-sum / n)
     double s = 0; for (auto& p : verts) s += p[2];
     return -s / (double)verts.size();
@@ -210,6 +221,10 @@ double uv_base(const std::vector<double>& vals, int per) {
     double lo = vals[0]; for (double v : vals) if (v < lo) lo = v;
     return std::floor(lo / per + 1e-6) * per;
 }
+// Prepares a model's texture coordinates to fit a mesh file's range: whole
+// repeats are removed, triangles spanning too far are halved along their
+// longest edge until they fit, and the triangles are grouped into clusters
+// that each fit.
 Model prep_uv(Model m) {
     int pu = m.w * ((m.cms & 1) ? 2 : 1), pv = m.h * ((m.cmt & 1) ? 2 : 1);
     std::vector<double> su, sv;
@@ -282,6 +297,8 @@ Model prep_uv(Model m) {
 // set_mesh's clip: (points, texels) -> (points, texels) per model
 struct Clip { int kind = 0; double y_min = 0; };      // 0 none, 1 cut_walkway, 2 cut_skirt(y_min)
 
+// Cuts the walkway's set off at the front of the deck, so it doesn't run
+// through the ring area.
 void cut_walkway(std::vector<P3>& V, std::vector<UV>& ST) {
     double zmin = V[0][2]; for (auto& p : V) zmin = std::min(zmin, p[2]);
     if (zmin >= DECK_FRONT_SET) return;
@@ -340,6 +357,7 @@ double side_of(const P3& a, const P3& b, const P3& c, const P3& e) {
     double s = 0; s += n0 * (e[0] - a[0]); s += n1 * (e[1] - a[1]); s += n2 * (e[2] - a[2]);
     return s;
 }
+// A point scaled and then moved.
 P3 placed(const P3& q, double scale, const P3& move) { return { scale * q[0] + move[0], scale * q[1] + move[1], scale * q[2] + move[2] }; }
 
 // a 3 x 3 least-squares fit (close_parts' np.linalg.lstsq of the deck's texels on [x, z, 1]) by Householder QR
@@ -617,6 +635,8 @@ struct Venue {
     }
 };
 
+// The frozen drawing order of a venue's pieces from wm_painter_order.json,
+// checked to be a complete ordering of the n pieces there are.
 std::vector<int> frozen_order(const ojson& fr, int v, const char* which, size_t n) {
     const ojson& e = fr.at("venues").at(std::to_string(v)).at(which);
     if (e.at("n").get<size_t>() != n) fail("wm_painter_order.json: venue %d %s has %zu pieces, the frozen order %zu", v, which, n, e.at("n").get<size_t>());
@@ -630,6 +650,8 @@ std::vector<int> frozen_order(const ojson& fr, int v, const char* which, size_t 
     return o;
 }
 
+// The extent of a mesh as it will be read back from its file: smallest and
+// largest x, then smallest and largest y.
 std::array<int, 4> extent(const Mesh& m) {            // tron_rows' ext(): the mesh read back from its file (the plain form)
     Mesh q = is_alt(m) ? m : Mesh::from_file(encode(m));
     double x0 = q.pts[0][0], x1 = x0, y0 = q.pts[0][1], y1 = y0;
@@ -639,6 +661,10 @@ std::array<int, 4> extent(const Mesh& m) {            // tron_rows' ext(): the m
 
 }  // namespace
 
+// Builds one of WrestleMania 2000's venues as an arcade arena: the stage set
+// for the match and for the close scene in the frozen drawing order, the
+// ring, the crowd by tier, the pieces for the preview render, and the
+// Titantron screen's numbers. Venues are numbered 0..6.
 WmVenue wm_venue(int v, const RomFiles& wm, const ojson& scenes, const ojson& venues, const fs::path& frozen_dir) {
     if (v < 0 || v > 6) fail("WrestleMania 2000 has venues 0..6, not %d", v);
     Venue Vn(v, wm, scenes, venues);
@@ -665,7 +691,7 @@ WmVenue wm_venue(int v, const RomFiles& wm, const ojson& scenes, const ojson& ve
     for (int c = 0; c < 4; c++) {
         std::vector<Mesh> a, b;
         for (int f : BARR_A) if (!(c == 0 && f == 0x5BB)) a.push_back(roty(Vn.wm_mesh(f, BARR_PAL), 90 * c));
-        for (int f : BARR_B) b.push_back(roty(Vn.wm_mesh(f, BARR_PAL), 90 * c));
+        for (int f : BARR_B) if (!(c == 0 && f == 0x5BF)) b.push_back(roty(Vn.wm_mesh(f, BARR_PAL), 90 * c));
         bar.push_back(table_side(join(a))); bar.push_back(table_side(join(b)));
     }
     for (auto& m : bar) W.barricade.push_back({ "", encode(m), Vn.pic_of(BARR_PAL) });
@@ -744,6 +770,8 @@ WmVenue wm_venue(int v, const RomFiles& wm, const ojson& scenes, const ojson& ve
     return W;
 }
 
+// The two rows of the mod's Titantron table for a venue (the match and the
+// close scene), as C text; none for a venue without a screen.
 std::vector<std::string> wm_tron_rows(const WmVenue& V, int k) {
     if (!V.has_screen) return {};
     const int* m = V.tron_match; const int* c = V.tron_close;

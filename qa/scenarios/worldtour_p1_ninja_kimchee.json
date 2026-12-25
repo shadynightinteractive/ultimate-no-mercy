@@ -1,0 +1,53 @@
+{
+  "about": "worldtour (2026-12-01): the player-1 check of World Tour's own fictional men, whose moves are mostly World Tour animations converted for No Mercy (no No Mercy twin) -- a one-on-one PLAYED on RAW IS WAR with MERGE SAME WRESTLERS on: player 1 (slot 0) is the Independent Union's BLACK NINJA (0x0440, black_ninja_wt) at his controller (qa_gr_p1 4), the Dynasty of Aces' KIM CHEE (0x0437, kim_chee_wt) the computer's. He plays as himself, hits his opponent, and the match ends with a decision.",
+  "match": "singles",
+  "wrestlers": [
+    "0x0440",
+    "0x0437"
+  ],
+  "costumes": [
+    0,
+    0
+  ],
+  "control": [
+    "pad1",
+    "cpu"
+  ],
+  "arena": "RAW IS WAR",
+  "options": {
+    "auto_merge": 1,
+    "qa_camprobe": 1,
+    "qa_gr_p1": 4
+  },
+  "matches": 1,
+  "seconds": 900,
+  "speed": 6,
+  "shots": 10,
+  "expect": [
+    {
+      "name": "the match started",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "player 1 is World Tour's Black Ninja on controller 1, World Tour's Kim Chee the computer's",
+      "when": "match",
+      "check": "s0_id == 0x0440 and s0_pad == 1 and s1_id == 0x0437 and s1_pad == 0"
+    },
+    {
+      "name": "player 1 played: his controller pressed for at least 60 steps",
+      "when": "match",
+      "check": "(lj_g & 0xFFFF) >= 60"
+    },
+    {
+      "name": "player 1 hits his opponent (at least 3 times)",
+      "when": "match",
+      "check": "((lj_f & 0xFF) + ((lj_f >> 8) & 0xFF)) >= 3"
+    },
+    {
+      "name": "a decision: the match ended",
+      "when": "end",
+      "check": "matches >= 1"
+    }
+  ]
+}

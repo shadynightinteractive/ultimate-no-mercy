@@ -25,6 +25,25 @@
 
 int arc_controls;                        // 0 regular (the game's), 1 arcade (config "controls")
 
+#ifndef ARCADE_TEST
+// On PC, 6-button arcade controls run natively in exe/WWFNoMercyRecomp/src/main/native/native_arcctl.cpp.
+u32 dbg_arc_last[4], dbg_arc_ctx[4], dbg_arc_taps, dbg_arc_tapinfo[8], dbg_arc_draw[4];
+float dbg_arc_head = 80.0f;
+
+extern void plat_arcctl_reset(void);
+extern void plat_arcctl_port(int port, u32 in_packed, u16* ob, u8* ox, u8* oy);
+extern void plat_arcctl_frame(int on);
+extern void plat_arcctl_draw(int port, u32 rgb);
+
+void arcctl_reset(void) { plat_arcctl_reset(); }
+void arcctl_port(int port, u16 in, s8 sx, s8 sy, u16* ob, u8* ox, u8* oy) {
+    u32 packed = (u32)in | ((u32)(u8)sx << 16) | ((u32)(u8)sy << 24);
+    plat_arcctl_port(port, packed, ob, ox, oy);
+}
+void arcctl_frame(void) { plat_arcctl_frame(arc_controls); }
+void arcctl_draw(int port, u32 rgb) { plat_arcctl_draw(port, rgb); }
+#else
+
 #define WR_BASE  (NM_WRESTLERS - 8u)
 #define WR(s)    (WR_BASE + (u32)(s) * NM_WRESTLER_SIZE)
 #define W_TARGET 0x08
@@ -347,3 +366,4 @@ void arcctl_draw(int port, u32 rgb) {
         draw_fill(x - hw + 1, y + r, (hw - 1) * 2, 1, (c << 8) | a);
     }
 }
+#endif

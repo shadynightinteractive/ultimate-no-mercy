@@ -8,6 +8,7 @@
 // values by tools\romimport\native\wmmedia_check.py, which compares the folder files byte for byte.
 #include "ri_wmmedia.h"
 #include "ri_themes.h"
+#include "ri_images.h"
 #include "ri_vadpcm.h"
 #include <algorithm>
 #include <charconv>
@@ -124,6 +125,7 @@ static const double I0_B[25] = {
     3.39623202570838634515E-9,   2.26666899049817806459E-8,   2.04891858946906374183E-7,
     2.89137052083475648297E-6,   6.88975834691682398426E-5,   3.36911647825569408990E-3,
     8.04490411014108831608E-1 };
+// Evaluates a Chebyshev series, as the Cephes library does.
 static double chbevl(double x, const double* p, int n) {
     double b0 = *p++, b1 = 0.0, b2;
     int i = n - 1;
@@ -147,6 +149,7 @@ static double chbevl(double x, const double* p, int n) {
 // the ratio 1611/1076): so the software path is near, not exact, and the x87 path is the one the checks prove.
 namespace {
 struct U128 { uint64_t hi = 0, lo = 0; };
+// The full 128-bit product of two 64-bit values.
 U128 mul64(uint64_t a, uint64_t b) {                  // the full 128-bit product
     uint64_t a0 = (uint32_t)a, a1 = a >> 32, b0 = (uint32_t)b, b1 = b >> 32;
     uint64_t p00 = a0 * b0, p01 = a0 * b1, p10 = a1 * b0, p11 = a1 * b1;
@@ -156,13 +159,16 @@ U128 mul64(uint64_t a, uint64_t b) {                  // the full 128-bit produc
     r.hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
     return r;
 }
+// The number of significant bits in a 128-bit value.
 int bitlen(const U128& v) {
     uint64_t w = v.hi ? v.hi : v.lo;
     int n = 0;
     while (w) { n++; w >>= 1; }
     return v.hi ? n + 64 : n;
 }
+// Bit i of a 128-bit value.
 bool bit(const U128& v, int i) { return i >= 64 ? (v.hi >> (i - 64)) & 1 : (v.lo >> i) & 1; }
+// A 128-bit value shifted right.
 U128 shr(const U128& v, int s) {
     if (s <= 0) return v;
     U128 r;
@@ -171,6 +177,7 @@ U128 shr(const U128& v, int s) {
     r.lo = (v.lo >> s) | (v.hi << (64 - s)); r.hi = v.hi >> s;
     return r;
 }
+// Whether any of the low n bits of a 128-bit value are set.
 bool low_bits_nonzero(const U128& v, int n) {         // any of bits 0 .. n-1 set
     if (n <= 0) return false;
     if (n >= 128) return v.hi || v.lo;
@@ -201,16 +208,26 @@ double mul_r53(double x, uint64_t m, int e) {
 }
 // double-double arithmetic (Dekker / Knuth: exact sums and products of doubles, no FMA)
 struct DD { double hi, lo; };
+// The sum of two doubles as a double-double: the rounded sum and its exact
+// error.
 DD two_sum(double a, double b) { double s = a + b, bb = s - a; return { s, (a - (s - bb)) + (b - bb) }; }
+// The same for operands where the first is known to be the larger in
+// magnitude.
 DD quick_two_sum(double a, double b) { double s = a + b; return { s, b - (s - a) }; }
+// Splits a double into high and low halves whose product terms are exact.
 void split(double a, double& h, double& l) { double c = 134217729.0 * a; h = c - (c - a); l = a - h; }
+// The product of two doubles as a double-double: the rounded product and its
+// exact error.
 DD two_prod(double a, double b) {
     double p = a * b, ah, al, bh, bl;
     split(a, ah, al); split(b, bh, bl);
     return { p, ((ah * bh - p) + ah * bl + al * bh) + al * bl };
 }
+// Adds two double-doubles.
 DD dd_add(DD a, DD b) { DD s = two_sum(a.hi, b.hi); s.lo += a.lo + b.lo; return quick_two_sum(s.hi, s.lo); }
+// Multiplies two double-doubles.
 DD dd_mul(DD a, DD b) { DD p = two_prod(a.hi, b.hi); p.lo += a.hi * b.lo + a.lo * b.hi; return quick_two_sum(p.hi, p.lo); }
+// Divides a double-double by a small whole number.
 DD dd_div_int(DD a, double n) {                      // a / n for a small integer n
     double q1 = a.hi / n;
     DD p = two_prod(q1, n);
@@ -245,6 +262,10 @@ bool f2xm1_64(double f, uint64_t& m, int& e) {
 }
 }  // namespace
 
+// The exponential function exactly as the reference tool's C runtime computes
+// it on x87 hardware, worked out in software with extended precision, for
+// machines without that hardware. Arguments outside the range the importer
+// uses stop the import.
 double mingw_exp_soft(double x) {
     if (x == 0) return 1.0;
     if (!(std::fabs(x) < 700)) fail("mingw_exp: %g is outside the range the importer uses", x);
@@ -273,6 +294,9 @@ double mingw_exp_soft(double x) {
     return std::ldexp(s, (int)i);                    // (FSCALE by i, then stored as a double: exact here)
 }
 
+// The exponential function as the reference tool's C runtime gives it: its
+// own x87 code path where the processor has it, the software version
+// otherwise. The resampler's filter depends on these exact values.
 double mingw_exp(double x) {
 #if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
     if (x == 0) return 1.0;
@@ -330,6 +354,8 @@ double mingw_exp(double x) {
 #endif
 }
 
+// The modified Bessel function of order zero, as SciPy computes it, used for
+// the resampler's Kaiser window.
 static double sp_i0(double x) {
     if (x < 0) x = -x;
     if (x <= 8.0) return mingw_exp(x) * chbevl((x / 2.0) - 2.0, I0_A, 30);
@@ -476,17 +502,24 @@ static std::vector<double> limit(const std::vector<double>& y, int R) {
 
 // ---- baddblood\game.py: the theme ---------------------------------------------------------------------------------
 static uint32_t ram32(const Bytes& ram, uint32_t a) { a &= 0x7FFFFF; if (a + 4 > ram.size()) fail("RAM read past the image at %X", a); return be32(ram, a); }
+// Reads a 16-bit value from a RAM image by game address; a read past the
+// image stops the import.
 static uint32_t ram16(const Bytes& ram, uint32_t a) { a &= 0x7FFFFF; if (a + 2 > ram.size()) fail("RAM read past the image at %X", a); return be16(ram, a); }
+// Copies bytes out of a RAM image by game address; a read past the image
+// stops the import.
 static void ram_copy(uint8_t* dst, const Bytes& ram, uint32_t a, size_t n) {
     a &= 0x7FFFFF;
     if (a + n > ram.size()) fail("RAM read past the image at %X", a);
     memcpy(dst, ram.data() + a, n);
 }
 
+static const uint32_t WM_BANK_WORD = 0x800571EC; // (WrestleMania 2000's and Badd Blood's word pointing at the music bank)
 static const uint32_t ENTRANCES = 0x8010206C;   // the entrance table: slot k at + 12 k; its music bank sound at + 8 (s16)
 static const int THEME_RATE = 10787;            // the PC player's rate for every theme.bin
 static const double OUT_RATE = 28818.9;         // the game's output rate for a tuning of -48 (game.py's measurement)
 
+// The sound a music slot plays at an entrance, from the entrance table;
+// negative when it plays none.
 int wm_theme_sound(const Bytes& sel_ram, int slot) {
     return sx16(ram16(sel_ram, ENTRANCES + 12 * (uint32_t)slot + 8));
 }
@@ -494,8 +527,10 @@ int wm_theme_sound(const Bytes& sel_ram, int slot) {
 // game.py theme(rom, ram, sound): the music bank's sound -> (its VADPCM data, the folder-style wave record + level, loops,
 // tune), and the about dict's first keys
 struct RawTheme { Bytes data, meta; int instrument; uint32_t base, len; bool loops; };
-static RawTheme raw_theme(const Bytes& rom, const Bytes& ram, int sound) {
-    uint32_t WB = ram32(ram, 0x800571EC), WC = ram32(ram, WB + 0x10);
+// Takes a sound out of the game's sound bank as it is stored: its record,
+// code book, loop and data.
+static RawTheme raw_theme(const Bytes& rom, const Bytes& ram, int sound, uint32_t bank_word) {
+    uint32_t WB = ram32(ram, bank_word), WC = ram32(ram, WB + 0x10);
     uint32_t wp = ram32(ram, WB + 0x18 + 8 * (uint32_t)sound);
     uint8_t sc[24]; ram_copy(sc, ram, wp, 24);
     int at = -1;
@@ -525,10 +560,23 @@ static RawTheme raw_theme(const Bytes& rom, const Bytes& ram, int sound) {
     return t;
 }
 
+// Makes the theme for a wrestler folder from the sound his music slot plays.
+// A slot that plays no sound stops the import.
 FolderTheme wm_theme_folder(const Bytes& rom, const Bytes& sel_ram, int slot, WmThemeSteps* steps) {
     int sound = wm_theme_sound(sel_ram, slot);
     if (sound < 0) fail("music slot %d plays no sound", slot);
-    RawTheme T = raw_theme(rom, sel_ram, sound);
+    ojson extra = ojson::object();
+    extra["slot"] = slot;
+    return bank_sound_folder(rom, sel_ram, sound, extra, WM_BANK_WORD, steps);
+}
+
+// Makes a folder's theme from a sound in the game's bank: decodes it,
+// resamples it to the theme rate (moving the loop points with it, on whole
+// frames), brings it to the standard loudness with its peaks held under the
+// ceiling, and encodes it again.
+FolderTheme bank_sound_folder(const Bytes& rom, const Bytes& sel_ram, int sound, const ojson& extra, uint32_t bank_word,
+                              WmThemeSteps* steps) {
+    RawTheme T = raw_theme(rom, sel_ram, sound, bank_word);
     const Bytes& meta = T.meta;
     // the rate the game plays it at: OUT_RATE 2^((tuning + 48) / 12), the tuning a float in the record's last word
     uint32_t tb = be32(meta, 0xD4); float tf; memcpy(&tf, &tb, 4);
@@ -587,7 +635,7 @@ FolderTheme wm_theme_folder(const Bytes& rom, const Bytes& sel_ram, int slot, Wm
     a["rom_offset"] = strf("0x%X", T.base);
     a["bytes"] = T.len;
     a["loops"] = T.loops;
-    a["slot"] = slot;
+    for (auto it = extra.begin(); it != extra.end(); ++it) a[it.key()] = it.value();
     a["tuning"] = py_round(tune, 3);
     a["source_rate"] = py_round(src_rate, 1);
     a["rate"] = THEME_RATE;
@@ -604,6 +652,52 @@ FolderTheme wm_theme_folder(const Bytes& rom, const Bytes& sel_ram, int slot, Wm
     return r;
 }
 
+// ---- (worldtour, 2026-12-01) nomercy\game.py record_song_theme: one of No Mercy's own songs as a folder theme ------------
+static const uint32_t NM_MAIN_VRAM = 0x80000400, NM_MAIN_ROM = 0x1000, NM_ROSTER_TABLE = 0x80047124;
+static const uint32_t NM_OVL_A_VRAM = 0x800D9960, NM_OVL_A_ROM = 0x00057310, NM_ENTRANCE = 0x800F50D0;
+static const uint32_t NM_SONG_TABLE = 0x800480D8;      // s16 per song: its music bank sound
+static const uint32_t NM_BANK_WORD = 0x80062BFC;       // where the sound start-up keeps the music bank's address
+
+// Finds a stock No Mercy wrestler's record by name and returns its position
+// and the music slot of the given costume.
+std::pair<int, int> nm_record_by_name(const Bytes& rom, const RomFiles& files, const std::string& name, int costume) {
+    auto main = [&](uint32_t a) -> size_t {
+        size_t o = (size_t)(a - NM_MAIN_VRAM + NM_MAIN_ROM);
+        if (o + 0x14 > rom.size()) fail("No Mercy's main segment: 0x%08X is outside the ROM", a);
+        return o;
+    };
+    const Bytes& names = files(2);
+    for (int o = 1; o <= 64; o++) {
+        uint32_t ptr = be32(rom, main(NM_ROSTER_TABLE + 16 * (uint32_t)o + 4 * (uint32_t)costume));
+        size_t cs = main(ptr);
+        uint32_t entry = be16(rom, cs + 16);
+        size_t at = be16(names, 2 * entry), end = at;
+        while (end < names.size() && names[end]) end++;
+        if (end >= names.size()) fail("No Mercy's names file: a name with no end");
+        if (std::string(names.begin() + at, names.begin() + end) == name) return { o, rom[cs + 4] };
+    }
+    fail("No Mercy's roster has no record named %s", name.c_str());
+}
+
+// The theme for a folder taken from a stock No Mercy wrestler's song. Stops
+// with a message if the No Mercy ROM isn't there.
+FolderTheme nm_record_song_theme(Roms& R, const std::string& name, int costume) {
+    auto rom = R.rom("nomercy");
+    if (!rom) fail("the No Mercy ROM isn't there");
+    auto [o, slot] = nm_record_by_name(*rom, *R.files("nomercy"), name, costume);
+    int song = sx16(be16(*rom, NM_ENTRANCE - NM_OVL_A_VRAM + NM_OVL_A_ROM + 12 * (uint32_t)slot));
+    if (song < 0) fail("No Mercy's music slot %d plays no song", slot);
+    int sound = sx16(be16(*rom, NM_SONG_TABLE - NM_MAIN_VRAM + NM_MAIN_ROM + 2 * (uint32_t)song));
+    if (sound < 0 || sound >= 0x2C0) fail("No Mercy's song %d plays no music bank sound", song);
+    Bytes img(0x800000, 0);
+    BankAt at = bank_place(img, *rom, "nomercy");
+    put_be32(&img[NM_BANK_WORD & 0x7FFFFF], at.B);
+    ojson extra = ojson::object();
+    extra["record"] = name; extra["ordinal"] = o; extra["slot"] = slot; extra["song"] = song;
+    return bank_sound_folder(*rom, img, sound, extra, NM_BANK_WORD);
+}
+
+// The text recorded in place of a theme when a music slot plays no sound.
 std::string wm_theme_none(int slot) {
     return strf("none: his record's music slot %d plays no sound in WrestleMania 2000 (its sound is -1)", slot);
 }
@@ -611,6 +705,9 @@ std::string wm_theme_none(int slot) {
 // ---- baddblood\game.py: the video ---------------------------------------------------------------------------------
 static const size_t FRAME_BYTES = 16 + 512 + 64 * 64;
 
+// Makes a folder's Titantron video from the game's entrance video number v:
+// follows the frame list in the entrance table and samples it at 7.5 frames a
+// second.
 FolderVideo wm_video(const RomFiles& files, const Bytes& ram, int v) {
     // video_list: its frame list [(frame file, time)], 0xFFFF-ended, from the entrance table at 0x80102070 + 12 v
     std::vector<std::pair<uint32_t, uint32_t>> lst;
@@ -647,6 +744,7 @@ FolderVideo wm_video(const RomFiles& files, const Bytes& ram, int v) {
     return r;
 }
 
+// The text recorded in place of a video when the record has none.
 std::string wm_video_none() { return "none: his record's video is 0 (the game shows none for him)"; }
 
 }  // namespace ri

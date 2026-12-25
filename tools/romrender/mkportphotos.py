@@ -1,4 +1,4 @@
-"""mkportphotos.py (romrender, 2026-11-18): the built-in ported Superstars' select photos RENDERED by our renderer (the user's
+"""mkportphotos.py (romrender, 2026-11-18): the built-in ported Superstars' select photos RENDERED by our renderer (project
 decision A: no screenshot ships) -- the same portrait rule as every import's (rr_model.photo_from_model), from each man's own
 model as gen/wmport.py builds it (costume 1):
 

@@ -1,0 +1,54 @@
+{
+  "about": "2026-11-28 rrcam: a computer-played Royal Rumble with F2's ENTRANT CAMERA on ZOOM (the default, the game's own) and RING CAMERA on ALL MEN: eight entrants, one every 10 s. The game's walk-in as ever: each entrant's step writes his walk-in shot (lj_k's low half counts them) and none is put back, and the game holds play through his walk (lj_l's low half; nothing lifted). The camera in lj_a .. lj_e (qa_camprobe); a shot at each entrant's walk (*_WHEN).",
+  "match": "rumble",
+  "wrestlers": [
+    "STEVE AUSTIN"
+  ],
+  "control": [
+    "cpu"
+  ],
+  "options": {
+    "rumble_entrants": 8,
+    "rumble_interval": 10,
+    "rumble_entrant_cam": false,
+    "rumble_ring_cam": false,
+    "qa_camprobe": 1
+  },
+  "matches": 0,
+  "seconds": 240,
+  "speed": 4,
+  "shots": 30,
+  "shot_when": "$c.mode -eq -2 -and @(0..5 | Where-Object { $c[\"s$($_)_phase\"] -eq 163 -and $c[\"s$($_)_z\"] -gt 300 }).Count -gt 0",
+  "expect": [
+    {
+      "name": "the Rumble started",
+      "when": "any",
+      "check": "stage == 2 and mode == -2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "the entrants walked in (the game's walk-in shot written by their steps)",
+      "when": "any",
+      "check": "(lj_k & 0xFFFF) > 100"
+    },
+    {
+      "name": "ZOOM: no walk-in shot put back",
+      "when": "always",
+      "check": "(lj_k >> 16) == 0"
+    },
+    {
+      "name": "ZOOM: the game holds play on the walks, nothing lifted",
+      "when": "any",
+      "check": "(lj_l & 0xFFFF) > 100 and (lj_l >> 16) == 0"
+    },
+    {
+      "name": "ZOOM: never a hold lifted",
+      "when": "always",
+      "check": "(lj_l >> 16) == 0"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z, s2_x, s2_y, s2_z)"
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 //
 // Why no key: RVZ and WIA store a Wii disc's game partition already decrypted, with its hash blocks
 // left out (0x7C00 data bytes kept from each 0x8000-byte sector), so the files can be read directly.
-// A plain .iso / .wbfs of a Wii disc is encrypted: [commentary2 2026-11-18, the user's decision] it is read
+// A plain .iso / .wbfs of a Wii disc is encrypted: [commentary2 2026-11-18, a project decision] it is read
 // only with the Wii key file the PLAYER supplies in roms\ (find_wii_keys); without one it is refused with
 // a short reason (add the key file, or convert to RVZ). No key is shipped, embedded, downloaded or logged.
 //
@@ -40,6 +40,7 @@ using WiiKey = std::array<uint8_t, 16>;
 // header); nothing is ever logged or written.
 std::vector<WiiKey> find_wii_keys(const std::filesystem::path& folder);
 
+// An opened disc image: its game id, its files, and reads from them.
 class Disc {
 public:
   // Opens an image. Returns nullptr and a plain reason in `why` when it cannot be read. keys: for a plain (encrypted)
@@ -50,6 +51,9 @@ public:
 
   std::string game_id() const { return game_id_; }            // 6 chars from the disc header, e.g. "SWWE01"
   const std::vector<File>& files() const { return files_; }   // every file of the game's file system
+  // [wwe13crowd 2026-11-30] The game's program, sys/main.dol (as Dolphin's "Extract Entire Disc" names it): not in the file
+  // system; the boot header gives where it starts, its own header (18 sections) how long it is.
+  bool main_dol(File& f, std::string& why);
 
   // Reads n bytes of f starting at byte `at` of the file. False (with a reason) if out of range or
   // the image is damaged. One Disc per thread: it keeps a file handle and a decoded-chunk cache.
@@ -65,6 +69,7 @@ protected:
 
   std::string game_id_;
   std::vector<File> files_;
+  int shift_ = 0;     // (the boot header's offsets are stored >> 2 on Wii)
 };
 
 }  // namespace comm_disc

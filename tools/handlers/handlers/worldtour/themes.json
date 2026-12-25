@@ -1,0 +1,45 @@
+{
+ "about": "World Tour's men's entrance themes (World Tour has none of its own), in this order: (1) a theme file of the player's own in his folder -- never written over; (2) with the WCW/nWo Revenge ROM, when he is also in Revenge (the same person: Revenge's record of the same full name by the editor's match key, or one listed in 'revenge_same'), the theme his Revenge folder gets: Revenge Redux's song for that man when the player has the Redux patch and Redux gives him one, else Revenge's entrance song 0x214; (3) with the Revenge ROM, anyone else: a stock Revenge song by his World Tour group, below; (4) with no Revenge ROM: the SONG of No Mercy's stock record named in 'last_resort' (the music bank sound its music slot's song plays), read from the player's No Mercy ROM at first start, never a number typed here -- the song alone, as his folder's theme files: his own music slot stays the plain-lights one every import has. Stock Revenge has no per-wrestler or faction themes: its 21 songs are files 0x210-0x224 (its music list 0x80030D0E); in a match the first man out gets 0x214 and the second 0x215, whoever they are. The group songs are the owner's defaults (12-01).",
+ "revenge_song_by_group": {
+  "0": {
+   "group": "nWo",
+   "song": "0x215",
+   "why": "Revenge's second entrance song: nWo men sound apart from WCW's"
+  },
+  "1": {
+   "group": "WCW",
+   "song": "0x214",
+   "why": "Revenge's first entrance song: the one every imported Revenge man has"
+  },
+  "2": {
+   "group": "DOA",
+   "song": "0x214",
+   "why": "Revenge's first entrance song"
+  },
+  "3": {
+   "group": "IU",
+   "song": "0x214",
+   "why": "Revenge's first entrance song"
+  },
+  "4": {
+   "group": "Joe Bruiser",
+   "song": "0x214",
+   "why": "Revenge's first entrance song"
+  },
+  "5": {
+   "group": "Black Widow",
+   "song": "0x214",
+   "why": "Revenge's first entrance song"
+  }
+ },
+ "last_resort": {
+  "no_mercy_record_name": "UNDERTAKER",
+  "costume": 0,
+  "why": "the owner's rule (12-01): No Mercy's generic entrance song, the one its record UNDERTAKER plays -- the song only, not his music slot's entrance lights or effects"
+ },
+ "revenge_same": {
+  "about": "World Tour men who are a Revenge man of another name: World Tour's string ID -> Revenge's full name. Names only. Hulk Hogan: the owner's decision (12-01: the same person as every Hogan); Randy Savage: Revenge bills him with his ring name in front.",
+  "hulk_hogan_wt": "Hollywood Hogan",
+  "randy_savage_wt": "Macho Man Randy Savage"
+ }
+}

@@ -1,8 +1,8 @@
 // arcade_defaults.cpp (packstamp 2026-11-27): the files a player may edit are never in the release zip, so an update unzipped
 // over the game's folder can't write over them.
 //
-// The user (2026-11-27): "Can we get it so the next release will be able to be unzipped without affecting their
-// customizations, settings, etc". Settings, saves, controls, wrestler folders, families.json / rivals.json, commentary and the
+// (2026-11-27) The requirement: a new release can be unzipped over an install without touching the player's
+// customizations or settings. Settings, saves, controls, wrestler folders, families.json / rivals.json, commentary and the
 // ROMs were never in the zip. These were: select_pages.json, data\aliases.json, data\builtin_roster.json and the shipped
 // stories (stories\*.json). Now the release has their defaults in defaults\, at the same paths under it -- the game's own
 // folder, which no player edits and every update replaces -- and the game reads the editable copies at the paths it always
@@ -30,19 +30,29 @@ namespace {
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
+// A path as UTF-8 text with forward slashes, the form used for keys in the
+// record.
 std::string text_of(const fs::path& p) { const std::u8string u = p.generic_u8string(); return std::string(u.begin(), u.end()); }
+// Reads a JSON file; anything missing, unreadable or not an object gives an
+// empty object.
 json read_json(const fs::path& p) {
     ri::Bytes b;
     if (!ri::read_file_if(p, b)) return json::object();
     try { json j = json::parse(std::string(b.begin(), b.end())); return j.is_object() ? j : json::object(); }
     catch (const json::exception&) { return json::object(); }
 }
+// Writes a file, reporting a failure in the log instead of throwing. Returns
+// whether it was written.
 bool write(const fs::path& p, const ri::Bytes& b) {
     try { ri::write_file(p, b); return true; }
     catch (const std::exception& e) { fprintf(stderr, "[defaults] %s: not written (%s)\n", arcade::shown(p).c_str(), e.what()); return false; }
 }
 }  // namespace
 
+// Run at every start: for each file under defaults\, copies it to its
+// editable place when that copy is missing or is still an older default, and
+// leaves a copy the player changed alone (offering the new default beside it
+// once). What was written and offered is recorded in content\defaults.json.
 void arcade_defaults_sync() {
     const fs::path top = arcade::program_folder(), defaults = top / "defaults";
     std::error_code ec;

@@ -1,5 +1,5 @@
 {
-  "about": "storyloop 2026-11-28: the player-1 check (the user's rule) through a loss in the game's own story -- Arcade, ABBREVIATED MENUS on, World Heavyweight, Steve Austin, as champ_own_lose_arc, but player 1 keeps his controller and PLAYS each match (qa_st_p1: guestref.c's competitor at controller 1) until qa_st_result 3 ends it 15 s in, the player pinned: node 1 lost -> Rebellion, played, lost -> the Retry? card, left to him: the driver's A as his, Yes -> the retry's match, played (match 2 won: qa_st_result bit 3 clear) -> node 9. state.csv: s0_pad 1 = controller 1's man; lj_g = the steps player 1's controller was pressed.",
+  "about": "storyloop 2026-11-28: the player-1 check (project rule) through a loss in the game's own story -- Arcade, ABBREVIATED MENUS on, World Heavyweight, Steve Austin, as champ_own_lose_arc, but player 1 keeps his controller and PLAYS each match (qa_st_p1: guestref.c's competitor at controller 1) until qa_st_result 3 ends it 15 s in, the player pinned: node 1 lost -> Rebellion, played, lost -> the Retry? card, left to him: the driver's A as his, Yes -> the retry's match, played (match 2 won: qa_st_result bit 3 clear) -> node 9. state.csv: s0_pad 1 = controller 1's man; lj_g = the steps player 1's controller was pressed.",
   "match": "arcade",
   "wrestlers": [ "STEVE AUSTIN", null ],
   "matches": 0,

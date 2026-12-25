@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-19, the user: 'In a match (the general arena view, when the stage is further from the camera), the Titantron screen flickers a lot.' A CPU vs CPU singles match at RAW IS WAR with the live Titantron, seen by a camera of the scenario's own from behind the far side of the ring, the stage set and its screen some 3,000 units off -- at the real pace; the runner's WCW_VIEW_TRACE says, picture by picture, what the screen showed",
+  "about": "2026-11-19, play-test report: in a match (the general arena view, the stage further from the camera) the Titantron screen flickered a lot. A CPU vs CPU singles match at RAW IS WAR with the live Titantron, seen by a camera of the scenario's own from behind the far side of the ring, the stage set and its screen some 3,000 units off -- at the real pace; the runner's WCW_VIEW_TRACE says, picture by picture, what the screen showed",
   "wrestlers": ["THE ROCK", "STEVE AUSTIN"],
   "costumes": [0, 0],
   "arena": "RAW IS WAR",

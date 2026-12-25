@@ -1,5 +1,5 @@
 {
- "about": "revmoves3 round 4 (2026-11-21, the user: 'whatever Revenge does'): Shogun (0x037A, Revenge import, slot 0, CPU) against The Rock (CPU), singles; his entry 91 -- 'revenge:1705_1706@3142 -> @3372' -- forced wherever the game picks a front-grapple move (entries 5-69 -> 91: a catch of a running man, which the CPU didn't come to in 360 s). Revenge: goes on (byte 15 = 196, at No Mercy's entry 236: the ground grapple); 3142 ends; No Mercy's 3372 (its animations byte for byte) goes on to 236. qa\\move_audit.py analyze --as 91 reads the run.",
+ "about": "revmoves3 round 4 (2026-11-21: whatever Revenge does): Shogun (0x037A, Revenge import, slot 0, CPU) against The Rock (CPU), singles; his entry 91 -- 'revenge:1705_1706@3142 -> @3372' -- forced wherever the game picks a front-grapple move (entries 5-69 -> 91: a catch of a running man, which the CPU didn't come to in 360 s). Revenge: goes on (byte 15 = 196, at No Mercy's entry 236: the ground grapple); 3142 ends; No Mercy's 3372 (its animations byte for byte) goes on to 236. qa\\move_audit.py analyze --as 91 reads the run.",
  "match": "singles",
  "wrestlers": [
   "0x037A",

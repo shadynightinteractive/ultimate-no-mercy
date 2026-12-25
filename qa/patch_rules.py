@@ -1,4 +1,4 @@
-"""A QA match's rules by name (the user, 2026-11-06: "choose a match needed, rules, wrestlers"): the scenario's "rules"
+"""A QA match's rules by name (2026-11-06: a QA scenario chooses the match, rules and wrestlers it needs): the scenario's "rules"
 (gen/storyc.py RULES' names per match type: "no dq", "hardcore", "tornado", ...) is the game's own preset e; logic.c
 copies preset e (0x800F5E78 + 12e, the title overlay's data -- loaded while the demo is made) into the RULES page's
 rows (0x800AA044) on the title, before the demo match is set up. mod.toml qa_rules (0: the demo's own). Whether the

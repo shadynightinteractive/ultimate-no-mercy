@@ -130,13 +130,13 @@ def goldust_apps(nmp_):
     """his four costumes' appearance entries, in No Mercy Plus's numbers: its Test's (body, skin, head, hair) with the
     Goldust packs, and nothing else on (no top, pads, bands, gloves, entrance attire)
 
-    (2026-11-13, after the user's "Goldust looks way off": the upper body was 0x7D, the game's own "none" -- its upper-body
+    (2026-11-13, after a play-test report that Goldust looked way off: the upper body was 0x7D, the game's own "none" -- its upper-body
     table has nothing at 125-127 -- but No Mercy Plus widened that table and put real tops there: its 125 is MIDEON's
     T-shirt (its Create-a-Wrestler list 0x4A65 names it), which covered the Goldust suit's chest and arms with a black shirt
     and Mideon's green eye. No Mercy Plus's "None" is 0, as its Test wears. Seen in No Mercy Plus itself, in the rig
     (rig\\nm.py, cap\\nmgdA_c*.png with 0x7D: the same shirt; nmgdB_c*.png with 0: the whole gold-and-black suit).)
 
-    (2026-11-13, the user again: "long hair and Mideon's shirt -- looks like the mod replaced some CAW items". Every field is
+    (2026-11-13, a second report: long hair and Mideon's shirt, as if the mod had replaced some CAW items. Every field is
     now read through No Mercy Plus's own lists (nmplus_parts.json, scripts\\mk_caw_tables.py): Test's hair is "Long 2" (12)
     with front hair "Back 13" (21), his own long blond hair, which hung out under the Goldust face paint. Goldust in 1999-2000
     -- Badd Blood's Goldust shows it (rig cap\\bbgd0.png) -- has short slicked blond hair, and No Mercy Plus's Goldust paint

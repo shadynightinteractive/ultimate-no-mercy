@@ -1,5 +1,5 @@
 {
- "about": "No Mercy's neutral abilities for a weight band (2026-11-15, revfix): per ability, the value most of No Mercy's own men of that band have (their movesets as the No Mercy handler writes them from the user's ROM). light: under 231 lbs; heavy: 231-399; super: 400 and up (the officials' 600 lbs placeholder left out); woman: the ladies. An imported man gets his band's, never his reference's; his allies (31-34) stay his (handlers/revenge/fixes2.py band_abilities).",
+ "about": "No Mercy's neutral abilities for a weight band (2026-11-15, revfix): per ability, the value most of No Mercy's own men of that band have (their movesets as the No Mercy handler writes them from the player's ROM). light: under 231 lbs; heavy: 231-399; super: 400 and up (the officials' 600 lbs placeholder left out); woman: the ladies. An imported man gets his band's, never his reference's; his allies (31-34) stay his (handlers/revenge/fixes2.py band_abilities).",
  "bands": {
   "heavy": {
    "men": [

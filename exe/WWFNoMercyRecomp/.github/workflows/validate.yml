@@ -112,7 +112,7 @@ jobs:
           # The functions the pipeline changed, so the runtime can warn when a ROM-patch mod changes one.
           python tools/romhack/list_repaired_functions.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Build NoMercyRecompiled
+      - name: Build UltimateNoMercy
         run: |
           $cpuCores = (Get-CimInstance -ClassName Win32_Processor).NumberOfLogicalProcessors
 
@@ -120,11 +120,11 @@ jobs:
           $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -ne 'C:\Program Files\LLVM\bin' }) -join ';'
 
           cmake -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_C_COMPILER=clang-cl -DCMAKE_MAKE_PROGRAM=ninja -G Ninja -S . -B cmake-build
-          cmake --build cmake-build --config ${{ matrix.type }} --target NoMercyRecompiled -j $cpuCores
+          cmake --build cmake-build --config ${{ matrix.type }} --target UltimateNoMercy -j $cpuCores
       - name: Package
         run: |
           New-Item -ItemType Directory -Path package > $null
-          Copy-Item cmake-build/NoMercyRecompiled.exe package/
+          Copy-Item cmake-build/UltimateNoMercy.exe package/
           Copy-Item -Recurse cmake-build/assets package/assets
           Copy-Item cmake-build/recompcontrollerdb.txt package/
           Copy-Item cmake-build/SDL2.dll, cmake-build/dxil.dll, cmake-build/dxcompiler.dll, cmake-build/librashader.dll package/
@@ -148,16 +148,16 @@ jobs:
           $stray += @(Get-ChildItem -Recurse -Directory package -Filter saves)
           if ($stray) { $stray | ForEach-Object { Write-Host "STRAY: $($_.FullName)" }; exit 1 }
           Write-Host "package is clean"
-      - name: Archive NoMercyRecompiled
+      - name: Archive UltimateNoMercy
         uses: actions/upload-artifact@v4
         with:
-          name: NoMercyRecompiled-${{ runner.os }}-${{ matrix.type }}
+          name: UltimateNoMercy-${{ runner.os }}-${{ matrix.type }}
           path: package/*
       - name: Archive Debug Files
         uses: actions/upload-artifact@v4
         with:
-          name: NoMercyRecompiled-DebugSyms-${{ matrix.type }}
+          name: UltimateNoMercy-DebugSyms-${{ matrix.type }}
           path: |
-            cmake-build/NoMercyRecompiled.map
-            cmake-build/NoMercyRecompiled.pdb
+            cmake-build/UltimateNoMercy.map
+            cmake-build/UltimateNoMercy.pdb
           if-no-files-found: warn

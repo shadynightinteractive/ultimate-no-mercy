@@ -1,0 +1,46 @@
+{
+  "about": "wwe13scale (2026-11-30): RAW IS WAR '98 (WWE '13) with its outside at the men's true scale -- the stage and ramp from the ring's end of the aisle, the entrants on the ramp: a Royal Rumble's entrants coming down the aisle every 10 s, a fixed camera of the scenario's own (shots for judging the look: proportions against the men, nothing clipping or floating, no seams).",
+  "match": "rumble",
+  "wrestlers": [
+    "0x0001"
+  ],
+  "control": [
+    "cpu"
+  ],
+  "arena": 24,
+  "options": {
+    "rumble_entrants": 6,
+    "rumble_interval": 10,
+    "titantron_screens": true,
+    "titantron_live": true,
+    "qa_rr_first": 2
+  },
+  "matches": 1,
+  "seconds": 120,
+  "shots": 12,
+  "expect": [
+    {
+      "name": "the Rumble started",
+      "when": "any",
+      "check": "stage == 2 and mode == -2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z, s2_x, s2_y, s2_z)"
+    }
+  ],
+  "shot_when": "$c.mode -eq -2 -and $c.match_frames -gt 30 -and $c.match_frames -lt 1800",
+  "camera": {
+    "eye": [
+      120,
+      300,
+      520
+    ],
+    "at": [
+      0,
+      170,
+      2600
+    ]
+  }
+}

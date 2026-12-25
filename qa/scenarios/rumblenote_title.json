@@ -1,0 +1,20 @@
+{
+  "about": "rumblenote (2026-12-01): no Rumble Pak notice after the title. Regular from power-on as the game's (legal page, logos, intro, title); Start on the title as a player's controller 1 (qa_reg 1), then the game's own main menu; quit 10 s later (qa_reg 8). The notice was the front end's save-screen sequence started by the title's Start (start_save_screen 0x401 / 0x402: 0x800A872C = 0x46 dim, 0x47 message page 0x18 / 0x19, 0x4F back; state.csv entrance_step is 0x800A872C): it must never run, and the main menu must come up with the title's Start alone (bs_grabs & 255: the driver's step, QR_MAIN 2 once a main page is up). Shots of the title and the main menu.",
+  "match": "arcade",
+  "matches": 0,
+  "seconds": 260,
+  "shots": 1.0,
+  "options": {
+    "game_mode": "Regular",
+    "settings_version": 5,
+    "qa_modes": 1,
+    "qa_reg": 9
+  },
+  "expect": [
+    { "name": "Regular all along (the running mode 0)", "when": "always", "check": "(bs_tries & 1) == 0 and (bs_tries >> 28) == 0" },
+    { "name": "the title came up (the menus' screen 0)", "when": "any", "check": "mode == 0 and screen == 0 and (bs_step & 0x8000) != 0" },
+    { "name": "the save screen's sequence (the Rumble Pak notice: 0x46 .. 0x4F) never ran", "when": "always", "check": "not (mode == 0 and entrance_step >= 0x46 and entrance_step <= 0x4F)" },
+    { "name": "the game's own main menu (Multi Play / Single Play / Commissioner) reached", "when": "any", "check": "mode == 0 and screen in (2, 3, 4) and (bs_grabs & 255) >= 2" }
+  ],
+  "shot_when": "$c.mode -eq 0 -and $c.screen -ge 0 -and $c.screen -le 4"
+}

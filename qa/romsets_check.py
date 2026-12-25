@@ -4,8 +4,8 @@
                                 [--pages <QA run>] [--merge <QA run>] [--rumble <QA run>] [--match <QA run> ...]
                                 [--stock <file of stock IDs>] [--write-stock <file>]
 
-The player may have any of the source games (the user, 2026-11-24: "only the No Mercy ROM or only the No Mercy ROM plus
-Revenge, etc., or all, or just a few"). Each built-in Superstar comes from given source games (mod src/extras.c
+The player may have any of the source games (2026-11-24: only the No Mercy ROM, or the No Mercy ROM plus
+Revenge, etc., or all, or just a few). Each built-in Superstar comes from given source games (mod src/extras.c
 arcade_ro_needs); a wrestler folder is the player's (made once by the first start from a ROM, kept when the ROM goes).
 So on an install:
   - the Superstar Select's pages (QA option qa_removal 2: 'qa pages N: @XXXX ...') hold the game's own men, the built-ins
@@ -108,7 +108,7 @@ def main():
         R.check(len(pages) > 0, "%s: the pages are in the log (%d)" % (label, len(pages)))
         everyone = [i for _, ids in pages for i in ids]
         R.check(all(len(ids) > 0 for _, ids in pages), "%s: no page empty" % label)
-        # (romsets 2026-11-24, the user: a source's pages "should be filling up a page ... like auto arrange apps on a phone")
+        # (romsets 2026-11-24: a source's boxes fill each page in turn, like an auto-arranged grid)
         # each source game's run of pages (its built-ins and its folders: Revenge, WrestleMania 2000, No Mercy Plus, Imported)
         # full but its last; a page holds one source only
         def source_of(i):

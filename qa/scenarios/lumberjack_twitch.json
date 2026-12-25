@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-23 ljtwitch: the twitching check, as the user played it -- Steve Austin (player 1 at his controller, qa_lj_p1 3: after his opponent, out by himself now and then) against Kurt Angle, with the twelve lumberjacks of the user's 11-23 match (qa_lj_set 1: Savage, D-Lo Brown, La Parka, Brickowski, Taka Michinoku, British Bulldog, Shane McMahon, Han Zo Mon, Raven, Sting, X-Pac, Dean Malenko -- ten imported men), three matches. The user: 'There's still some twitching' / 'Its not just when they're at posts' / 'Check when they're idle outside the ring, thats where I notice most'. The jitter measure (lumberjack.c qa_jitter: every man every step -- turns reversed within 1/3 s of any size, animation files switched back within 2/3 s or restarted, states switched back, steps reversed) by what each man is doing: lj_p idle outside the ring (at the post or anywhere on the floor in no job), lj_q walking (the intro too), lj_r on a man / brawling / busy, lj_s the competitors out. The per-step trace (qa_lj_trace 4) is in the game's log for the analysis (scratch jit.py).",
+  "about": "2026-11-23 ljtwitch: the twitching check, as in the play test -- Steve Austin (player 1 at his controller, qa_lj_p1 3: after his opponent, out by himself now and then) against Kurt Angle, with the twelve lumberjacks of the 11-23 play-test match (qa_lj_set 1: Savage, D-Lo Brown, La Parka, Brickowski, Taka Michinoku, British Bulldog, Shane McMahon, Han Zo Mon, Raven, Sting, X-Pac, Dean Malenko -- ten imported men), three matches. The report: still some twitching, not only at the posts, seen most when they stand idle outside the ring. The jitter measure (lumberjack.c qa_jitter: every man every step -- turns reversed within 1/3 s of any size, animation files switched back within 2/3 s or restarted, states switched back, steps reversed) by what each man is doing: lj_p idle outside the ring (at the post or anywhere on the floor in no job), lj_q walking (the intro too), lj_r on a man / brawling / busy, lj_s the competitors out. The per-step trace (qa_lj_trace 4) is in the game's log for the analysis (scratch jit.py).",
   "match": "singles",
   "wrestlers": [
     "STEVE AUSTIN",
@@ -37,17 +37,17 @@
       "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
     },
     {
-      "name": "player 1 (slot 0) is driven by a controller -- the human path, as the user plays it",
+      "name": "player 1 (slot 0) is driven by a controller -- the human path, as a player plays it",
       "when": "match",
       "check": "(lj_o >> 31) == 1"
     },
     {
-      "name": "the user's twelve lumberjacks (qa_lj_set 1): Savage, D-Lo Brown first",
+      "name": "the play test's twelve lumberjacks (qa_lj_set 1): Savage, D-Lo Brown first",
       "when": "match",
       "check": "lj_j == (0x0108 | 0x03BC << 16)"
     },
     {
-      "name": "ljtwitch: the lumberjacks IDLE outside the ring stand still -- at their posts, anywhere else on the floor in no job, or walking back to their posts (the user, 11-23: 'There's still some twitching' / 'Check when they're idle outside the ring, thats where I notice most'): at most one jitter event a 5 lumberjack-seconds -- a turn reversed within 1/3 s (both turns 3 of 4096 or more), the walk / stand files switched back within 2/3 s, a step reversing the last one's way. Before the fix (937b34d): 6 to 11 a lumberjack-second, lumberjacks stuck turning back and forth by their posts for seconds",
+      "name": "ljtwitch: the lumberjacks IDLE outside the ring stand still -- at their posts, anywhere else on the floor in no job, or walking back to their posts (11-23: still some twitching, seen most when they stand idle outside the ring): at most one jitter event a 5 lumberjack-seconds -- a turn reversed within 1/3 s (both turns 3 of 4096 or more), the walk / stand files switched back within 2/3 s, a step reversing the last one's way. Before the fix (937b34d): 6 to 11 a lumberjack-second, lumberjacks stuck turning back and forth by their posts for seconds",
       "when": "always",
       "check": "match_state != 4 or (lj_p & 0xFFFF) * 5 <= (lj_p >> 16)"
     },

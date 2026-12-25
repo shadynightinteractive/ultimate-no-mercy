@@ -233,7 +233,7 @@ if NSLOTS != 6:
     #  crash at match frame 129, 2026-11-07)
     MAIN.append((0x80061D40, 0x258, 'scene sorted groups (u32, 150 a slot)'))
 # (one list for the whole frame, not a model's: MAIN's other arrays are per model, and what treats them so -- the mod's
-#  announcer, which saves and puts back a model slot's arrays round its load (gen/mkannsave.py, src/ann_slot.h) -- leaves
+#  announcer, which saves and puts back a model slot's arrays round its load (gen/mkannsave.py, exe src/main/native/ann_slot.h) -- leaves
 #  these out. Put back with the slot, the list lost the announcers' entries: JR and King not drawn, 2026-11-06.)
 MAIN_SHARED = {0x80060BA0, 0x80061D40}
 

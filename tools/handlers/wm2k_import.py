@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""wm2k_import.py (wm2kall, 2026-11-13): WWF WrestleMania 2000's whole roster as standard wrestler folders, from the user's
+"""wm2k_import.py (wm2kall, 2026-11-13): WWF WrestleMania 2000's whole roster as standard wrestler folders, from the player's
 own ROM (roms\\WWF_WrestleMania_2000.zip, read in place: the archive is read in memory, nothing is unpacked or copied).
 
     python wm2k_import.py --out <wrestlers folder> [--only id,id,...]
@@ -173,7 +173,7 @@ def one(out, wm, sel, caps, fx, e, report, moves_log, lib):
     else:
         looks = [I2.plain_looks(bodies[c][0], base[c][-1], c) for c in range(4)]
         looks_from = "a plain costume (imports2.py plain_looks: the ported men's base, every part its plainest, hat colour = costume)"
-    photo, ph_how = PH.photo_from_pool(descs[0], pool)    # (romrender 2026-11-18, the user's decision A: rendered from his model)
+    photo, ph_how = PH.photo_from_pool(descs[0], pool)    # (romrender 2026-11-18, decision A: rendered from his model)
     w = {"about": "%s from WWF WrestleMania 2000, imported by tools\\handlers\\wm2k_import.py from the user's own ROM: his model as "
                   "WrestleMania 2000 builds it in a match (captured in the rig), his name, size, body type, moveset, theme and "
                   "Titantron from the ROM. Edit freely: run the handler again to start over." % name,

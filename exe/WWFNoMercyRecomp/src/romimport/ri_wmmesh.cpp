@@ -9,8 +9,12 @@
 
 namespace ri {
 
+// Rounds to the nearest whole number with ties going to even, as Python's
+// round() does.
 double py_round_half_even(double x) { return std::nearbyint(x); }     // (the default rounding mode: to nearest, ties to even)
 
+// Floor division on floats exactly as Python's // computes it, including its
+// handling of signs and of a zero quotient.
 double py_floordiv(double vx, double wx) {
     double mod = std::fmod(vx, wx), div = (vx - mod) / wx;
     if (mod != 0.0 && ((wx < 0) != (mod < 0))) { mod += wx; div -= 1.0; }
@@ -20,8 +24,11 @@ double py_floordiv(double vx, double wx) {
     return fl;
 }
 
+// Reads a byte as a signed 8-bit number.
 static int s8(uint8_t b) { return b > 127 ? (int)b - 256 : (int)b; }
 
+// Reads a mesh file into points, colours, texture coordinates and triangles.
+// A file too short to be a mesh stops the import.
 Mesh Mesh::from_file(const Bytes& d) {
     if (d.size() < 8) fail("a mesh file of %zu bytes", d.size());
     Mesh m;
@@ -41,6 +48,7 @@ Mesh Mesh::from_file(const Bytes& d) {
     return m;
 }
 
+// A copy of the mesh turned about the vertical axis by r quarter turns.
 Mesh Mesh::rot(int r) const {
     Mesh m = *this;
     for (auto& p : m.pts)
@@ -48,6 +56,8 @@ Mesh Mesh::rot(int r) const {
     return m;
 }
 
+// A copy of the mesh with the game's placeholder grey replaced by a
+// brightness.
 Mesh Mesh::lit(uint8_t bright) const {
     Mesh m = *this;
     for (auto& c : m.rgb) if (c[0] == 0x49 && c[1] == 0x49 && c[2] == 0x49) c = { bright, bright, bright };
@@ -65,12 +75,16 @@ Mesh Mesh::operator+(const Mesh& o) const {
     return m;
 }
 
+// Several meshes joined into one.
 Mesh join(const std::vector<Mesh>& ms) {
     Mesh m = ms[0];
     for (size_t i = 1; i < ms.size(); i++) m = m + ms[i];
     return m;
 }
 
+// Encodes the mesh as one of No Mercy's mesh files, choosing a scale and
+// offsets that hold all its points; returns nothing if it has too many points
+// or triangles, or its coordinates can't be represented.
 std::optional<Bytes> Mesh::file_opt() const {
     if (pts.empty() || pts.size() > 127 || tris.size() > 127) return std::nullopt;
     int sc = 1; int off[3] = {}; std::vector<std::array<double, 3>> q(pts.size());
@@ -115,6 +129,7 @@ std::optional<Bytes> Mesh::file_opt() const {
     return out;
 }
 
+// Encodes the mesh as a mesh file, stopping the import if it doesn't fit.
 Bytes Mesh::file() const {
     auto b = file_opt();
     if (!b) fail("a mesh that doesn't fit No Mercy's mesh file (%zu points, %zu triangles)", pts.size(), tris.size());

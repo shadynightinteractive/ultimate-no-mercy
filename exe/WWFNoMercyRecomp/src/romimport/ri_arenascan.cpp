@@ -9,6 +9,8 @@ namespace ri {
 
 const char* const REV_SCENE_NAMES[9] = { "nitro", "souledout", "superbrawl", "bash", "havoc", "starrcade", "scene6", "scene7", "scene8" };
 
+// JSON text as the Python tools write it to a file on Windows: line feeds
+// become CR LF.
 std::string json_file_text(const ojson& v, int indent) {
     PyDump h; h.indent = indent;
     std::string s = py_dumps(v, h), o;
@@ -60,6 +62,7 @@ ojson model_desc(const Ram& R, uint32_t d) {
     return m;
 }
 
+// One vertex record read from memory as a JSON row.
 ojson vtx_row(const Ram& R, uint32_t a) {          // ">hhhHhhBBBB"
     return ojson::array({ R.s16(a), R.s16(a + 2), R.s16(a + 4), R.u16(a + 6), R.s16(a + 8), R.s16(a + 10),
                           R.u8(a + 12), R.u8(a + 13), R.u8(a + 14), R.u8(a + 15) });
@@ -141,6 +144,8 @@ static ojson scene_tris(const ojson& m, const Bytes& tb) {
     return T;
 }
 
+// Collects the meshes of one of Revenge's arena scenes from its geometry
+// file, with the name of the texture each uses.
 ojson rev_scene_meshes(int k, const ojson& S, const RomFiles& rev) {
     const ojson& sc = S["scenes"][k];
     auto geo = entries(rev(sc["geo_file"].get<uint32_t>()));

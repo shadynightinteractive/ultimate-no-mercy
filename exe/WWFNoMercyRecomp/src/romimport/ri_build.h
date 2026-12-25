@@ -1,8 +1,9 @@
 // ri_build.h (phase3, 2026-11-19): the ROM importer's first-start step -- what the game builds from the other games' ROMs
-// in roms\ (WCW/nWo Revenge, WrestleMania 2000, No Mercy Plus V3, Badd Blood, the Revenge Redux patch), natively.
+// in roms\ (WCW/nWo Revenge, WrestleMania 2000, No Mercy Plus V3, Badd Blood, the Revenge Redux patch, WCW vs. nWo: World Tour),
+// natively.
 //
 // Called by the first-start builder (src\main\arcade_firstrun.cpp) before it makes the mod. Two kinds of output, two rules
-// (PHASE3 design, the user's rules of 2026-11-18):
+// (PHASE3 design, the rules of 2026-11-18):
 //  * the PLAYER'S CONTENT -- wrestler folders (their models, photos, themes, moves) -- made ONCE per source ROM, in a
 //    temporary folder, then moved into wrestlers\<collection>\ only under a free name (ri_place: a clash -> a new name and a
 //    fresh ID, said in content\import_report.txt); never made again, never written over; a folder the player removed stays
@@ -22,7 +23,13 @@ namespace ri {
 
 // The sources the importer knows (one bit each in the mod's extras flag: mod src arcade.h EXTRAS_*).
 // (no2k15, 2026-11-23: 16, SRC_HD2K15 -- the two WWE 2K15 test slots' model packs -- is gone with them)
-enum : uint32_t { SRC_REVENGE = 1, SRC_WM2000 = 2, SRC_NMPLUS = 4, SRC_REDUX = 8 };
+// (worldtour, 2026-12-01) SRC_WORLDTOUR, WCW vs. nWo: World Tour, is the importer's own: its folders and its move library
+// (content\movelib_worldtour.bin) are made from it, and the record's "packs_sources" says it was there -- but nothing of the mod's
+// extras comes from it, so it is never one of the mod's extras bits (SRC_MOD_EXTRAS: modextra.bin's arcade_extras_in, the
+// first-start builder's extras_bits). An install without it records and makes exactly what it did before.
+enum : uint32_t { SRC_REVENGE = 1, SRC_WM2000 = 2, SRC_NMPLUS = 4, SRC_REDUX = 8, SRC_WORLDTOUR = 16, SRC_VPW64 = 32, SRC_VPW2 = 64 };
+// The sources the mod's extras are made from (World Tour and the later ones are the importer's own: see above).
+enum : uint32_t { SRC_MOD_EXTRAS = SRC_REVENGE | SRC_WM2000 | SRC_NMPLUS | SRC_REDUX };
 uint32_t sources_present(Roms& R);           // the bits of the source ROMs the player has (No Mercy itself not counted)
 
 // (startup 2026-11-19) What the importer says as it goes, for the start-up status window (src/main/arcade_startup_status.h):
@@ -30,6 +37,7 @@ uint32_t sources_present(Roms& R);           // the bits of the source ROMs the 
 enum class Say { Found, Making, Added, Removed, Note, Plan, Step };
 const char* game_title(const std::string& game);   // a source ROM's name for people: "nmplus_v3" -> "No Mercy Plus V3 ..."
 
+// Where the importer reads and writes, and how it says what it is doing.
 struct BuildPaths {
     fs::path game;          // the game's folder
     fs::path roms;          // roms\ (the ROMs, any byte order or .zip; patches)
@@ -39,6 +47,7 @@ struct BuildPaths {
     std::function<void(Say, const std::string&)> say = {};   // (startup) empty: nothing said (ri_cli)
 };
 
+// What one romimport_build call found and did.
 struct BuildResult {
     uint32_t sources = 0;           // what is there
     uint32_t packs_built_for = 0;   // the set the packs in content\ are made from (as recorded)
@@ -55,6 +64,14 @@ BuildResult romimport_build(const BuildPaths& P, nlohmann::json& rec, const std:
 // firstrun: the game's firstrun\ folder; why: a line per pack, for the log.
 std::vector<std::string> packs_stale(const nlohmann::json& ri, const fs::path& firstrun, std::vector<std::string>* why = nullptr);
 
+// Changed for new features (Ultimate No Mercy) -- revdive, 2026-11-29: the source games whose wrestler folders the record
+// (rec["romimport"]) says an older importer made -- a release whose importer makes them differently from the same ROM
+// (ri_build.cpp FolderMaker's format). romimport_build makes them again, as content\reimport.txt does for that game: each
+// folder still as the game wrote it refreshed in place, one the player changed left as it is (ri_place.h), Revenge Redux's
+// themes put in again. sources: the source bits the record's last import had ("packs_sources"): a game whose ROM was taken out
+// since isn't counted. why: a line per game, for the log.
+std::vector<std::string> folders_stale(const nlohmann::json& ri, uint32_t sources, std::vector<std::string>* why = nullptr);
+
 // The 11 headers' text (file name, CR LF text as the Python writes them) of the wmport.bin this start made (empty if it
 // made none): wmport_files.h, rev_move_anims.h and the nine arena_*_files.h -- the mod's extras (ri_hdrfill) read them.
 const std::vector<std::pair<std::string, std::string>>& wmport_headers_made();
@@ -68,6 +85,7 @@ Bytes modextra_made(Roms& R, const BuildPaths& P, std::map<std::string, std::str
 const std::map<std::string, std::string>& extras_texts(Roms& R, const BuildPaths& P);
 struct HdrFill;
 Bytes modextra_from_texts(const HdrFill& F, const std::map<std::string, std::string>& texts, uint32_t bits);
+// Forgets the state the pack makers share (see modextra_made).
 void made_reset();
 
 }  // namespace ri

@@ -114,7 +114,7 @@ def main():
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", c["file"], "-ar", "16000", N + "cut/%04d.16.wav" % k])
     files = [N + "cut/%04d.16.wav" % k for k in range(len(cuts))]
     for i in range(0, len(files), 60):
-        cmd = [nmp("/tmp/devbox-0/wwe13/wcpp/build/bin/whisper-cli"), "-m", "/mnt/user-data/uploads/WWE 13/extracted/ggml-small.en-q5_1.bin",
+        cmd = [nmp("/tmp/devbox-0/wwe13/wcpp/build/bin/whisper-cli"), "-m", nmp("/tmp/devbox-0/wwe13/ggml-small.en-q5_1.bin"),
                "-t", "2", "-nt", "-np", "-otxt", "-ac", "256", "-bs", "1", "-bo", "1"]
         for f in files[i:i + 60]: cmd += ["-f", f]
         subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

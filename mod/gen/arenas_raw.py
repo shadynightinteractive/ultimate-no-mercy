@@ -34,7 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 NMF = nmp("/tmp/devbox-0/nmfiles/f/%04x.bin")
 OUT_H = nmp("/home/devbox/work/arcade/src/arena_raw_files.h")
 SET_MAX = 64                                    # (src/arena.c ARENA_SET_MAX: the game's array had 15)
-SCALE, MOVE = 1.0, (0.0, 160.0, 1245.0)        # CLOSE_TO_MATCH: p -> SCALE p + MOVE (2026-11-02, the user: "scale it normal"; was 0.8, +1040: the deck's front stays at the ramp's top)
+SCALE, MOVE = 1.0, (0.0, 160.0, 1245.0)        # CLOSE_TO_MATCH: p -> SCALE p + MOVE (2026-11-02, decision: normal scale; was 0.8, +1040: the deck's front stays at the ramp's top)
 DECK_FRONT = -440                               # (the close deck's front: nothing cut now, the face moved to it)
 FACE_Z = -290                                   # (the close scene's: its face 0xA92's z)
 
@@ -276,8 +276,8 @@ def build(F):
          "#ifndef XRAW_SCREEN_ONLY",
          "#define XRAW_SET_N %d" % len(rows),
          "#define XRAW_FIST_L %d" % [r[0] for r in rows].index("fist L"), "#define XRAW_FIST_R %d" % [r[0] for r in rows].index("fist R"),
-         # the fists' pictures, as the close scene animates them (2026-11-02, the user: "bring those animated RAW screens into the
-         # arena full time"): 4 frames a side, each a 32-byte palette and a 1032-byte picture: arena.c arena_raw_anim
+         # the fists' pictures, as the close scene animates them (2026-11-02, requirement: those animated RAW screens in the
+         # arena full time): 4 frames a side, each a 32-byte palette and a 1032-byte picture: arena.c arena_raw_anim
          "static const u8 xraw_fist_pal[8][32] = { %s };" % ", ".join("{ %s }" % ", ".join(str(b) for b in nfile(0xE44 + 2 * k)[:32]) for k in range(8)),
          "static const u8 xraw_fist_tex[8][1032] = { %s };" % ", ".join("{ %s }" % ", ".join(str(b) for b in nfile(0xE45 + 2 * k)[:1032]) for k in range(8)),
          "static const u16 xraw_set_mesh[XRAW_SET_N] = { %s };" % ", ".join("0x%X" % r[1] for r in rows),

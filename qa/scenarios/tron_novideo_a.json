@@ -1,5 +1,5 @@
 {
- "about": "2026-11-02 pending: a man with no Titantron video (Rey Mysterio) first, The Rock with his second. The user: 'if a wrestler doesn't have a titantron video, the opponent's will play for him before it cuts to the close view of the stage, or sometimes an unrelated wrestler will appear on the titantron briefly'. Look at every shot of Rey's entrance: no video on the screen, the arena's own picture. state.csv's bs_step: tron_qa (tron.c)",
+ "about": "2026-11-02 pending: a man with no Titantron video (Rey Mysterio) first, The Rock with his second. The bug: a wrestler with no Titantron video got his opponent's video before the cut to the close view of the stage, or sometimes an unrelated wrestler's, briefly. Look at every shot of Rey's entrance: no video on the screen, the arena's own picture. state.csv's bs_step: tron_qa (tron.c)",
  "wrestlers": [
   "0x0112",
   "0x0001"

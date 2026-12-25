@@ -29,7 +29,7 @@ Working copy: `Development\mod_modes` (a copy of `mod\` as of 2026-11-07 15:30).
 |---|---|---|
 | 1 | func_800012B0 -> arcade_frame | always; split inside (W3) |
 | 2-7 | draw / Titantron / HD / scene hooks | always (universal) |
-| 8 | func_80134140 -> arcade_rules_preset_done | always called; returns at once unless Arcade (user's answer 2: per-mode toggle, off in Regular -- the toggle is W9) |
+| 8 | func_80134140 -> arcade_rules_preset_done | always called; returns at once unless Arcade (decision 2: per-mode toggle, off in Regular -- the toggle is W9) |
 | 9 | func_800F03F0 -> arcade_rumble_ai | always (its F2 option decides) |
 | 10 | arcade_roster_service(1) | universal (the roster options in both modes) |
 | 11 | arcade_pad_hook | always; split inside (W3) |
@@ -37,7 +37,7 @@ Working copy: `Development\mod_modes` (a copy of `mod\` as of 2026-11-07 15:30).
 | 13 | func_800E8A14 -> arcade_story_page | always; returns 0 unless Arcade |
 | 14 | func_80117A84 -> arcade_menu_sprites | always; does nothing unless Arcade (Regular's title keeps its PRESS START) |
 | 15 | func_80114514 -> arcade_match_step | always: movex chains in both; the extra steps only in Arcade |
-| 16 | func_80001580 -> arcade_camera | always; `arcade_entrance_cam()` = Arcade && (PLAY or QA) (answer 2) |
+| 16 | (removed 2026-12-02: func_80001580 -> arcade_camera, the low entrance camera -- a hook writing over the game's camera matrix) | -- |
 | 17-19, 21-22 | Rumble finalize / setup / frame / HUD | always; bodies already return unless the arcade's Rumble is set up (rr_mode) |
 | 20 | func_8013FEF4 -> arcade_down_anim(w, nm_arcade()) | FAST GET UP only in Arcade (answer 2) |
 
@@ -114,15 +114,15 @@ Arcade regression (the scenarios unchanged; qa_tool puts them in Arcade):
 ### W9 the per-mode toggles
 - mod.toml: `fast_getup` (Arcade's) + `fast_getup_regular` (false), `arcade_speed` (Arcade's) + `regular_speed` (false),
   `rumble_continue_arcade`/`_regular` (true/false), `short_menus_arcade`/`_regular` (true/false), `splash_arcade`/
-  `_regular` (true/true), `attract_arcade`/`_regular` (true/true), `rumble_rules_arcade`/`_regular` (true/false),
-  `stage_cam_arcade`/`_regular` (true/false).
+  `_regular` (true/true), `attract_arcade`/`_regular` (true/true), `rumble_rules_arcade`/`_regular` (true/false).
+  (`stage_cam_arcade`/`_regular`, the low entrance camera: removed 2026-12-02.)
 - logic.c: `mode_key()` (427) picks the running mode's key; `load_settings` (433) / `save_settings` / `factory_settings`
   (597, the running mode's factory values) read and write only the running mode's value.
-- F2 GAME SETTINGS (both modes): GAME SPEED (was ARCADE SPEED), FAST GET UP, ABBREVIATED MENUS, LOW ENTRANCE CAMERA,
+- F2 GAME SETTINGS (both modes): GAME SPEED (was ARCADE SPEED), FAST GET UP, ABBREVIATED MENUS,
   SPLASH SCREENS, ATTRACT (+ ATTRACT DEMOS, MENU IDLE in Arcade; CONTINUE TIMER in Arcade or when the Rumble continue is
   on); ROYAL RUMBLE page: STARTS WITH, RUMBLE CONTINUE, OVER THE TOP ONLY (RULES). A note says whose values they are.
 - Wired: GAME SPEED -> `arcade_match_step`; FAST GET UP -> hook 20 now passes 1, `arcade_fast_getup()` decides;
-  RULES preset -> `arcade_rules_preset_done`; camera -> `arcade_entrance_cam` (3670; Regular: any real match, not a demo);
+  RULES preset -> `arcade_rules_preset_done`;
   SPLASH / ATTRACT -> `splash_attract_service` (4926: splash off leaves the intro the menus' own way before the first title;
   attract off holds NM_TITLE_IDLE at 0; Arcade's `drive_title` stands aside); ABBREVIATED MENUS -> Arcade's Story
   shortcuts block and `arcade_story_page` (3594); Regular ON -> `regular_short_menus` (4953: Story Mode's RULES at once, VS
@@ -317,7 +317,7 @@ frames | games ended by idle << 24; on screen 9 bs_step = the NUMBER widget's +0
 W5 Custom Story row in Regular (its own label id: 0x8517 is the GBC row's there; links without Survival); W6 ARENA page
 past ten rows on any ARENA page; W7 roster changes between games in Regular; W8 Regular's QUIT MATCH / RESET TO TITLE
 (hidden in Regular for now), F2 naming; W9 the toggles (GAME SPEED, FAST GET UP, RULES preset, stage-walk camera -- all
-Arcade-only for now, i.e. off in Regular as the user's defaults say; splash, attract, abbreviated menus, Rumble
+Arcade-only for now, i.e. off in Regular as the project's defaults say; splash, attract, abbreviated menus, Rumble
 continue); W10 the F2 Rumble settings in the game's own Rumble; W11 menu idle -> attract; W12 a story of ours'
 "gameover" in Regular; W13 naming; W14 qa_tool (settings_version 5, the mode column in state.csv); the ARCADE-controls
 arrow in Regular matches; the QA Rumble bench (qa_on 2), qa_story and qa_versus are Arcade-only (they drive the arcade).

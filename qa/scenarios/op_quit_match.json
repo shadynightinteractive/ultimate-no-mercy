@@ -14,7 +14,7 @@
   },
   "seconds": 150,
   "shots": 2.0,
-  "about": "F2 operator menu > QUIT MATCH (2026-10-28 evening, the user: an option to quit the match): the arcade's single-player Royal Rumble, QUIT MATCH 25 s into it (qa_op 8) -- back to the championship list the challenger's way (the run ends there: matches 1)",
+  "about": "F2 operator menu > QUIT MATCH (2026-10-28 evening: an option to quit the match): the arcade's single-player Royal Rumble, QUIT MATCH 25 s into it (qa_op 8) -- back to the championship list the challenger's way (the run ends there: matches 1)",
   "matches": 1,
   "expect": [
     {

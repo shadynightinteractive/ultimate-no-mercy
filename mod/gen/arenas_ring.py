@@ -197,7 +197,7 @@ def crowd_pieces():
     return [tuple(g) for g in out]
 
 # The crowd at the stage's end carried on back beside Revenge's 3D stage (gen/arenas_stage3d.py: it stands STAGE_BACK
-# further back than the flat set it replaced) -- the user: the crowd "back so it meets the stage". Revenge's stage-end
+# further back than the flat set it replaced) -- requirement: the crowd back so it meets the stage. Revenge's stage-end
 # corner (its stage list's crowd at +x: far crowd, upper rows, photos) once more, moved back STAGE_BACK, and mirrored to
 # -x (Revenge's -x corner is a crowd side's, not moved). Not the aisle's strips (0x321 / 0x322): moved back they'd
 # stand on the stage's floor. In the crowd lists every Revenge arena shares.
@@ -264,7 +264,7 @@ def ring(cage=False):
     f = (lambda p: (q10(p[0] * CAGE), p[1], q10(p[2] * CAGE))) if cage else None
     ap = [Mesh.rev(x).lit().map(f) for x in (0x2F8, 0x2F9, 0x2FA, 0x2FB)]
     mat = Mesh.rev(0x2F6).lit().map(f); logo = Mesh.rev(0x34F).lit().map(f)
-    # (2026-11-15, the user's playtest: "wrestlers phase through the ring-mat logos; the logos look raised above the mat") Revenge's
+    # (2026-11-15, a playtest: wrestlers phased through the ring-mat logos, which looked raised above the mat) Revenge's
     # logo lies at y 100, 10 above its mat (y 90): Revenge draws it after the mat with no depth, so it showed on the mat. The exe's
     # renderer draws the world with depth (since 2026-11-09), and a man standing or lying on the mat was 10 under the logo: hidden in
     # it. Put on the mat's own plane it's drawn over the mat as before -- the renderer's layers by plane (arcade_view.cpp planes_,
@@ -319,8 +319,8 @@ def build(F):
             continue
         t = arenas.table(v)
         mp, lp, app = t["ring"][0], t["ring"][1], t["ring"][2]
-        # Changed for new features (Ultimate No Mercy): (2026-11-20, revvisual; the user: "the arena/event logos on the wrestling
-        # mat on Revenge Arenas, the logo is still glitching out, clipping") list A is No Mercy's own mat: the game moves its item
+        # Changed for new features (Ultimate No Mercy): (2026-11-20, revvisual; a play-test report: the arena / event logos on the wrestling
+        # mat in Revenge arenas still glitched, clipping) list A is No Mercy's own mat: the game moves its item
         # up and down when the ring bounces (a man landing), and nothing else of the ring. Revenge's mat is in the aprons' list
         # (slot 4, still), so a logo in list A bounced alone -- a few units under the mat (hidden) and back over it, a second or
         # more at a time, its matrix not the mat's (the renderer's layers by plane need the same matrix). The logo is now the

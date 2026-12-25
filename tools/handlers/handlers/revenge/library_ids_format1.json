@@ -1,0 +1,263 @@
+{
+ "about": "revdive2 2026-11-29: the Revenge importer's format 1 (before revdive, 2026-11-29): the rows library_ids.json had then and has no more -- laid over it, they make each man's folder exactly as an importer of format 1 made it (the same code and data otherwise), so the first start of a newer release knows an install's earlier folders for the game's own (ri_build.cpp: older formats; aki_import.py --format 1, the Python twin). Entry 97 of 52 men: revenge:<pair>@16632, Revenge's code 219 (a dive to the floor) on the double team on a running man's second step.",
+ "aki_man": {
+  "ids": {
+   "97": "revenge:1c2d_1c2e@16632"
+  }
+ },
+ "alex_wright": {
+  "ids": {
+   "97": "revenge:1c35_1c36@16632"
+  }
+ },
+ "barbarian": {
+  "ids": {
+   "97": "revenge:1c35_1c36@16632"
+  }
+ },
+ "brian_adams": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "brickowski": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "british_bulldog": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "buff_bagwell": {
+  "ids": {
+   "97": "revenge:1c35_1c36@16632"
+  }
+ },
+ "chavo_guerrero_jr": {
+  "ids": {
+   "97": "revenge:1c2d_1c2e@16632"
+  }
+ },
+ "chris_benoit": {
+  "ids": {
+   "97": "revenge:1c35_1c36@16632"
+  }
+ },
+ "chris_jericho": {
+  "ids": {
+   "97": "revenge:1c35_1c36@16632"
+  }
+ },
+ "dake_ken": {
+  "ids": {
+   "97": "revenge:1c35_1c36@16632"
+  }
+ },
+ "dean_malenko": {
+  "ids": {
+   "97": "revenge:1c35_1c36@16632"
+  }
+ },
+ "diamond_dallas_page": {
+  "ids": {
+   "97": "revenge:1c2f_1c30@16632"
+  }
+ },
+ "disco_inferno": {
+  "ids": {
+   "97": "revenge:1c35_1c36@16632"
+  }
+ },
+ "dr_frank": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "dusty_rhodes": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "eddy_guerrero": {
+  "ids": {
+   "97": "revenge:1c31_1c32@16632"
+  }
+ },
+ "elizabeth": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "executioner": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "fit_finley": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "glacier": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "han_zo_mon": {
+  "ids": {
+   "97": "revenge:1c2d_1c2e@16632"
+  }
+ },
+ "hawk_hana": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "jekel": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "jimmy_hart": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "juventud_guerrera": {
+  "ids": {
+   "97": "revenge:1c2d_1c2e@16632"
+  }
+ },
+ "kanyon": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "kidman": {
+  "ids": {
+   "97": "revenge:1c35_1c36@16632"
+  }
+ },
+ "kim_chee": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "kimberly": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "konnan": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "la_parka": {
+  "ids": {
+   "97": "revenge:1c3e_1c3f@16632"
+  }
+ },
+ "larry_zbysko": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "lodi": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "maya_inca_boy": {
+  "ids": {
+   "97": "revenge:1c31_1c32@16632"
+  }
+ },
+ "meng": {
+  "ids": {
+   "97": "revenge:1c35_1c36@16632"
+  }
+ },
+ "ming_chee": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "onoo": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "psychosis": {
+  "ids": {
+   "97": "revenge:1c2d_1c2e@16632"
+  }
+ },
+ "raven": {
+  "ids": {
+   "97": "revenge:1c2d_1c2e@16632"
+  }
+ },
+ "reese": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "rick_rude": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "riggs": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "saturn": {
+  "ids": {
+   "97": "revenge:1c35_1c36@16632"
+  }
+ },
+ "scott_norton": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "shogun": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "sick_boy": {
+  "ids": {
+   "97": "revenge:1c2f_1c30@16632"
+  }
+ },
+ "ultimo_dragon": {
+  "ids": {
+   "97": "revenge:1c33_1c34@16632"
+  }
+ },
+ "van_hammer": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "vincent": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "wrath": {
+  "ids": {
+   "97": "revenge:1c37_1c38@16632"
+  }
+ },
+ "yugi_nagata": {
+  "ids": {
+   "97": "revenge:1c35_1c36@16632"
+  }
+ }
+}

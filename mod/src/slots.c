@@ -25,6 +25,59 @@
 #include "gamefn.h"
 #include "modding.h"     // (RECOMP_HOOK_RETURN: build_match_records)
 #include "slots.h"
+
+#ifndef ARCADE_TEST
+// On PC, slots.c runs natively in exe/WWFNoMercyRecomp/src/main/native/native_slots.cpp.
+u32 roster_ord_to_id(s32 ord);
+extern void tron_forget_patches(void);
+extern void plat_slots_share(u32 ptrs);
+extern int plat_slots_add_at(int base, int n, const u16* ids, const u8* looks, int rule, int wait, int job);
+extern int plat_slots_add(int n, const u16* ids, const u8* looks, int rule, int wait);
+extern void plat_slots_on_records(void);
+extern void plat_slots_on_memory(void);
+extern void plat_slots_setup(void);
+extern void plat_slots_after(void);
+extern void plat_slots_cpu(s32 s);
+extern void plat_slots_step(void);
+extern void plat_slots_hud(void);
+extern void plat_slots_qa(u32 q);
+extern int plat_slots_count(void);
+extern int plat_slots_competitors(void);
+extern int plat_slots_is_extra(int s);
+extern int plat_slots_steps(void);
+
+int ms_live;
+static u32 slots_share_ptrs[8] __attribute__((aligned(8)));
+static int slots_shared;
+static void slots_ensure_shared(void) {
+    if (slots_shared) return;
+    slots_shared = 1;
+    slots_share_ptrs[0] = (u32)&ms_live;
+    slots_share_ptrs[1] = 0u;   // (roster_ord_to_id is native in native_roster.cpp)
+    slots_share_ptrs[2] = 0u;   // (func_80134830 called directly in native_slots.cpp)
+    slots_share_ptrs[3] = 0u;   // (lumberjack_on_records is native in native_lumberjack.cpp)
+    slots_share_ptrs[4] = 0u;   // (teams_on_records is native in native_teams_rt.cpp)
+    slots_share_ptrs[5] = 0u;   // (teams_armed is native in native_teams_rt.cpp)
+    slots_share_ptrs[6] = 0u;   // (teams_live is native in native_teams_rt.cpp)
+    slots_share_ptrs[7] = 0u;   // (tron_forget_patches is native in native_tron.cpp)
+    plat_slots_share((u32)slots_share_ptrs);
+}
+void slots_share(void) { slots_ensure_shared(); }
+int match_slots_add_at(int base, int n, const u16* ids, const u8* looks, int rule, int wait, int job) { slots_ensure_shared(); return plat_slots_add_at(base, n, ids, looks, rule, wait, job); }
+int match_slots_add(int n, const u16* ids, const u8* looks, int rule, int wait) { slots_ensure_shared(); return plat_slots_add(n, ids, looks, rule, wait); }
+void match_slots_on_records_cb(void) { slots_ensure_shared(); plat_slots_on_records(); }
+// (func_80113E30 match_slots_on_memory moved native: exe/WWFNoMercyRecomp/src/main/native/native_hooks.cpp)
+void match_slots_setup(void) { slots_ensure_shared(); plat_slots_setup(); }
+void match_slots_after(void) { slots_ensure_shared(); plat_slots_after(); }
+void match_slots_cpu(s32 s) { slots_ensure_shared(); plat_slots_cpu(s); }
+void match_slots_step(void) { slots_ensure_shared(); plat_slots_step(); }
+void match_slots_hud(void) { slots_ensure_shared(); plat_slots_hud(); }
+void match_slots_qa(u32 q) { slots_ensure_shared(); plat_slots_qa(q); }
+int match_slots_count(void) { slots_ensure_shared(); return plat_slots_count(); }
+int match_slots_competitors(void) { slots_ensure_shared(); return plat_slots_competitors(); }
+int match_slots_is_extra(int s) { slots_ensure_shared(); return plat_slots_is_extra(s); }
+int match_slots_steps(void) { slots_ensure_shared(); return plat_slots_steps(); }
+#else
 void removal_s(const char* s); void removal_num(s32 v); void removal_say(void); void removal_who(u32 id);   // (the game's log: roster.c)
 
 GAMEFN(void, func_8000BAD8, 0x8000BAD8u, (u32 id, u32 costume, u32 record));   // a Superstar's match record (moves, name, looks)
@@ -252,9 +305,9 @@ int match_slots_add(int n, const u16* ids, const u8* looks, int rule, int wait) 
     for (int s = 0; s < 4; s++) if (RDS32(NM_SLOT_WRESTLER + 4u * (u32)s) > 0) base = s + 1;
     return match_slots_add_at(base, n, ids, looks, rule, wait, MS_JOB_NONE);
 }
-// The match records have been built (build_match_records, func_80136CC8: the menus, the title's demo set-up): a
+// The match records have been built (build_match_records, func_80136CC8, now wrapped natively in native_hooks.cpp): a
 // request for extra slots is done again over them. Nothing at all without one.
-RECOMP_HOOK_RETURN("func_80136CC8") void match_slots_on_records(void) {
+void match_slots_on_records_cb(void) {
     // (lumberjack3: any match but a Rumble -- whose records are its entrants' -- never starts with an empty competitor
     //  record; with every Superstar on the roster this finds nothing and writes nothing)
     if (!(RD32(NM_MATCH_FLAGS) & 0x4000u)) ms_fix_competitors(4);
@@ -269,7 +322,7 @@ RECOMP_HOOK_RETURN("func_80136CC8") void match_slots_on_records(void) {
 // placed outside (+0xE9 = 1), and a handicap match its slot 3. An extra slot is neither: those bits cleared, so the
 // type's set-up places and sides him as any present man, and match_slots_setup gives him his role. Nothing without a
 // request (ms_pending).
-RECOMP_HOOK_RETURN("func_80113E30") void match_slots_on_memory(void) {
+void match_slots_on_memory(void) {
     if (!ms_pending) return;
     for (int s = ms_pending_competitors; s < ms_pending_competitors + ms_pending && s < NM_SLOTS_CAP; s++) {
         RD8(ms_rec(s) + MS_ROLE) &= (u8)~3u;
@@ -504,3 +557,4 @@ int match_slots_count(void) { return ms_live ? ms.slots : 0; }
 int match_slots_competitors(void) { return ms.competitors; }
 int match_slots_is_extra(int s) { return ms_live && s >= 0 && s < ms.slots && ms.role[s] == MS_EXTRA; }
 int match_slots_steps(void) { return ms.steps; }
+#endif

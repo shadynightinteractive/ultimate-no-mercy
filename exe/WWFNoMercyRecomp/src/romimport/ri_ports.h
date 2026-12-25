@@ -19,6 +19,7 @@ namespace ri {
 
 struct HdrFill;
 
+// The makers of the built-in ports' texts, sharing what they read from the ROMs (Impl) between the steps.
 class Ports {
 public:
     // R: the player's ROMs; ri_data_dir: tools\romimport (firstrun\romimport in the game).
@@ -45,8 +46,10 @@ public:
     // gen/mkovr.py: parts_ovr.h (CR LF text). wm_models: wmport's models (ri_wmport WmportOut::models = wmport_models.pkl).
     // the mod's move_lib.h (a lost producer: tools/handlers revlib.py's head over movelib.py's port lists; LF text) from
     // movelib_revenge.bin (ri_movelib) and rev_anims.json (revanims above).
-    std::string move_lib_h(const Bytes& movelib_revenge_bin, const std::string& rev_anims_json);
+    // index_path: handlers\revenge\library_index.json, the library's moves in movelib_revenge.bin's order (each row's number)
+    std::string move_lib_h(const Bytes& movelib_revenge_bin, const std::string& rev_anims_json, const fs::path& index_path);
 
+    // gen/mkovr.py's parts_ovr.h (described above move_lib_h).
     std::string parts_ovr_h(const std::vector<std::pair<std::pair<std::string, int>, Bytes>>& wm_models);
 
     // (nmplus 2026-11-19) No Mercy Plus V3 is a source game of its own. Without it, roster_ext_h / mkparts / parts_ovr_h write its

@@ -142,7 +142,7 @@ static bool do_send(RDRAM_ARG PTR(OSMesgQueue) mq_, OSMesg msg, bool jam, bool b
     return true;
 }
 
-static bool do_recv(RDRAM_ARG PTR(OSMesgQueue) mq_, PTR(OSMesg) msg_, bool block) {
+static bool do_recv_raw(RDRAM_ARG PTR(OSMesgQueue) mq_, OSMesg* out_msg, bool block) {
     OSMesgQueue* mq = TO_PTR(OSMesgQueue, mq_);
     while (mq->validCount == 0) {
         if (!block) {
@@ -151,13 +151,22 @@ static bool do_recv(RDRAM_ARG PTR(OSMesgQueue) mq_, PTR(OSMesg) msg_, bool block
         ultramodern::thread_queue_insert(PASS_RDRAM GET_MEMBER(OSMesgQueue, mq_, blocked_on_recv), ultramodern::this_thread());
         ultramodern::run_next_thread_and_wait(PASS_RDRAM1);
     }
-    if (msg_ != NULLPTR) {
-        *TO_PTR(OSMesg, msg_) = TO_PTR(OSMesg, mq->msg)[mq->first];
+    if (out_msg != nullptr) {
+        *out_msg = TO_PTR(OSMesg, mq->msg)[mq->first];
     }
     mq->first = (mq->first + 1) % mq->msgCount;
     mq->validCount--;
     wake_one(PASS_RDRAM GET_MEMBER(OSMesgQueue, mq_, blocked_on_send));
     return true;
+}
+
+static bool do_recv(RDRAM_ARG PTR(OSMesgQueue) mq_, PTR(OSMesg) msg_, bool block) {
+    OSMesg val = 0;
+    const bool ok = do_recv_raw(PASS_RDRAM mq_, msg_ != NULLPTR ? &val : nullptr, block);
+    if (ok && msg_ != NULLPTR) {
+        *TO_PTR(OSMesg, msg_) = val;
+    }
+    return ok;
 }
 
 static s32 send_from_anywhere(RDRAM_ARG PTR(OSMesgQueue) mq_, OSMesg msg, s32 flags, bool jam) {
@@ -183,6 +192,18 @@ extern "C" s32 osRecvMesg(RDRAM_ARG PTR(OSMesgQueue) mq_, PTR(OSMesg) msg_, s32 
     assert(ultramodern::is_game_thread() && "RecvMesg not allowed outside of game threads.");
     deliver_new(PASS_RDRAM1);
     const bool received = do_recv(PASS_RDRAM mq_, msg_, flags == OS_MESG_BLOCK);
+    ultramodern::check_running_queue(PASS_RDRAM1);
+    return received ? 0 : -1;
+}
+
+extern "C" s32 osRecvMesgHost(RDRAM_ARG PTR(OSMesgQueue) mq_, s32* out_msg, s32 flags) {
+    assert(ultramodern::is_game_thread() && "RecvMesg not allowed outside of game threads.");
+    deliver_new(PASS_RDRAM1);
+    OSMesg val = 0;
+    const bool received = do_recv_raw(PASS_RDRAM mq_, out_msg != nullptr ? &val : nullptr, flags == OS_MESG_BLOCK);
+    if (received && out_msg != nullptr) {
+        *out_msg = static_cast<s32>(val);
+    }
     ultramodern::check_running_queue(PASS_RDRAM1);
     return received ? 0 : -1;
 }

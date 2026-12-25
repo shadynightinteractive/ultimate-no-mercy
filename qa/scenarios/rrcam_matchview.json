@@ -1,0 +1,54 @@
+{
+  "about": "2026-11-28 rrcam: rrcam_zoom with F2's ENTRANT CAMERA on MATCH VIEW: each walk-in shot his step writes is put back (lj_k: as many put back as written), the game's hold is kept for his set-up only (phases 8..12) and lifted on the walk (lj_l: held | lifted << 16, far more lifted), the other men's states change while it is lifted (lj_m's low half: play goes on). The camera in lj_a .. lj_e (qa_camprobe); a shot at each entrant's walk (*_WHEN).",
+  "match": "rumble",
+  "wrestlers": [
+    "STEVE AUSTIN"
+  ],
+  "control": [
+    "cpu"
+  ],
+  "options": {
+    "rumble_entrants": 8,
+    "rumble_interval": 10,
+    "rumble_entrant_cam": true,
+    "rumble_ring_cam": false,
+    "qa_camprobe": 1
+  },
+  "matches": 0,
+  "seconds": 240,
+  "speed": 4,
+  "shots": 30,
+  "shot_when": "$c.mode -eq -2 -and @(0..5 | Where-Object { $c[\"s$($_)_phase\"] -eq 163 -and $c[\"s$($_)_z\"] -gt 300 }).Count -gt 0",
+  "expect": [
+    {
+      "name": "the Rumble started",
+      "when": "any",
+      "check": "stage == 2 and mode == -2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "the entrants walked in (walk-in shots written by their steps)",
+      "when": "any",
+      "check": "(lj_k & 0xFFFF) > 100"
+    },
+    {
+      "name": "MATCH VIEW: every walk-in shot put back (the camera never given it)",
+      "when": "always",
+      "check": "(lj_k >> 16) == (lj_k & 0xFFFF)"
+    },
+    {
+      "name": "MATCH VIEW: the hold lifted on the walks, kept only for the set-up",
+      "when": "any",
+      "check": "(lj_l >> 16) > 100 and (lj_l & 0xFFFF) * 3 < (lj_l >> 16)"
+    },
+    {
+      "name": "MATCH VIEW: play goes on during the walks (other men's states change)",
+      "when": "any",
+      "check": "(lj_m & 0xFFFF) > 10"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z, s2_x, s2_y, s2_z)"
+    }
+  ]
+}

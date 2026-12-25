@@ -1,0 +1,84 @@
+{
+ "about": "revdive (2026-11-29): the playability check -- player 1 (Kidman, Revenge import 0x0361, controller 1, qa_gr_p1 4: after his opponent, striking, grappling, struggling when down) with CPU Konnan (0x035B) against CPU The Rock, a handicap match; player 1's double teams (entries 163-165, when the CPU partner joins his grapple) done as his entry 97 -- the double team on a running man's second step, left to the game since revdive (No Mercy's 16632); before, Revenge's suicide dive, both attackers to the floor. With the fix: player 1 leads double teams on the mat, nobody at the floor's height during one, player 1 plays (qa_camprobe 1: player 1's numbers in state.csv, lj_f / lj_g).",
+ "match": "handicap",
+ "wrestlers": [
+  "0x0361",
+  "0x035B",
+  "THE ROCK"
+ ],
+ "costumes": [
+  0,
+  0,
+  0
+ ],
+ "control": [
+  "pad1",
+  "cpu",
+  "cpu"
+ ],
+ "arena": "MONDAY NITRO",
+ "matches": 0,
+ "seconds": 1200,
+ "speed": 6,
+ "shots": 60.0,
+ "shot_when": "($c.s0_phase -eq 131 -or $c.s1_phase -eq 132) -and ($c.s0_y -lt 45 -or $c.s1_y -lt 45)",
+ "options": {
+  "qa_gr_p1": 4,
+  "qa_camprobe": 1
+ },
+ "force": {
+  "slot": 0,
+  "entries": [
+   163,
+   165
+  ],
+  "as": 97
+ },
+ "expect": [
+  {
+   "name": "the match started",
+   "when": "any",
+   "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+  },
+  {
+   "name": "Kidman, Konnan (Revenge) against The Rock",
+   "when": "match",
+   "check": "s0_id == 0x0361 and s1_id == 0x035B and s2_id == 0x0001"
+  },
+  {
+   "name": "player 1 on controller 1, the others the computer's",
+   "when": "match",
+   "check": "s0_pad == 1 and s1_pad == 0 and s2_pad == 0"
+  },
+  {
+   "name": "player 1 played: his controller pressed for at least 60 steps",
+   "when": "match",
+   "check": "(lj_g & 0xFFFF) >= 60"
+  },
+  {
+   "name": "player 1 led a double team with his entry 97 (131, the move on No Mercy's 16632)",
+   "when": "any",
+   "check": "s0_phase == 131 and s0_move == 16632"
+  },
+  {
+   "name": "while a double team plays on the mat (its man in 133 at the mat's height), its lead and partner are on the mat too (before: the dive's two roles took them to the floor, under the ring)",
+   "when": "always",
+   "check": "not ((s2_phase == 133 and s2_y >= 45 and (s0_y < 45 or s1_y < 45)) or (s1_phase == 133 and s1_y >= 45 and (s0_y < 45 or s2_y < 45)) or (s0_phase == 133 and s0_y >= 45 and (s1_y < 45 or s2_y < 45)))"
+  },
+  {
+   "name": "nobody under the ring (at the floor's height inside the ropes) while a double team plays or as its man lies down after it",
+   "when": "always",
+   "check": "not any(ph in (131, 132, 133) or (stt == 133 and ph in (49, 57, 71)) for ph, stt, y, x, z in ((s0_phase, s0_state, s0_y, s0_x, s0_z), (s1_phase, s1_state, s1_y, s1_x, s1_z), (s2_phase, s2_state, s2_y, s2_x, s2_z)) if y < 45 and abs(x) < 230 and abs(z) < 230)"
+  },
+  {
+   "name": "no model's matrices ever went bad",
+   "when": "always",
+   "check": "bad_mtx == 0"
+  },
+  {
+   "name": "nobody's position went bad",
+   "when": "always",
+   "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z, s2_x, s2_y, s2_z)"
+  }
+ ]
+}

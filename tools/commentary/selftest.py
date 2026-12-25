@@ -1,4 +1,4 @@
-"""rebuild.py end to end without a disc (2026-11-14, commentary agent): a made-up "disc" folder whose Wwise package
+"""rebuild.py end to end without a disc (2026-11-14, commentary work): a made-up "disc" folder whose Wwise package
 (big-endian, like the Wii's) holds, under their real media ids, the local cache's encodes of some WWE '13 clips (plain
 Ogg Vorbis, which rebuild.py decodes with ffmpeg; the real disc's Wwise Vorbis needs vgmstream-cli). A recipe cut down
 to those clips (and one spliced piece cut from one of them) is built into a pack, which is read back.

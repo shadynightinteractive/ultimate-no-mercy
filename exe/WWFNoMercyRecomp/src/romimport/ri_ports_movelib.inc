@@ -19,7 +19,7 @@
         return h;
     }
 
-    std::string move_lib_h(const Bytes& lib_bin, const std::string& rev_anims_json) {
+    std::string move_lib_h(const Bytes& lib_bin, const std::string& rev_anims_json, const fs::path& index_path) {
         // ---- revlib.py's head, from movelib_revenge.bin ----
         auto u32le = [&](size_t a) { return (uint32_t)lib_bin[a] | (uint32_t)lib_bin[a + 1] << 8 | (uint32_t)lib_bin[a + 2] << 16 | (uint32_t)lib_bin[a + 3] << 24; };
         if (lib_bin.size() < 32 || std::string(lib_bin.begin(), lib_bin.begin() + 8) != "NMMOVLIB" || u32le(8) != 1) fail("ports: movelib_revenge.bin isn't one");
@@ -87,7 +87,54 @@
             auto kx = std::make_tuple(fix.at(x.first), !x.second.empty(), x.second.empty() ? (size_t)0 : fix.at(x.second));
             auto ky = std::make_tuple(fix.at(y.first), !y.second.empty(), y.second.empty() ? (size_t)0 : fix.at(y.second));
             return kx < ky; });
-        auto num_of = [&](const std::pair<std::string, std::string>& k) { return (int)(std::find(lib.begin(), lib.end(), k) - lib.begin()) + 1 + (int)HAND().size(); };
+        // (revreview, 2026-11-30) A row's library move number is the library's own: the move of library_index.json (the order
+        // movelib_revenge.bin has them in) whose pair and hold are the row's -- each animation as the library keys it (Revenge's
+        // bytes with No Mercy's first byte, and its record). Before, it was the place of the row's (pair, hold) in the rows' own
+        // sorted order: the library's numbers only while every port's rows stayed as movelib.py first made them (the library's
+        // first moves are those, in that order); the hold / pin rule moves rows onto other moves.
+        RecConv REC = rec_conv(*N, *RV);
+        auto anim_key = [&](uint32_t f) -> std::optional<std::string> {
+            Bytes d = (*RV)(f);
+            int b0 = b0_of(d[0]);
+            if (b0 < 0) return std::nullopt;
+            d[0] = (uint8_t)b0;
+            Bytes r = REC.rec(f);
+            return std::string(d.begin(), d.end()) + std::string(r.begin(), r.end());
+        };
+        std::map<std::vector<std::string>, int> lib_num;                      // (pair, its hold's 8 animations or none -> number)
+        std::map<std::pair<std::string, std::string>, int> lib_pair;          // (pair -> first number, fallback for END rows)
+        {
+            ojson idx = read_json_file(index_path);
+            if (idx.size() != n) fail("ports: library_index.json and movelib_revenge.bin have different counts");
+            int num = 0;
+            for (auto& x : idx) {
+                num++;
+                if (!x.contains("fa")) continue;
+                std::vector<std::string> k;
+                bool ok = true;
+                auto add = [&](const ojson& h) { auto a = anim_key((uint32_t)std::stoul(h.get<std::string>(), nullptr, 16)); if (a) k.push_back(*a); else ok = false; };
+                add(x["fa"]); add(x["fd"]);
+                if (x.contains("cont")) for (auto& c : x["cont"]) add(c);
+                if (ok) {
+                    lib_num.emplace(k, num);
+                    if (k.size() >= 2) lib_pair.emplace(std::make_pair(k[0], k[1]), num);
+                }
+            }
+        }
+        auto file_key = [&](size_t fi, int k) { const FileE& f = files.at(fi); return *anim_key(k ? f.fd : f.fa); };
+        std::map<std::string, std::string> block_src;                          // (a hold's first pair -> a row's own block, its 4 pairs in a row)
+        for (auto& r : rows) if (!r.cont.empty()) block_src.emplace(first(r.cont), r.cont);
+        auto num_of = [&](const std::pair<std::string, std::string>& k) {
+            std::vector<std::string> c = { file_key(fix.at(k.first), 0), file_key(fix.at(k.first), 1) };
+            if (!k.second.empty()) for (size_t q = 0; q < 4; q++) { size_t b = fix.at(block_src.at(k.second)) + q; c.push_back(file_key(b, 0)); c.push_back(file_key(b, 1)); }
+            auto it = lib_num.find(c);
+            if (it != lib_num.end()) return it->second;
+            if (k.second.empty()) {
+                auto pit = lib_pair.find({ c[0], c[1] });
+                if (pit != lib_pair.end()) return pit->second;
+            }
+            fail("ports: %s (hold %s) isn't a move of movelib_revenge.bin", k.first.c_str(), k.second.empty() ? "none" : k.second.c_str());
+        };
         std::map<int, std::vector<std::string>> port;                         // late -> its lines
         for (size_t h = 0; h < HAND().size(); h++)
             for (auto& [late, e] : HAND()[h].ports)

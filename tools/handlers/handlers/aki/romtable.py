@@ -19,6 +19,12 @@ GAMES = {
     # (2026-11-13, imports2) No Mercy Plus V3 (its xdelta applied to No Mercy v1.0: data\nmplus\nmplus.z64, over 64 MB): a
     # table of its own (data\nmplus\xnm.py's numbers; the same reader gives data\nmplus\f byte for byte)
     "nmplus_v3": (0x2BBC4D0, 0x7802, 0x5CD1B0, None),
+    # (worldtour, 2026-12-01) the other AKI wrestling games: each table found in the ROM and confirmed by the game's own file
+    # code (its init / info / read functions load these numbers) and by every packed file's LZSS data ending exactly at the
+    # next entry
+    "worldtour": (0x7C1A78, 5499, 0x39490, None),       # WCW vs. nWo: World Tour (USA) v1.0
+    "vpw64":     (0xC7B578, 9358, 0x4AD00, None),       # Virtual Pro Wrestling 64 (Japan)
+    "vpw2":      (0x1310F40, 13091, 0x152DF0, None),    # Virtual Pro Wrestling 2 (Japan) v0
 }
 
 def lzss(src, n):

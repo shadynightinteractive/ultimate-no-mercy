@@ -36,7 +36,12 @@
 #define MUSIC_BIG_SHOW 2             // his music slot: its theme is put in by media.c
 #define VIDEO_BIG_SHOW 5             // his Titantron slot (empty in the game): its video is put in by media.c
 
+#ifdef ARCADE_TEST
 static const char bs_name[] = "BIG SHOW";
+#endif
+const char* roster_bigshow_name(int c);
+void roster_bigshow_apply(int c, u32 rec);
+const u8* roster_bigshow_moveset(void);
 
 // His looks, costumes 1-4, in the game's appearance format (what the ROM's defaults use, 0x26
 // bytes; func_8000B60C packs it into a record): the four No Mercy Plus V3 gives him (its appearance
@@ -92,9 +97,39 @@ u32 bigshow_benoit(const u8** recs, const u8** moves) {
     *moves = benoit_moves;
     return benoit_ver;
 }
-u32 dbg_bs_applied, dbg_bs_restored, dbg_bs_packs, dbg_bs_story;
+u32 dbg_bs_applied, dbg_bs_restored, dbg_bs_packs, dbg_bs_story, dbg_bs_pack_calls;
 int bigshow_is_on(void) { return bs_on; }   // (Big Show in Benoit's box, 0x201: variants.c's pairs on him)
+u32 bigshow_is_on_addr(void) { return (u32)&bs_on; }
 
+extern void plat_bigshow_share(u32 ptrs);
+extern void plat_bigshow_story_tables(void);
+extern void plat_bigshow_frame(s32 on);
+extern void plat_bigshow_pack_pre(s32 moves, u32 src);
+extern void plat_bigshow_pack_post(void);
+static u32 bigshow_share_ptrs[15] __attribute__((aligned(8)));
+static int bigshow_shared;
+void bigshow_share(void) {
+    if (bigshow_shared) return;
+    bigshow_shared = 1;
+    bigshow_share_ptrs[0]  = (u32)&bs_on;
+    bigshow_share_ptrs[1]  = (u32)&dbg_bs_story;
+    bigshow_share_ptrs[2]  = (u32)bs_look;
+    bigshow_share_ptrs[3]  = (u32)benoit_rec;
+    bigshow_share_ptrs[4]  = (u32)benoit_moves;
+    bigshow_share_ptrs[5]  = (u32)&have_rec;
+    bigshow_share_ptrs[6]  = (u32)&have_moves;
+    bigshow_share_ptrs[7]  = (u32)&benoit_ver;
+    bigshow_share_ptrs[8]  = (u32)&dbg_bs_applied;
+    bigshow_share_ptrs[9]  = (u32)&dbg_bs_restored;
+    bigshow_share_ptrs[10] = (u32)&dbg_bs_packs;
+    bigshow_share_ptrs[11] = (u32)&dbg_bs_pack_calls;
+    bigshow_share_ptrs[12] = 0u;   // (roster_bigshow_name is native in native_roster.cpp)
+    bigshow_share_ptrs[13] = 0u;   // (roster_bigshow_apply is native in native_roster.cpp)
+    bigshow_share_ptrs[14] = 0u;   // (roster_bigshow_moveset is native in native_roster.cpp)
+    plat_bigshow_share((u32)bigshow_share_ptrs);
+}
+
+#ifdef ARCADE_TEST
 static void copy_bytes(u32 dst, u32 src, int n) { for (int i = 0; i < n; i++) RD8(dst + (u32)i) = RD8(src + (u32)i); }
 static int same_bytes(u32 a, u32 b, int n) { for (int i = 0; i < n; i++) if (RD8(a + (u32)i) != RD8(b + (u32)i)) return 0; return 1; }
 static void put_str(u32 dst, const char* s, int size) {
@@ -115,8 +150,6 @@ static u32 moves_addr(void) {
 // The record is Big Show's (by its name; whatever else the game did to it). Changed for new features (Ultimate No Mercy) --
 // folderdata, 2026-11-26: by the name his costume c has -- his folder's, if it gives one (roster.c roster_bigshow_name: every
 // built-in's folder applies, Big Show's too), else BIG SHOW -- as build_record writes it (put_str: at most 20 letters).
-const char* roster_bigshow_name(int c);
-void roster_bigshow_apply(int c, u32 rec);
 static int is_big_show_c(u32 rec, int c) {
     const char* n = roster_bigshow_name(c);
     if (!n) return same_bytes(rec + REC_NAME, (u32)bs_name, (int)sizeof bs_name);
@@ -142,17 +175,12 @@ static void build_record(u32 rec, int c) {
     roster_bigshow_apply(c, rec);   // (folderdata 2026-11-26: his own folder's fields over these, if it gives any)
 }
 
-// Every frame (the game's thread, the controller read), whatever the arcade is doing: Big Show in
-// Benoit's place while he's wanted, Benoit back when he isn't. The game builds the roster at boot
-// and again whenever it loads the save; a record that isn't Big Show's has just been (re)built, so
-// it's Benoit's as the game has him now, and it's kept for the save.
 void bigshow_frame(int on) {
+    bigshow_share();
     bs_on = on;
     u32 m = moves_addr();
     if (!rec_addr(0) || !m) return;
-#ifdef ARCADE_TEST
     { if (dbg_bs_rebuild) { dbg_bs_rebuild = 0; if (on) for (int c = 0; c < 4; c++) if (is_big_show_c(rec_addr(c), c)) build_record(rec_addr(c), c); } }
-#endif
     int rebuilt = 0;
     for (int c = 0; c < 4; c++) {
         u32 r = rec_addr(c);
@@ -179,13 +207,9 @@ void bigshow_frame(int on) {
 }
 
 // ---- the save: Benoit's own data goes in ------------------------------------------------------------
-// The game packs a wrestler for the save with func_800E299C(dest, record) (a costume record) and
-// func_800E2AC0(dest, moveset). Packing Benoit's while Big Show has his place packs Benoit's own,
-// and Big Show is put back right after.
 static u32 swap_at;
 static int swap_size;
 static u8 swap_keep[MOVES_SIZE];
-u32 dbg_bs_pack_calls;
 void bigshow_pack_pre(int moves, u32 src) {
     swap_at = 0;
     dbg_bs_pack_calls++;
@@ -211,12 +235,18 @@ void bigshow_pack_post(void) {
     copy_bytes(swap_at, (u32)swap_keep, swap_size);
     swap_at = 0;
 }
+#else
+void bigshow_frame(int on) { bigshow_share(); plat_bigshow_frame(on); }
+void bigshow_pack_pre(int moves, u32 src) { bigshow_share(); plat_bigshow_pack_pre(moves, src); }
+void bigshow_pack_post(void) { bigshow_share(); plat_bigshow_pack_post(); }
+#endif
 
 // ---- Story Mode: Big Show in Richards' parts, Shamrock in Benoit's ----------------------------------
 // Story Mode's people come from tables in its code's data (ovl_a, loaded again from the ROM each time
 // the menus or the story come back). Each is changed where it names Richards or Benoit, once per
 // load: the change of Richards' first entry (ST_RIVALS + 2) tells whether this load has had it.
 // What was changed is noted, so it can be put back when Big Show is turned off.
+#ifdef ARCADE_TEST
 #define ST_CAST      0x800FBE68u  // 666 parts x 12 bytes: u16 candidates [5] (bit 15: a special code), u16
 #define ST_CAST_N    666
 #define ST_RIVALS    0x800F8BD4u  // 8 x 3 u16: a championship's challenger (and who stands in)
@@ -353,4 +383,11 @@ void bigshow_story_tables(void) {
 // The story's Royal Rumbles (func_800EE3EC) put someone in for the player when the player is one of
 // the entrants: Benoit, in the game. That's Ken Shamrock's part now.
 u32 bigshow_stand_in(void) { return story_map(ID_BENOIT, story_mode()); }
+#else
+void bigshow_story_tables(void) {
+    bigshow_share();
+    { extern void roster_share(void); roster_share(); }
+    plat_bigshow_story_tables();
+}
+#endif
 

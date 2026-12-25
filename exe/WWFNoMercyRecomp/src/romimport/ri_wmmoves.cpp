@@ -25,12 +25,18 @@ namespace {
 // ---- Python's text, for the Latin-1 strings the move names are (wm2k.py decodes the games' names as latin-1) ----------
 // (str.lower / isalnum / isdigit / split() on code points 0..255, as Python's Unicode tables have them)
 bool py_space(uint8_t c) { return (c >= 9 && c <= 13) || (c >= 0x1C && c <= 0x20) || c == 0x85 || c == 0xA0; }
+// Whether a Latin-1 character is a digit by Python's str.isdigit() (which
+// includes the superscript digits).
 bool py_digit(uint8_t c) { return (c >= '0' && c <= '9') || c == 0xB2 || c == 0xB3 || c == 0xB9; }
+// Whether a Latin-1 character is a letter by Python's str.isalpha().
 bool py_alpha(uint8_t c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == 0xAA || c == 0xB5 || c == 0xBA ||
            (c >= 0xC0 && c <= 0xD6) || (c >= 0xD8 && c <= 0xF6) || c >= 0xF8;
 }
+// Whether a Latin-1 character is a letter or number by Python's str.isalnum()
+// (which includes the fractions).
 bool py_alnum(uint8_t c) { return py_alpha(c) || py_digit(c) || (c >= 0xBC && c <= 0xBE); }
+// Lower case as Python's str.lower() gives it over Latin-1.
 std::string py_lower(const std::string& s) {
     std::string o = s;
     for (auto& ch : o) {
@@ -39,6 +45,7 @@ std::string py_lower(const std::string& s) {
     }
     return o;
 }
+// Splits text at runs of white space, like Python's str.split().
 std::vector<std::string> py_split(const std::string& s) {
     std::vector<std::string> out; std::string w;
     for (char ch : s) {
@@ -48,11 +55,13 @@ std::vector<std::string> py_split(const std::string& s) {
     if (!w.empty()) out.push_back(w);
     return out;
 }
+// Whether a word is all digits (and not empty).
 bool py_isdigit(const std::string& w) {
     if (w.empty()) return false;
     for (char c : w) if (!py_digit((uint8_t)c)) return false;
     return true;
 }
+// Converts Latin-1 text to UTF-8.
 std::string latin1_to_utf8(const std::string& s) {
     std::string o;
     for (char ch : s) {
@@ -62,6 +71,7 @@ std::string latin1_to_utf8(const std::string& s) {
     }
     return o;
 }
+// Converts UTF-8 text back to Latin-1.
 std::string utf8_to_latin1(const std::string& s) {
     std::string o;
     for (size_t i = 0; i < s.size(); i++) {
@@ -87,6 +97,8 @@ std::string norm(const std::string& s) {
     for (char c : py_lower(s)) if (py_alnum((uint8_t)c)) o += c;
     return o;
 }
+// A move name reduced to a stem for matching names between games: lower case,
+// slashes as spaces, and the other normalisations inside.
 std::string stem(const std::string& s) {
     std::string l = py_lower(s);
     for (auto& c : l) if (c == '/') c = ' ';
@@ -161,15 +173,22 @@ const int FRAME_AT[] = { 15, 16, 18, 20, 22, 24, 26, 28, 30, 32 };
 const int SOUND_AT[] = { 20, 22, 24, 26, 28, 30 };
 constexpr uint32_t WM_ANIM0 = 0x1609, WM_ANIM_END = 0x2848, WM_ANIM_RECS = 0x435, WM_MOVE_RECS = 0x3AD, WM_REC_BYTES = 32;
 constexpr uint32_t NM_ANIM0 = 0x2DD9, NM_ANIM_N = 0x169B, NM_ANIM_RECS = 0x2BF, NM_MOVE_RECS = 0x1EF;
-// mkroster.py: WrestleMania 2000's grapples 86, 90, 94, 98 are No Mercy's 86, 88, 90, 92 (the rest of 86..101 not mapped)
-const std::map<int, int> WM_SLOT = { { 86, 86 }, { 90, 88 }, { 94, 90 }, { 98, 92 } };
-const std::map<int, int> WM_SLOT_INV = { { 86, 86 }, { 88, 90 }, { 90, 94 }, { 92, 98 } };
-bool in_wm_block(int i) { return i >= 86 && i < 102; }
+// mkroster.py: WrestleMania 2000's grapples 86, 90, 94, 98, 102 are No Mercy's 86, 88, 90, 92, 94 (the rest of 86..103 not mapped)
+const std::map<int, int> WM_SLOT = { { 86, 86 }, { 90, 88 }, { 94, 90 }, { 98, 92 }, { 102, 94 } };
+const std::map<int, int> WM_SLOT_INV = { { 86, 86 }, { 88, 90 }, { 90, 94 }, { 92, 98 }, { 94, 102 } };
+// Whether a slot is in the block of slots WrestleMania 2000 orders
+// differently.
+bool in_wm_block(int i) { return i >= 86 && i < 104; }
+// Where one of No Mercy's slots is in WrestleMania 2000's order.
 int wm_slot(int i0) { auto it = WM_SLOT.find(i0); return it == WM_SLOT.end() ? i0 : it->second; }
+// The reverse of wm_slot.
 int wm_slot_inv(int i) { auto it = WM_SLOT_INV.find(i); return it == WM_SLOT_INV.end() ? i : it->second; }
 const char* const NOT_SAME[] = { "name", "stand-in", "reference" };
+// Whether a move name is on the list of names that look alike in both games
+// but aren't the same move.
 bool not_same(const std::string& h) { for (auto* s : NOT_SAME) if (h == s) return true; return false; }
 const char* const PORTED[] = { "jeff_jarrett", "the_blue_meanie" };
+// Whether a Superstar is one of the two ported from WrestleMania 2000.
 bool is_ported(const std::string& sid) { return sid == PORTED[0] || sid == PORTED[1]; }
 
 struct Slot { int m, f2, f3, f4; bool operator==(const Slot& o) const { return m == o.m && f2 == o.f2 && f3 == o.f3 && f4 == o.f4; } };
@@ -196,6 +215,7 @@ struct WmMoveLib::Impl {
     std::map<std::string, int> by_hash;                 // (wmanim.py: md5 -> the lowest No Mercy animation file with it)
     std::map<int, int> nm_anim_cache;
     std::map<std::vector<int>, std::vector<int>> index; // (wmanim.py: No Mercy's ten values of a move -> its moves)
+    std::map<std::vector<std::string>, std::vector<int>> index_by_hash;  // 10-slot MD5 hash tuple -> ALL matching NM moves (handles duplicate NM anim files like 0x41AC / 0x41F0)
     // No Mercy's packing (mkroster.py LAYOUT, CAN)
     std::vector<std::pair<int, std::vector<int>>> LAYOUT;
     std::map<int, PySet> CAN;
@@ -227,7 +247,7 @@ struct WmMoveLib::Impl {
 
     // ---- the library -----------------------------------------------------------------------------------------------
     struct LibMove {
-        std::string id; int b, fa; bool has_cont; std::vector<int> cont; std::vector<int> key; bool sh0, sh1;
+        std::string id; int b, fa, fd; bool has_cont; std::vector<int> cont; std::vector<int> key; int sh0; bool sh1;
         std::vector<int> same_as; std::set<std::string> who; OrderedCounter<int> use;
         uint32_t pair_ix = 0, block_ix = 0; int base = 0;
     };
@@ -250,6 +270,14 @@ struct WmMoveLib::Impl {
     struct Var { int base, k, wv, nv, on; std::string why; LibMove* x = nullptr; };
     typedef std::vector<std::pair<int, int>> Rec;       // (record byte, value), in record_map's order
     struct SlotIds { OMap<Id> ids; OMap<std::string> kept, same; std::map<int, Rec> recs; };
+
+    struct ExtLibMove {
+        int base = 0;
+        bool has_cont = false;
+        Bytes anim0;  // first animation bytes from movelib_wm2000.bin for byte-verification against the mod ROM
+    };
+    bool mod_mode = false;
+    std::map<int, ExtLibMove> ext_wm_lib;
 
     Impl(Roms& r) : R(r) {}
 
@@ -309,17 +337,34 @@ struct WmMoveLib::Impl {
     std::vector<int> nm_move(int m) {
         int base = m - m % 10;
         std::vector<int> t;
+        std::vector<std::string> th;
         bool any = false;
+        static const Bytes empty;
         for (int i = base; i < base + 10 && i < (int)WM1.size(); i++) {
-            int x = nm_anim(WM1[i]);
+            int v = WM1[i];
+            int x = nm_anim(v);
             if (x == NONE) return {};
             any |= x > 0;
             t.push_back(x);
+            if (v <= 0) {
+                th.push_back(std::to_string(v));
+            } else {
+                uint32_t f = (uint32_t)(v + 0x19DB);
+                const Bytes* b = WH->get(f);
+                if (b && W != WH && f >= WM_ANIM0 && f < WM_ANIM_END) b = W->get(f) ? W->get(f) : &empty;
+                th.push_back(b ? md5_hex(*b) : std::string());
+            }
         }
         if (!any) return {};
-        auto it = index.find(t);
         std::vector<int> o;
-        if (it != index.end()) for (int x : it->second) o.push_back(x + m % 10);
+        if (auto it = index.find(t); it != index.end())
+            for (int x : it->second) o.push_back(x + m % 10);
+        if (auto ih = index_by_hash.find(th); ih != index_by_hash.end()) {
+            for (int x : ih->second) {
+                int xm = x + m % 10;
+                if (std::find(o.begin(), o.end(), xm) == o.end()) o.push_back(xm);
+            }
+        }
         return o;
     }
 
@@ -377,10 +422,81 @@ struct WmMoveLib::Impl {
         return !k.empty() && k.front() <= v && v <= k.back();
     }
     size_t n_can_moves(int i) const { auto it = CAN_kind.find(i); return it == CAN_kind.end() ? 0 : it->second.size(); }
+    static bool is_sig_move_name(const std::string& cand_name, const std::string& src_name) {
+        auto lower = [](const std::string& s) {
+            std::string o = s;
+            for (char& c : o) if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+            return o;
+        };
+        const std::string cl = lower(cand_name);
+        const std::string sl = lower(src_name);
+        static const char* const kSigs[] = {
+            "rock", "austin", "undertaker", "taker", "road dogg", "dogg", "kane", "mankind",
+            "hhh", "x-pac", "rikishi", "godfather", "jericho", "y2j", "al snow", "dudley",
+            "hardy", "hogan", "people's", "peoples", "sweet chin", "pedigree", "stunner",
+            "tombstone", "chokeslam", "mandible", "socko", "angle", "benoit", "edge",
+            "christian", "bossman", "boss man", "shamrock", "val venis", "goldust", "viscera",
+            "gangrel", "stone cold", "shawn", "michaels", "foley", "cactus", "dude love",
+            "scotty", "grand master", "buh buh", "d-von", "faarooq", "bradshaw", "hardcore",
+            "crash", "d'lo", "dlo", "mark henry", "big show", "kurt", "taz", "tazz",
+            "blackman", "venis", "test", "albert", "too cool", "holly"
+        };
+        for (const char* sig : kSigs) {
+            if (cl.find(sig) != std::string::npos && sl.find(sig) == std::string::npos) return true;
+        }
+        return false;
+    }
     int stand_in(int slot, const std::string& nmname, int ref) {
         if (nmname.empty() || nmname == "None" || !CAN.count(slot)) return ref;
         std::string st = stem(nmname);
         std::vector<int> order = CAN.at(slot).order();      // (the set's own iteration order: cands[0] depends on it)
+        if (mod_mode) {
+            // Signature-safe stand-in for universal ROM-hack moveset porting:
+            // 1) Exact stem match (strongly preferring non-signature generic moves over wrestler-specific ones)
+            std::vector<int> exact_gen, exact_sig;
+            for (int m : order) {
+                if (m == 0 || m == 0xFFFF) continue;
+                const std::string vn = get_name(vnames, m);
+                if (stem(vn) == st) {
+                    if (is_sig_move_name(vn, nmname)) exact_sig.push_back(m);
+                    else exact_gen.push_back(m);
+                }
+            }
+            const auto& ex = !exact_gen.empty() ? exact_gen : exact_sig;
+            if (!ex.empty()) {
+                return std::find(ex.begin(), ex.end(), ref) != ex.end() ? ref : ex[0];
+            }
+            // 2) Word-overlap match: reward matching words, penalize extra unmatched words and wrestler signatures
+            std::vector<std::string> wv = py_split(st);
+            std::set<std::string> words(wv.begin(), wv.end());
+            int best_score = INT_MIN;
+            std::vector<int> best_cands;
+            const int min_match = std::max(1, (int)words.size() - 1);
+            for (int m : order) {
+                if (m == 0 || m == 0xFFFF) continue;
+                const std::string vn = get_name(vnames, m);
+                std::vector<std::string> mw = py_split(stem(vn));
+                std::set<std::string> ms(mw.begin(), mw.end());
+                int matched = 0;
+                for (auto& w : words) matched += (int)ms.count(w);
+                if (matched < min_match) continue;
+                const int extra = std::max(0, (int)ms.size() - matched);
+                const bool sig = is_sig_move_name(vn, nmname);
+                const int sc = matched * 100 - extra * 10 - (sig ? 500 : 0);
+                if (sc > best_score) { best_score = sc; best_cands.clear(); best_cands.push_back(m); }
+                else if (sc == best_score) best_cands.push_back(m);
+            }
+            if (!best_cands.empty()) {
+                return std::find(best_cands.begin(), best_cands.end(), ref) != best_cands.end() ? ref : best_cands[0];
+            }
+            // 3) No name match: avoid falling back to a signature ref move if a clean generic move exists in this slot
+            if (is_sig_move_name(get_name(vnames, ref), nmname)) {
+                for (int m : order) {
+                    if (m != 0 && m != 0xFFFF && !is_sig_move_name(get_name(vnames, m), nmname)) return m;
+                }
+            }
+            return ref;
+        }
         std::vector<int> cands;
         for (int m : order) if (m != 0 && m != 0xFFFF && stem(get_name(vnames, m)) == st) cands.push_back(m);
         if (cands.empty()) {
@@ -401,6 +517,86 @@ struct WmMoveLib::Impl {
         }
         if (cands.empty()) return ref;
         return std::find(cands.begin(), cands.end(), ref) != cands.end() ? ref : cands[0];
+    }
+
+    // Loads built-in content/movelib_wm2000.bin (NMMOVLIB) so WM2000 ROM hacks can emit byte-verified wm2000:<id>@<base> moves.
+    void load_ext_wm_lib(const fs::path& bin_path) {
+        ext_wm_lib.clear();
+        std::error_code ec;
+        if (bin_path.empty() || !fs::is_regular_file(bin_path, ec)) return;
+        const Bytes b = read_file(bin_path);
+        if (b.size() < 32 || std::memcmp(b.data(), "NMMOVLIB", 8) != 0) return;
+        auto rd32 = [&](size_t off) -> uint32_t {
+            return uint32_t(b[off]) | (uint32_t(b[off + 1]) << 8) | (uint32_t(b[off + 2]) << 16) | (uint32_t(b[off + 3]) << 24);
+        };
+        auto rd16 = [&](size_t off) -> uint16_t { return uint16_t(b[off]) | (uint16_t(b[off + 1]) << 8); };
+        const uint32_t ver = rd32(8), nmv = rd32(12), nan = rd32(16), ssz = rd32(24), dsz = rd32(28);
+        if (ver != 1u || nmv == 0u || nan == 0u) return;
+        const size_t off_mv = 32;
+        const size_t off_an = off_mv + size_t(nmv) * 16;
+        const size_t off_str = off_an + size_t(nan) * 44;
+        const size_t off_dat = off_str + size_t(ssz);
+        if (off_dat + size_t(dsz) > b.size()) return;
+        for (uint32_t i = 0; i < nmv; i++) {
+            const size_t p = off_mv + size_t(i) * 16;
+            const uint32_t soff = rd32(p);
+            const int base = (int)rd16(p + 4);
+            const uint32_t pix = rd32(p + 8);
+            const uint32_t bix = rd32(p + 12);
+            if (soff >= ssz || pix >= nan) continue;
+            const char* s = reinterpret_cast<const char*>(b.data() + off_str + soff);
+            const size_t max_len = size_t(ssz - soff);
+            size_t len = 0;
+            while (len < max_len && s[len] != '\0') len++;
+            const std::string id(s, len);
+            if (id.rfind("wm2000:", 0) != 0) continue;
+            int wmv = 0;
+            try { wmv = std::stoi(id.substr(7)); } catch (...) { continue; }
+            const size_t ap = off_an + size_t(pix) * 44;
+            const uint32_t doff = rd32(ap), dlen = rd32(ap + 4);
+            ExtLibMove ent;
+            ent.base = base;
+            ent.has_cont = (bix != 0xFFFFFFFFu);
+            if (dlen > 0 && size_t(doff) + size_t(dlen) <= size_t(dsz)) {
+                ent.anim0.assign(b.begin() + std::ptrdiff_t(off_dat + doff),
+                                 b.begin() + std::ptrdiff_t(off_dat + doff + dlen));
+            }
+            ext_wm_lib[wmv] = std::move(ent);
+        }
+    }
+
+    // Chooses the best-matching stock No Mercy wrestler ordinal for a WM2000 mod moveset,
+    // defaulting to neutral heavyweight ordinal 4 (generic Spinebuster 3510, Punch 01 6200) and
+    // only picking The Rock (ordinal 1) when the moveset clearly belongs to The Rock.
+    int choose_best_ref_ord(int mv_file, int ab_file) {
+        const auto& wslots = wm_unpack(mv_file, ab_file).first;
+        std::vector<std::pair<int, std::vector<int>>> matched;
+        for (int i0 = 0; i0 < (int)wslots.size(); i0++) {
+            if (in_wm_block(i0) && !WM_SLOT.count(i0)) continue;
+            const int m = wslots[size_t(i0)].m;
+            if (m == 0 || m == 0xFFFF) continue;
+            const int i = wm_slot(i0);
+            if (n_can_moves(i) <= 1) continue;
+            std::vector<int> c = nm_move(m);
+            if (!c.empty()) matched.push_back({ i, std::move(c) });
+        }
+        int best_ord = 4, best_score = -1;
+        int rock_score = -1;
+        for (int o = 0; o < 64; o++) {
+            if (o == 14 || o >= (int)van_sets.size() || van_sets[size_t(o)].empty()) continue;
+            const auto& rslots = van_unpacked(o).first;
+            int sc = 0;
+            for (const auto& [slot, cands] : matched) {
+                if (slot < (int)rslots.size() &&
+                    std::find(cands.begin(), cands.end(), rslots[size_t(slot)].m) != cands.end()) {
+                    sc++;
+                }
+            }
+            if (o == 1) { rock_score = sc; continue; }
+            if (sc > best_score) { best_score = sc; best_ord = o; }
+        }
+        if (rock_score >= best_score + 10) return 1;
+        return best_ord;
     }
 
     // ---- mkroster.py port_wm_moveset (report lines as the Python writes them) -----------------------------------------
@@ -490,14 +686,31 @@ struct WmMoveLib::Impl {
         return be32(wrec, WM_REC_BYTES * r + 0x1C);
     }
     uint32_t nm_flags(int m) const { const uint8_t* p = nm_rec(m); return p ? be32(p + 0x20) : 0; }
-    std::pair<bool, bool> wm_shape(int b) const {
-        bool g0 = wm_flags(b) & GOES_ON;
-        bool g1 = at(WM1, b + 1) > 0 && (wm_flags(b) & GOES_ON) && (wm_flags(b + 1) & GOES_ON);
-        return { g0, g1 };
+    // Exact 6-way MoveKind: 0=END, 1=PIN, 2=SUB, 3=HOLD, 4=CARRY_ROPE, 5=CARRY_CORNER
+    int wm_kind(int m) const {
+        uint32_t f = wm_flags(m);
+        if (f & 0x1000) return 5;
+        if (f & 0x0800) return 4;
+        if (f & 0x0200) return 1;
+        if (f & 0x0400) return (wm_rec(m + 1) && (wm_flags(m + 1) & 0x0080)) ? 2 : 3;
+        return 0;
     }
-    std::pair<bool, bool> nm_shape(int m) const {
-        bool g0 = nm_flags(m) & GOES_ON;
-        return { g0, g0 && (nm_flags(m + 1) & GOES_ON) };
+    int nm_kind(int m) const {
+        uint32_t f = nm_flags(m);
+        if (f & 0x1000) return 5;
+        if (f & 0x0800) return 4;
+        if (f & 0x0200) return 1;
+        if (f & 0x0400) return (nm_rec(m + 1) && (nm_flags(m + 1) & 0x0080)) ? 2 : 3;
+        return 0;
+    }
+    std::pair<int, bool> wm_shape(int b) const {
+        int k0 = wm_kind(b);
+        bool g1 = k0 != 0 && at(WM1, b + 1) > 0 && (wm_flags(b + 1) & GOES_ON);
+        return { k0, g1 };
+    }
+    std::pair<int, bool> nm_shape(int m) const {
+        int k0 = nm_kind(m);
+        return { k0, k0 != 0 && (nm_flags(m + 1) & GOES_ON) };
     }
 
     // ---- game.py place_own: the slot rule (the very move in its slot, where the game allows it) ------------------------
@@ -511,8 +724,8 @@ struct WmMoveLib::Impl {
             flags_at[wm_slot(i0)] = { ws[i0].f2, ws[i0].f3, ws[i0].f4 };
         }
         auto goes = [](const uint8_t* rec, int a) { return rec && (be32(rec + a) & GOES_ON); };
-        auto shape_wm = [&](int m) { bool g = goes(wm_rec(m), 0x1C); return std::make_pair(g, g && goes(wm_rec(m + 1), 0x1C)); };
-        auto shape_nm = [&](int m) { bool g = goes(nm_rec(m), 0x20); return std::make_pair(g, g && goes(nm_rec(m + 1), 0x20)); };
+        auto shape_wm = [&](int m) { int k = wm_kind(m); return std::make_pair(k, k != 0 && goes(wm_rec(m + 1), 0x1C)); };
+        auto shape_nm = [&](int m) { int k = nm_kind(m); return std::make_pair(k, k != 0 && goes(nm_rec(m + 1), 0x20)); };
         std::string head = "  " + key + " slot ";
         for (auto& l : report) {
             if (l.rfind(head, 0) != 0 || l.find("WM2000") == std::string::npos) continue;
@@ -682,10 +895,28 @@ struct WmMoveLib::Impl {
         // Of the library's moves it changes that one and two more, which now end on the mat (1, WrestleMania 2000's own):
         // wm2000:3608's man (played on No Mercy's 3988, whose own files 0x3CF6 / 0x3CF7 end there too) and wm2000:4240 (no
         // moveset plays it); the move IDs, the movesets and the rules learned from the twins come out the same
-        if (twin >= 0 && (na_rec(twin)[0] & 15) != (wa_rec(f)[0] & 15)) {
+        if (twin >= 0) {
+            auto is_zero_36 = [](const uint8_t* p) {
+                for (int k = 0; k < 36; k++) if (p[k] != 0) return false;
+                return true;
+            };
+            const uint8_t* wr = wa_rec(f);
+            const bool src_nz = !is_zero_36(wr);
+            int best = -1, bg = -1;
+            auto score_cand = [&](int g) {
+                const uint8_t* nr = na_rec(g);
+                if (src_nz && is_zero_36(nr)) return;
+                int s = ((nr[0] & 15) == (wr[0] & 15) ? 1000 : 0) + ((nr[1] & 0x80) == (wr[1] & 0x80) ? 500 : 0);
+                for (int k = 0; k < 36; k++) s += nr[k] == wr[k];
+                if (s > best) { best = s; bg = g; }
+            };
             auto sm = same_motion.find(f);
-            if (sm != same_motion.end())
-                for (int g : sm->second) if ((na_rec(g)[0] & 15) == (wa_rec(f)[0] & 15)) { twin = g; break; }
+            if (sm != same_motion.end() && !sm->second.empty()) {
+                for (int g : sm->second) score_cand(g);
+            } else {
+                score_cand(twin);
+            }
+            twin = bg;
         }
         if (twin >= 0) {
             const uint8_t* nr = na_rec(twin);
@@ -735,29 +966,33 @@ struct WmMoveLib::Impl {
         auto it = of_base.find(b);
         if (it != of_base.end()) return it->second;
         int v0 = at(WM1, b), fa = v0 + 0x19DB;
-        if (v0 <= 0 || !(ok(fa) && ok(fa + 1))) {
+        if (v0 <= 0 || !ok(fa)) {
             none.push_back({ b, strf("its first step has no animation pair (value %d)", v0) }); of_base[b] = nullptr; return nullptr;
         }
-        auto [go0, go1] = wm_shape(b);
+        // Single-person animations at the end of WM2000's anim table (e.g. 12950 Undertaker walk at 0x2847 = WM_ANIM_END-1)
+        // have no second actor file (fa + 1 == WM_ANIM_END); mirror fd = fa cleanly like 1-person library moves.
+        int fd = ok(fa + 1) ? fa + 1 : fa;
+        auto [k0, go1] = wm_shape(b);
         bool has_cont = false; std::vector<int> cont;
-        if (go0 && at(WM1, b + 1) > 0) {
+        if (k0 != 0 && at(WM1, b + 1) > 0) {
             int f1 = WM1[b + 1] + 0x19DB;
-            bool all = true; for (int k = 0; k < 8; k++) all = all && ok(f1 + k);
-            if (all) { has_cont = true; for (int k = 0; k < 8; k++) cont.push_back(f1 + k); }
+            int n_need = k0 >= 4 ? 4 : 8;
+            bool all = true; for (int k = 0; k < n_need; k++) all = all && ok(f1 + k);
+            if (all) { has_cont = true; for (int k = 0; k < n_need; k++) cont.push_back(f1 + k); }
             else none.push_back({ b, "its next step's files aren't all there: played without them" });
         }
-        std::vector<int> key = { get(fa), get(fa + 1) };
+        std::vector<int> key = { get(fa), get(fd) };
         for (int c : cont) key.push_back(get(c));
         auto k = by_key.find(key);
         if (k != by_key.end()) { k->second->same_as.push_back(b); of_base[b] = k->second; return k->second; }
         auto x = std::make_unique<LibMove>();
-        x->id = strf("wm2000:%d", b); x->b = b; x->fa = fa; x->has_cont = has_cont; x->cont = cont; x->key = key;
-        x->sh0 = go0; x->sh1 = go1;
+        x->id = strf("wm2000:%d", b); x->b = b; x->fa = fa; x->fd = fd; x->has_cont = has_cont; x->cont = cont; x->key = key;
+        x->sh0 = k0; x->sh1 = go1;
         LibMove* p = x.get();
         lib.push_back(std::move(x)); by_key[key] = p; of_base[b] = p;
         return p;
     }
-    std::pair<bool, bool> want_of(const LibMove* x) const { return x->has_cont ? std::make_pair(x->sh0, x->sh1) : std::make_pair(false, false); }
+    std::pair<int, bool> want_of(const LibMove* x) const { return x->has_cont ? std::make_pair(x->sh0, x->sh1) : std::make_pair(0, false); }
 
     int same_steps(int b, int v) {
         int n = 0;
@@ -772,7 +1007,7 @@ struct WmMoveLib::Impl {
     bool nm_plays(const LibMove* x, int v) {
         int f = (v >= 0 && v < (int)NM1.size() && NM1[v]) ? NM1[v] + 0x3322 : NONE;
         auto of = [&](int c) { auto it = nm_of.find(c); return it == nm_of.end() ? NONE : it->second; };
-        if (f == NONE || of(x->fa) != f || of(x->fa + 1) != f + 1) return false;
+        if (f == NONE || of(x->fa) != f || (x->fd != x->fa && of(x->fd) != f + 1)) return false;
         if (!x->has_cont) return true;
         int g = at(NM1, v + 1) ? NM1[v + 1] + 0x3322 : NONE;
         if (g == NONE) return false;
@@ -782,7 +1017,6 @@ struct WmMoveLib::Impl {
 
     // wmlib.py base_ids
     void base_ids(const std::string& sid, const std::map<int, HowT>& how, bool count, SlotIds& S) {
-        if (is_ported(sid)) return;
         for (auto& [i, H] : how) {
             if (!not_same(H.how)) continue;
             int wmv = H.wmv, v = H.nmv, b = wmv - wmv % 10;
@@ -803,8 +1037,8 @@ struct WmMoveLib::Impl {
                 for (int m = 0; m < (int)NM1.size() - 9; m += 10)
                     if (fits(i, m) && NM1[m] > 0 && nm_shape(m) == want) c.push_back(m);
                 if (c.empty()) { S.kept.set(i, strf("no No Mercy move of the slot's kind goes on as WrestleMania 2000's %d does", wmv)); continue; }
-                // max(c, key=(same_steps(b, m), m in CAN[i], -abs(m - v))): the first of the greatest
-                auto keyf = [&](int m) { return std::make_tuple(same_steps(b, m), (int)in_can(i, m), -std::abs(m - v)); };
+                // max(c, key=(m in CAN[i], same_steps(b, m), -abs(m - v))): in-CAN carrier first so no out-of-CAN move leaks
+                auto keyf = [&](int m) { return std::make_tuple((int)in_can(i, m), same_steps(b, m), -std::abs(m - v)); };
                 on = c[0]; auto best = keyf(on);
                 for (size_t j = 1; j < c.size(); j++) { auto kk = keyf(c[j]); if (kk > best) { best = kk; on = c[j]; } }
                 why = strf("%s; on %d (the slot's %d goes on otherwise)", H.how.c_str(), on, v);
@@ -854,7 +1088,7 @@ struct WmMoveLib::Impl {
                         r.why = strf("no No Mercy move of slot %d's kind has a step %d that goes on as WrestleMania 2000's %d does: No Mercy's %d kept", e, k * st, wv, nv);
                         out.set(d, r); continue;
                     }
-                    auto keyf = [&](int b) { return std::make_tuple(same_steps(m - m % 10, b), (int)in_can(e, b), -std::abs(b - (v - v % 10))); };
+                    auto keyf = [&](int b) { return std::make_tuple((int)in_can(e, b), same_steps(m - m % 10, b), -std::abs(b - (v - v % 10))); };
                     int bb = c[0]; auto best = keyf(bb);
                     for (size_t j = 1; j < c.size(); j++) { auto kk = keyf(c[j]); if (kk > best) { best = kk; bb = c[j]; } }
                     on = bb + st * k;
@@ -885,7 +1119,6 @@ struct WmMoveLib::Impl {
     SlotIds slot_ids(const std::string& sid, const std::map<int, HowT>& how, bool count) {
         SlotIds S;
         base_ids(sid, how, count, S);
-        if (is_ported(sid)) return S;
         Mapped& M = maps.at(sid);
         for (int i = 0; i < (int)M.slots.size(); i++) {
             auto wa = M.wm_at.find(i);
@@ -929,12 +1162,12 @@ struct WmMoveLib::Impl {
     // what port_wm_moveset needs: the game's files (files: WrestleMania 2000's, or a mod's of it -- Badd Blood), No Mercy's
     // (c2hands 2026-11-19) wm_optional: No Mercy's part alone when WrestleMania 2000 isn't there (the built-in ports' tables
     // without it: ri_ports -- its men's rows zero); then nothing of WrestleMania 2000's may be asked for
-    void init_base(const fs::path& ri_data, const RomFiles* files, bool wm_optional = false) {
+    void init_base(const fs::path& ri_data, const RomFiles* files, bool wm_optional = false, const Bytes* custom_wm_ram = nullptr) {
         W = files; WH = R.files("wm2000"); N = R.files("nomercy"); nrom = R.rom("nomercy");
-        // (arenasplit 2026-11-24) Badd Blood without WrestleMania 2000: it is a game of WrestleMania 2000's engine, its files
-        // laid out as WrestleMania 2000's -- its own files where WrestleMania 2000's were read (the animations' hashes outside
-        // its own range), and its own code (its Select's image, bb_vsel) where WrestleMania 2000's unpacked the moves
-        bb_alone = !WH && W && W == R.files("baddblood");
+        // (arenasplit 2026-11-24) Badd Blood (or any WM2000 ROM hack) without stock WrestleMania 2000: it is a game of
+        // WrestleMania 2000's engine, its files laid out as WrestleMania 2000's -- its own files where WrestleMania 2000's
+        // were read, and its own Select RAM image where WrestleMania 2000's unpacked the moves.
+        bb_alone = (custom_wm_ram != nullptr) || (!WH && W && W == R.files("baddblood"));
         if (bb_alone) WH = W;
         const bool wm = W && WH;
         if (!N || (!wm && !wm_optional)) fail("wmmoves: the WrestleMania 2000 and No Mercy ROMs are needed");
@@ -946,8 +1179,32 @@ struct WmMoveLib::Impl {
         if (wm) WM_NAMES = names_of(*W, { 0x95, 0x96, 0x97 }, 0x94);
         NM_NAMES = names_of(*N, { 0x6A, 0x6B, 0x6C, 0x6D, 0x6E }, 0x69);
         for (auto& [k, v] : move_names(R, ri_data / "names_index.json").nomercy) vnames[k] = utf8_to_latin1(v);
-        for (uint32_t k = 0x2DD9; k <= 0x4473; k++) { const Bytes* b = N->get(k); if (b) by_hash.emplace(md5_hex(*b), (int)k); }
-        for (int m = 0; m < (int)NM1.size() - 9; m += 10) index[std::vector<int>(NM1.begin() + m, NM1.begin() + m + 10)].push_back(m);
+        std::map<uint32_t, std::string> nm_file_hash;
+        for (uint32_t k = 0x2DD9; k <= 0x4473; k++) {
+            const Bytes* b = N->get(k);
+            if (b) {
+                std::string h = md5_hex(*b);
+                by_hash.emplace(h, (int)k);
+                nm_file_hash[k] = std::move(h);
+            }
+        }
+        for (int m = 0; m < (int)NM1.size() - 9; m += 10) {
+            index[std::vector<int>(NM1.begin() + m, NM1.begin() + m + 10)].push_back(m);
+            std::vector<std::string> th;
+            th.reserve(10);
+            bool any_nz = false, ok_h = true;
+            for (int j = 0; j < 10; j++) {
+                int v = NM1[m + j];
+                if (v <= 0) th.push_back(std::to_string(v));
+                else {
+                    any_nz = true;
+                    auto ih = nm_file_hash.find((uint32_t)(v + 0x3322));
+                    if (ih == nm_file_hash.end()) { ok_h = false; break; }
+                    th.push_back(ih->second);
+                }
+            }
+            if (ok_h && any_nz) index_by_hash[std::move(th)].push_back(m);
+        }
         // No Mercy at its Select (mkroster.py van / EV), its packing's lists (slot_lists, CAN), its movesets (van_sets)
         Bytes van = make_image("van_sel", ri_data / "loadmaps", R);
         put_be32(&van[0x5EFC], 0x27BDFFE0); put_be32(&van[0x5F00], 0xAFB00010);   // (the rig's hook out of the game's unpack)
@@ -973,9 +1230,36 @@ struct WmMoveLib::Impl {
             std::sort(kind.begin(), kind.end());
             CAN_kind[s] = kind;
         }
+        // Exact file 0x68 move lists for taunt slots 224..235 (eliminates van_sel (1<<w) power-of-2 overruns)
+        {
+            const Bytes& f68 = (*N)(0x68);
+            const int n68 = (int)be16(f68, 0);
+            const size_t hdr68 = 2 + 4 * (size_t)n68;
+            static const std::pair<int, std::vector<int>> kTauntCats[] = {
+                { 224, { 114 } }, { 225, { 122 } }, { 226, { 115, 73 } },
+                { 227, { 116, 74 } }, { 228, { 116, 74 } }, { 229, { 116, 74 } }, { 230, { 116, 74 } },
+                { 231, { 118, 76 } }, { 232, { 119, 77 } }, { 233, { 78 } }, { 234, { 79, 121 } },
+                { 235, { 116, 74 } },
+            };
+            for (const auto& [ts, cats] : kTauntCats) {
+                PySet S;
+                S.add(0);
+                for (int c : cats) {
+                    if (c < 0 || c >= n68) continue;
+                    const int off = (int)be16(f68, 2 + 4 * (size_t)c);
+                    const int cnt = (int)be16(f68, 4 + 4 * (size_t)c);
+                    for (int k = 0; k < cnt; k++) S.add((int)be16(f68, hdr68 + 2 * (size_t)(off + k)));
+                }
+                CAN[ts] = S;
+                std::vector<int> kind;
+                for (int v : S.order()) if (v != 0 && v != 0xFFFF) kind.push_back(v);
+                std::sort(kind.begin(), kind.end());
+                CAN_kind[ts] = kind;
+            }
+        }
         uint32_t vm = E.r32(0x80047E94);
         for (int o = 0; o < 84; o++) van_sets.push_back(o == 14 ? Bytes() : E.rbytes(vm + o * 0xD8, 0xD8));
-        if (wm) wm2k_ram = make_image(bb_alone ? "bb_vsel" : "wm2k_ram", ri_data / "loadmaps", R);   // (WrestleMania 2000's own code unpacks the moves files)
+        if (wm) wm2k_ram = custom_wm_ram ? *custom_wm_ram : make_image(bb_alone ? "bb_vsel" : "wm2k_ram", ri_data / "loadmaps", R);   // (WrestleMania 2000's own code unpacks the moves files)
     }
     void init_library(const fs::path& wm_wrestlers) {
         // the 58 men (wmlib.py men: the fixes by roster index)
@@ -1008,7 +1292,6 @@ struct WmMoveLib::Impl {
         record_map();
         size_t n_base = lib.size();
         for (auto& w : who_) {
-            if (w.ported) continue;
             const WmRecord& e = roster.at(w.roster_index);
             Mapped& M = mapped(w.sid, e.moves, e.abilities, w.reference_ordinal);
             SlotIds S; base_ids(w.sid, M.how, false, S);
@@ -1093,11 +1376,13 @@ static const char* const ABOUT =
     "grapple's variants, the entries after it -- included; tools\\handlers\\wmlib.py); \"records\": WrestleMania "
     "2000's own record values (damage, timing) for the slots that play its moves, where its record says otherwise";
 
+// Bytes as lower-case hexadecimal text.
 static std::string hex_of(const Bytes& b) {
     static const char* H = "0123456789abcdef";
     std::string s; for (uint8_t c : b) { s += H[c >> 4]; s += H[c & 15]; }
     return s;
 }
+// A list of (key, value) pairs as a JSON object with the keys as text.
 static ojson rec_json(const std::vector<std::pair<int, int>>& r) {
     ojson o = ojson::object(); for (auto& [k, v] : r) o[std::to_string(k)] = v; return o;
 }
@@ -1106,6 +1391,7 @@ WmMoveLib::WmMoveLib(Roms& R, const fs::path& ri_data_dir, const fs::path& wm_wr
     p_->init(ri_data_dir, wm_wrestlers_dir);
 }
 WmMoveLib::~WmMoveLib() = default;
+// The list of who has which library moves.
 const std::vector<WmMoveLib::Who>& WmMoveLib::who() const { return p_->who_; }
 
 // wm2k_import.py one() (the moveset's part) + wm2k_refresh.py
@@ -1195,7 +1481,6 @@ void WmMoveLib::write_lib(const fs::path& out) {
     struct Row { bool ported; Impl::SlotIds S; std::map<int, Impl::HowT> how; };
     std::vector<std::pair<std::string, Row>> rows;
     for (auto& w : I.who_) {
-        if (w.ported) { rows.push_back({ w.sid, Row{ true, {}, {} } }); continue; }
         const WmRecord& e = I.roster.at(w.roster_index);
         Impl::Mapped& M = I.mapped(w.sid, e.moves, e.abilities, w.reference_ordinal);
         rows.push_back({ w.sid, Row{ false, I.slot_ids(w.sid, M.how, true), M.how } });
@@ -1256,6 +1541,15 @@ void WmMoveLib::write_lib(const fs::path& out) {
         le32(blob, (uint32_t)more.size());
         for (auto& m : more) { le32(blob, m.row); le32(blob, m.first); le32(blob, m.n); }
     }
+    std::vector<std::pair<uint32_t, uint32_t>> short_blocks;
+    for (size_t k = 0; k < I.lib.size(); k++)
+        if (I.lib[k]->has_cont && I.lib[k]->cont.size() != 8)
+            short_blocks.push_back({ (uint32_t)k, (uint32_t)I.lib[k]->cont.size() });
+    if (!short_blocks.empty()) {
+        for (char c : std::string("NMLIBX02")) blob.push_back((uint8_t)c);
+        le32(blob, (uint32_t)short_blocks.size());
+        for (auto& sb : short_blocks) { le32(blob, sb.first); le32(blob, sb.second); }
+    }
     fs::create_directories(out);
     write_file(out / "movelib_wm2000.bin", blob);
     // ---- move_lib_wm2000.json ----
@@ -1309,6 +1603,10 @@ const char* const VADER_MOVES_ABOUT = "his moveset, slot by slot: Badd Blood's m
                                       "port_wm_moveset, by animation, then by name, else a stand-in or Viscera's)";
 const char* const GOLDUST_MOVES_ABOUT = "his moveset, slot by slot: Badd Blood's Goldust's moves file mapped to No Mercy's moves "
                                         "(gen/mkroster.py port_wm_moveset)";
+// Ports the moveset of the Badd Blood Superstar to No Mercy's, using the
+// given stock wrestler as reference for slots with no equivalent. Returns his
+// moves as JSON, his packed moveset as hexadecimal, and the slots that fell
+// back. Stops with a message if that ROM isn't there.
 WmPortedMoveset baddblood_moveset(Roms& R, const fs::path& ri_data_dir, const WmRecord& e, int ref, const std::string& key,
                                   const std::string& about) {
     const RomFiles* bb = R.files("baddblood");
@@ -1326,37 +1624,172 @@ WmPortedMoveset baddblood_moveset(Roms& R, const fs::path& ri_data_dir, const Wm
     return { py_dumps(j), hex_of(packed), fell };
 }
 
+WmModMover::WmModMover(Roms& R, const RomFiles& mod_wmf, const Bytes& mod_sel_ram, const fs::path& ri_data_dir,
+                       const fs::path& movelib_wm2000_bin)
+    : p_(std::make_unique<WmMoveLib::Impl>(R)) {
+    p_->init_base(ri_data_dir, &mod_wmf, false, &mod_sel_ram);
+    p_->mod_mode = true;
+    p_->load_ext_wm_lib(movelib_wm2000_bin);
+}
+WmModMover::~WmModMover() = default;
+WmPortedMoveset WmModMover::port(const WmRecord& e, int ref, const std::string& key, const std::string& about) {
+    WmMoveLib::Impl& I = *p_;
+    const int use_ref = (ref < 0) ? I.choose_best_ref_ord(e.moves, e.abilities) : ref;
+    std::vector<std::string> rep;
+    std::vector<Slot> slots;
+    std::vector<int> ab;
+    I.port_wm_moveset(key, e.moves, e.abilities, use_ref, rep, slots, ab);
+    std::map<int, Slot> placed_was;
+    I.place_own(key, e.moves, e.abilities, slots, rep, placed_was);
+
+    // Avoid inheriting Rock Spinebuster (3500) on No Mercy-only slot 94 for non-Rock wrestlers.
+    if (use_ref != 1 && slots.size() > 94 && slots[94].m == 3500) {
+        slots[94].m = 3510;
+    }
+
+    // Preserve the wrestler's authentic WM2000 stance (ability 1) rather than the reference wrestler's.
+    const auto& wab = I.wm_unpack(e.moves, e.abilities).second;
+    if (wab.size() > 1 && ab.size() > 1) {
+        ab[1] = wab[1];
+    }
+
+    // Resolve unmatched WM2000 moves against the built-in movelib_wm2000.bin library when the mod ROM's
+    // animation bytes match stock WM2000 (ignoring byte 0 which b0 remaps), so moves like wm2000:5810@6200
+    // play their authentic WM2000 animations instead of falling back to stand-in moves.
+    const auto how = WmMoveLib::Impl::how_of(rep);
+    std::map<int, std::string> lib_ids;
+    for (const auto& [i, H] : how) {
+        if (!not_same(H.how)) continue;
+        if (H.wmv <= 0 || H.wmv == 0xFFFF || (H.wmv % 10) != 0) continue;
+        if (I.n_can_moves(i) <= 1) continue;
+        const int v = slots[size_t(i)].m;
+        if (v == 0 || v == 0xFFFF) continue;
+        auto lit = I.ext_wm_lib.find(H.wmv);
+        if (lit == I.ext_wm_lib.end()) continue;
+        const auto& ext = lit->second;
+        // Byte-verify that the mod ROM did not replace this move's first animation with custom bytes
+        if (H.wmv >= (int)I.WM1.size() || I.WM1[size_t(H.wmv)] <= 0) continue;
+        const int fa = I.WM1[size_t(H.wmv)] + 0x19DB;
+        const Bytes& mod_anim = I.wfile((uint32_t)fa);
+        if (mod_anim.size() < 2 || mod_anim.size() != ext.anim0.size()) continue;
+        if (std::memcmp(mod_anim.data() + 1, ext.anim0.data() + 1, mod_anim.size() - 1) != 0) continue;
+
+        auto want = ext.has_cont ? I.wm_shape(H.wmv) : std::make_pair(0, false);
+        int on = (ext.base > 0 && I.fits(i, ext.base)) ? ext.base : v;
+        if (I.nm_shape(on) != want) {
+            std::vector<int> c;
+            for (int m = 0; m < (int)I.NM1.size() - 9; m += 10)
+                if (I.fits(i, m) && I.NM1[size_t(m)] > 0 && I.nm_shape(m) == want) c.push_back(m);
+            if (c.empty()) continue;
+            auto keyf = [&](int m) { return std::make_tuple((int)I.in_can(i, m), I.same_steps(H.wmv, m), -std::abs(m - v)); };
+            on = c[0];
+            auto best = keyf(on);
+            for (size_t j = 1; j < c.size(); j++) {
+                auto kk = keyf(c[j]);
+                if (kk > best) { best = kk; on = c[j]; }
+            }
+        }
+        lib_ids[i] = strf("wm2000:%d@%d", H.wmv, on);
+    }
+
+    // Winning taunt (slot 235): replace turnbuckle-only taunts with a standing taunt from slots 228..230.
+    I.make_taunts();
+    if (slots.size() > 235) {
+        int m = slots[235].m;
+        auto it235 = lib_ids.find(235);
+        if (it235 != lib_ids.end() && it235->second.find('@') != std::string::npos) {
+            std::string t = it235->second.substr(it235->second.find('@') + 1);
+            m = (int)py_int(t.substr(0, t.find('/')));
+        }
+        auto ts = I.taunt_slots.find(m);
+        if (ts != I.taunt_slots.end() && ts->second == std::set<int>{ 232 }) {
+            for (int s : { 228, 229, 230 }) {
+                const bool has_lib = lib_ids.count(s) > 0;
+                if (has_lib || (slots[size_t(s)].m != 0 && slots[size_t(s)].m != 0xFFFF)) {
+                    slots[235].m = slots[size_t(s)].m;
+                    if (has_lib) lib_ids[235] = lib_ids[s];
+                    else lib_ids.erase(235);
+                    break;
+                }
+            }
+        }
+    }
+
+    std::vector<Slot> pack_slots = slots;
+    for (auto& [i, s] : placed_was) pack_slots[size_t(i)] = s;
+    auto [packed, fell] = I.pack_plain(pack_slots, ab, use_ref);
+
+    ojson j = ojson::object();
+    j["about"] = about;
+    ojson sl = ojson::array();
+    for (int i = 0; i < (int)slots.size(); i++) {
+        ojson a = ojson::array();
+        auto lit = lib_ids.find(i);
+        if (lit != lib_ids.end()) a.push_back(lit->second);
+        else a.push_back(slots[size_t(i)].m);
+        a.push_back(slots[size_t(i)].f2);
+        a.push_back(slots[size_t(i)].f3);
+        a.push_back(slots[size_t(i)].f4);
+        sl.push_back(a);
+    }
+    j["slots"] = sl;
+    j["abilities"] = ab;
+    return { py_dumps(j), hex_of(packed), fell };
+}
+
 
 // ---- MkRosterBase: the facade over the same machinery (ri_wmmoves.h) ---------------------------------------------------------
 namespace {
+// Converts an unpacked moveset from the internal slot type to the public one.
 MovesetUnpacked to_pub(const std::pair<std::vector<Slot>, std::vector<int>>& u) {
     MovesetUnpacked o; o.second = u.second;
     for (auto& s : u.first) o.first.push_back({ s.m, s.f2, s.f3, s.f4 });
     return o;
 }
+// Converts a list of public slots to the internal type.
 std::vector<Slot> from_pub(const std::vector<MoveSlot>& v) { std::vector<Slot> o; for (auto& s : v) o.push_back({ s.m, s.f2, s.f3, s.f4 }); return o; }
 }  // namespace
+// The roster builder's name normalisation, made public.
 std::string mkroster_norm(const std::string& latin1) { return norm(latin1); }
 MkRosterBase::MkRosterBase(Roms& R, const fs::path& ri_data_dir) : p_(std::make_unique<WmMoveLib::Impl>(R)) {
     p_->init_base(ri_data_dir, R.files("wm2000"), true);
 }
 MkRosterBase::~MkRosterBase() = default;
+// The emulator the roster builder runs the game's code in.
 Emu& MkRosterBase::ev() { return *p_->EV; }
+// Stock wrestler o's packed moveset.
 const Bytes& MkRosterBase::van_set(int o) const { return p_->van_sets.at((size_t)o); }
+// Unpacks one of No Mercy's packed movesets into slots and abilities.
 MovesetUnpacked MkRosterBase::nm_unpack(const uint8_t* moves, const uint8_t* params) { return to_pub(p_->nm_unpack(moves, params)); }
+// Packs slots and abilities into No Mercy's moveset form.
 Bytes MkRosterBase::nm_pack(const std::vector<MoveSlot>& slots, const std::vector<int>& ab) { return p_->nm_pack(from_pub(slots), ab); }
+// Stock wrestler o's moveset, unpacked.
 MovesetUnpacked MkRosterBase::van_unpacked(int o) { return to_pub(p_->van_unpacked(o)); }
+// The moveset layout: each group of slots and its members.
 const std::vector<std::pair<int, std::vector<int>>>& MkRosterBase::layout() const { return p_->LAYOUT; }
+// The values each slot can take.
 const std::vector<std::vector<int>>& MkRosterBase::vals() const { return p_->VALS; }
+// Whether a slot has a list of moves it can hold.
 bool MkRosterBase::can_has(int slot) const { return p_->CAN.count(slot) > 0; }
+// Whether a move is one a slot can hold.
 bool MkRosterBase::in_can(int slot, int v) const { return p_->in_can(slot, v); }
+// The moves a slot can hold, in order.
 std::vector<int> MkRosterBase::can_order(int slot) const { return p_->CAN.at(slot).order(); }
+// The kinds of the moves a slot can hold.
 const std::vector<int>& MkRosterBase::can_kind(int slot) const { return p_->CAN_kind.at(slot); }
+// The move to use in a slot in place of one that can't go there, chosen by
+// name with the reference wrestler's as the fallback.
 int MkRosterBase::stand_in(int slot, const std::string& name, int ref) { return p_->stand_in(slot, name, ref); }
 // (c2hands) WrestleMania 2000's parts: only with its ROM
 static void need_wm(const RomFiles* w) { if (!w) fail("wmmoves: WrestleMania 2000's moves asked for without its ROM"); }
+// The No Mercy move or moves that correspond to a WrestleMania 2000 move.
+// Needs the WrestleMania 2000 ROM.
 std::vector<int> MkRosterBase::wm_nm_move(int m) { need_wm(p_->W); return p_->nm_move(m); }
+// Unpacks a WrestleMania 2000 moveset from its two files. Needs the
+// WrestleMania 2000 ROM.
 MovesetUnpacked MkRosterBase::wm_unpack(int mv_file, int ab_file) { need_wm(p_->W); return to_pub(p_->wm_unpack(mv_file, ab_file)); }
+// Ports a WrestleMania 2000 moveset to No Mercy's slots, with notes on what
+// was substituted added to the report. Needs the WrestleMania 2000 ROM.
 void MkRosterBase::port_wm_moveset(const std::string& key, int mv_file, int ab_file, int ref_ord, std::vector<std::string>& report,
                                    std::vector<MoveSlot>& out, std::vector<int>& ab) {
     need_wm(p_->W);
@@ -1364,7 +1797,9 @@ void MkRosterBase::port_wm_moveset(const std::string& key, int mv_file, int ab_f
     p_->port_wm_moveset(key, mv_file, ab_file, ref_ord, report, o, ab);
     out.clear(); for (auto& s : o) out.push_back({ s.m, s.f2, s.f3, s.f4 });
 }
+// The names of the stock game's moves by number.
 const std::map<int, std::string>& MkRosterBase::vnames() const { return p_->vnames; }
+// The name of one of the stock game's moves.
 std::string MkRosterBase::vname(int m) const { return WmMoveLib::Impl::get_name(p_->vnames, m); }
 
 }  // namespace ri

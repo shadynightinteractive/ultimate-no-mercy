@@ -1,0 +1,65 @@
+{
+  "about": "2026-11-28 rrcam: a Royal Rumble PLAYED by player 1 (BRET HART at controller 1, pad 1's script as rumble_p1_play's) with F2's ENTRANT CAMERA on MATCH VIEW and RING CAMERA on FOLLOW PLAYERS, ten entrants one every 10 s and nobody put out by the bench, so the ring fills: with player 1's man in the match the game's camera frames his man, his target, the men close to him and an entrant on the last part of the aisle (lj_j's top byte: how many; 0 the game's own set), lj_m's high half the framing sets given, lj_n the framing stubs' calls | players << 16 | men in play << 24 (native_rrcam.cpp). Compared with rrcam_matchview (ALL MEN, crowded) for the camera's distance from what it looks at.",
+  "match": "rumble",
+  "wrestlers": [
+    "BRET HART"
+  ],
+  "control": [
+    "pad1"
+  ],
+  "options": {
+    "rumble_entrants": 10,
+    "rumble_interval": 10,
+    "rumble_entrant_cam": true,
+    "rumble_ring_cam": true,
+    "qa_camprobe": 1
+  },
+  "matches": 0,
+  "seconds": 300,
+  "speed": 4,
+  "shots": 30,
+  "shot_when": "$c.mode -eq -2 -and @(0..5 | Where-Object { $c[\"s$($_)_phase\"] -eq 163 -and $c[\"s$($_)_z\"] -gt 300 }).Count -gt 0",
+  "pads": [
+    "40.0 1 -leftx 1200",
+    "41.5 1 b 150",
+    "42.0 1 b 150",
+    "42.6 1 -lefty 1200",
+    "44.0 1 a 150",
+    "44.5 1 a 150",
+    "45.2 1 +rightx 1200",
+    "46.6 1 b 150",
+    "40.0 repeat 8"
+  ],
+  "expect": [
+    {
+      "name": "the Rumble started",
+      "when": "any",
+      "check": "stage == 2 and mode == -2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "player 1 (slot 0) still on controller 1 after the bell -- the human path",
+      "when": "match",
+      "check": "s0_pad == 1 and match_frames > 120"
+    },
+    {
+      "name": "FOLLOW PLAYERS: the camera framed a smaller set of men (2 to 5)",
+      "when": "any",
+      "check": "2 <= (lj_j >> 24) <= 5"
+    },
+    {
+      "name": "FOLLOW PLAYERS: the framing sets given (native)",
+      "when": "any",
+      "check": "(lj_m >> 16) > 0"
+    },
+    {
+      "name": "MATCH VIEW: every walk-in shot put back",
+      "when": "always",
+      "check": "(lj_k >> 16) == (lj_k & 0xFFFF)"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z, s2_x, s2_y, s2_z)"
+    }
+  ]
+}

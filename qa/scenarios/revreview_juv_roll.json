@@ -1,0 +1,72 @@
+{
+ "match": "singles",
+ "costumes": [
+  0,
+  0
+ ],
+ "control": [
+  "cpu",
+  "cpu"
+ ],
+ "arena": "RAW IS WAR",
+ "matches": 0,
+ "seconds": 420,
+ "speed": 4,
+ "shots": 60.0,
+ "shot_when": "($c.s0_move -eq 2610 -or $c.s0_move -eq 3030 -or $c.s0_move -eq 3031) -and ($c.s0_phase -eq 95 -or $c.s0_phase -eq 85 -or $c.s0_phase -eq 74 -or $c.s0_phase -eq 34 -or $c.s0_phase -eq 1)",
+ "about": "revreview holds and pins (2026-11-29, a player report: Juventud Guerrera's rear-grapple victory roll -- both men back on their feet): Juventud Guerrera (Revenge import 0x0375, slot 0, CPU) against The Rock; his back-grapple moves (entries 73-83) done as his entry 73, 'revenge:15ee_15ef@<move>' -- Revenge's victory roll, whose end is where No Mercy's 2890 Jumping HH Pin's pin begins. Format 4 played it on 2550 Falling Back Drop (a move that ends: both men stood up out of the cover); format 5 on 2890, so the game's own pin (2891) follows.",
+ "wrestlers": [
+  "0x0375",
+  "THE ROCK"
+ ],
+ "force": {
+  "slot": 0,
+  "entries": [
+   73,
+   83
+  ],
+  "as": 73
+ },
+ "expect": [
+  {
+   "name": "the match started",
+   "when": "any",
+   "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+  },
+  {
+   "name": "Juventud Guerrera against The Rock",
+   "when": "match",
+   "check": "s0_id == 0x0375 and s1_id == 0x0001"
+  },
+  {
+   "name": "his entry 73 was forced (once or more)",
+   "when": "any",
+   "check": "(forced & 0xFFFF) >= 1"
+  },
+  {
+   "name": "his entry 73 played on 2890 (2550 before the fix)",
+   "when": "any",
+   "check": "s0_move == 2890 and s0_phase == 85"
+  },
+  {
+   "name": "his victory roll went on to its pin (Juventud 74, The Rock 75)",
+   "when": "any",
+   "check": "s0_phase == 74 and s1_phase == 75 and (s0_move == 2890 or s0_move == 2891)"
+  },
+  {
+   "name": "nobody under the ring (the floor's height inside the ropes)",
+   "when": "always",
+   "check": "stage != 2 or match_frames == 0xFFFF or match_frames < 30 or not any(y < 45 and abs(x) < 230 and abs(z) < 230 for x, y, z in ((s0_x, s0_y, s0_z), (s1_x, s1_y, s1_z)))"
+  },
+  {
+   "name": "no model's matrices ever went bad",
+   "when": "always",
+   "check": "bad_mtx == 0"
+  },
+  {
+   "name": "nobody's position went bad",
+   "when": "always",
+   "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+  }
+ ]
+}

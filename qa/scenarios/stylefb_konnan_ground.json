@@ -1,0 +1,75 @@
+{
+ "about": "stylefb (2026-11-30, a player report: Konnan turned the man over for his face-up ground grapple): Konnan (Revenge import 0x035B, slot 0, CPU) against The Rock; his entry 236 (the ground grapple at a man lying face up, at the head) forced wherever the game picks a move of that place (qa_fsub 4). Format 5 gave 236 his face-down camel clutch 11670 (a move of his from another place, at home in 238); format 6's fit test rejects it, and the style fallback gives the move of the No Mercy man nearest his style there, Matt Hardy's 11530 Clutching Punch.",
+ "match": "singles",
+ "wrestlers": [
+  "0x035B",
+  "THE ROCK"
+ ],
+ "costumes": [
+  0,
+  0
+ ],
+ "control": [
+  "cpu",
+  "cpu"
+ ],
+ "arena": "RAW IS WAR",
+ "matches": 0,
+ "seconds": 420,
+ "speed": 4,
+ "shots": 60.0,
+ "shot_when": "$c.s0_move -eq 11530 -or $c.s0_move -eq 11670",
+ "force": {
+  "slot": 0,
+  "entries": [
+   0,
+   291
+  ],
+  "as": 236
+ },
+ "options": {
+  "qa_fsub": 4
+ },
+ "expect": [
+  {
+   "name": "the match started",
+   "when": "any",
+   "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+  },
+  {
+   "name": "Konnan against The Rock",
+   "when": "match",
+   "check": "s0_id == 0x035B and s1_id == 0x0001"
+  },
+  {
+   "name": "his entry 236 was forced (once or more)",
+   "when": "any",
+   "check": "(forced & 0xFFFF) >= 1"
+  },
+  {
+   "name": "his entry 236 played 11530 Clutching Punch",
+   "when": "any",
+   "check": "s0_move == 11530"
+  },
+  {
+   "name": "never the face-down camel clutch 11670 (format 5's)",
+   "when": "always",
+   "check": "s0_move != 11670"
+  },
+  {
+   "name": "nobody under the ring (the floor's height inside the ropes)",
+   "when": "always",
+   "check": "stage != 2 or match_frames == 0xFFFF or match_frames < 30 or not any(y < 45 and abs(x) < 230 and abs(z) < 230 for x, y, z in ((s0_x, s0_y, s0_z), (s1_x, s1_y, s1_z)))"
+  },
+  {
+   "name": "no model's matrices ever went bad",
+   "when": "always",
+   "check": "bad_mtx == 0"
+  },
+  {
+   "name": "nobody's position went bad",
+   "when": "always",
+   "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+  }
+ ]
+}

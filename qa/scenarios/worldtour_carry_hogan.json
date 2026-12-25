@@ -1,0 +1,53 @@
+{
+  "wrestlers": [
+    "0x0420",
+    "0x0435"
+  ],
+  "costumes": [
+    0,
+    0
+  ],
+  "control": [
+    "cpu",
+    "pad2"
+  ],
+  "arena": "RAW IS WAR",
+  "matches": 2,
+  "seconds": 600,
+  "shots": 2,
+  "force": {
+    "slot": 0,
+    "entries": [
+      0,
+      291
+    ],
+    "as": 30
+  },
+  "about": "worldtour (2026-12-02): a play-test report on worldtour-test1 -- World Tour's Hulk Hogan lifts Diamond Dallas Page, carries him to the ropes to drop him throat first on the top rope, and the move stopped: both men stood up facing each other. World Tour plays it as a carry (its slot record & 0x3000: the lift, the walk to the ropes, the drop there -- overlay B 0x800C83F4); test1 played only the lift, on a move that ends. Now on No Mercy's carry 960 (record & 0x800: states 89 / 90, the continuation's walk loop and its drop at the ropes), with World Tour's own walk and drop. Every grab of Hogan's (the computer's, slot 0) is forced to entry 30 (qa_fsub 4), DDP an idle player 2: Hogan carries (89) DDP (90); state.csv's bs_tries / bs_grabs show the lift, the walk loop and the drop (the loop's file + 2) for each one; the match goes on. (A carry outside the ring is No Mercy's own other path, start_move_turnaround's 0x11F; the check needs one in the ring.)",
+  "options": {
+    "qa_fsub": 4,
+    "qa_fas": 30
+  },
+  "expect": [
+    {
+      "name": "the match started",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    },
+    {
+      "name": "his carry forced",
+      "when": "any",
+      "check": "forced >= 1 and (forced >> 16) == 30"
+    },
+    {
+      "name": "the carry: Hogan carrying (89), DDP carried (90)",
+      "when": "any",
+      "check": "(forced >> 16) == 30 and s0_phase == 89 and s1_phase == 90"
+    }
+  ]
+}

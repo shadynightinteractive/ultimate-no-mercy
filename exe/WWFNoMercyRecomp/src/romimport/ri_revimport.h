@@ -18,6 +18,7 @@
 #include "ri_capture.h"
 #include "ri_json.h"
 #include <functional>
+#include <map>
 #include <optional>
 
 namespace ri {
@@ -31,6 +32,7 @@ struct RevImportData {
 // ---- game.py roster(): Revenge's Superstars as its boot builds them ------------------------------------------------------
 struct RevCostume { int mask, attire; std::string colours; };          // (the costume table's bytes 36, 37, 38-40 as hex)
 struct RevBody { uint32_t word; int frame; std::optional<int> frame_attires; int scale_class; double scale; };   // body.py Tables.body
+// One Revenge Superstar's record.
 struct RevRecord {
     uint32_t code;                // the model code its loader takes (group << 8 | row + 1)
     int index;                    // the select index (the costume table's row)
@@ -41,8 +43,14 @@ struct RevRecord {
     std::optional<int> moveset_file;   // his files f .. f + 2 (rev_movesets: by (group, row))
     RevBody body;
 };
+// Every record, as Revenge's boot builds the roster.
 std::vector<RevRecord> rev_roster(Roms& R, const RiData& D);
 std::string rev_slug(const std::string& name);                      // game.py slug: the folder's string ID
+// (worldtour, 2026-12-01: shared with World Tour's handler) Revenge's name marks on a latin-1 text -> UTF-8 name and short name
+// (game.py roster: <> the short name's letters, {} put in the short name only); the folder's NAME form of a UTF-8 text:
+// .upper()[:n] on its code points
+void rev_marks(const std::string& latin1_text, std::string& name, std::string& shrt);
+std::string rev_upper(const std::string& text, size_t n);
 
 // ---- the models (revmodels.py auto_plan + "auto") ------------------------------------------------------------------------
 // {(code, costume): {part: (mesh file, picture, palette)}} for every Superstar not ported with a moveset file, each costume,
@@ -55,28 +63,54 @@ RevAutoCaps rev_auto_caps(Roms& R, const RevImportData& D, const std::vector<Rev
 // game.py build_model for a man with captures ("got"): his four costumes' descriptors, files numbered by his own pool.
 // woman: No Mercy's women's hands. report: lines as the Python's report gets them (the skin and face steps' outcome).
 struct RevModel { std::vector<Bytes> descs; Pool pool; };
+// meshes: the mesh files (null: Revenge's; worldtour, 2026-12-01: World Tour's men take these steps with its own).
 RevModel rev_build_model(Roms& R, const RevImportData& D, const std::string& sid, const std::map<int, RevPart>* got[4],
-                         bool woman, std::vector<std::string>& report);
+                         bool woman, std::vector<std::string>& report, const RomFiles* meshes = nullptr);
+
+// ---- body.py's No Mercy side and the base looks (worldtour, 2026-12-01: shared with World Tour's handler) ----------------------
+std::string nm_name(int body_type);              // NM_NAMES: "Skinny 1" .. "Fat 2", "a woman's"
+double nm_scale(int height);                     // No Mercy's whole-model scale for a height (inches over 5'0")
+int nm_size_for_scale(double scale);             // the size code (0-255) whose scale is nearest
+// The scale a size code stands for.
+double scale_of_size(int size);
+int nm_belt(int body_type);                      // 0x80048A48[body type]
+int nm_hand_class(int belt);                     // 0x80047FE8[belt]
+std::vector<int> base_looks_one(const uint8_t* appearance_entry);   // file 1's 0x26 bytes -> the folder's 38 looks fields
 
 // ---- the moveset's pieces (ported elsewhere): what the folder takes from them ------------------------------------------------
+// What a moveset maker is told about one man.
 struct RevManInfo {
     const RevRecord* e;
     std::string sid;
     int reference_ordinal;        // 4 Kane (300 lbs and up), 1 The Rock, 51 Stephanie McMahon for a woman
     int body_type;                // No Mercy's body type (15: a woman)
+    // Changed for new features (Ultimate No Mercy) -- stylefb, 2026-11-30: the moveset files of every man this import makes
+    // (Revenge's roster less the built-in ports and skip.json's records, one per string ID; whichever are asked for): the
+    // style measure's population (fixes2._style)
+    const std::vector<int>* population = nullptr;
 };
+// What it gives back: each piece is put in the folder only when present.
 struct RevMovesetPiece {
     std::optional<std::string> moveset;     // wrestler.json "moveset": the packed moveset's hex (absent: packing failed)
     std::optional<std::string> win_pose;    // "source"."win_pose" (fixes2.win_pose's note), when he had one
     std::optional<std::string> abilities;   // "source"."abilities" (ABIL_WHY), when his abilities were repacked
     std::optional<std::string> moves_json;  // moves.json's text as the folder has it (absent: no moves.json)
+    // Changed for new features (Ultimate No Mercy) -- revdive2, 2026-11-29: the files an importer of an older format made
+    // otherwise -- {format: {file name: its text then}} (ri_build.cpp FolderMaker's format: its earlier folders known as its own)
+    std::map<int, std::map<std::string, std::string>> older;
+    std::map<int, std::string> older_moveset; // packed moveset hex for older formats so wrestler.json digests match in-place upgrades
 };
+// The moveset plug-in revenge_folders calls per man.
 typedef std::function<std::optional<RevMovesetPiece>(const RevManInfo&)> RevMovesetFn;
 
 // ---- the collection -----------------------------------------------------------------------------------------------------------
 // <out>\<sid>\ for every man (only: those string IDs, empty = all): model\, photo.bin, theme.bin / theme.meta, wrestler.json
 // (+ moves.json and the moveset's fields when moveset gives them). Lines for an import report go to log.
-struct RevFoldersResult { std::vector<std::string> made, log; };
+struct RevFoldersResult {
+    std::vector<std::string> made, log;
+    // (revdive2) each man's files as an importer of an older format made them, where they differ: {sid: {format: {file: text}}}
+    std::map<std::string, std::map<int, std::map<std::string, std::string>>> older;
+};
 RevFoldersResult revenge_folders(Roms& R, const RevImportData& D, const fs::path& out, const std::vector<std::string>& only = {},
                                  const RevMovesetFn& moveset = nullptr);
 

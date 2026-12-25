@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-21 lumberjack / lumberjack2; 2026-11-23 ljround8 (the user: \"How do I select lumberjacks? ... its ok if Lumberjack match goes on the previous screen (with Ladder match in regular mode)\"): the Lumberjack match through the game's own menus, Regular (qa_reg 13 + 16384): Multi Play -- the Lumberjack Match row under Ironman Match (the cursor on Ironman Match a moment, then DOWN, the page's own link, a moment on the row, A) > its MATCH page: Single / Tag / Triple Threat Match and the match's settings, Lumberjacks (RIGHT 13, LEFT 12) and Picked (RIGHT Select, A Random again) > A on Single Match > PLAYER 1P vs CPU > ARENA > RULES > the Superstar Select (Austin, The Rock) > the match card \"Lumberjack Match\" > the competitors' entrances > the lumberjacks' walk-out (12, at random) > the match (14 present); a competitor walks out every 30 s and is rolled back in; the results, the menus. Shots of Multi Play with the cursor on Ironman Match and on the row, and of the MATCH page.",
+  "about": "2026-11-21 lumberjack / lumberjack2; 2026-11-23 ljround8 (the lumberjacks chosen from the menus; the Lumberjack match may go on the screen before, with Ladder match in Regular): the Lumberjack match through the game's own menus, Regular (qa_reg 13 + 16384): Multi Play -- the Lumberjack Match row under Ironman Match (the cursor on Ironman Match a moment, then DOWN, the page's own link, a moment on the row, A) > its MATCH page: Single / Tag / Triple Threat Match and the match's settings, Lumberjacks (RIGHT 13, LEFT 12) and Picked (RIGHT Select, A Random again) > A on Single Match > PLAYER 1P vs CPU > ARENA > RULES > the Superstar Select (Austin, The Rock) > the match card \"Lumberjack Match\" > the competitors' entrances > the lumberjacks' walk-out (12, at random) > the match (14 present); a competitor walks out every 30 s and is rolled back in; the results, the menus. Shots of Multi Play with the cursor on Ironman Match and on the row, and of the MATCH page.",
   "match": "arcade",
   "wrestlers": [
     "STEVE AUSTIN",
@@ -88,7 +88,7 @@
       "check": "mode == -2 and (lj_a & 0xFF) == 12 and ((lj_a >> 8) & 0xFF) == 12 and (lj_b & 3) == 3 and (lj_a >> 16) >= 40 and ((lj_b >> 8) & 0xFF) >= 3"
     },
     {
-      "name": "a competitor out of the ring was rolled back in, and was back in (either route back in: his own climb or a lumberjack's roll / throw -- the user 2026-11-25: \"Count either route\")",
+      "name": "a competitor out of the ring was rolled back in, and was back in (either route back in: his own climb or a lumberjack's roll / throw -- either route counts, 2026-11-25)",
       "when": "any",
       "check": "mode == -2 and ((rr_put_out >> 8) & 0xFF) >= 1 and (rr_kept_out & 0xFF) >= 1 and (((lj_c >> 16) & 0xFF) + ((lj_c >> 24) & 0xFF)) >= 1"
     },
@@ -108,7 +108,7 @@
       "check": "(bs_grabs & 255) == 13"
     },
     {
-      "name": "at their posts the lumberjacks stand still (lumberjack5, the user's 'twitching in place' -- b1's trace: taunts at the posts, about one move a lumberjack-second): no taunt there, under 1% of their time there in any state but standing, at most one move over 1 unit a 20 lumberjack-seconds (ROUND 9: his own moves -- the intro's end putting him at his post, and a man standing beside him pushing him, counted apart in the log)",
+      "name": "at their posts the lumberjacks stand still (lumberjack5, the twitching in place -- b1's trace: taunts at the posts, about one move a lumberjack-second): no taunt there, under 1% of their time there in any state but standing, at most one move over 1 unit a 20 lumberjack-seconds (ROUND 9: his own moves -- the intro's end putting him at his post, and a man standing beside him pushing him, counted apart in the log)",
       "when": "end",
       "check": "(lj_m & 0xFFFF) >= 100 and ((lj_l >> 16) & 15) == 0 and (lj_l & 0xFFFF) * 10 <= (lj_m & 0xFFFF) * 3 and (lj_m >> 16) * 20 <= (lj_m & 0xFFFF)"
     },

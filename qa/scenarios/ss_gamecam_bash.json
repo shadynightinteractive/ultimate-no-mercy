@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-20 (stagescale), the user after the 17:00 update: 'WM2000 and Revenge stages are MASSIVE during entrances at the stage view ... They look correct in match' -- BASH AT THE BEACH's entrance with the GAME'S OWN entrance cameras (the user's Regular default: LOW ENTRANCE CAMERA off; stage_cam_arcade false here, QA running in Arcade): the close shots and the walk-out looked at, the stage set's size against the Superstar",
+  "about": "2026-11-20 (stagescale), a play-test report after the 17:00 update: the WM2000 and Revenge stages were far too big in the entrances' stage view, though right in the match -- BASH AT THE BEACH's entrance with the GAME'S OWN entrance cameras: the close shots and the walk-out looked at, the stage set's size against the Superstar",
   "match": "rumble",
   "wrestlers": [
     "HOLLYWOOD HOGAN"
@@ -12,9 +12,7 @@
     "rumble_entrants": 4,
     "rumble_interval": 60,
     "titantron_screens": true,
-    "titantron_live": true,
-    "stage_cam_arcade": false,
-    "stage_cam_regular": false
+    "titantron_live": true
   },
   "matches": 1,
   "seconds": 75,

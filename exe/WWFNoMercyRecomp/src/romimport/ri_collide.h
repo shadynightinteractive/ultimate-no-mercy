@@ -77,6 +77,7 @@ bool add_tris(const std::vector<uint8_t>& d, int dz, std::optional<int> zmin, st
 // ---- arenas_collide.py result_of ---------------------------------------------------------------------------------------
 constexpr long long NO_CELL = LLONG_MIN;   // a map cell nobody walks on (Python's None)
 
+// One straight piece of a path or of a prop's loop.
 struct Wall {
     IPt a, b;     // from a to b, the walkable side on the right
     int crash;    // 1 a crash (state 0x15), 0 a drop (teeter)
@@ -134,6 +135,7 @@ public:
     using FileOf = std::function<const std::vector<uint8_t>*(int id)>;   // No Mercy's file id (nullptr: no such file)
     Models(const std::vector<uint8_t>& pack, const std::string& wmport_files_h, FileOf nm_file);
     std::vector<uint8_t> data(int id) const;                              // ri::Error if it isn't there
+    // The triangles of the model files `ids` together (add_tris for each: dz and zmin as there).
     std::vector<Tri> tris(const std::vector<int>& ids, int dz, std::optional<int> zmin) const;
 private:
     const std::vector<uint8_t>& pack_;

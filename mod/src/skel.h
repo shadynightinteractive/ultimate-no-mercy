@@ -25,5 +25,7 @@ void skel_textures(u32 desc, s32 slot, s32 phase);
 void hands_frame(void);
 void hands_wm_load(void);
 void hands_wm_keep(s32 slot);
+void hands_wm_reset(s32 slot);
+void hands_share(void);
 void pal_group_guard(u32 part, s32 tex, s32 pal, s32 at, s32 n, s32 shift, s32 z);   // func_8000CAF8 where the palette has room
 #endif

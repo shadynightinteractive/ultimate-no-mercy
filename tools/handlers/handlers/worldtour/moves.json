@@ -1,0 +1,90 @@
+{
+ "about": "World Tour's moves as No Mercy plays them: where World Tour keeps each man's moveset, and the rules that make a World Tour animation and its record No Mercy's (tools\\romimport\\movelib_wt.py, its twin ri_movelib.cpp movelib_worldtour). Addresses, numbers and rules only: no game bytes. Every rule was measured on the 'twins' -- the World Tour animations whose bytes past byte 0 equal a No Mercy animation's -- and its agreement is stated; the maps themselves are learned again from the player's two ROMs at every import (python movelib_wt.py --measure prints these figures).",
+ "worldtour": {
+  "overlay_b_rom": "0xA69570",
+  "overlay_b_ram": "0x80090000",
+  "moveset_table": "0x800E74CC",
+  "moveset_table_about": "overlay B data: a pointer per group (0-5) to u16 per row: the man's moveset base file f (match start 0x800B07C0 loads f, f+1, f+2, f+3)",
+  "groups": 6,
+  "records_file_offset": 1,
+  "record_bytes": 24,
+  "list_file_offset": 2,
+  "code_to_list": "0x800E7BD0",
+  "code_to_list_about": "overlay B data: s16 per slot, the slot's first place in the man's list (file f+2); 0x800A2404(man, k): animation file = list[table[man+0x372] + k] + list_base",
+  "slots": 222,
+  "list_entries": 610,
+  "list_base": "0xD82",
+  "hold_field_about": "slot record word 2 >> 26: the hold block a move goes on to (records.json +0x393); its slot is hold_block_slot + it (World Tour 0x800C83F4 / 0x800CF860 / 0x800D1DF0: the slot setter called with +0x393 + 0xBE)",
+  "hold_block_slot": 190,
+  "anim_records_file": "0x26A",
+  "anim_first": "0xB55",
+  "anim_record_bytes": 32
+ },
+ "nomercy": {
+  "anim_records_file": "0x2BF",
+  "anim_first": "0x2DD9",
+  "anim_count": "0x169B",
+  "moves_to_anim": "0x1F0",
+  "moves_to_anim_about": "s16 per move: its attacker animation is 0x3322 + it, its defender's the next (revmoves NM1)"
+ },
+ "rules": {
+  "twin": {
+   "rule": "a World Tour animation whose bytes past byte 0 equal a No Mercy animation's IS that No Mercy animation: its bytes and its 36-byte record are No Mercy's. Of several such No Mercy files: the one whose record ends at the same level (byte 0, low half), then the one agreeing with World Tour's record in the most aligned bytes (bytes 0-12 and the 8 events), then the lowest number (movelib_rev.py xref's rule)",
+   "measured": "694 of World Tour's 2,598 animations have a No Mercy twin; 693 of them (99.9%) end at the same level as the twin chosen"
+  },
+  "end_pose_kind": {
+   "rule": "byte 0 = the end pose's kind << 2 | the turn's top two bits. The kind's class (standing / lying / rising / the corner / a link pose: movelib_rev.py pose_class) is the class of the No Mercy kind the twins give World Tour's byte 0 >> 2 most often; the kind is that of the No Mercy animation of that class whose last key pose is nearest the file's own (the sum of the bytes' differences; the lowest-numbered among equals). A World Tour kind no twin has: the nearest of any class but the link poses. The turn bits kept.",
+   "measured": "on the 694 twins: the class right for 687 (99.0%, the kind map learned without the twin), the kind right for 665 (95.8%, the nearest last key among No Mercy's files with every file of the twin's motion left out), the turn bits equal for 686 (98.8%); World Tour kinds 15 and 19 (16 files) are in no twin"
+  },
+  "record_bytes": {
+   "rule": "No Mercy record bytes 0-12 are World Tour's bytes 0-12 (records.json): byte 0's low half (the end level) kept; byte 0's high half and the bytes listed in 'map' through the No Mercy value the twins give World Tour's value most often (a value no twin has: kept); the others kept -- for each byte the way that agrees more with the twins, held out one twin at a time",
+   "map": [
+    1,
+    3,
+    4,
+    5,
+    6,
+    9,
+    10
+   ],
+   "keep": [
+    2,
+    7,
+    8,
+    11,
+    12
+   ],
+   "measured": "held out one twin at a time, of 694: end level kept 693 (99.9%); byte 0's high half mapped 611 (88.0%; kept 583); mapped -- byte 1 685 (98.7%; kept 636), 3 684 (98.6%; 670), 4 686 (98.8%; 675), 5 687 (99.0%; 650), 6 683 (98.4%; 634), 9 689 (99.3%; 688), 10 662 (95.4%; 633); kept -- byte 2 694 (100%), 7 690 (99.4%; mapped 688), 8 671 (96.7%; the same mapped), 11 692 (99.7%), 12 693 (99.9%)"
+  },
+  "nm_only_bytes": {
+   "rule": "No Mercy record bytes 13-19 have no World Tour source: each takes the value that makes No Mercy's code do nothing World Tour's doesn't, read from No Mercy's own readers",
+   "values": {
+    "13": 0,
+    "14": 0,
+    "15": 0,
+    "16": 0,
+    "17": 255,
+    "18": 0,
+    "19": 0
+   },
+   "why": {
+    "13": "the pose-change frame: anim_pose_now (mod src/movex.c, func_80011AE8's copy) returns byte 14 from this frame on only when it isn't 0 -- 0 = no change, the pose kind of byte 0 throughout (5,779 of No Mercy's 5,787 records); copied to the man's +0x300 by animation_details, which no match code reads",
+    "14": "the pose kind from byte 13's frame: read only when byte 13 isn't 0 (anim_pose_now) -- 0; copied to +0x301, read by no match code",
+    "15": "copied to the man's +0x302 (u8) by animation_details; start_animation (0x8012F848) makes a 0 the file's frame count; no other code reads it -- 0, as 5,487 of No Mercy's records",
+    "16": "the impact frame, +0x2FD: break_backstage_object_at_impact (0x800EE1E4) acts only when it isn't 0, and wrestler_state_85_move_attacker's before_impact (frame < it) is never true at 0 -- 0 = no impact, as 5,376 of No Mercy's records",
+    "17": "the mark frame, +0x2FC: read_slot_controls (0x80118368) applies the lying end pose and the place from the end level once the frame reaches it (start_animation makes 0 into 1: at once); 255 is never reached, so the end level is applied when the animation ends (settle_height_after_animation) -- as World Tour, which has no mark frame, and as 5,070 of No Mercy's 5,787 records",
+    "18": "the event frame, +0x2F2: check_landing_on_objects acts at it only when it isn't 0 -- 0, as 5,211 of No Mercy's records",
+    "19": "copied to +0x2F3; read by no code -- 0, as 5,786 of No Mercy's records"
+   }
+  },
+  "events": {
+   "rule": "World Tour's 8 events (record bytes 16-31: frame, code) are No Mercy's (bytes 20-35), pair for pair, frames kept. Codes: a sound (1-0xBD) through the No Mercy sound the twins play at the same frame most often (a frame where each game has one sound); a sound no twin pair has: no event; World Tour's second sound kind (0xBE-0xC7, played by 0x8000E1B8): no event, as No Mercy's twins have none there; a rope event (0xC8 and up, the same table in both games) kept",
+   "measured": "on the twins: 647 frames with one sound each -- the sound map right for 558 (86.2%, held out; the same number only 304, 47.0%); World Tour's second sound kind: no No Mercy event at that frame for 131 of 133 (98.5%); rope events the same code at the same frame for 66 of 87 (75.9%, the rest moved or left out by No Mercy, never another code). On the 1,904 other animations: 2,749 sounds mapped, 5 sounds no twin has (codes 3, 5, 43) left out, 501 second-kind events left out, 160 rope events kept"
+  },
+  "hand_pose": {
+   "rule": "No Mercy's records set the hands' pose by an event (codes 0xB0-0xC7); World Tour has none. A rule is applied to converted animations only if it reproduces the twins' hand-pose events for at least 95% of them held out (coordinator 12-01); none does, so converted animations get no hand-pose event (event null). [1, 176] here would put No Mercy's usual (frame 1, pose 0xB0) in the 8th pair",
+   "event": null,
+   "measured": "No Mercy's (frame 1, pose 0xB0) in the 8th pair: 645 of the 694 twins (92.9%) -- the best single-feature rule held out reached 94.96% (record byte 0's high half 4: none); under 95%, so none applied"
+  }
+ }
+}

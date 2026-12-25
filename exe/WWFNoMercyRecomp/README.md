@@ -77,7 +77,7 @@ What the port takes care of that emulator setups for this game often need fiddli
   when something looks wrong.
 * **Widescreen, 60/120 fps and high resolution are built in**, not emulator-specific hacks.
 * **Saves are just files.** Flash cartridge saves are written automatically to
-  `%LOCALAPPDATA%\NoMercyRecompiled\saves\` (or next to the exe in portable mode), with a backup copy. No save states or
+  `%LOCALAPPDATA%\UltimateNoMercy\saves\` (or next to the exe in portable mode), with a backup copy. No save states or
   pak images to manage.
 * **Controls set up for this game**, rebindable in the game's own menu, for keyboard and controllers, with rumble.
 * **ROM hacks without a special setup.** Many hacks run as patch mods on top of your clean ROM, switched on in
@@ -116,7 +116,7 @@ which shipped the infamous save-erasure bug) and other regions are **not** accep
 
 #### Where is the savefile stored?
 
-- Windows: `%LOCALAPPDATA%\NoMercyRecompiled\saves\`
+- Windows: `%LOCALAPPDATA%\UltimateNoMercy\saves\`
 
 No Mercy saves everything — game progress, unlocks ("SmackDown Mall" purchases), and
 created wrestlers — to the cartridge's flash memory; the port persists that flash
@@ -146,14 +146,14 @@ This is a beta. Known rough edges:
 * The old **HDR Brightness** setting is replaced by **HDR Picture**; it starts on Auto.
 * Ray tracing, frame interpolation, the CRT filter and HDR are experimental. If something looks wrong,
   turn the feature off and please report it with your log file
-  (`%LOCALAPPDATA%\NoMercyRecompiled\NoMercyRecompiled.log`).
+  (`%LOCALAPPDATA%\UltimateNoMercy\UltimateNoMercy.log`).
 
 Please report anything else through the issue tracker.
 
 ## Lighting (Ray Tracing)
 
 With Ray Tracing on, the lights come from `assets\rt_lights.json` in the game's folder (next to
-`NoMercyRecompiled.exe`; for AKI Launcher installs, the game's install folder). You can edit it with any text editor while
+`UltimateNoMercy.exe`; for AKI Launcher installs, the game's install folder). You can edit it with any text editor while
 the game runs: the game reloads it within a second, so you see each change straight away.
 
 The file has three parts:
@@ -183,7 +183,7 @@ The top of the file documents every field.
 
 The game has a live editor for all of this:
 
-1. Close the game, open `%LOCALAPPDATA%\NoMercyRecompiled\graphics.json` (or `graphics.json` next to the exe in portable mode)
+1. Close the game, open `%LOCALAPPDATA%\UltimateNoMercy\graphics.json` (or `graphics.json` next to the exe in portable mode)
    and set `"developer_mode": true`.
 2. Start the game and press **F1** to open the RT64 inspector. Its **Lighting** window shows the venue the game
    detected and has sliders for every field, a split-screen view (ray tracing on one half only), and **Save**, which
@@ -218,7 +218,7 @@ game puts it back).
 Copy the `.nrm` file into the game's mods folder, or use **Install Mods** in the Mods menu (or drag the file onto
 the window):
 
-- Windows: `%LOCALAPPDATA%\NoMercyRecompiled\mods\` (or `mods\` next to the executable in portable mode)
+- Windows: `%LOCALAPPDATA%\UltimateNoMercy\mods\` (or `mods\` next to the executable in portable mode)
 
 New mods are switched on by default. Mods are applied when the game starts, so restart after changing them. To
 remove a mod, delete its file.
@@ -231,7 +231,7 @@ It shows up in the Mods menu and can be switched on and off while you play.
 
 To make your own:
 
-1. **Dump.** Start the game with `--dump-textures` (for example, a shortcut to `NoMercyRecompiled.exe --dump-textures`).
+1. **Dump.** Start the game with `--dump-textures` (for example, a shortcut to `UltimateNoMercy.exe --dump-textures`).
    Every texture the game draws is saved once, as a PNG named by its hash, in `texture_dump\pack\` next to the
    mods folder. Play the screens you want to change, then quit. Start the game without the option to stop dumping.
 2. **Edit.** Change the PNGs in any image editor. Keep the file names. Any size works (2x or 4x gives HD

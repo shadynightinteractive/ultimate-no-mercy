@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The four numbers, said apart (2026-11-16, agent "honesty": the user's approval of the outside review's item 2):
+"""The four numbers, said apart (2026-11-16, work item "honesty": approval of the outside review's item 2):
 
   (a) converted and random-tested -- the counted figure: the game's instructions, each counted once, that converted functions
       hold (with the mod's copies and the port's stubs as lift.py score counts them), every one of those functions random-tested
@@ -15,7 +15,7 @@
       twin's checks and scenarios -- read from the evidence files lift.py writes the notes from (tools/lift/inplay/*.json). Not
       "verified", not "proved", and no change to the label.
 
-And the status label by the user's naming rule: "non-matching decompilation in progress, N% converted", N = (a). The later labels
+And the status label by the project's naming rule: "non-matching decompilation in progress, N% converted", N = (a). The later labels
 ("non-matching decompilation", "decompilation") need every game function converted and RecompiledFuncs out of the build: not met.
 
     python four_numbers.py [--tools tools/lift] [--release exe/WWFNoMercyRecomp/src/game] [--ledger BYPASS_LEDGER.json]
@@ -158,6 +158,40 @@ def number_d(blocks, names):
             'tidy_by_hand_notes': tidy, 'functions': len(blocks)}
 
 
+def number_d_native(native_dir):
+    """(d-native) readability debt in src/main/native/*.{cpp,inc}: catches pasted m2c dumps (M2C_FIELD, LiftFrame, gotos,
+    raw N64 address literals, raw ::func_ calls) that would otherwise escape four_numbers.py (auditfix, 2026-12-03)."""
+    files, lines_total = 0, 0
+    m2c_fields, lift_frames, gotos, raw_calls, literals = 0, 0, 0, 0, 0
+    distinct = set()
+    files_with_m2c = []
+    if os.path.isdir(native_dir):
+        for fn in sorted(os.listdir(native_dir)):
+            if not fn.endswith(('.cpp', '.inc')):
+                continue
+            path = os.path.join(native_dir, fn)
+            raw = open(path, encoding='utf8', errors='replace').read().split('\n')
+            files += 1
+            lines_total += len(raw)
+            code = '\n'.join(l.split('//', 1)[0] for l in raw)
+            mf = len(re.findall(r'\bM2C_FIELD\b', code))
+            lf = len(re.findall(r'\bLiftFrame\b', code))
+            gt = len(re.findall(r'\bgoto\s+\w+\s*;', code))
+            rc = len(re.findall(r'::(?:func|modfn|rw)_[0-9A-Fa-f]{8}\w*', code))
+            lits = LITERAL.findall(code)
+            m2c_fields += mf
+            lift_frames += lf
+            gotos += gt
+            raw_calls += rc
+            literals += len(lits)
+            distinct |= {x.rstrip('uU').upper() for x in lits}
+            if mf or lf or gt or rc:
+                files_with_m2c.append(fn)
+    return {'files': files, 'lines': lines_total, 'm2c_fields': m2c_fields, 'lift_frames': lift_frames,
+            'gotos': gotos, 'raw_func_calls': raw_calls, 'address_literals': literals,
+            'address_literals_distinct': len(distinct), 'files_with_m2c_debt': files_with_m2c}
+
+
 def number_inplay(tools, blocks):
     """(in play) per evidence file (tools/lift/inplay/*.json, inplay_from_twin.py): the build, the converted functions it had,
     those compared (caller twin, leaf twin), the differing ones, the caller twin's checks and the scenarios; and how many functions
@@ -182,6 +216,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--tools', default=os.path.join(ROOT, 'tools', 'lift'))
     ap.add_argument('--release', default=os.path.join(PORT, 'src', 'game'))
+    ap.add_argument('--native', default=os.path.join(PORT, 'src', 'main', 'native'))
     ap.add_argument('--ledger', default=os.path.join(HERE, 'BYPASS_LEDGER.json'))
     ap.add_argument('--score-file', default=None)
     ap.add_argument('--json', default=None)
@@ -192,6 +227,7 @@ def main():
     b = number_b(blocks)
     names = json.load(open(os.path.join(args.tools, 'names.json'), encoding='utf8'))
     d = number_d(blocks, names)
+    d_native = number_d_native(args.native)
     inplay, inplay_noted = number_inplay(args.tools, blocks)
     c = json.load(open(args.ledger)) if os.path.exists(args.ledger) else None
 
@@ -229,6 +265,11 @@ def main():
                 d['functions'], d['address_literals'], d['address_literals_distinct'], d['functions_with_literals'], d['gotos'],
                 d['functions_with_gotos'], d['functions_named_by_address'], d['call_sites_by_address'], d['callees_by_address'],
                 d['callees_by_address_with_a_name'], d['tidy_by_hand_notes'])]
+    out += ['(d-native) readability debt, in %d native override files (%d lines): %d M2C_FIELD; %d LiftFrame; %d gotos; %d raw ::func_ calls; '
+            '%d raw N64 address literals (%d distinct)%s.' % (
+                d_native['files'], d_native['lines'], d_native['m2c_fields'], d_native['lift_frames'], d_native['gotos'],
+                d_native['raw_func_calls'], d_native['address_literals'], d_native['address_literals_distinct'],
+                (' (m2c debt in: %s)' % ', '.join(d_native['files_with_m2c_debt'])) if d_native['files_with_m2c_debt'] else '')]
     for e in inplay:
         out += ['(in play) {:,} of {:,} converted functions compared in play on {} (caller twin {:,}, leaf twin {:,}), {:,} differences; '
                 '{:,} caller checks in {} scenarios.'.format(e['compared'], e['converted_functions'], e['build'], e['caller_twin'],
@@ -241,6 +282,7 @@ def main():
         json.dump({'label': 'non-matching decompilation in progress, %s converted' % fig, 'a_converted_and_random_tested': a,
                    'b_deliberately_changed': b, 'c_bypassed': c['totals'] if c else None,
                    'c_dead_instructions': c.get('dead_instructions') if c else None, 'd_readability_debt': d,
+                   'd_native_readability_debt': d_native,
                    'in_play': inplay, 'in_play_noted_in_release': inplay_noted},
                   open(args.json, 'w', newline='\n'), indent=1)
 

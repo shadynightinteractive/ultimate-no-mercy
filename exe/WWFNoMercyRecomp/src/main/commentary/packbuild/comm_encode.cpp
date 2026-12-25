@@ -49,6 +49,9 @@ size_t first_loud(const float* x, size_t n, ptrdiff_t step, int rate) {
 
 }  // namespace
 
+// Finds the first and last samples to keep when silence is trimmed from both
+// ends; the end is trimmed the same way as the start, working backwards over
+// what the first pass kept.
 void trim_silence(const std::vector<float>& x, int rate, size_t& first, size_t& last) {
     first = first_loud(x.data(), x.size(), +1, rate);
     if (first == x.size()) { last = first; return; }
@@ -83,6 +86,8 @@ struct Page {
     std::vector<uint8_t> body;
 };
 
+// Appends one Ogg page to the output: header, segment table, data and
+// checksum.
 void put_page(std::vector<uint8_t>& out, const Page& pg, uint32_t serial, uint32_t seq) {
     const size_t at = out.size();
     const uint8_t head[4] = {'O', 'g', 'g', 'S'};
@@ -100,6 +105,8 @@ void put_page(std::vector<uint8_t>& out, const Page& pg, uint32_t serial, uint32
     for (int i = 0; i < 4; i++) out[at + 22 + i] = (uint8_t)(crc >> (8 * i));
 }
 
+// The Ogg lacing values for a packet of n bytes: as many 255s as fit, then
+// the remainder (which may be 0).
 std::vector<uint8_t> lacing_of(size_t n) {
     std::vector<uint8_t> l(n / 255, 255);
     l.push_back((uint8_t)(n % 255));

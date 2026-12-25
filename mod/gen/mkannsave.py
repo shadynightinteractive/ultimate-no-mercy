@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""src/ann_slot.h: a model slot's arrays (the main segment's per-model arrays, six/spec.py MAIN), stock and
-six-man places, for announce.c (a slot borrowed to build the announcers' models, then put back)."""
+"""exe src/main/native/ann_slot.h: a model slot's arrays (the main segment's per-model arrays, six/spec.py MAIN), stock and
+six-man places, for native_announce.cpp (a slot borrowed to build the announcers' models, then put back; wwe13crowd step 10
+S5: the announcers are the exe's, mod src/announce.c before)."""
 import os as _os, sys as _sys; _sys.path.append(next(d for d in (_os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), *[".."] * i)) for i in range(8)) if _os.path.exists(_os.path.join(d, "nmpaths.py"))))
 from nmpaths import nmp
 import sys
@@ -13,5 +14,5 @@ for b, s, n, w in PER_MODEL: L.append('    { 0x%08Xu, 0x%X, 0x%08Xu },   // %s' 
 L += ['};', '#else', 'static const AnnSlotArray ann_slot_arrays[] = {']
 for b, s, n, w in PER_MODEL: L.append('    { 0x%08Xu, 0x%X, 0x%08Xu },   // %s' % (b, s, b, w))
 L += ['};', '#endif', '#define ANN_SLOT_ARRAYS (sizeof(ann_slot_arrays) / sizeof(ann_slot_arrays[0]))', '']
-open(nmp('/home/devbox/work/arcade/src/ann_slot.h'), 'w').write('\n'.join(L))
+open(nmp('/home/devbox/src/WWFNoMercyRecomp/src/main/native/ann_slot.h'), 'w').write('\n'.join(L))
 print(sum(s for b, s, n, w in PER_MODEL), "bytes per slot")

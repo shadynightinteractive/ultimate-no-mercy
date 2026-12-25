@@ -16,6 +16,8 @@ static std::string text_at(const RomFiles& F, uint32_t f, uint32_t o) {
     return s;
 }
 
+// Reads the move names for the library index: each move's name looked up in
+// the game's own text through the index file.
 MoveNames move_names(Roms& R, const fs::path& ix_path) {
     Bytes t = read_file(ix_path);
     auto ix = nlohmann::ordered_json::parse(std::string(t.begin(), t.end()));

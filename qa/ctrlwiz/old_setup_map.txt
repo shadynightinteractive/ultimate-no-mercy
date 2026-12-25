@@ -1,0 +1,1 @@
+ff0013db5669727475616c2043007601,Virtual Controller,dpup:b11,dpdown:b12,dpleft:b13,dpright:b14,a:b0,x:b2,leftstick:b7,lefttrigger:a4,righttrigger:a5,y:b3,b:b1,leftshoulder:b9,rightshoulder:b10,start:b6,back:b4,platform:Windows,

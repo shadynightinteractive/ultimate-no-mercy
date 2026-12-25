@@ -25,14 +25,20 @@
 namespace ri {
 namespace {
 
+// Reads a big-endian 32-bit value from a RAM image by game address.
 uint32_t r32(const Bytes& ram, uint32_t a) { return be32(ram, a & 0x7FFFFF); }
+// Reads a big-endian 16-bit value from a RAM image by game address.
 uint32_t r16(const Bytes& ram, uint32_t a) { return be16(ram, a & 0x7FFFFF); }
+// A number as "0x..." text.
 std::string hx(uint32_t v) { return strf("0x%X", v); }
+// A list of numbers as hexadecimal text.
 std::string hexlist(const std::vector<uint32_t>& v) { std::string s; for (size_t i = 0; i < v.size(); i++) s += (i ? ", " : "") + hx(v[i]); return s; }
 
 // ---- a picture: ("pic", texture, palette) or a Revenge palette file (its texture the next) ----------------------------
 struct Pic { bool own = false; int rev = 0; Bytes tex, pal; };
+// A picture that is one of Revenge's own, by its file number.
 Pic rev_pic(int p) { Pic x; x.rev = p; return x; }
+// A picture made here, from its texture and palette bytes.
 Pic own_pic(Bytes t, Bytes p) { Pic x; x.own = true; x.tex = std::move(t); x.pal = std::move(p); return x; }
 
 // ---- Revenge's arena table (arenas.py table: its match RAM, the same image in all six) ---------------------------------
@@ -48,11 +54,14 @@ const ArenaDef ARENAS[] = {
 constexpr int N_ARENAS = 13;
 constexpr int BASE = 7, SET_MAX = 64;
 constexpr int AISLE_FLOOR = 0x2F5;
+// The name on the ARENA page for one of Revenge's venues.
 const char* label_of(int v) {
     switch (v) { case 0: return "MONDAY NITRO"; case 4: return "HALLOWEEN HAVOC"; case 3: return "BASH AT THE BEACH";
                  case 1: return "SOULED OUT"; case 2: return "SUPERBRAWL"; default: return "STARRCADE"; }
 }
+// The file of a venue's banner.
 int banner_of(int v) { switch (v) { case 0: return 0x36B; case 4: return 0x3AA; case 3: return 0x3C4; case 1: return 0x35A; case 5: return 0x3D8; default: return 0x385; } }
+// The file of a venue's logo.
 int logo_of(int v) { switch (v) { case 0: return 0x36B; case 4: return 0x3AA; case 3: return 0x3C4; case 1: return 0x35A; case 2: return 0x38B; default: return 0x3D8; } }
 
 // ---- the state of one build --------------------------------------------------------------------------------------------
@@ -122,7 +131,7 @@ struct A {
 // ==== arenas_stage3d.py: Revenge's 3D stages ==============================================================================
 const int STAGE3D_PIC[6] = { 0x3F, 0x43, 0x45, 0x3D, 0x47, 0x41 };   // by Revenge's arena v: its scene's picture file
 constexpr double S3_SCALE = 0.3, AISLE_END = 1230.0;
-// Changed for new features (Ultimate No Mercy): the stagescale agent, 2026-11-20 (arenas_stage3d.py close_pt): the close scene
+// Changed for new features (Ultimate No Mercy): the stagescale work, 2026-11-20 (arenas_stage3d.py close_pt): the close scene
 // placed as Revenge's own entrance places the set -- x 0.3 turned 2 degrees about y + (16.2, 0, -57.4), its pose spot moved
 // onto No Mercy's (-515) -- not with Revenge's pose spot at the origin (CLOSE_Z 454, the set 515 too far behind the
 // Superstar); the floor carried on to -1250; the colour the vertex alpha x 255 (Revenge's white light)
@@ -135,10 +144,15 @@ std::array<double, 3> close_pt(double x, double y, double z) {
 }
 const std::vector<std::vector<int>> RING_PARTS_0 = { { 0 }, { 1, 3 }, { 2, 4 }, { 5, 6, 7, 8, 9, 10 }, { 11, 12, 13, 14, 15, 16 }, { 17 }, { 18 },
                                                      { 19, 20, 21 }, { 24, 25, 26 }, { 22, 27 }, { 23, 28 } };
+// The mesh files of a venue's aisle.
 std::vector<int> aisle_of(int v) { if (v == 3) return { 0x3B2, 0x3B3 }; if (v == 2) return { 0x382 }; return { 0x314 }; }
+// Which extra models a venue's 3D stage has.
 std::vector<int> extra_of(int v) { if (v == 3) return { 0, 13, 14, 15, 16 }; return {}; }
+// Which of the extra models are the stage's boards.
 std::vector<int> board_of(int v) { if (v == 3) return { 13, 14, 15, 16 }; return {}; }
 
+// Splits a container file into its entries, using the offset table at its
+// start.
 std::vector<Bytes> entries(const Bytes& d) {
     uint32_t n = be32(d, 0);
     std::vector<uint32_t> offs;
@@ -182,6 +196,8 @@ ojson extra_model(A& a, int v, int k) {
     out["verts"] = V; out["uv"] = UV; out["rgba"] = RGBA; out["tris"] = T;
     return out;
 }
+// The models of a venue's 3D stage, with the venue's extra models added, made
+// once per venue.
 const ojson& s3_models(A& a, int v) {
     auto it = a.meshes.find(v);
     if (it != a.meshes.end()) return it->second;
@@ -189,12 +205,17 @@ const ojson& s3_models(A& a, int v) {
     for (int k : extra_of(v)) ms.push_back(extra_model(a, v, k));
     return a.meshes.emplace(v, ms).first->second;
 }
+// How far along z the stage's set is moved so that it meets the end of the
+// aisle.
 double ring_z(A& a, int v) {
     const ojson& v0 = s3_models(a, v)[0]["verts"];
     double lo = v0[0][2].get<double>();
     for (auto& p : v0) lo = std::min(lo, p[2].get<double>());
     return AISLE_END - S3_SCALE * lo;
 }
+// The stage's models grouped into ring parts: models sharing a texture go
+// together, split so that no group exceeds a mesh's limits. Venue 0 has a
+// fixed grouping.
 std::vector<std::vector<int>> ring_groups(A& a, int v) {
     if (v == 0) return RING_PARTS_0;
     const ojson& ms = s3_models(a, v);
@@ -212,6 +233,8 @@ std::vector<std::vector<int>> ring_groups(A& a, int v) {
     for (auto& g : groups) out.push_back(g.ks);
     return out;
 }
+// The picture a stage model uses, taken from the venue's picture container by
+// the texture name's two indices.
 Pic s3_picture(A& a, int v, const ojson& m) {
     auto e = entries(a.rf(STAGE3D_PIC[v]));
     int t = 0, p = 0;
@@ -223,6 +246,7 @@ Pic s3_picture(A& a, int v, const ojson& m) {
     tex[4] = (uint8_t)m["wrap"]["cms"].get<int>(); tex[5] = (uint8_t)m["wrap"]["cmt"].get<int>();
     return own_pic(tex, e[p]);
 }
+// The largest extent of a set of points along any axis.
 double max_span(const std::vector<std::array<double, 3>>& pts) {
     double span = 0;
     for (int k = 0; k < 3; k++) {
@@ -232,6 +256,8 @@ double max_span(const std::vector<std::array<double, 3>>& pts) {
     }
     return span;
 }
+// Rounds a set of points to a grid coarse enough for their extent to fit a
+// mesh's coordinate range.
 void on_grid(std::vector<std::array<double, 3>>& pts) {
     double sc = std::max(1.0, std::ceil(max_span(pts) / 230.0));
     for (auto& p : pts) for (int k = 0; k < 3; k++) p[k] = py_round_half_even(p[k] / sc) * sc;
@@ -372,6 +398,8 @@ std::vector<std::pair<Bytes, Pic>> s3_close_parts(A& a, int v) {
     if (v == 1) out.push_back(s3_door(move, CLOSE_GREY, true));
     return out;
 }
+// The checksum pair the mod uses to recognise a picture: a sum and a rotating
+// exclusive-or over the first 2048 bytes of its pixels.
 std::pair<uint32_t, uint32_t> fold(const Bytes& tex) {          // tron.c's picture fold (arenas_stage3d.fold)
     size_t n = std::min<size_t>(2048, tex.size() - 8);
     Bytes b(tex.begin() + 8, tex.end()); if (b.size() < 2048) b.resize(2048, 0); b.resize(n);
@@ -385,11 +413,14 @@ Mesh EMPTY() {
     Mesh e; e.pts.assign(3, { 0, 10, 0 }); e.uv.assign(3, { 0, 0 }); e.rgb.assign(3, { 255, 255, 255 }); e.tris = { { 0, 1, 2 } };
     return e;
 }
+// A small plain white picture.
 std::pair<Bytes, Bytes> white_pic() {
     Bytes t = { 15, 15, 0, 16, 0, 0, 4, 4 }; t.resize(8 + 128, 0x11);
     Bytes p(32, 0); put_be16(&p[2], 0xFFFF);
     return { t, p };
 }
+// The picture for the barricade's signs: the two halves joined into one 64 x
+// 64 picture. The source files are checked to be what is expected first.
 std::pair<Bytes, Bytes> signs_pic(A& a) {
     const Bytes &x = a.rf(0x30E), &y = a.rf(0x310);
     if (a.rf(0x30D) != a.rf(0x30F) || x[0] != 63 || x[1] != 31 || y[0] != 63 || y[1] != 31) fail("the barricade's signs");
@@ -400,6 +431,8 @@ std::pair<Bytes, Bytes> signs_pic(A& a) {
     t.insert(t.end(), y.begin() + 8, y.begin() + 8 + 1024);
     return { t, a.rf(0x30D) };
 }
+// The meshes of several of Revenge's files, each turned by r quarter turns
+// and lit, joined into one.
 Mesh rev(A& a, const std::vector<int>& fs, int r = 0) {
     std::vector<Mesh> ms;
     for (int f : fs) ms.push_back(Mesh::from_file(a.rf(f)).rot(r).lit());
@@ -407,10 +440,14 @@ Mesh rev(A& a, const std::vector<int>& fs, int r = 0) {
 }
 // a picture in the ring's lists: a Revenge palette, "white", "signs" or ("pic", ...)
 struct RPic { int kind = 0; int rev = 0; Bytes tex, pal; };     // kind 0 Revenge, 1 white, 2 signs, 3 own
+// A reference to one of Revenge's pictures.
 RPic rp(int p) { RPic x; x.rev = p; return x; }
+// A reference to the plain white picture.
 RPic rp_white() { RPic x; x.kind = 1; return x; }
+// A reference to the signs' picture.
 RPic rp_signs() { RPic x; x.kind = 2; return x; }
 
+// Which tier of the crowd each of the crowd's mesh files belongs to.
 std::map<int, int> TIER() {
     std::map<int, int> T = { { 0x346, 1 }, { 0x347, 1 }, { 0x342, 2 }, { 0x343, 2 }, { 0x344, 2 }, { 0x345, 2 }, { 0x33F, 3 }, { 0x340, 3 },
                              { 0x341, 3 }, { 0x321, 3 }, { 0x322, 3 } };
@@ -418,6 +455,7 @@ std::map<int, int> TIER() {
     for (int f : { 0x305, 0x306 }) T[f] = 5;
     return T;
 }
+// Reads a list of n 16-bit values from the arena's RAM image.
 std::vector<int> L16(A& a, uint32_t at, int n) {
     const Bytes& ram = a.C.image("rev_arena");
     std::vector<int> out;
@@ -428,6 +466,9 @@ struct CrowdItem { Mesh m; int a, b; };
 const char* GROUP_NAMES[5] = { "stands", "g1", "g2", "g3", "g4" };
 const int GROUP_N[5] = { 15, 3, 9, 22, 22 };
 const bool GROUP_TWO[5] = { false, true, true, true, true };
+// Builds the lists of crowd pieces for an arena from the game's own tables:
+// the sides and the front, each piece with its mesh and its two animation
+// frames, ordered by tier, with the corner at the stage end moved back.
 void crowd_lists_rev(A& a, std::vector<CrowdItem> (&lists)[5]) {
     auto Tier = TIER();
     auto SIDE_M = L16(a, 0x80036768, 19), SIDE_A = L16(a, 0x80036790, 19), SIDE_B = L16(a, 0x800367B8, 19);
@@ -482,6 +523,7 @@ void crowd_lists_rev(A& a, std::vector<CrowdItem> (&lists)[5]) {
     for (auto& e : groups) lists[e.tier <= 3 ? 2 : 3].push_back({ join(e.ms), e.pa, e.pb });
     for (int g = 0; g < 5; g++) if ((int)lists[g].size() > GROUP_N[g]) fail("crowd list %s too long", GROUP_NAMES[g]);
 }
+// The barricades on all four sides, each with the picture it uses.
 std::vector<std::pair<Mesh, RPic>> barricades_rev(A& a) {
     std::vector<std::pair<Mesh, RPic>> out;
     for (int side = 0; side < 4; side++) {
@@ -500,13 +542,18 @@ std::vector<std::pair<Mesh, RPic>> barricades_rev(A& a) {
     }
     return out;
 }
+// Rounds a coordinate to the nearest ten.
 double q10(double c) { return py_round_half_even(c / 10.0) * 10; }
 constexpr double CAGE = 250.0 / 280.0;
+// The floor around the ring as two meshes; in a cage match the part near the
+// ring is scaled to the cage's size.
 std::vector<Mesh> floor_rev(A& a, bool cage) {
     Mesh m = Mesh::from_file(a.rf(0x2F5)).lit();
     if (cage) for (auto& p : m.pts) if (std::fabs(p[2]) < 400) { p[0] = q10(p[0] * CAGE); p[2] = q10(p[2] * CAGE); }
     return { m.rot(0) + m.rot(2), m.rot(1) + m.rot(3) };
 }
+// The ring's logo mesh and its four apron meshes, scaled for the cage when
+// asked.
 std::pair<Mesh, std::vector<Mesh>> ring_rev(A& a, bool cage) {
     auto f = [&](Mesh m) { if (cage) for (auto& p : m.pts) { p[0] = q10(p[0] * CAGE); p[2] = q10(p[2] * CAGE); } return m; };
     std::vector<Mesh> ap;
@@ -518,6 +565,7 @@ std::pair<Mesh, std::vector<Mesh>> ring_rev(A& a, bool cage) {
     ap.push_back(mat); ap.push_back(EMPTY()); ap.push_back(EMPTY()); ap.push_back(EMPTY());
     return { logo, ap };
 }
+// The three meshes of a ring corner, scaled for the cage when asked.
 std::vector<Mesh> corner_rev(A& a, bool cage) {
     std::vector<Mesh> out;
     for (int x : { 0x2ED, 0x2F0, 0x2F3 }) {
@@ -542,17 +590,23 @@ std::vector<std::pair<Bytes, Pic>> ring_stage(A& a, int v) {
 
 // ==== tools\romrender\rr_arena.py: the ARENA page photo and the VS backdrop ===============================================
 typedef rr::i64 i64;
+// Integer division rounding toward minus infinity.
 i64 fdiv(i64 a, i64 b) { i64 q = a / b; if ((a % b != 0) && ((a < 0) != (b < 0))) q--; return q; }
+// Integer division rounded to nearest.
 i64 rdiv(i64 a, i64 b) { return fdiv(2 * a + b, 2 * b); }
+// A vector scaled to fixed-point unit length (65536).
 std::array<i64, 3> norm16(const std::array<i64, 3>& v) {
     i64 n = rr::isqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     std::array<i64, 3> o;
     for (int k = 0; k < 3; k++) o[k] = v[k] >= 0 ? fdiv(v[k] * 65536, n) : -fdiv(-v[k] * 65536, n);
     return o;
 }
+// The cross product of two integer vectors.
 std::array<i64, 3> cross(const std::array<i64, 3>& a, const std::array<i64, 3>& b) {
     return { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
 }
+// A camera at "eye" looking at "at", with the given focal length, picture
+// centre and near plane, in the software renderer's fixed-point form.
 rr::Camera look_at(std::array<i64, 3> eye, std::array<i64, 3> at, i64 focal16, i64 cx16, i64 cy16, i64 near) {
     auto f = norm16({ at[0] - eye[0], at[1] - eye[1], at[2] - eye[2] });
     auto r = norm16(cross(f, { 0, 1, 0 }));
@@ -563,11 +617,16 @@ rr::Camera look_at(std::array<i64, 3> eye, std::array<i64, 3> at, i64 focal16, i
     C.focal16 = focal16; C.cx16 = cx16; C.cy16 = cy16; C.near8 = near * 256;
     return C;
 }
+// The focal length that gives a field of view (in degrees) for a picture of
+// height h.
 i64 focal_for(i64 h, i64 fov) {
     i64 a = fdiv(rdiv(fov * 65536, 360), 2);
     return fdiv(h * 8 * rr::isin(a + 0x4000), rr::isin(a));
 }
+// The renderer's wrap mode for a texture's flag bits: mirror, repeat or
+// clamp.
 int wrap_mode(int flag) { return (flag & 2) ? 2 : (flag & 1) ? 1 : 0; }
+// A renderer texture from a game texture and its palette.
 rr::Texture texture_from_tex(const Bytes& tex, const Bytes& pal) {
     rr::Texture t; t.w = tex[0] + 1; t.h = tex[1] + 1;
     size_t n = pal.size() / 2;
@@ -638,8 +697,11 @@ Bytes rr_photo(const std::vector<RrPiece>& pieces, int W, int H, const std::vect
     const i64 bg[4] = { 0, 0, 0, 255 };
     return rr::render(texs, tris, cam, bg, W, H, 3);
 }
+// A colour's 8-bit channels as 5-bit ones, rounded.
 std::array<i64, 3> c555(i64 r, i64 g, i64 b) { return { rdiv(r * 31, 255), rdiv(g * 31, 255), rdiv(b * 31, 255) }; }
+// Packs a 5-bit colour as 5551 with alpha set.
 uint16_t p5551(const rr::C3& p) { return (uint16_t)((p[0] << 11) | (p[1] << 6) | (p[2] << 1) | 1); }
+// A 5-bit channel widened to 8 bits.
 uint8_t c8(int c5) { return (uint8_t)((c5 << 3) | (c5 >> 2)); }
 // page(): the photo (100 x 74) in a white frame, the logo in a framed box -> 128 x 96 RGBA
 Bytes rr_page(const Bytes& photo, const Bytes& logo_tex, const Bytes& logo_pal) {
@@ -674,6 +736,8 @@ Bytes rr_page(const Bytes& photo, const Bytes& logo_tex, const Bytes& logo_pal) 
         }
     return img;
 }
+// Cuts a 128 x 96 picture into the six 64 x 32 tiles the ARENA page shows,
+// each as a texture file with the given header.
 std::vector<Bytes> rr_page_tiles(const Bytes& img, const Bytes& head) {
     std::vector<Bytes> out;
     for (int k = 0; k < 6; k++) {
@@ -696,6 +760,8 @@ std::vector<Bytes> rr_page_tiles(const Bytes& img, const Bytes& head) {
     }
     return out;
 }
+// Reduces a 320 x 240 picture to 5-bit colour and a palette and cuts it into
+// tiles for the backdrop.
 std::vector<Bytes> rr_backdrop_tiles(const Bytes& px) {
     std::vector<rr::C3> cols;
     for (size_t i = 0; i < px.size() / 4; i++) { auto c = c555(px[4 * i], px[4 * i + 1], px[4 * i + 2]); cols.push_back({ c[0], c[1], c[2] }); }
@@ -713,6 +779,7 @@ std::vector<Bytes> rr_backdrop_tiles(const Bytes& px) {
     }
     return out;
 }
+// The texture and palette bytes a picture reference stands for.
 std::pair<Bytes, Bytes> rpic_bytes(A& a, const RPic& p) {
     if (p.kind == 3) return { p.tex, p.pal };
     if (p.kind == 1) return white_pic();
@@ -744,6 +811,9 @@ std::vector<RrPiece> rev_rr_pieces(A& a, int v) {
     for (int r = 0; r < 4; r++) { add(cn[0].rot(r), rp(0x2EE)); add(cn[1].rot(r), rp(0x2F1)); add(cn[2].rot(r), rp_white()); }
     return out;
 }
+// Renders an arena's two preview pictures with the software renderer: the
+// small one for the ARENA page, as tiles with the logo on it, and the large
+// one for the backdrop.
 std::vector<Bytes> photo_tiles(A& a, const std::vector<RrPiece>& ps, const std::vector<std::pair<Bytes, Bytes>>* sky,
                                const Bytes& logo_tex, const Bytes& logo_pal, std::vector<Bytes>& backdrop) {
     Bytes small = rr_photo(ps, 100, 74, sky);
@@ -751,6 +821,8 @@ std::vector<Bytes> photo_tiles(A& a, const std::vector<RrPiece>& ps, const std::
     backdrop = rr_backdrop_tiles(rr_photo(ps, 320, 240, sky));
     return tiles;
 }
+// The left or right half of a 128 x 32 16-colour apron picture, as a picture
+// of its own.
 Bytes apron_half(const Bytes& t, bool right) {
     int w = t[0] + 1, h = t[1] + 1;
     if (w != 128 || h != 32 || be16(t, 2) != 16) fail("a CI4 128 x 32 apron");
@@ -763,6 +835,7 @@ Bytes apron_half(const Bytes& t, bool right) {
     }
     return out;
 }
+// Adds files to the pack's pool and returns the file number of the first.
 uint32_t first_of(Pool& F, const std::vector<Bytes>& files) {
     uint32_t first = WMP_FILE0 + (uint32_t)F.data.size();
     for (auto& f : files) F.data.push_back(f);
@@ -770,6 +843,16 @@ uint32_t first_of(Pool& F, const std::vector<Bytes>& files) {
 }
 
 }  // namespace
+
+// (wwe13crowd step 10 S4) the arcade's own arenas for the exe's arena choice (src/main/arcade_arenas.cpp): how many, and the source
+// game each is its own (arenasplit: Revenge's from Revenge, WrestleMania 2000's from WrestleMania 2000) as the first start's extras
+// bit -- 1 WCW/nWo Revenge, 2 WrestleMania 2000 (mod src/arcade.h EXTRAS_*)
+int wm_arena_count() { return N_ARENAS; }
+// Which source an arcade arena needs: 2 for one made from WrestleMania 2000,
+// 1 for one made from Revenge.
+uint32_t wm_arena_source(int k) { return k >= 0 && k < N_ARENAS && ARENAS[k].wm >= 0 ? 2u : 1u; }
+int wm_arena_rev_idx(int k) { return (k >= 0 && k < N_ARENAS) ? ARENAS[k].rev : -1; }
+int wm_arena_wm_idx(int k) { return (k >= 0 && k < N_ARENAS) ? ARENAS[k].wm : -1; }
 
 // (continued: the rows, the ring lists' build, the close scenes, No Mercy's own ten, the tables, the walls)
 #include "ri_wmarenas2.inc"

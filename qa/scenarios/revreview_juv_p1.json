@@ -1,0 +1,73 @@
+{
+ "about": "revreview holds and pins (2026-11-29): the playability check of the format-5 folders -- player 1 (Juventud Guerrera, the Revenge import 0x0375, controller 1: guestref.c's competitor, qa_gr_p1 4) against CPU The Rock, singles, RAW IS WAR.",
+ "match": "singles",
+ "wrestlers": [
+  "0x0375",
+  "THE ROCK"
+ ],
+ "costumes": [
+  0,
+  0
+ ],
+ "control": [
+  "pad1",
+  "cpu"
+ ],
+ "arena": "RAW IS WAR",
+ "matches": 0,
+ "seconds": 420,
+ "speed": 2,
+ "shots": 6,
+ "options": {
+  "qa_gr_p1": 4,
+  "qa_gr_taunt": 12,
+  "qa_camprobe": 1
+ },
+ "expect": [
+  {
+   "name": "the match started",
+   "when": "any",
+   "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+  },
+  {
+   "name": "Juventud Guerrera against The Rock",
+   "when": "match",
+   "check": "s0_id == 0x0375 and s1_id == 0x0001"
+  },
+  {
+   "name": "player 1 on controller 1, The Rock the computer's",
+   "when": "match",
+   "check": "s0_pad == 1 and s1_pad == 0"
+  },
+  {
+   "name": "player 1 played: his controller pressed for at least 60 steps",
+   "when": "match",
+   "check": "(lj_g & 0xFFFF) >= 60"
+  },
+  {
+   "name": "player 1 did a grapple move of his (85)",
+   "when": "any",
+   "check": "s0_phase == 85"
+  },
+  {
+   "name": "the match played to the end of its time (past 3000 frames)",
+   "when": "any",
+   "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 3000"
+  },
+  {
+   "name": "nobody under the ring (the floor's height inside the ropes)",
+   "when": "always",
+   "check": "stage != 2 or match_frames == 0xFFFF or match_frames < 30 or not any(y < 45 and abs(x) < 230 and abs(z) < 230 for x, y, z in ((s0_x, s0_y, s0_z), (s1_x, s1_y, s1_z)))"
+  },
+  {
+   "name": "no model's matrices ever went bad",
+   "when": "always",
+   "check": "bad_mtx == 0"
+  },
+  {
+   "name": "nobody's position went bad",
+   "when": "always",
+   "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+  }
+ ]
+}

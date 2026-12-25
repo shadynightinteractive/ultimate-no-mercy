@@ -1,0 +1,47 @@
+{
+  "wrestlers": [
+    "0x0420",
+    "0x0435"
+  ],
+  "costumes": [
+    0,
+    0
+  ],
+  "control": [
+    "cpu",
+    "pad2"
+  ],
+  "arena": "RAW IS WAR",
+  "matches": 2,
+  "seconds": 600,
+  "shots": 2,
+  "force": {
+    "slot": 0,
+    "entries": [
+      0,
+      291
+    ],
+    "as": 70
+  },
+  "about": "worldtour (2026-12-02): World Tour's Hulk Hogan's moves with animations of his own (his library moves), each forced in turn (qa_fsub 3) from the computer's grabs on Diamond Dallas Page (an idle player 2): every one plays and the match goes on; the state after each (pin, hold or neither) is read against what its No Mercy \"@\" move does.",
+  "options": {
+    "qa_fsub": 3
+  },
+  "expect": [
+    {
+      "name": "the match started",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    },
+    {
+      "name": "his own moves forced",
+      "when": "any",
+      "check": "forced >= 5"
+    }
+  ]
+}

@@ -1,0 +1,352 @@
+{
+ "about": "Additional crowd signs sourced from the player's own WWE '12 (Wii) disc (pac/audience.pac, AUDE/BORD). Era-separated so Attitude Era arenas ONLY receive Attitude Era / timeless signs, WCW arenas receive WCW/nWo + timeless signs, and Modern arenas receive the full modern pool.",
+ "version": 1,
+ "id_offset": 10000,
+ "pools": {
+  "attitude": [
+   { "id": 4001, "shows": "CAUTION: SIGNS MAY OBSCURE VISION!" },
+   { "id": 4031, "shows": "THE CHOICE OF A NEW DEGENERATION" },
+   { "id": 4071, "shows": "I HATE SIGNS!" },
+   { "id": 4081, "shows": "BIGGER. BADDER. BETTER." },
+   { "id": 4091, "shows": "HOW'S MY SIGN? CALL 1-888-FAN-SIGN" },
+   { "id": 4101, "shows": "WHO KEEPS TOUCHING ME?!" },
+   { "id": 4121, "shows": "WE'RE ON TV AND YOU'RE NOT!" },
+   { "id": 4151, "shows": "I'M SURROUNDED BY JABRONIES!" },
+   { "id": 4211, "shows": "PUT ME ON COMMENTARY" },
+   { "id": 4261, "shows": "THIS GUY SMELLS ->" },
+   { "id": 4291, "shows": "IT DOESN'T MATTER WHAT MY SIGN SAYS!" },
+   { "id": 4321, "shows": "MY SIGN HAS MORE TALENT THAN YOU!" },
+   { "id": 4341, "shows": "DX" },
+   { "id": 4361, "shows": "GO BACK TO THE LOCKER ROOM!!" },
+   { "id": 4371, "shows": "WHAT ARE YOU WEARING?!" },
+   { "id": 4381, "shows": "YOU'RE FIRED" },
+   { "id": 4391, "shows": "PAY ATTENTION TO THE ACTION IN THE RING!" },
+   { "id": 4401, "shows": "SMACKDOWN HOTEL" },
+   { "id": 4421, "shows": "TURN THIS SIGN SIDEWAYS + SHINE IT UP REAL NICE" },
+   { "id": 4491, "shows": "HEY, HEY, HEY! GOOD BYE!" },
+   { "id": 4501, "shows": "MY SIGN'S IN... 3-D" },
+   { "id": 4511, "shows": "KNOCK HIM INTO NEXT WEEK!" },
+   { "id": 4521, "shows": "WHAT DOES MY SIGN SAY?" },
+   { "id": 4541, "shows": "SLAM OF THE WEEK!" },
+   { "id": 4551, "shows": "THAT'S GONNA LEAVE A MARK!" },
+   { "id": 4561, "shows": "WE ARE NOT IMPRESSED!" },
+   { "id": 4591, "shows": "IN YOUR FACE" },
+   { "id": 4611, "shows": "PUT YOUR SIGN DOWN!" },
+   { "id": 4621, "shows": "HELLO MY NAME IS THAT GUY" }
+  ],
+  "wcw": [
+   { "id": 4301, "shows": "nWo" },
+   { "id": 4001, "shows": "CAUTION: SIGNS MAY OBSCURE VISION!" },
+   { "id": 4071, "shows": "I HATE SIGNS!" },
+   { "id": 4081, "shows": "BIGGER. BADDER. BETTER." },
+   { "id": 4091, "shows": "HOW'S MY SIGN? CALL 1-888-FAN-SIGN" },
+   { "id": 4101, "shows": "WHO KEEPS TOUCHING ME?!" },
+   { "id": 4121, "shows": "WE'RE ON TV AND YOU'RE NOT!" },
+   { "id": 4211, "shows": "PUT ME ON COMMENTARY" },
+   { "id": 4261, "shows": "THIS GUY SMELLS ->" },
+   { "id": 4321, "shows": "MY SIGN HAS MORE TALENT THAN YOU!" },
+   { "id": 4361, "shows": "GO BACK TO THE LOCKER ROOM!!" },
+   { "id": 4371, "shows": "WHAT ARE YOU WEARING?!" },
+   { "id": 4391, "shows": "PAY ATTENTION TO THE ACTION IN THE RING!" },
+   { "id": 4491, "shows": "HEY, HEY, HEY! GOOD BYE!" },
+   { "id": 4511, "shows": "KNOCK HIM INTO NEXT WEEK!" },
+   { "id": 4521, "shows": "WHAT DOES MY SIGN SAY?" },
+   { "id": 4541, "shows": "SLAM OF THE WEEK!" },
+   { "id": 4551, "shows": "THAT'S GONNA LEAVE A MARK!" },
+   { "id": 4561, "shows": "WE ARE NOT IMPRESSED!" },
+   { "id": 4591, "shows": "IN YOUR FACE" },
+   { "id": 4611, "shows": "PUT YOUR SIGN DOWN!" },
+   { "id": 4621, "shows": "HELLO MY NAME IS THAT GUY" }
+  ],
+  "modern": [
+   { "id": 4001, "shows": "CAUTION: SIGNS MAY OBSCURE VISION!" },
+   { "id": 4011, "shows": "WWE SIGN CHAMPION" },
+   { "id": 4021, "shows": "WOO WOO WOO" },
+   { "id": 4041, "shows": "REALLY, REALLY?" },
+   { "id": 4061, "shows": "YOU MAD?" },
+   { "id": 4071, "shows": "I HATE SIGNS!" },
+   { "id": 4081, "shows": "BIGGER. BADDER. BETTER." },
+   { "id": 4091, "shows": "HOW'S MY SIGN? CALL 1-888-FAN-SIGN" },
+   { "id": 4101, "shows": "WHO KEEPS TOUCHING ME?!" },
+   { "id": 4111, "shows": "DANGEROUSLY HIGH SMUG LEVEL" },
+   { "id": 4121, "shows": "WE'RE ON TV AND YOU'RE NOT!" },
+   { "id": 4131, "shows": "I WON A SLAMMY FOR THIS SIGN!" },
+   { "id": 4141, "shows": "WHERE'S LI'L JIMMY?!" },
+   { "id": 4161, "shows": "I CAN RUN THE NXT OBSTACLE COURSE!" },
+   { "id": 4171, "shows": "THE NEXT BREAKOUT SUPERSTAR" },
+   { "id": 4181, "shows": "I BRING IT... VIA SATELLITE" },
+   { "id": 4191, "shows": "R-TRUTH TOOK MY SODA!" },
+   { "id": 4201, "shows": "ZACK RYDER SHIRTS ARE SOLD OUT!" },
+   { "id": 4211, "shows": "PUT ME ON COMMENTARY" },
+   { "id": 4221, "shows": "HOLLA PLAYA" },
+   { "id": 4231, "shows": "THE MOST MUST-SEE CROWD MEMBER!" },
+   { "id": 4241, "shows": "TAKE CARE, SPIKE YOUR HAIR" },
+   { "id": 4251, "shows": "THE NEXT INTERNET CHAMPION" },
+   { "id": 4261, "shows": "THIS GUY SMELLS ->" },
+   { "id": 4281, "shows": "FEAR THE BEARD" },
+   { "id": 4311, "shows": "FROM RUSSIA WITH PAIN" },
+   { "id": 4321, "shows": "MY SIGN HAS MORE TALENT THAN YOU!" },
+   { "id": 4331, "shows": "DRAFT ME WWE!" },
+   { "id": 4361, "shows": "GO BACK TO THE LOCKER ROOM!!" },
+   { "id": 4371, "shows": "WHAT ARE YOU WEARING?!" },
+   { "id": 4381, "shows": "YOU'RE FIRED" },
+   { "id": 4391, "shows": "PAY ATTENTION TO THE ACTION IN THE RING!" },
+   { "id": 4411, "shows": "BROSKI OF THE WEEK" },
+   { "id": 4431, "shows": "THAT'S STRAIGHT UP GANGSTA" },
+   { "id": 4441, "shows": "THE G.M. SENT ME SPAM!" },
+   { "id": 4451, "shows": "WWE TAILGATER" },
+   { "id": 4461, "shows": "ANONYMOUS RAW G.M." },
+   { "id": 4481, "shows": "TOUGH ENOUGH" },
+   { "id": 4491, "shows": "HEY, HEY, HEY! GOOD BYE!" },
+   { "id": 4511, "shows": "KNOCK HIM INTO NEXT WEEK!" },
+   { "id": 4521, "shows": "WHAT DOES MY SIGN SAY?" },
+   { "id": 4541, "shows": "SLAM OF THE WEEK!" },
+   { "id": 4551, "shows": "THAT'S GONNA LEAVE A MARK!" },
+   { "id": 4561, "shows": "WE ARE NOT IMPRESSED!" },
+   { "id": 4571, "shows": "THROW SHIRTS HERE!" },
+   { "id": 4591, "shows": "IN YOUR FACE" },
+   { "id": 4601, "shows": "LITTLE JIMMY DOESN'T LIKE THE TRUTH!!!" },
+   { "id": 4611, "shows": "PUT YOUR SIGN DOWN!" },
+   { "id": 4621, "shows": "HELLO MY NAME IS THAT GUY" }
+  ]
+ },
+ "superstars": [
+  {
+   "name": "The Rock",
+   "signs": [
+    { "id": 1001, "shows": "ROCK BOTTOM", "who": ["the_rock"], "years": [1998, 2030] },
+    { "id": 1002, "shows": "THE ROCK HAS COME BACK", "who": ["the_rock"], "years": [1998, 2030] },
+    { "id": 1003, "shows": "THE MILLIONS... AND MILLIONS!", "who": ["the_rock"], "years": [1998, 2030] },
+    { "id": 1004, "shows": "I BRING IT", "who": ["the_rock"], "years": [1999, 2030] }
+   ]
+  },
+  {
+   "name": "Steve Austin",
+   "signs": [
+    { "id": 1011, "shows": "CAUSE STONE COLD SAID SO!", "who": ["steve_austin"], "years": [1996, 2030] },
+    { "id": 1012, "shows": "STONE COLD (skull)", "who": ["steve_austin"], "years": [1996, 2030] },
+    { "id": 1013, "shows": "WHAT?", "who": ["steve_austin"], "years": [2001, 2030] },
+    { "id": 1014, "shows": "STUNNER! STUNNER! STUNNER!", "who": ["steve_austin"], "years": [1996, 2030] }
+   ]
+  },
+  {
+   "name": "Triple H",
+   "signs": [
+    { "id": 1021, "shows": "TRIPLE H (iron cross)", "who": ["triple_h"], "years": [1999, 2030] },
+    { "id": 1023, "shows": "PEDIGREE", "who": ["triple_h"], "years": [1996, 2030] },
+    { "id": 1024, "shows": "THE KING OF KINGS", "who": ["triple_h"], "years": [2005, 2030] }
+   ]
+  },
+  {
+   "name": "Undertaker",
+   "signs": [
+    { "id": 1031, "shows": "UNDERTAKER", "who": ["undertaker"], "years": [1990, 2030] },
+    { "id": 1032, "shows": "DEADMAN FOREVER", "who": ["undertaker"], "years": [1990, 2030] }
+   ]
+  },
+  {
+   "name": "Kane",
+   "signs": [
+    { "id": 1073, "shows": "Kane fire silhouette", "who": ["kane"], "years": [1997, 2030] }
+   ]
+  },
+  {
+   "name": "Edge",
+   "signs": [
+    { "id": 1102, "shows": "SPEAR!", "who": ["edge"], "years": [1999, 2030] }
+   ]
+  },
+  {
+   "name": "Mr. McMahon",
+   "signs": [
+    { "id": 1151, "shows": "WHO THE HELL DO YOU THINK YOU ARE?!", "who": ["vince_mcmahon", "mr_mcmahon"], "years": [1997, 2030] },
+    { "id": 1152, "shows": "RESPECT THE BOSS!", "who": ["vince_mcmahon", "mr_mcmahon"], "years": [1997, 2030] },
+    { "id": 1154, "shows": "SOMEBODY'S GONNA GET FIRED", "who": ["vince_mcmahon", "mr_mcmahon"], "years": [1997, 2030] }
+   ]
+  },
+  {
+   "name": "William Regal",
+   "signs": [
+    { "id": 1171, "shows": "Regal Union Jack", "who": ["william_regal", "steven_regal"], "years": [1993, 2030] },
+    { "id": 1172, "shows": "WILLIAM REGAL", "who": ["william_regal"], "years": [2000, 2030] },
+    { "id": 1173, "shows": "MADE IN ENGLAND", "who": ["william_regal", "steven_regal"], "years": [1993, 2030] },
+    { "id": 1174, "shows": "REGAL IS SO MUCH BETTER THAN YOU", "who": ["william_regal", "steven_regal"], "years": [1993, 2030] }
+   ]
+  },
+  {
+   "name": "Rey Mysterio",
+   "signs": [
+    { "id": 1231, "shows": "REY MYSTERIO mask", "who": ["rey_mysterio"], "years": [1996, 2030] },
+    { "id": 1233, "shows": "SIX ONE NINE", "who": ["rey_mysterio"], "years": [2002, 2030] },
+    { "id": 1234, "shows": "619", "who": ["rey_mysterio"], "years": [2002, 2030] }
+   ]
+  },
+  {
+   "name": "Big Show",
+   "signs": [
+    { "id": 1251, "shows": "SHOW", "who": ["big_show"], "years": [1999, 2030] },
+    { "id": 1252, "shows": "WORLD'S LARGEST KNUCKLE-HEAD", "who": ["big_show"], "years": [1999, 2030] },
+    { "id": 1253, "shows": "BIG SHOW!", "who": ["big_show"], "years": [1999, 2030] },
+    { "id": 1254, "shows": "KNOCK-OUT PUNCH!", "who": ["big_show"], "years": [2008, 2030] }
+   ]
+  },
+  {
+   "name": "Chavo Guerrero",
+   "signs": [
+    { "id": 1371, "shows": "STOP SHOWING OFF, CHAVO!", "who": ["chavo_guerrero"], "years": [1996, 2030] },
+    { "id": 1372, "shows": "BOOOOOOO, CHAVO!", "who": ["chavo_guerrero"], "years": [1996, 2030] },
+    { "id": 1373, "shows": "MEXICAN WARRIOR!", "who": ["chavo_guerrero"], "years": [1996, 2030] },
+    { "id": 1374, "shows": "Guerrero crest", "who": ["chavo_guerrero"], "years": [1996, 2030] }
+   ]
+  },
+  {
+   "name": "Mark Henry",
+   "signs": [
+    { "id": 1791, "shows": "THE SILVERBACK MARK HENRY", "who": ["mark_henry"], "years": [2005, 2030] },
+    { "id": 1793, "shows": "MARK HENRY STOLE MY LUNCH MONEY", "who": ["mark_henry"], "years": [1998, 2030] },
+    { "id": 1794, "shows": "MARK AND MAE, SITTIN' IN A TREE", "who": ["mark_henry"], "years": [1999, 2001] }
+   ]
+  },
+  {
+   "name": "Christian",
+   "signs": [
+    { "id": 2761, "shows": "CAPTAIN CHARISMA", "who": ["christian"], "years": [2003, 2030] },
+    { "id": 2762, "shows": "C CHRISTIAN", "who": ["christian"], "years": [1998, 2030] },
+    { "id": 2764, "shows": "WE WANT THE PEEP SHOW!", "who": ["christian"], "years": [2003, 2030] }
+   ]
+  },
+  {
+   "name": "Goldust",
+   "signs": [
+    { "id": 2771, "shows": "GOLDUST IS SO WEIRD!", "who": ["goldust"], "years": [1995, 2030] },
+    { "id": 2772, "shows": "24 KARAT PICTURES PRESENTS...", "who": ["goldust"], "years": [1995, 2030] },
+    { "id": 2773, "shows": "SHATTERED DREAMS", "who": ["goldust"], "years": [1995, 2030] },
+    { "id": 2774, "shows": "THE BIZARRE ONE!", "who": ["goldust"], "years": [1995, 2030] }
+   ]
+  },
+  {
+   "name": "Demolition Ax",
+   "signs": [
+    { "id": 3301, "shows": "Ax silhouette", "who": ["ax", "demolition_ax"], "years": [1987, 2030] },
+    { "id": 3302, "shows": "AX", "who": ["ax", "demolition_ax"], "years": [1987, 2030] },
+    { "id": 3303, "shows": "REAL MEN WEAR LEATHER & SPIKES!", "who": ["ax", "smash", "demolition_ax", "demolition_smash"], "years": [1987, 2030] },
+    { "id": 3304, "shows": "MEMBER OF DEMOLITION", "who": ["ax", "smash", "demolition_ax", "demolition_smash"], "years": [1987, 2030] }
+   ]
+  },
+  {
+   "name": "Demolition Smash",
+   "signs": [
+    { "id": 3311, "shows": "SMASH", "who": ["smash", "demolition_smash"], "years": [1987, 2030] },
+    { "id": 3312, "shows": "SMASH portrait", "who": ["smash", "demolition_smash"], "years": [1987, 2030] },
+    { "id": 3313, "shows": "SMASH 'EM!", "who": ["smash", "demolition_smash"], "years": [1987, 2030] },
+    { "id": 3314, "shows": "DEMOLITION LEAVES DESTRUCTION!", "who": ["ax", "smash", "demolition_ax", "demolition_smash"], "years": [1987, 2030] }
+   ]
+  },
+  {
+   "name": "Legion of Doom",
+   "signs": [
+    { "id": 3322, "shows": "DOOMSDAY DEVICE!", "who": ["hawk", "animal", "road_warrior_hawk", "road_warrior_animal"], "years": [1983, 2030] },
+    { "id": 3323, "shows": "L.O.D.", "who": ["hawk", "animal", "road_warrior_hawk", "road_warrior_animal"], "years": [1983, 2030] },
+    { "id": 3332, "shows": "ANIMAL IS A MONSTER!", "who": ["animal", "road_warrior_animal"], "years": [1983, 2030] },
+    { "id": 3334, "shows": "LEGION OF DOOM MEMBER", "who": ["hawk", "animal", "road_warrior_hawk", "road_warrior_animal"], "years": [1983, 2030] }
+   ]
+  },
+  {
+   "name": "Arn Anderson",
+   "signs": [
+    { "id": 3341, "shows": "DOUBLE A!", "who": ["arn_anderson"], "years": [1985, 2030] },
+    { "id": 3342, "shows": "ENFORCER OF THE HORSEMEN", "who": ["arn_anderson"], "years": [1985, 2030] },
+    { "id": 3343, "shows": "THE ENFORCER!", "who": ["arn_anderson"], "years": [1985, 2030] },
+    { "id": 3344, "shows": "ARN ANDERSON", "who": ["arn_anderson"], "years": [1985, 2030] }
+   ]
+  },
+  {
+   "name": "Ricky Steamboat",
+   "signs": [
+    { "id": 3361, "shows": "STILL SPITTING FIRE!", "who": ["ricky_steamboat"], "years": [1985, 2030] },
+    { "id": 3362, "shows": "RICKY STEAMBOAT", "who": ["ricky_steamboat"], "years": [1985, 2030] },
+    { "id": 3363, "shows": "THE DRAGON", "who": ["ricky_steamboat"], "years": [1985, 2030] },
+    { "id": 3364, "shows": "RICKY CHOPPED MY SIGN!", "who": ["ricky_steamboat"], "years": [1985, 2030] }
+   ]
+  },
+  {
+   "name": "Vader",
+   "signs": [
+    { "id": 3373, "shows": "THE MAN THEY CALL VADER!", "who": ["vader", "big_van_vader"], "years": [1987, 2030] },
+    { "id": 3374, "shows": "VADER BOMB", "who": ["vader", "big_van_vader"], "years": [1987, 2030] }
+   ]
+  },
+  {
+   "name": "Brock Lesnar",
+   "signs": [
+    { "id": 3431, "shows": "BROCK LESNAR", "who": ["brock_lesnar"], "years": [2002, 2030] },
+    { "id": 3432, "shows": "BROCK LESNAR IS A MONSTER", "who": ["brock_lesnar"], "years": [2002, 2030] },
+    { "id": 3433, "shows": "HERE COMES THE PAIN!", "who": ["brock_lesnar"], "years": [2002, 2030] },
+    { "id": 3434, "shows": "BROCK PAPER SCISSORS... BROCK WINS", "who": ["brock_lesnar"], "years": [2002, 2030] }
+   ]
+  },
+  {
+   "name": "CM Punk",
+   "signs": [
+    { "id": 1311, "shows": "YOU'RE BETTER ON COMMENTARY", "who": ["cm_punk"], "years": [2006, 2030] },
+    { "id": 1312, "shows": "CM PUNK", "who": ["cm_punk"], "years": [2006, 2030] },
+    { "id": 1313, "shows": "CM PUNK portrait", "who": ["cm_punk"], "years": [2006, 2030] },
+    { "id": 1314, "shows": "MAKE HIM GO TO SLEEP", "who": ["cm_punk"], "years": [2006, 2030] }
+   ]
+  },
+  {
+   "name": "John Cena",
+   "signs": [
+    { "id": 1391, "shows": "GO CENA!", "who": ["john_cena"], "years": [2002, 2030] },
+    { "id": 1392, "shows": "CENATION!", "who": ["john_cena"], "years": [2005, 2030] },
+    { "id": 1393, "shows": "U C ME", "who": ["john_cena"], "years": [2003, 2030] },
+    { "id": 1394, "shows": "SIGN MY SIGN CENA!", "who": ["john_cena"], "years": [2003, 2030] }
+   ]
+  },
+  {
+   "name": "Randy Orton",
+   "signs": [
+    { "id": 1611, "shows": "I HEAR VOICES", "who": ["randy_orton"], "years": [2008, 2030] },
+    { "id": 1612, "shows": "RKO ME!", "who": ["randy_orton"], "years": [2003, 2030] },
+    { "id": 1613, "shows": "THE APEX PREDATOR", "who": ["randy_orton"], "years": [2009, 2030] },
+    { "id": 1614, "shows": "VIPER RKO", "who": ["randy_orton"], "years": [2009, 2030] }
+   ]
+  },
+  {
+   "name": "Daniel Bryan",
+   "signs": [
+    { "id": 3241, "shows": "WHAT A NERD!", "who": ["daniel_bryan"], "years": [2010, 2030] },
+    { "id": 3242, "shows": "BEST IN THE WORLD", "who": ["daniel_bryan"], "years": [2005, 2030] },
+    { "id": 3243, "shows": "DANIEL BRYAN IS A MAN'S MAN!", "who": ["daniel_bryan"], "years": [2010, 2030] },
+    { "id": 3244, "shows": "PUT HIM IN THE LEBELL LOCK!", "who": ["daniel_bryan"], "years": [2010, 2030] }
+   ]
+  },
+  {
+   "name": "Cody Rhodes",
+   "signs": [
+    { "id": 2051, "shows": "HIT HIM IN THE FACE!", "who": ["cody_rhodes"], "years": [2011, 2030] },
+    { "id": 2052, "shows": "RHODES IS UGLY ON THE INSIDE!", "who": ["cody_rhodes"], "years": [2011, 2030] },
+    { "id": 2053, "shows": "MONSTER!", "who": ["cody_rhodes"], "years": [2011, 2030] },
+    { "id": 2054, "shows": "YOU'RE ONLY SMOKE AND MIRRORS", "who": ["cody_rhodes"], "years": [2010, 2030] }
+   ]
+  },
+  {
+   "name": "The Miz",
+   "signs": [
+    { "id": 2181, "shows": "MIZ CAME TO PLAY!!", "who": ["the_miz"], "years": [2006, 2030] },
+    { "id": 2182, "shows": "YOU'RE AWFUL MIZ", "who": ["the_miz"], "years": [2006, 2030] },
+    { "id": 2183, "shows": "MIZ IS AWESOME", "who": ["the_miz"], "years": [2008, 2030] },
+    { "id": 2184, "shows": "I'M AWESOME", "who": ["the_miz"], "years": [2008, 2030] }
+   ]
+  },
+  {
+   "name": "Sheamus",
+   "signs": [
+    { "id": 2791, "shows": "CELTIC WARRIOR", "who": ["sheamus"], "years": [2009, 2030] },
+    { "id": 2792, "shows": "IRISH CURSE", "who": ["sheamus"], "years": [2009, 2030] },
+    { "id": 2793, "shows": "BEYOND THE PALE", "who": ["sheamus"], "years": [2009, 2030] },
+    { "id": 2794, "shows": "KING SHEAMUS", "who": ["sheamus"], "years": [2010, 2030] }
+   ]
+  }
+ ]
+}

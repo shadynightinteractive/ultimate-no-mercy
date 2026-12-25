@@ -10,7 +10,7 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "Ultimate No Mercy"
             VALUE "FileVersion", "0.84.0"
-            VALUE "InternalName", "NoMercyRecompiled"
+            VALUE "InternalName", "UltimateNoMercy"
             VALUE "OriginalFilename", "Ultimate No Mercy.exe"
             VALUE "ProductName", "Ultimate No Mercy"
             VALUE "ProductVersion", "0.84.0"

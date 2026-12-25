@@ -1,5 +1,5 @@
 {
-  "about": "svfix launch (the coordinator: a Survivor Series starts with the game's 20 count-out on; the user: 'We definitely need the count-out eliminations solved'): Regular through the menus, the RULES page left as it opens -- the Survivor Series' own rules (never played: the ROM's tag preset with COUNT OUT on the 20 count), stored in its own word, the tag match's slot left as it was (its own COUNT OUT: none); player 1 (qa_sv_p1 4) walks out of the ring and is counted out at 20",
+  "about": "svfix launch (a Survivor Series starts with the game's 20 count-out on; count-out eliminations must work): Regular through the menus, the RULES page left as it opens -- the Survivor Series' own rules (never played: the ROM's tag preset with COUNT OUT on the 20 count), stored in its own word, the tag match's slot left as it was (its own COUNT OUT: none); player 1 (qa_sv_p1 4) walks out of the ring and is counted out at 20",
   "match": "arcade",
   "wrestlers": [
     "STEVE AUSTIN",

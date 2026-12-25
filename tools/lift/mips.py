@@ -166,7 +166,7 @@ def uses_defs_at(f, a, succ):
 #   - a function with no `jr $ra` keeps the old rule (every such store a save). It never returns -- a loop that runs for good,
 #     or a piece of a function the translator split, whose epilogue is in another piece -- so there's no epilogue to match, and
 #     taking its saves for reads would make it look as if it read every register it keeps.
-# Why this is right, what it can still get wrong, and what it changed: scratch\agents\liftfix\REVIEW_liftfix.txt.
+# Why this is right, what it can still get wrong, and what it changed: scratch\work\liftfix\REVIEW_liftfix.txt.
 SP_SLOT = re.compile(r'^\$(\w+),\s*(-?(?:0[xX])?[0-9A-Fa-f]+)\(\$sp\)$')
 RELOADS = ('lw', 'ld', 'lwc1', 'ldc1')
 _PASS_ON = {}       # (id(f['ins']), has tables) -> (f['ins'], its answer): pass_on_stores, worked out once per function

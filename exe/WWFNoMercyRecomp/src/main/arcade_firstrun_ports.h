@@ -50,6 +50,7 @@ struct StageRow {
     int game_mesh = -1, pal = -1, new_id = -1;
     std::vector<uint8_t> pic_tex, pic_pal;
 };
+// Venue v's rows, and its close scene's new pieces. False, and why, if they can't be made.
 bool stage_rows(const Rom& rom, int v, std::vector<StageRow>& rows, std::vector<StageRow>& close_new, std::string& why);
 
 }  // namespace firstrun

@@ -24,6 +24,15 @@ GAMEFN(void, func_800037BC, 0x800037BCu, (u32 a));                    // the mus
 GAMEFN(void, func_80027D38, 0x80027D38u, (u32 bank));                  // the sound engine's bank
 GAMEFN(u32,  func_80027494, 0x80027494u, (s32 snd));                   // a sound of it played -> its handle
 GAMEFN(u32,  func_8000A690, 0x8000A690u, (u32 id, u32 costume));     // (no roster: a Superstar's entry in the match's list, by ID and costume; 0 if he isn't in it)
+GAMEFN(u32,  func_8000A7D8, 0x8000A7D8u, (u32 p, s32 i));             // Superstar Select page box entry pointer
+GAMEFN(s32,  func_8000AAF4, 0x8000AAF4u, (u32 id, s32 c));            // Superstar entrance song
+GAMEFN(u32,  func_8000AE38, 0x8000AE38u, (s32 ord));                  // roster ordinal -> Superstar ID
+GAMEFN(s32,  func_8000AE78, 0x8000AE78u, (u32 id));                   // Superstar ID -> roster ordinal
+GAMEFN(u32,  func_8000B4B8, 0x8000B4B8u, (s32 ord, s32 c));           // roster ordinal + costume -> record pointer
+GAMEFN(u32,  func_8000B560, 0x8000B560u, (s32 ord));                  // roster ordinal -> moveset pointer
+GAMEFN(void, func_8000B834, 0x8000B834u, (u32 id, s32 c, u32 rec));   // build Superstar costume record
+GAMEFN(void, func_8000B914, 0x8000B914u, (u32 id, u32 buf));          // load Superstar moveset
+GAMEFN(void, func_8001AC44, 0x8001AC44u, (u32 src, u32 dst));         // unpack packed looks into 0x3F-byte looks struct
 GAMEFN(void, func_8000AFD4, 0x8000AFD4u, (u32 dst, u32 name));        // a string of the names file
 GAMEFN(u32,  func_8000BBD0, 0x8000BBD0u, (u32 id, u32 costume));   // a Superstar's entrance video
 GAMEFN(void, func_8000B168, 0x8000B168u, (void));                     // appearance + names files in

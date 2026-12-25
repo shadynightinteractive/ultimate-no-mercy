@@ -9,12 +9,12 @@
 #     result: <build>/dist/UltimateNoMercy-linux-x86_64.tar.xz
 # Environment: ENGINE (podman or docker; default whichever is found), IMAGE (default registry.gitlab.steamos.cloud/steamrt/sniper/sdk:latest),
 #   JOBS, BUNDLE_SDL (default 0, below), SDL_SRC (with BUNDLE_SDL=1: an SDL 2.30.3 tree, instead of fetching it).
-# SDL2 [smallfix 2026-11-13, the user's choice]: the Steam package does NOT carry SDL2. Steam starts a sniper game inside the Steam Linux
+# SDL2 [smallfix 2026-11-13, a project decision]: the Steam package does NOT carry SDL2. Steam starts a sniper game inside the Steam Linux
 #   Runtime (pressure-vessel), which has its own libSDL2-2.0.so.0 (2.32.74 in the sniper SDK and Platform this was tested with), so the
 #   program is built against the SDK's copy of that same SDL2 and finds the runtime's at start-up. (The standalone Linux tarball,
 #   build_linux.sh on its own, still ships SDL2 and its licence.) BUNDLE_SDL=1 brings back the old way: SDL 2.30.3 built in the
 #   container and shipped in lib/ -- for a root that is not the Steam Runtime (an Ubuntu 20.04 root's SDL2 is too old).
-# NOT RUN AS WRITTEN IN THE SESSION THAT WROTE IT: the image's registry could not be reached from there (NOTES.md). What was run is steamrt_inner.sh,
+# NOT RUN AS WRITTEN WHERE IT WAS WRITTEN: the image's registry could not be reached from there (NOTES.md). What was run is steamrt_inner.sh,
 # the part that does the work, inside an Ubuntu 20.04 root (same glibc generation).
 set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)

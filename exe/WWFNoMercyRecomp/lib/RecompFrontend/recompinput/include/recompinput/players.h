@@ -38,6 +38,9 @@ namespace recompinput {
         void handle_controller_removed(SDL_GameController* controller);
         // [arcade] Players 1 and 2 trade controllers (the operator menu's SWAP CONTROLLERS 1/2).
         void swap_first_two();
+        // [arcade] Explicitly assign a controller (or nullptr for NONE) to player_index (0..3).
+        // Clears the controller from any other slot first so one physical pad never drives two players.
+        void assign_controller_to_player(int player_index, SDL_GameController* controller);
     }
 
     namespace playerassignment {

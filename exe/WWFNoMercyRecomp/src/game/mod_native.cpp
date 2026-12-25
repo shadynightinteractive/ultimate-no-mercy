@@ -40,7 +40,7 @@ template <class U> struct NVar<NPtr<U>> : NRef<NPtr<U>> {
 };
 // The mod source files with native functions, in the order nm_native_on numbers them.
 static const char* const nm_native_files[] = {"announce", "arcctl", "arena", "arena_entrance", "arena_ring", "arena_ringstage", "bigshow", "commentary", "draw", "files", "gameplay", "hands", "hd", "hooks_recomp", "logic", "media", "movex", "parts", "roster", "save", "skel", "story", "tron", "util", "variants"};
-// The native-off switches (the user's, 2026-11-14): NM_NATIVE_OFF=all, or a list of those files (any separator): their
+// The native-off switches (2026-11-14): NM_NATIVE_OFF=all, or a list of those files (any separator): their
 // functions run Stage 1's translation instead. Read once, at the first call of any native function.
 static bool nm_native_on(int file) {
     static const unsigned long long off = [] {
@@ -651,7 +651,7 @@ namespace nm_81095210 { s32 nm_entry(P<s8> arg0); }
 s32 modrep_nat_81095210(P<s8> arg0) {
     return nm_81095210::nm_entry(arg0);
 }
-// The mod's str_len (mod/src/draw.c, 81095210), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's str_len (mod/src/draw.c, 81095210), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81095210 {
 typedef unsigned char u8;
 
@@ -1264,7 +1264,7 @@ namespace nm_8109522C { void nm_entry(P<s8> arg0, s32 arg1); }
 void modrep_nat_8109522C(P<s8> arg0, s32 arg1) {
     nm_8109522C::nm_entry(arg0, arg1);
 }
-// The mod's str_num (mod/src/draw.c, 8109522C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's str_num (mod/src/draw.c, 8109522C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8109522C {
 typedef unsigned char u8;
 
@@ -1881,7 +1881,7 @@ namespace nm_8109533C { void nm_entry(); }
 void modrep_nat_8109533C() {
     nm_8109533C::nm_entry();
 }
-// The mod's draw_menu_frame (mod/src/draw.c, 8109533C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's draw_menu_frame (mod/src/draw.c, 8109533C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8109533C {
 typedef unsigned char u8;
 
@@ -2495,7 +2495,7 @@ void modrep_nat_8109534C(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_8109534C::nm_entry();
 }
-// The mod's draw_begin (mod/src/draw.c, 8109534C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's draw_begin (mod/src/draw.c, 8109534C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8109534C {
 typedef unsigned char u8;
 
@@ -3109,7 +3109,7 @@ namespace nm_810955BC { void nm_entry(P<s8> arg0, u32 arg1, s32 arg2, s32 arg3, 
 void modrep_nat_810955BC(P<s8> arg0, u32 arg1, s32 arg2, s32 arg3, u32 arg4) {
     nm_810955BC::nm_entry(arg0, arg1, arg2, arg3, arg4);
 }
-// The mod's draw_gtext (mod/src/draw.c, 810955BC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's draw_gtext (mod/src/draw.c, 810955BC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810955BC {
 typedef unsigned char u8;
 
@@ -3738,7 +3738,7 @@ namespace nm_81095644 { s32 nm_entry(P<s8> arg0, s32 arg1); }
 s32 modrep_nat_81095644(P<s8> arg0, s32 arg1) {
     return nm_81095644::nm_entry(arg0, arg1);
 }
-// The mod's ptext_width (mod/src/draw.c, 81095644), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ptext_width (mod/src/draw.c, 81095644), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81095644 {
 typedef unsigned char u8;
 
@@ -4353,7 +4353,7 @@ namespace nm_81095668 { void nm_entry(P<s8> arg0, s32 arg1, s32 arg2, s32 arg3, 
 void modrep_nat_81095668(P<s8> arg0, s32 arg1, s32 arg2, s32 arg3, u32 arg4) {
     nm_81095668::nm_entry(arg0, arg1, arg2, arg3, arg4);
 }
-// The mod's draw_ptext (mod/src/draw.c, 81095668), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's draw_ptext (mod/src/draw.c, 81095668), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81095668 {
 typedef unsigned char u8;
 
@@ -4991,7 +4991,7 @@ namespace nm_81095788 { void nm_entry(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u3
 void modrep_nat_81095788(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u32 arg4) {
     nm_81095788::nm_entry(arg0, arg1, arg2, arg3, arg4);
 }
-// The mod's draw_fill (mod/src/draw.c, 81095788), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's draw_fill (mod/src/draw.c, 81095788), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81095788 {
 typedef unsigned char u8;
 
@@ -5628,7 +5628,7 @@ void modrep_nat_810957F4(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810957F4::nm_entry();
 }
-// The mod's draw_gtext_service (mod/src/draw.c, 810957F4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's draw_gtext_service (mod/src/draw.c, 810957F4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810957F4 {
 typedef unsigned char u8;
 
@@ -6255,7 +6255,7 @@ namespace nm_81095CE4 { void nm_entry(); }
 void modrep_nat_81095CE4() {
     nm_81095CE4::nm_entry();
 }
-// The mod's dl_big_begin (mod/src/draw.c, 81095CE4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's dl_big_begin (mod/src/draw.c, 81095CE4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81095CE4 {
 typedef unsigned char u8;
 
@@ -6873,7 +6873,7 @@ namespace nm_81095D38 { void nm_entry(); }
 void modrep_nat_81095D38() {
     nm_81095D38::nm_entry();
 }
-// The mod's dl_big_end (mod/src/draw.c, 81095D38), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's dl_big_end (mod/src/draw.c, 81095D38), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81095D38 {
 typedef unsigned char u8;
 
@@ -7486,7 +7486,7 @@ namespace nm_81095D60 { void nm_entry(); }
 void modrep_nat_81095D60() {
     nm_81095D60::nm_entry();
 }
-// The mod's dl_big_done (mod/src/draw.c, 81095D60), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's dl_big_done (mod/src/draw.c, 81095D60), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81095D60 {
 typedef unsigned char u8;
 
@@ -8100,7 +8100,7 @@ namespace nm_81095D98 { void nm_entry(u32 arg0); }
 void modrep_nat_81095D98(u32 arg0) {
     nm_81095D98::nm_entry(arg0);
 }
-// The mod's draw_frame_begin (mod/src/draw.c, 81095D98), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's draw_frame_begin (mod/src/draw.c, 81095D98), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81095D98 {
 typedef unsigned char u8;
 
@@ -8713,7 +8713,7 @@ namespace nm_81096400 { void nm_entry(u32 arg0, u32 arg1, u32 arg2, P<u32> arg3)
 void modrep_nat_81096400(u32 arg0, u32 arg1, u32 arg2, P<u32> arg3) {
     nm_81096400::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's flush_cb (mod/src/draw.c, 81096400), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's flush_cb (mod/src/draw.c, 81096400), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81096400 {
 typedef unsigned char u8;
 
@@ -9335,7 +9335,7 @@ s32 modrep_nat_810983C0(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810983C0::nm_entry();
 }
-// The mod's nm_mode (mod/src/logic.c, 810983C0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's nm_mode (mod/src/logic.c, 810983C0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810983C0 {
 typedef unsigned char u8;
 
@@ -10098,7 +10098,7 @@ s32 modrep_nat_8109858C(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_8109858C::nm_entry(arg0);
 }
-// The mod's arcade_roster_opt (mod/src/logic.c, 8109858C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_roster_opt (mod/src/logic.c, 8109858C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8109858C {
 typedef unsigned char u8;
 
@@ -10847,7 +10847,7 @@ namespace nm_8109858C { void nm_bind() { op_open.byte = nm_private_at(0x160408, 
 
 // -----------------------------------------------------------------------------------------------------------------------------
 // New feature (Ultimate No Mercy): roster_opts_load (mod/src/logic.c), the mod's function at 0x810986D8.
-//   (2026-11-14, revfix -- the user: wrestlers are handled by their folders and families.json, not by switches) The roster's
+//   (2026-11-14, revfix -- decision: wrestlers are handled by their folders and families.json, not by switches) The roster's
 //   options are no longer the operator's: every one is ON -- every added Superstar in, Big Show in Benoit's box AND Chris
 //   Benoit among the added ones (before, Benoit was off by default: no one is left out now; leaving a man out is data, his
 //   line in a families.json "hidden" list, or his folder taken out). No Mercy Plus's themes and videos stay the operator's.
@@ -10873,7 +10873,7 @@ void modrep_nat_810986D8(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810986D8::nm_entry();
 }
-// The mod's roster_opts_load (mod/src/logic.c, 810986D8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_opts_load (mod/src/logic.c, 810986D8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810986D8 {
 typedef unsigned char u8;
 
@@ -11623,7 +11623,7 @@ namespace nm_81098C00 { u32 nm_entry(u32 arg0, u32 arg1); }
 u32 modrep_nat_81098C00(u32 arg0, u32 arg1) {
     return nm_81098C00::nm_entry(arg0, arg1);
 }
-// The mod's storylist_file (mod/src/logic.c, 81098C00), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's storylist_file (mod/src/logic.c, 81098C00), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81098C00 {
 typedef unsigned char u8;
 
@@ -12389,7 +12389,7 @@ void modrep_nat_81099794(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81099794::nm_entry();
 }
-// The mod's champ_custom_defs (mod/src/logic.c, 81099794), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's champ_custom_defs (mod/src/logic.c, 81099794), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81099794 {
 typedef unsigned char u8;
 
@@ -13148,7 +13148,7 @@ namespace nm_81099A08 { void nm_entry(); }
 void modrep_nat_81099A08() {
     nm_81099A08::nm_entry();
 }
-// The mod's arcade_rules_preset_done (mod/src/logic.c, 81099A08), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_rules_preset_done (mod/src/logic.c, 81099A08), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81099A08 {
 typedef unsigned char u8;
 
@@ -13878,7 +13878,7 @@ namespace nm_81099A5C { void nm_entry(s32 arg0); }
 void modrep_nat_81099A5C(s32 arg0) {
     nm_81099A5C::nm_entry(arg0);
 }
-// The mod's arcade_menu_action_done (mod/src/logic.c, 81099A5C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_menu_action_done (mod/src/logic.c, 81099A5C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81099A5C {
 typedef unsigned char u8;
 
@@ -14628,7 +14628,7 @@ namespace nm_81099AFC { void nm_entry(); }
 void modrep_nat_81099AFC() {
     nm_81099AFC::nm_entry();
 }
-// The mod's arcade_number_setup (mod/src/logic.c, 81099AFC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_number_setup (mod/src/logic.c, 81099AFC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81099AFC {
 typedef unsigned char u8;
 
@@ -15363,7 +15363,7 @@ namespace nm_8109A250 { void nm_entry(u32 arg0); }
 void modrep_nat_8109A250(u32 arg0) {
     nm_8109A250::nm_entry(arg0);
 }
-// The mod's arcade_row_update (mod/src/logic.c, 8109A250), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_row_update (mod/src/logic.c, 8109A250), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8109A250 {
 typedef unsigned char u8;
 
@@ -16111,7 +16111,7 @@ namespace nm_8109A380 { void nm_entry(); }
 void modrep_nat_8109A380() {
     nm_8109A380::nm_entry();
 }
-// The mod's arcade_row_update_done (mod/src/logic.c, 8109A380), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_row_update_done (mod/src/logic.c, 8109A380), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8109A380 {
 typedef unsigned char u8;
 
@@ -16840,7 +16840,7 @@ namespace nm_8109A3AC { void nm_entry(); }
 void modrep_nat_8109A3AC() {
     nm_8109A3AC::nm_entry();
 }
-// The mod's arcade_number_confirm_done (mod/src/logic.c, 8109A3AC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_number_confirm_done (mod/src/logic.c, 8109A3AC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8109A3AC {
 typedef unsigned char u8;
 
@@ -17605,7 +17605,7 @@ namespace nm_8109A3AC { void nm_bind() { gm_on.byte = nm_private_at(0x172C34, 1)
 
 // -----------------------------------------------------------------------------------------------------------------------------
 // New feature (Ultimate No Mercy): arcade_not_a_wrestler (mod/src/logic.c), the mod's function at 0x8109B0B8.
-//   (lumberjack2) Not a lumberjack drawn at random: the women and the announcers / the referee (the user, 2026-11-21). Since
+//   (lumberjack2) Not a lumberjack drawn at random: the women and the announcers / the referee (decided 2026-11-21). Since
 //   lumberjack3 (main's roster-tags merged in) the random pools' one rule, roster.c roster_not_drawn: a folder's "class" (the
 //   importers write it -- Revenge's valets and managers, WrestleMania 2000's women, announcers, officials), else the IDs the
 //   Rumble keeps out. (It was the IDs and the women's weight 500, which let Revenge's Ming Chee through.)
@@ -17621,7 +17621,7 @@ s32 modrep_nat_8109B0B8(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_8109B0B8::nm_entry(arg0);
 }
-// The mod's arcade_not_a_wrestler (mod/src/logic.c, 8109B0B8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_not_a_wrestler (mod/src/logic.c, 8109B0B8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8109B0B8 {
 typedef unsigned char u8;
 
@@ -18345,7 +18345,7 @@ namespace nm_8109B60C { s32 nm_entry(P<u16> arg0, P<u8> arg1, s32 arg2, s32 arg3
 s32 modrep_nat_8109B60C(P<u16> arg0, P<u8> arg1, s32 arg2, s32 arg3) {
     return nm_8109B60C::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's arcade_picked_lumberjacks (mod/src/logic.c, 8109B60C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_picked_lumberjacks (mod/src/logic.c, 8109B60C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8109B60C {
 typedef unsigned char u8;
 
@@ -19074,7 +19074,7 @@ namespace nm_8109D224 { s32 nm_entry(s32 arg0); }
 s32 modrep_nat_8109D224(s32 arg0) {
     return nm_8109D224::nm_entry(arg0);
 }
-// The mod's arcade_rr_entrant (mod/src/logic.c, 8109D224), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_rr_entrant (mod/src/logic.c, 8109D224), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8109D224 {
 typedef unsigned char u8;
 
@@ -19857,7 +19857,7 @@ void modrep_nat_8109D5AC(recomp_context* ctx) {
     frame.keep(0x4, ctx->r16);
     nm_8109D5AC::nm_entry();
 }
-// The mod's ring_void_guard (mod/src/logic.c, 8109D5AC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ring_void_guard (mod/src/logic.c, 8109D5AC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8109D5AC {
 typedef unsigned char u8;
 
@@ -20606,7 +20606,7 @@ namespace nm_8109E98C { void nm_entry(); }
 void modrep_nat_8109E98C() {
     nm_8109E98C::nm_entry();
 }
-// The mod's rr_walk_in_step (mod/src/logic.c, 8109E98C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's rr_walk_in_step (mod/src/logic.c, 8109E98C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8109E98C {
 typedef unsigned char u8;
 
@@ -21350,7 +21350,7 @@ namespace nm_810A3544 { s32 nm_entry(); }
 s32 modrep_nat_810A3544() {
     return nm_810A3544::nm_entry();
 }
-// The mod's exh_rows_in (mod/src/logic.c, 810A3544), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's exh_rows_in (mod/src/logic.c, 810A3544), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A3544 {
 typedef unsigned char u8;
 
@@ -22082,7 +22082,7 @@ s32 modrep_nat_810A35BC(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810A35BC::nm_entry();
 }
-// The mod's custom_row_on (mod/src/logic.c, 810A35BC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's custom_row_on (mod/src/logic.c, 810A35BC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A35BC {
 typedef unsigned char u8;
 
@@ -22807,7 +22807,7 @@ namespace nm_810A3A70 { void nm_entry(); }
 void modrep_nat_810A3A70() {
     nm_810A3A70::nm_entry();
 }
-// The mod's list_fade_in (mod/src/logic.c, 810A3A70), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's list_fade_in (mod/src/logic.c, 810A3A70), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A3A70 {
 typedef unsigned char u8;
 
@@ -23543,7 +23543,7 @@ namespace nm_810A3AEC { s32 nm_entry(); }
 s32 modrep_nat_810A3AEC() {
     return nm_810A3AEC::nm_entry();
 }
-// The mod's sel_hover (mod/src/logic.c, 810A3AEC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's sel_hover (mod/src/logic.c, 810A3AEC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A3AEC {
 typedef unsigned char u8;
 
@@ -24273,8 +24273,8 @@ namespace nm_810A3AEC { void nm_bind() {  } }
 //   stage step and sets that step up, as it does for a Superstar with no video. With FULL SCREEN TITANTRONS off the
 //   answer is "none": the video is still picked (media_video_select: the arena's Titantron screen plays it on the stage),
 //   but not played full screen.
-//   (2026-11-18, valetfix: the user -- "When a wrestler comes out with a valet ... the valet and the wrestler come out in the
-//   exact same spot and they like clip into each other". The video step used to be cut by writing the stage step over it
+//   (2026-11-18, valetfix: a play-test report -- a wrestler and his valet came out in the
+//   exact same spot and clipped into each other. The video step used to be cut by writing the stage step over it
 //   (pads_out, above), so the stage step's own set-up never ran: func_80109F88's case for it -- the close scene, its
 //   camera shot and pick_entrance_walk_path (0x8010990C), which gives the entrant walk path 0 (2 with entrance style
 //   0x2000) and his valet path 1, 50 to his side and 180 behind (ovl_b's paths 0x8012E038). The paths kept
@@ -24293,7 +24293,7 @@ s32 modrep_nat_810A40F0(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810A40F0::nm_entry(arg0);
 }
-// The mod's entrance_video_step (mod/src/logic.c, 810A40F0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's entrance_video_step (mod/src/logic.c, 810A40F0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A40F0 {
 typedef unsigned char u8;
 
@@ -25023,7 +25023,7 @@ s32 modrep_nat_810A4128(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810A4128::nm_entry();
 }
-// The mod's arcade_entrant_video (mod/src/logic.c, 810A4128), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_entrant_video (mod/src/logic.c, 810A4128), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A4128 {
 typedef unsigned char u8;
 
@@ -25747,7 +25747,7 @@ namespace nm_810A4674 { s32 nm_entry(); }
 s32 modrep_nat_810A4674() {
     return nm_810A4674::nm_entry();
 }
-// The mod's arcade_fast_getup (mod/src/logic.c, 810A4674), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_fast_getup (mod/src/logic.c, 810A4674), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A4674 {
 typedef unsigned char u8;
 
@@ -26470,7 +26470,7 @@ namespace nm_810A4680 { s32 nm_entry(); }
 s32 modrep_nat_810A4680() {
     return nm_810A4680::nm_entry();
 }
-// The mod's arcade_rumble_ai_on (mod/src/logic.c, 810A4680), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_rumble_ai_on (mod/src/logic.c, 810A4680), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A4680 {
 typedef unsigned char u8;
 
@@ -27205,7 +27205,7 @@ void modrep_nat_810A468C(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810A468C::nm_entry();
 }
-// The mod's arcade_match_step (mod/src/logic.c, 810A468C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_match_step (mod/src/logic.c, 810A468C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A468C {
 typedef unsigned char u8;
 
@@ -27972,7 +27972,7 @@ s32 modrep_nat_810A4954(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810A4954::nm_entry();
 }
-// The mod's arcade_story_page (mod/src/logic.c, 810A4954), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_story_page (mod/src/logic.c, 810A4954), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A4954 {
 typedef unsigned char u8;
 
@@ -28728,7 +28728,7 @@ namespace nm_810A4AA4 { void nm_entry(u32 arg0); }
 void modrep_nat_810A4AA4(u32 arg0) {
     nm_810A4AA4::nm_entry(arg0);
 }
-// The mod's arcade_qa_sprite_request (mod/src/logic.c, 810A4AA4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_qa_sprite_request (mod/src/logic.c, 810A4AA4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A4AA4 {
 typedef unsigned char u8;
 
@@ -29453,7 +29453,7 @@ namespace nm_810A4AE4 { void nm_entry(u32 arg0, s32 arg1); }
 void modrep_nat_810A4AE4(u32 arg0, s32 arg1) {
     nm_810A4AE4::nm_entry(arg0, arg1);
 }
-// The mod's arcade_qa_sprite_draw (mod/src/logic.c, 810A4AE4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_qa_sprite_draw (mod/src/logic.c, 810A4AE4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A4AE4 {
 typedef unsigned char u8;
 
@@ -30193,7 +30193,7 @@ void modrep_nat_810A4B98(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810A4B98::nm_entry();
 }
-// The mod's arcade_menu_sprites (mod/src/logic.c, 810A4B98), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_menu_sprites (mod/src/logic.c, 810A4B98), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A4B98 {
 typedef unsigned char u8;
 
@@ -30933,7 +30933,7 @@ namespace nm_810A4CBC { void nm_entry(); }
 void modrep_nat_810A4CBC() {
     nm_810A4CBC::nm_entry();
 }
-// The mod's sprite_hide (mod/src/logic.c, 810A4CBC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's sprite_hide (mod/src/logic.c, 810A4CBC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A4CBC {
 typedef unsigned char u8;
 
@@ -31670,7 +31670,7 @@ s32 modrep_nat_810A4D40(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810A4D40::nm_entry();
 }
-// The mod's arcade_entrance_cam (mod/src/logic.c, 810A4D40), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_entrance_cam (mod/src/logic.c, 810A4D40), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A4D40 {
 typedef unsigned char u8;
 
@@ -32402,7 +32402,7 @@ namespace nm_810A4DD4 { void nm_entry(s32 arg0, u32 arg1); }
 void modrep_nat_810A4DD4(s32 arg0, u32 arg1) {
     nm_810A4DD4::nm_entry(arg0, arg1);
 }
-// The mod's qa_hook_preset (mod/src/logic.c, 810A4DD4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's qa_hook_preset (mod/src/logic.c, 810A4DD4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A4DD4 {
 typedef unsigned char u8;
 
@@ -33126,7 +33126,7 @@ void modrep_nat_810A4DE0(recomp_context* ctx) {
     LiftFrame frame(ctx, 0x20);
     nm_810A4DE0::nm_entry();
 }
-// The mod's qa_hook_preset_done (mod/src/logic.c, 810A4DE0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's qa_hook_preset_done (mod/src/logic.c, 810A4DE0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A4DE0 {
 typedef unsigned char u8;
 
@@ -33856,7 +33856,7 @@ namespace nm_810A5030 { void nm_entry(); }
 void modrep_nat_810A5030() {
     nm_810A5030::nm_entry();
 }
-// The mod's qa_hook_demo_flags (mod/src/logic.c, 810A5030), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's qa_hook_demo_flags (mod/src/logic.c, 810A5030), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A5030 {
 typedef unsigned char u8;
 
@@ -34591,7 +34591,7 @@ void modrep_nat_810A50EC(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810A50EC::nm_entry();
 }
-// The mod's arcade_on_demo_setup (mod/recomp/hooks_recomp.c, 810A50EC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_demo_setup (mod/recomp/hooks_recomp.c, 810A50EC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A50EC {
 
 
@@ -35576,7 +35576,7 @@ s32 modrep_nat_810A5108(recomp_context* ctx, s32 arg0, P<u16> arg1, P<u16> arg2)
     nm_ctx = ctx;
     return nm_810A5108::nm_entry(arg0, arg1, arg2);
 }
-// The mod's qa_table_input (mod/src/logic.c, 810A5108), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's qa_table_input (mod/src/logic.c, 810A5108), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810A5108 {
 typedef unsigned char u8;
 
@@ -36362,7 +36362,7 @@ namespace nm_810B231C { void nm_entry(); }
 void modrep_nat_810B231C() {
     nm_810B231C::nm_entry();
 }
-// The mod's start_game_over (mod/src/logic.c, 810B231C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's start_game_over (mod/src/logic.c, 810B231C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B231C {
 typedef unsigned char u8;
 
@@ -37153,7 +37153,7 @@ s32 modrep_nat_810B2634(recomp_context* ctx, s32 arg0, s32 arg1, s32 arg2) {
     nm_ctx = ctx;
     return nm_810B2634::nm_entry(arg0, arg1, arg2);
 }
-// The mod's menu_choose (mod/src/logic.c, 810B2634), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's menu_choose (mod/src/logic.c, 810B2634), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B2634 {
 typedef unsigned char u8;
 
@@ -37890,7 +37890,7 @@ void modrep_nat_810B2764(recomp_context* ctx) {
     LiftFrame frame(ctx, 0x18);
     nm_810B2764::nm_entry();
 }
-// The mod's unlock_everything (mod/src/logic.c, 810B2764), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's unlock_everything (mod/src/logic.c, 810B2764), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B2764 {
 typedef unsigned char u8;
 
@@ -38632,7 +38632,7 @@ void modrep_nat_810B397C(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810B397C::nm_entry();
 }
-// The mod's survival_open (mod/src/logic.c, 810B397C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's survival_open (mod/src/logic.c, 810B397C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B397C {
 typedef unsigned char u8;
 
@@ -39377,7 +39377,7 @@ namespace nm_810B3A58 { void nm_entry(); }
 void modrep_nat_810B3A58() {
     nm_810B3A58::nm_entry();
 }
-// The mod's vs_open (mod/src/logic.c, 810B3A58), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's vs_open (mod/src/logic.c, 810B3A58), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B3A58 {
 typedef unsigned char u8;
 
@@ -40140,7 +40140,7 @@ namespace nm_810B3B64 { void nm_entry(); }
 void modrep_nat_810B3B64() {
     nm_810B3B64::nm_entry();
 }
-// The mod's vs_back (mod/src/logic.c, 810B3B64), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's vs_back (mod/src/logic.c, 810B3B64), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B3B64 {
 typedef unsigned char u8;
 
@@ -40909,7 +40909,7 @@ void modrep_nat_810B3C54(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_810B3C54::nm_entry(arg0);
 }
-// The mod's rr_open (mod/src/logic.c, 810B3C54), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's rr_open (mod/src/logic.c, 810B3C54), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B3C54 {
 typedef unsigned char u8;
 
@@ -41770,7 +41770,7 @@ void modrep_nat_810B6FB0(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810B6FB0::nm_entry();
 }
-// The mod's demo_label_off (mod/src/logic.c, 810B6FB0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's demo_label_off (mod/src/logic.c, 810B6FB0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B6FB0 {
 typedef unsigned char u8;
 
@@ -42505,7 +42505,7 @@ namespace nm_810B729C { void nm_entry(s32 arg0, s32 arg1); }
 void modrep_nat_810B729C(s32 arg0, s32 arg1) {
     nm_810B729C::nm_entry(arg0, arg1);
 }
-// The mod's set_goal (mod/src/logic.c, 810B729C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's set_goal (mod/src/logic.c, 810B729C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B729C {
 typedef unsigned char u8;
 
@@ -43256,7 +43256,7 @@ namespace nm_810B7378 { void nm_entry(s32 arg0); }
 void modrep_nat_810B7378(s32 arg0) {
     nm_810B7378::nm_entry(arg0);
 }
-// The mod's set_phase (mod/src/logic.c, 810B7378), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's set_phase (mod/src/logic.c, 810B7378), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B7378 {
 typedef unsigned char u8;
 
@@ -43994,7 +43994,7 @@ void modrep_nat_810B73F4(recomp_context* ctx, P<s8> arg0, u32 arg1, s32 arg2) {
     nm_ctx = ctx;
     nm_810B73F4::nm_entry(arg0, arg1, arg2);
 }
-// The mod's say_text (mod/src/logic.c, 810B73F4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's say_text (mod/src/logic.c, 810B73F4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B73F4 {
 typedef unsigned char u8;
 
@@ -44747,7 +44747,7 @@ void modrep_nat_810B7654(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810B7654::nm_entry();
 }
-// The mod's watch_match (mod/src/logic.c, 810B7654), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's watch_match (mod/src/logic.c, 810B7654), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B7654 {
 typedef unsigned char u8;
 
@@ -45553,7 +45553,7 @@ void modrep_nat_810B7B74(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_810B7B74::nm_entry(arg0);
 }
-// The mod's menu_idle (mod/src/logic.c, 810B7B74), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's menu_idle (mod/src/logic.c, 810B7B74), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B7B74 {
 typedef unsigned char u8;
 
@@ -46333,7 +46333,7 @@ void modrep_nat_810B8920(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810B8920::nm_entry();
 }
-// The mod's resume_single (mod/src/logic.c, 810B8920), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's resume_single (mod/src/logic.c, 810B8920), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B8920 {
 typedef unsigned char u8;
 
@@ -47133,7 +47133,7 @@ void modrep_nat_810B8B48(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     nm_810B8B48::nm_entry(arg0, arg1);
 }
-// The mod's story_card_skip (mod/src/logic.c, 810B8B48), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_card_skip (mod/src/logic.c, 810B8B48), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B8B48 {
 typedef unsigned char u8;
 
@@ -47893,7 +47893,7 @@ void modrep_nat_810B9140(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     nm_810B9140::nm_entry(arg0, arg1);
 }
-// The mod's rrm_put (mod/src/logic.c, 810B9140), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's rrm_put (mod/src/logic.c, 810B9140), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B9140 {
 typedef unsigned char u8;
 
@@ -48632,7 +48632,7 @@ namespace nm_810B980C { f32 nm_entry(f32 arg0); }
 f32 modrep_nat_810B980C(f32 arg0) {
     return nm_810B980C::nm_entry(arg0);
 }
-// The mod's qa_sin (mod/src/logic.c, 810B980C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's qa_sin (mod/src/logic.c, 810B980C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B980C {
 typedef unsigned char u8;
 
@@ -49360,7 +49360,7 @@ namespace nm_810B9920 { void nm_entry(u32 arg0, f32 arg1, f32 arg2, f32 arg3, s3
 void modrep_nat_810B9920(u32 arg0, f32 arg1, f32 arg2, f32 arg3, s32 arg4) {
     nm_810B9920::nm_entry(arg0, arg1, arg2, arg3, arg4);
 }
-// The mod's qps_put (mod/src/logic.c, 810B9920), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's qps_put (mod/src/logic.c, 810B9920), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B9920 {
 typedef unsigned char u8;
 
@@ -50087,7 +50087,7 @@ namespace nm_810B997C { s32 nm_entry(s32 arg0); }
 s32 modrep_nat_810B997C(s32 arg0) {
     return nm_810B997C::nm_entry(arg0);
 }
-// The mod's qa_bs_back_grapple (mod/src/logic.c, 810B997C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's qa_bs_back_grapple (mod/src/logic.c, 810B997C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810B997C {
 typedef unsigned char u8;
 
@@ -50828,7 +50828,7 @@ void modrep_nat_810BAB24(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810BAB24::nm_entry();
 }
-// The mod's qr_pick_more (mod/src/logic.c, 810BAB24), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's qr_pick_more (mod/src/logic.c, 810BAB24), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BAB24 {
 typedef unsigned char u8;
 
@@ -51593,7 +51593,7 @@ s32 modrep_nat_810BBA1C(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810BBA1C::nm_entry();
 }
-// The mod's menu_nav_raw (mod/src/logic.c, 810BBA1C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's menu_nav_raw (mod/src/logic.c, 810BBA1C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BBA1C {
 typedef unsigned char u8;
 
@@ -52339,7 +52339,7 @@ s32 modrep_nat_810BBC2C(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810BBC2C::nm_entry();
 }
-// The mod's match_quittable (mod/src/logic.c, 810BBC2C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's match_quittable (mod/src/logic.c, 810BBC2C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BBC2C {
 typedef unsigned char u8;
 
@@ -53089,7 +53089,7 @@ void modrep_nat_810BBDF0(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810BBDF0::nm_entry();
 }
-// The mod's save_settings (mod/src/logic.c, 810BBDF0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's save_settings (mod/src/logic.c, 810BBDF0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BBDF0 {
 typedef unsigned char u8;
 
@@ -53946,7 +53946,7 @@ namespace nm_810BD22C { s32 nm_entry(s32 arg0); }
 s32 modrep_nat_810BD22C(s32 arg0) {
     return nm_810BD22C::nm_entry(arg0);
 }
-// The mod's bind_pos (mod/src/logic.c, 810BD22C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's bind_pos (mod/src/logic.c, 810BD22C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BD22C {
 typedef unsigned char u8;
 
@@ -54675,7 +54675,7 @@ void modrep_nat_810BD3FC(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     nm_810BD3FC::nm_entry(arg0, arg1);
 }
-// The mod's bind_begin (mod/src/logic.c, 810BD3FC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's bind_begin (mod/src/logic.c, 810BD3FC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BD3FC {
 typedef unsigned char u8;
 
@@ -55407,7 +55407,7 @@ namespace nm_810BD3FC { void nm_bind() { menu_note_frames.a = lift_mod_address(0
 
 // -----------------------------------------------------------------------------------------------------------------------------
 // New feature (Ultimate No Mercy): qa_bs_free (mod/src/logic.c), the mod's function at 0x810BD4CC.
-//   standing (1, 3), or for the man grabbed staggered too (34, 35: the states the user's Rumbles had them in, just
+//   standing (1, 3), or for the man grabbed staggered too (34, 35: the states the play-test Rumbles had them in, just
 //   before Bret's back suplex), in the ring (inside the ropes: |x|, |z| < 205; 0, 0 is an entrant not in yet)
 // Native C++ in place of Stage 1's translation of it, exactly as the random tester proved it against that translation
 // (200,000 random tests, no difference, every instruction reached), with the game's bindings (tools/aot/mod_native.py).
@@ -55418,7 +55418,7 @@ namespace nm_810BD4CC { s32 nm_entry(u32 arg0, s32 arg1); }
 s32 modrep_nat_810BD4CC(u32 arg0, s32 arg1) {
     return nm_810BD4CC::nm_entry(arg0, arg1);
 }
-// The mod's qa_bs_free (mod/src/logic.c, 810BD4CC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's qa_bs_free (mod/src/logic.c, 810BD4CC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BD4CC {
 typedef unsigned char u8;
 
@@ -56159,7 +56159,7 @@ s32 modrep_nat_810BD5D0(recomp_context* ctx, s32 arg0, P<u32> arg1) {
     nm_ctx = ctx;
     return nm_810BD5D0::nm_entry(arg0, arg1);
 }
-// The mod's page_items (mod/src/logic.c, 810BD5D0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's page_items (mod/src/logic.c, 810BD5D0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BD5D0 {
 typedef unsigned char u8;
 
@@ -57111,7 +57111,7 @@ namespace nm_810BE8F0 { void nm_entry(f32 arg0, f32 arg1, f32 arg2, u32 arg3); }
 void modrep_nat_810BE8F0(f32 arg0, f32 arg1, f32 arg2, u32 arg3) {
     nm_810BE8F0::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's menu_cam_put (mod/src/logic.c, 810BE8F0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's menu_cam_put (mod/src/logic.c, 810BE8F0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BE8F0 {
 typedef unsigned char u8;
 
@@ -57848,7 +57848,7 @@ void modrep_nat_810BE994(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810BE994::nm_entry();
 }
-// The mod's menu_cam_multiplay (mod/src/logic.c, 810BE994), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's menu_cam_multiplay (mod/src/logic.c, 810BE994), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BE994 {
 typedef unsigned char u8;
 
@@ -58590,7 +58590,7 @@ s32 modrep_nat_810BF014(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_810BF014::nm_entry(arg0, arg1);
 }
-// The mod's arcade_down_anim (mod/src/gameplay.c, 810BF014), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_down_anim (mod/src/gameplay.c, 810BF014), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BF014 {
 
 typedef unsigned char u8;
@@ -59196,7 +59196,7 @@ namespace nm_810BFAF8 { s32 nm_entry(s32 arg0, u32 arg1, P<u32> arg2); }
 s32 modrep_nat_810BFAF8(s32 arg0, u32 arg1, P<u32> arg2) {
     return nm_810BFAF8::nm_entry(arg0, arg1, arg2);
 }
-// The mod's rr_choose (mod/src/gameplay.c, 810BFAF8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's rr_choose (mod/src/gameplay.c, 810BFAF8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BFAF8 {
 
 typedef unsigned char u8;
@@ -59808,7 +59808,7 @@ namespace nm_810BFCD0 { f32 nm_entry(u32 arg0, P<u32> arg1, P<u32> arg2); }
 f32 modrep_nat_810BFCD0(u32 arg0, P<u32> arg1, P<u32> arg2) {
     return nm_810BFCD0::nm_entry(arg0, arg1, arg2);
 }
-// The mod's rope_of (mod/src/gameplay.c, 810BFCD0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's rope_of (mod/src/gameplay.c, 810BFCD0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BFCD0 {
 
 typedef unsigned char u8;
@@ -60392,7 +60392,7 @@ namespace nm_810BFD94 { s32 nm_entry(f32 arg0, f32 arg1); }
 s32 modrep_nat_810BFD94(f32 arg0, f32 arg1) {
     return nm_810BFD94::nm_entry(arg0, arg1);
 }
-// The mod's dpad_to (mod/src/gameplay.c, 810BFD94), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's dpad_to (mod/src/gameplay.c, 810BFD94), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BFD94 {
 
 typedef unsigned char u8;
@@ -60977,7 +60977,7 @@ void modrep_nat_810BFF0C(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     nm_810BFF0C::nm_entry(arg0);
 }
-// The mod's scene_world (mod/src/gameplay.c, 810BFF0C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's scene_world (mod/src/gameplay.c, 810BFF0C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810BFF0C {
 
 typedef unsigned char u8;
@@ -61570,7 +61570,7 @@ void modrep_nat_810C0020(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_ctx = ctx;
     nm_810C0020::nm_entry(arg0, arg1);
 }
-// The mod's scene_tree (mod/src/gameplay.c, 810C0020), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's scene_tree (mod/src/gameplay.c, 810C0020), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C0020 {
 
 typedef unsigned char u8;
@@ -62173,7 +62173,7 @@ namespace nm_810C03D4 { f32 nm_entry(f32 arg0); }
 f32 modrep_nat_810C03D4(f32 arg0) {
     return nm_810C03D4::nm_entry(arg0);
 }
-// The mod's sqrt_f (mod/src/gameplay.c, 810C03D4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's sqrt_f (mod/src/gameplay.c, 810C03D4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C03D4 {
 
 typedef unsigned char u8;
@@ -62752,7 +62752,7 @@ namespace nm_810C0508 { f32 nm_entry(f32 arg0); }
 f32 modrep_nat_810C0508(f32 arg0) {
     return nm_810C0508::nm_entry(arg0);
 }
-// The mod's sqrt_f (mod/src/announce.c, 810C0508), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's sqrt_f (mod/src/announce.c, 810C0508), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C0508 {
 typedef unsigned char u8;
 
@@ -63432,7 +63432,7 @@ namespace nm_810C063C { s32 nm_entry(u32 arg0); }
 s32 modrep_nat_810C063C(u32 arg0) {
     return nm_810C063C::nm_entry(arg0);
 }
-// The mod's mtx_bad (mod/src/gameplay.c, 810C063C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's mtx_bad (mod/src/gameplay.c, 810C063C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C063C {
 
 typedef unsigned char u8;
@@ -64015,7 +64015,7 @@ namespace nm_810C07C0 { u32 nm_entry(P<u32> arg0, P<u32> arg1); }
 u32 modrep_nat_810C07C0(P<u32> arg0, P<u32> arg1) {
     return nm_810C07C0::nm_entry(arg0, arg1);
 }
-// The mod's bigshow_benoit (mod/src/bigshow.c, 810C07C0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's bigshow_benoit (mod/src/bigshow.c, 810C07C0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C07C0 {
 typedef unsigned char u8;
 
@@ -64541,7 +64541,7 @@ namespace nm_810C0810 { s32 nm_entry(); }
 s32 modrep_nat_810C0810() {
     return nm_810C0810::nm_entry();
 }
-// The mod's bigshow_is_on (mod/src/bigshow.c, 810C0810), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's bigshow_is_on (mod/src/bigshow.c, 810C0810), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C0810 {
 typedef unsigned char u8;
 
@@ -65058,7 +65058,7 @@ u32 modrep_nat_810C1FE8(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810C1FE8::nm_entry();
 }
-// The mod's bigshow_stand_in (mod/src/bigshow.c, 810C1FE8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's bigshow_stand_in (mod/src/bigshow.c, 810C1FE8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C1FE8 {
 typedef unsigned char u8;
 
@@ -65588,7 +65588,7 @@ s32 modrep_nat_810C2308(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_810C2308::nm_entry(arg0);
 }
-// The mod's media_folder_video (mod/src/media.c, 810C2308), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's media_folder_video (mod/src/media.c, 810C2308), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C2308 {
 typedef unsigned char u8;
 
@@ -66308,7 +66308,7 @@ namespace nm_810C23E4 { s32 nm_entry(); }
 s32 modrep_nat_810C23E4() {
     return nm_810C23E4::nm_entry();
 }
-// The mod's entrance_table_loaded (mod/src/media.c, 810C23E4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's entrance_table_loaded (mod/src/media.c, 810C23E4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C23E4 {
 typedef unsigned char u8;
 
@@ -67017,7 +67017,7 @@ namespace nm_810C2488 { void nm_entry(); }
 void modrep_nat_810C2488() {
     nm_810C2488::nm_entry();
 }
-// The mod's media_entrance_tables (mod/src/media.c, 810C2488), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's media_entrance_tables (mod/src/media.c, 810C2488), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C2488 {
 typedef unsigned char u8;
 
@@ -67774,7 +67774,7 @@ void modrep_nat_810C2700(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_810C2700::nm_entry(arg0);
 }
-// The mod's media_video_picked (mod/src/media.c, 810C2700), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's media_video_picked (mod/src/media.c, 810C2700), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C2700 {
 typedef unsigned char u8;
 
@@ -68510,7 +68510,7 @@ namespace nm_810C2CC8 { void nm_entry(u32 arg0, u32 arg1); }
 void modrep_nat_810C2CC8(u32 arg0, u32 arg1) {
     nm_810C2CC8::nm_entry(arg0, arg1);
 }
-// The mod's media_file_pre (mod/src/media.c, 810C2CC8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's media_file_pre (mod/src/media.c, 810C2CC8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C2CC8 {
 typedef unsigned char u8;
 
@@ -69233,7 +69233,7 @@ namespace nm_810C3264 { s32 nm_entry(u32 arg0); }
 s32 modrep_nat_810C3264(u32 arg0) {
     return nm_810C3264::nm_entry(arg0);
 }
-// The mod's media_slot_song (mod/src/media.c, 810C3264), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's media_slot_song (mod/src/media.c, 810C3264), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C3264 {
 typedef unsigned char u8;
 
@@ -69945,7 +69945,7 @@ s32 modrep_nat_810C35D4(recomp_context* ctx, s32 arg0, u32 arg1) {
     nm_ctx = ctx;
     return nm_810C35D4::nm_entry(arg0, arg1);
 }
-// The mod's media_entrant_song (mod/src/media.c, 810C35D4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's media_entrant_song (mod/src/media.c, 810C35D4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C35D4 {
 typedef unsigned char u8;
 
@@ -70669,7 +70669,7 @@ s32 modrep_nat_810C3664(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810C3664::nm_entry(arg0);
 }
-// The mod's media_winner_song (mod/src/media.c, 810C3664), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's media_winner_song (mod/src/media.c, 810C3664), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C3664 {
 typedef unsigned char u8;
 
@@ -71391,7 +71391,7 @@ namespace nm_810C37D4 { s32 nm_entry(u32 arg0, P<u32> arg1); }
 s32 modrep_nat_810C37D4(u32 arg0, P<u32> arg1) {
     return nm_810C37D4::nm_entry(arg0, arg1);
 }
-// The mod's media_slot_fx (mod/src/media.c, 810C37D4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's media_slot_fx (mod/src/media.c, 810C37D4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C37D4 {
 typedef unsigned char u8;
 
@@ -72112,7 +72112,7 @@ u32 modrep_nat_810C4910(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_810C4910::nm_entry(arg0, arg1);
 }
-// The mod's themes_audio_dma (mod/src/media.c, 810C4910), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's themes_audio_dma (mod/src/media.c, 810C4910), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C4910 {
 typedef unsigned char u8;
 
@@ -72872,7 +72872,7 @@ namespace nm_810C5118 { void nm_entry(u32 arg0); }
 void modrep_nat_810C5118(u32 arg0) {
     nm_810C5118::nm_entry(arg0);
 }
-// The mod's silent_wave (mod/src/media.c, 810C5118), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's silent_wave (mod/src/media.c, 810C5118), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C5118 {
 typedef unsigned char u8;
 
@@ -73586,7 +73586,7 @@ void modrep_nat_810C69AC(recomp_context* ctx, s32 arg0, s32 arg1, s32 arg2, s32 
     nm_ctx = ctx;
     nm_810C69AC::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's say (mod/src/commentary.c, 810C69AC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's say (mod/src/commentary.c, 810C69AC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C69AC {
 typedef unsigned char u8;
 
@@ -74147,7 +74147,7 @@ namespace nm_810C6A7C { s32 nm_entry(s32 arg0); }
 s32 modrep_nat_810C6A7C(s32 arg0) {
     return nm_810C6A7C::nm_entry(arg0);
 }
-// The mod's who_hurt (mod/src/commentary.c, 810C6A7C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's who_hurt (mod/src/commentary.c, 810C6A7C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C6A7C {
 typedef unsigned char u8;
 
@@ -74727,7 +74727,7 @@ void modrep_nat_810C6BA4(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_810C6BA4::nm_entry(arg0);
 }
-// The mod's hit_done (mod/src/commentary.c, 810C6BA4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's hit_done (mod/src/commentary.c, 810C6BA4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C6BA4 {
 typedef unsigned char u8;
 
@@ -75329,7 +75329,7 @@ void modrep_nat_810C70D8(recomp_context* ctx, s32 arg0, s32 arg1, s32 arg2) {
     nm_ctx = ctx;
     nm_810C70D8::nm_entry(arg0, arg1, arg2);
 }
-// The mod's commentary_settings (mod/src/commentary.c, 810C70D8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's commentary_settings (mod/src/commentary.c, 810C70D8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C70D8 {
 typedef unsigned char u8;
 
@@ -75891,7 +75891,7 @@ u32 modrep_nat_810C711C(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810C711C::nm_entry(arg0);
 }
-// The mod's roster_folder_photo (mod/src/roster.c, 810C711C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_folder_photo (mod/src/roster.c, 810C711C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C711C {
 typedef unsigned char u8;
 
@@ -76659,7 +76659,7 @@ s32 modrep_nat_810C71A8(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810C71A8::nm_entry();
 }
-// The mod's ext_total (mod/src/roster.c, 810C71A8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ext_total (mod/src/roster.c, 810C71A8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C71A8 {
 typedef unsigned char u8;
 
@@ -77441,7 +77441,7 @@ s32 modrep_nat_810C7318(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810C7318::nm_entry(arg0);
 }
-// The mod's roster_folder_hd_of_photo (mod/src/roster.c, 810C7318), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_folder_hd_of_photo (mod/src/roster.c, 810C7318), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7318 {
 typedef unsigned char u8;
 
@@ -78204,7 +78204,7 @@ s32 modrep_nat_810C73A4(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810C73A4::nm_entry(arg0);
 }
-// The mod's roster_folder_of_photo (mod/src/roster.c, 810C73A4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_folder_of_photo (mod/src/roster.c, 810C73A4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C73A4 {
 typedef unsigned char u8;
 
@@ -78961,7 +78961,7 @@ namespace nm_810C7434 { s32 nm_entry(s32 arg0); }
 s32 modrep_nat_810C7434(s32 arg0) {
     return nm_810C7434::nm_entry(arg0);
 }
-// The mod's roster_seat_folder (mod/src/roster.c, 810C7434), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_seat_folder (mod/src/roster.c, 810C7434), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7434 {
 typedef unsigned char u8;
 
@@ -79713,7 +79713,7 @@ namespace nm_810C746C { u32 nm_entry(u32 arg0, P<u32> arg1); }
 u32 modrep_nat_810C746C(u32 arg0, P<u32> arg1) {
     return nm_810C746C::nm_entry(arg0, arg1);
 }
-// The mod's roster_folder_key (mod/src/roster.c, 810C746C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_folder_key (mod/src/roster.c, 810C746C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C746C {
 typedef unsigned char u8;
 
@@ -80478,7 +80478,7 @@ void modrep_nat_810C7540(recomp_context* ctx, s32 arg0, s32 arg1, u32 arg2) {
     nm_ctx = ctx;
     nm_810C7540::nm_entry(arg0, arg1, arg2);
 }
-// The mod's roster_folder_base_looks (mod/src/roster.c, 810C7540), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_folder_base_looks (mod/src/roster.c, 810C7540), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7540 {
 typedef unsigned char u8;
 
@@ -81237,7 +81237,7 @@ namespace nm_810C761C { s32 nm_entry(s32 arg0); }
 s32 modrep_nat_810C761C(s32 arg0) {
     return nm_810C761C::nm_entry(arg0);
 }
-// The mod's roster_folder_size (mod/src/roster.c, 810C761C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_folder_size (mod/src/roster.c, 810C761C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C761C {
 typedef unsigned char u8;
 
@@ -81999,7 +81999,7 @@ s32 modrep_nat_810C7684(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     return nm_810C7684::nm_entry(arg0, arg1);
 }
-// The mod's roster_folder_looks (mod/src/roster.c, 810C7684), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_folder_looks (mod/src/roster.c, 810C7684), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7684 {
 typedef unsigned char u8;
 
@@ -82762,7 +82762,7 @@ s32 modrep_nat_810C7914(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810C7914::nm_entry();
 }
-// The mod's roster_staging (mod/src/roster.c, 810C7914), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_staging (mod/src/roster.c, 810C7914), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7914 {
 typedef unsigned char u8;
 
@@ -83511,7 +83511,7 @@ namespace nm_810C7938 { void nm_entry(s32 arg0); }
 void modrep_nat_810C7938(s32 arg0) {
     nm_810C7938::nm_entry(arg0);
 }
-// The mod's roster_probe (mod/src/roster.c, 810C7938), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_probe (mod/src/roster.c, 810C7938), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7938 {
 typedef unsigned char u8;
 
@@ -84264,7 +84264,7 @@ s32 modrep_nat_810C7944(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_810C7944::nm_entry(arg0);
 }
-// The mod's roster_folder_id_at (mod/src/roster.c, 810C7944), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_folder_id_at (mod/src/roster.c, 810C7944), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7944 {
 typedef unsigned char u8;
 
@@ -85028,7 +85028,7 @@ s32 modrep_nat_810C79C4(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_810C79C4::nm_entry(arg0);
 }
-// The mod's roster_is_folder_id (mod/src/roster.c, 810C79C4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_is_folder_id (mod/src/roster.c, 810C79C4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C79C4 {
 typedef unsigned char u8;
 
@@ -85791,7 +85791,7 @@ s32 modrep_nat_810C7B1C(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_810C7B1C::nm_entry(arg0);
 }
-// The mod's roster_id_to_ord (mod/src/roster.c, 810C7B1C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_id_to_ord (mod/src/roster.c, 810C7B1C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7B1C {
 typedef unsigned char u8;
 
@@ -86536,7 +86536,7 @@ namespace nm_810C7B1C { void nm_bind() {  } }
 
 // -----------------------------------------------------------------------------------------------------------------------------
 // New feature (Ultimate No Mercy): roster_id_removed (mod/src/roster.c), the mod's function at 0x810C7B90.
-//   Removed: one the exe says. (2026-11-13 R14 had a removed man's costume variants go with him; 2026-11-14 the user: his
+//   Removed: one the exe says. (2026-11-13 R14 had a removed man's costume variants go with him; 2026-11-14 decision: his
 //   family stays, headed by the next one -- variants.c.)
 // Native C++ in place of Stage 1's translation of it, exactly as the random tester proved it against that translation
 // (200,000 random tests, no difference, every instruction reached), with the game's bindings (tools/aot/mod_native.py).
@@ -86555,7 +86555,7 @@ s32 modrep_nat_810C7B90(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_810C7B90::nm_entry(arg0);
 }
-// The mod's roster_id_removed (mod/src/roster.c, 810C7B90), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_id_removed (mod/src/roster.c, 810C7B90), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7B90 {
 typedef unsigned char u8;
 
@@ -87319,7 +87319,7 @@ namespace nm_810C7CE0 { s32 nm_entry(s32 arg0); }
 s32 modrep_nat_810C7CE0(s32 arg0) {
     return nm_810C7CE0::nm_entry(arg0);
 }
-// The mod's roster_ord_is_new (mod/src/roster.c, 810C7CE0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_ord_is_new (mod/src/roster.c, 810C7CE0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7CE0 {
 typedef unsigned char u8;
 
@@ -88072,7 +88072,7 @@ s32 modrep_nat_810C7CEC(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810C7CEC::nm_entry();
 }
-// The mod's roster_removed_n (mod/src/roster.c, 810C7CEC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_removed_n (mod/src/roster.c, 810C7CEC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7CEC {
 typedef unsigned char u8;
 
@@ -88836,7 +88836,7 @@ s32 modrep_nat_810C7DDC(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810C7DDC::nm_entry();
 }
-// The mod's roster_removed_qa (mod/src/roster.c, 810C7DDC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_removed_qa (mod/src/roster.c, 810C7DDC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7DDC {
 typedef unsigned char u8;
 
@@ -89593,7 +89593,7 @@ namespace nm_810C7ED0 { void nm_entry(P<s8> arg0); }
 void modrep_nat_810C7ED0(P<s8> arg0) {
     nm_810C7ED0::nm_entry(arg0);
 }
-// The mod's removal_s (mod/src/roster.c, 810C7ED0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's removal_s (mod/src/roster.c, 810C7ED0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C7ED0 {
 typedef unsigned char u8;
 
@@ -90345,7 +90345,7 @@ void modrep_nat_810C8074(recomp_context* ctx, s32 arg0) {
     nm_frame_base = frame.base;
     nm_810C8074::nm_entry(arg0);
 }
-// The mod's removal_num (mod/src/roster.c, 810C8074), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's removal_num (mod/src/roster.c, 810C8074), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C8074 {
 typedef unsigned char u8;
 
@@ -91108,7 +91108,7 @@ void modrep_nat_810C81C0(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810C81C0::nm_entry();
 }
-// The mod's removal_say (mod/src/roster.c, 810C81C0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's removal_say (mod/src/roster.c, 810C81C0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C81C0 {
 typedef unsigned char u8;
 
@@ -91868,7 +91868,7 @@ s32 modrep_nat_810C8908(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_810C8908::nm_entry(arg0, arg1);
 }
-// The mod's box_removed (mod/src/roster.c, 810C8908), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's box_removed (mod/src/roster.c, 810C8908), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C8908 {
 typedef unsigned char u8;
 
@@ -92633,7 +92633,7 @@ u32 modrep_nat_810C8A6C(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810C8A6C::nm_entry(arg0);
 }
-// The mod's roster_ord_to_id (mod/src/roster.c, 810C8A6C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_ord_to_id (mod/src/roster.c, 810C8A6C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C8A6C {
 typedef unsigned char u8;
 
@@ -93420,7 +93420,7 @@ s32 modrep_nat_810C9688(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_810C9688::nm_entry(arg0, arg1);
 }
-// The mod's roster_entrance_song (mod/src/roster.c, 810C9688), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_entrance_song (mod/src/roster.c, 810C9688), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C9688 {
 typedef unsigned char u8;
 
@@ -94222,7 +94222,7 @@ u32 modrep_nat_810C9924(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_810C9924::nm_entry(arg0, arg1);
 }
-// The mod's roster_record (mod/src/roster.c, 810C9924), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_record (mod/src/roster.c, 810C9924), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C9924 {
 typedef unsigned char u8;
 
@@ -95000,7 +95000,7 @@ u32 modrep_nat_810C9A84(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_frame_base = frame.base;
     return nm_810C9A84::nm_entry(arg0, arg1);
 }
-// The mod's roster_entrance_fx (mod/src/roster.c, 810C9A84), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_entrance_fx (mod/src/roster.c, 810C9A84), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C9A84 {
 typedef unsigned char u8;
 
@@ -95792,7 +95792,7 @@ u32 modrep_nat_810C9CA4(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810C9CA4::nm_entry(arg0);
 }
-// The mod's roster_moves (mod/src/roster.c, 810C9CA4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_moves (mod/src/roster.c, 810C9CA4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810C9CA4 {
 typedef unsigned char u8;
 
@@ -96565,7 +96565,7 @@ void modrep_nat_810CA0A4(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810CA0A4::nm_entry();
 }
-// The mod's stock_read (mod/src/roster.c, 810CA0A4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's stock_read (mod/src/roster.c, 810CA0A4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CA0A4 {
 typedef unsigned char u8;
 
@@ -97346,7 +97346,7 @@ void modrep_nat_810CAA14(recomp_context* ctx, s32 arg0, s32 arg1, u32 arg2) {
     nm_ctx = ctx;
     nm_810CAA14::nm_entry(arg0, arg1, arg2);
 }
-// The mod's ext_build (mod/src/roster.c, 810CAA14), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ext_build (mod/src/roster.c, 810CAA14), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CAA14 {
 typedef unsigned char u8;
 
@@ -98122,7 +98122,7 @@ s32 modrep_nat_810CCE20(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810CCE20::nm_entry(arg0);
 }
-// The mod's roster_class (mod/src/roster.c, 810CCE20), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_class (mod/src/roster.c, 810CCE20), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CCE20 {
 typedef unsigned char u8;
 
@@ -98886,7 +98886,7 @@ s32 modrep_nat_810CCEE0(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810CCEE0::nm_entry(arg0);
 }
-// The mod's roster_not_drawn (mod/src/roster.c, 810CCEE0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_not_drawn (mod/src/roster.c, 810CCEE0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CCEE0 {
 typedef unsigned char u8;
 
@@ -99658,7 +99658,7 @@ s32 modrep_nat_810CCFBC(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_810CCFBC::nm_entry(arg0, arg1);
 }
-// The mod's roster_rivals (mod/src/roster.c, 810CCFBC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_rivals (mod/src/roster.c, 810CCFBC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CCFBC {
 typedef unsigned char u8;
 
@@ -100430,7 +100430,7 @@ s32 modrep_nat_810CD244(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_810CD244::nm_entry(arg0, arg1);
 }
-// The mod's rv_names (mod/src/roster.c, 810CD244), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's rv_names (mod/src/roster.c, 810CD244), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CD244 {
 typedef unsigned char u8;
 
@@ -101195,7 +101195,7 @@ s32 modrep_nat_810CD40C(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810CD40C::nm_entry();
 }
-// The mod's roster_pages_from_file (mod/src/roster.c, 810CD40C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_pages_from_file (mod/src/roster.c, 810CD40C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CD40C {
 typedef unsigned char u8;
 
@@ -101956,7 +101956,7 @@ s32 modrep_nat_810CD4C4(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810CD4C4::nm_entry();
 }
-// The mod's roster_boxes_to_rumble (mod/src/roster.c, 810CD4C4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_boxes_to_rumble (mod/src/roster.c, 810CD4C4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CD4C4 {
 typedef unsigned char u8;
 
@@ -102728,7 +102728,7 @@ s32 modrep_nat_810CDE0C(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_810CDE0C::nm_entry(arg0, arg1);
 }
-// The mod's roster_stand_in (mod/src/roster.c, 810CDE0C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_stand_in (mod/src/roster.c, 810CDE0C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CDE0C {
 typedef unsigned char u8;
 
@@ -103512,7 +103512,7 @@ namespace nm_810CE0D4 { s32 nm_entry(u32 arg0, s32 arg1); }
 s32 modrep_nat_810CE0D4(u32 arg0, s32 arg1) {
     return nm_810CE0D4::nm_entry(arg0, arg1);
 }
-// The mod's roster_page_of (mod/src/roster.c, 810CE0D4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_page_of (mod/src/roster.c, 810CE0D4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CE0D4 {
 typedef unsigned char u8;
 
@@ -104272,7 +104272,7 @@ namespace nm_810CE188 { u32 nm_entry(u32 arg0, s32 arg1); }
 u32 modrep_nat_810CE188(u32 arg0, s32 arg1) {
     return nm_810CE188::nm_entry(arg0, arg1);
 }
-// The mod's roster_page_box (mod/src/roster.c, 810CE188), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_page_box (mod/src/roster.c, 810CE188), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CE188 {
 typedef unsigned char u8;
 
@@ -105040,7 +105040,7 @@ void modrep_nat_810CE200(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810CE200::nm_entry();
 }
-// The mod's roster_build_pages (mod/src/roster.c, 810CE200), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_build_pages (mod/src/roster.c, 810CE200), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CE200 {
 typedef unsigned char u8;
 
@@ -105830,7 +105830,7 @@ void modrep_nat_810CFBB8(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810CFBB8::nm_entry();
 }
-// The mod's roster_pages_from_save (mod/src/roster.c, 810CFBB8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_pages_from_save (mod/src/roster.c, 810CFBB8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810CFBB8 {
 typedef unsigned char u8;
 
@@ -106645,7 +106645,7 @@ void modrep_nat_810D0388(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     nm_810D0388::nm_entry(arg0);
 }
-// The mod's roster_save_one (mod/src/roster.c, 810D0388), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_save_one (mod/src/roster.c, 810D0388), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D0388 {
 typedef unsigned char u8;
 
@@ -107402,7 +107402,7 @@ void modrep_nat_810D139C(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     nm_810D139C::nm_entry(arg0);
 }
-// The mod's roster_copy_saved (mod/src/roster.c, 810D139C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_copy_saved (mod/src/roster.c, 810D139C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D139C {
 typedef unsigned char u8;
 
@@ -108169,7 +108169,7 @@ void modrep_nat_810D14B8(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810D14B8::nm_entry();
 }
-// The mod's roster_stats_alloc (mod/src/roster.c, 810D14B8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_stats_alloc (mod/src/roster.c, 810D14B8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D14B8 {
 typedef unsigned char u8;
 
@@ -108920,7 +108920,7 @@ namespace nm_810D3C1C { u32 nm_entry(); }
 u32 modrep_nat_810D3C1C() {
     return nm_810D3C1C::nm_entry();
 }
-// The mod's roster_bigshow_moveset (mod/src/roster.c, 810D3C1C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_bigshow_moveset (mod/src/roster.c, 810D3C1C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D3C1C {
 typedef unsigned char u8;
 
@@ -109674,7 +109674,7 @@ s32 modrep_nat_810D642C(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_810D642C::nm_entry(arg0);
 }
-// The mod's roster_folder_of_ord (mod/src/roster.c, 810D642C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_folder_of_ord (mod/src/roster.c, 810D642C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D642C {
 typedef unsigned char u8;
 
@@ -110433,7 +110433,7 @@ s32 modrep_nat_810D647C(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810D647C::nm_entry(arg0);
 }
-// The mod's roster_ord_of_folder (mod/src/roster.c, 810D647C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_ord_of_folder (mod/src/roster.c, 810D647C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D647C {
 typedef unsigned char u8;
 
@@ -111191,7 +111191,7 @@ u32 modrep_nat_810D728C(recomp_context* ctx, u32 arg0, u32 arg1) {
     frame.keep(0x0, ctx->r16);
     return nm_810D728C::nm_entry(arg0, arg1);
 }
-// The mod's rel_get (mod/src/roster.c, 810D728C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's rel_get (mod/src/roster.c, 810D728C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D728C {
 typedef unsigned char u8;
 
@@ -111939,7 +111939,7 @@ void modrep_nat_810D7474(recomp_context* ctx, s32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_810D7474::nm_entry(arg0, arg1);
 }
-// The mod's rv_add (mod/src/roster.c, 810D7474), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's rv_add (mod/src/roster.c, 810D7474), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D7474 {
 typedef unsigned char u8;
 
@@ -112700,7 +112700,7 @@ namespace nm_810D7EDC { void nm_entry(u32 arg0, P<s8> arg1); }
 void modrep_nat_810D7EDC(u32 arg0, P<s8> arg1) {
     nm_810D7EDC::nm_entry(arg0, arg1);
 }
-// The mod's page_name_set (mod/src/roster.c, 810D7EDC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's page_name_set (mod/src/roster.c, 810D7EDC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D7EDC {
 typedef unsigned char u8;
 
@@ -113461,7 +113461,7 @@ s32 modrep_nat_810D7FF8(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810D7FF8::nm_entry();
 }
-// The mod's ring_layout (mod/src/roster.c, 810D7FF8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ring_layout (mod/src/roster.c, 810D7FF8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D7FF8 {
 typedef unsigned char u8;
 
@@ -114270,7 +114270,7 @@ namespace nm_810D84B0 { s32 nm_entry(s32 arg0); }
 s32 modrep_nat_810D84B0(s32 arg0) {
     return nm_810D84B0::nm_entry(arg0);
 }
-// The mod's hbk_page (mod/src/roster.c, 810D84B0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's hbk_page (mod/src/roster.c, 810D84B0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D84B0 {
 typedef unsigned char u8;
 
@@ -115027,7 +115027,7 @@ s32 modrep_nat_810D8654(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810D8654::nm_entry(arg0);
 }
-// The mod's variant_wrestler_hidden (mod/src/variants.c, 810D8654), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's variant_wrestler_hidden (mod/src/variants.c, 810D8654), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D8654 {
 typedef unsigned char u8;
 
@@ -115608,7 +115608,7 @@ s32 modrep_nat_810D8694(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810D8694::nm_entry();
 }
-// The mod's variants_any_hidden (mod/src/variants.c, 810D8694), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's variants_any_hidden (mod/src/variants.c, 810D8694), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D8694 {
 typedef unsigned char u8;
 
@@ -116194,7 +116194,7 @@ s32 modrep_nat_810D88B8(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810D88B8::nm_entry(arg0);
 }
-// The mod's slot_kept (mod/src/variants.c, 810D88B8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's slot_kept (mod/src/variants.c, 810D88B8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D88B8 {
 typedef unsigned char u8;
 
@@ -116791,7 +116791,7 @@ s32 modrep_nat_810D89C4(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810D89C4::nm_entry(arg0);
 }
-// The mod's fam_head (mod/src/variants.c, 810D89C4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's fam_head (mod/src/variants.c, 810D89C4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D89C4 {
 typedef unsigned char u8;
 
@@ -117374,7 +117374,7 @@ namespace nm_810D8ABC { void nm_entry(P<s8> arg0); }
 void modrep_nat_810D8ABC(P<s8> arg0) {
     nm_810D8ABC::nm_entry(arg0);
 }
-// The mod's fl_s (mod/src/variants.c, 810D8ABC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's fl_s (mod/src/variants.c, 810D8ABC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D8ABC {
 typedef unsigned char u8;
 
@@ -117961,7 +117961,7 @@ s32 modrep_nat_810D8E10(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810D8E10::nm_entry(arg0);
 }
-// The mod's variant_family_n (mod/src/variants.c, 810D8E10), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's variant_family_n (mod/src/variants.c, 810D8E10), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D8E10 {
 typedef unsigned char u8;
 
@@ -118554,7 +118554,7 @@ s32 modrep_nat_810D902C(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_frame_base = frame.base;
     return nm_810D902C::nm_entry(arg0, arg1);
 }
-// The mod's variant_family_at (mod/src/variants.c, 810D902C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's variant_family_at (mod/src/variants.c, 810D902C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D902C {
 typedef unsigned char u8;
 
@@ -119137,7 +119137,7 @@ namespace nm_810D9724 { s32 nm_entry(); }
 s32 modrep_nat_810D9724() {
     return nm_810D9724::nm_entry();
 }
-// The mod's variant_cursor_box (mod/src/variants.c, 810D9724), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's variant_cursor_box (mod/src/variants.c, 810D9724), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D9724 {
 typedef unsigned char u8;
 
@@ -119727,7 +119727,7 @@ s32 modrep_nat_810D98A8(recomp_context* ctx, u32 arg0, s32 arg1, s32 arg2, u32 a
     nm_ctx = ctx;
     return nm_810D98A8::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's sel_type_step (mod/src/variants.c, 810D98A8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's sel_type_step (mod/src/variants.c, 810D98A8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D98A8 {
 typedef unsigned char u8;
 
@@ -120369,7 +120369,7 @@ s32 modrep_nat_810D9D40(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810D9D40::nm_entry(arg0);
 }
-// The mod's first_free (mod/src/variants.c, 810D9D40), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's first_free (mod/src/variants.c, 810D9D40), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810D9D40 {
 typedef unsigned char u8;
 
@@ -120979,7 +120979,7 @@ u32 modrep_nat_810DA0F8(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_810DA0F8::nm_entry(arg0, arg1);
 }
-// The mod's live_at (mod/src/variants.c, 810DA0F8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's live_at (mod/src/variants.c, 810DA0F8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DA0F8 {
 typedef unsigned char u8;
 
@@ -121571,7 +121571,7 @@ s32 modrep_nat_810DBD9C(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_810DBD9C::nm_entry(arg0, arg1);
 }
-// The mod's variant_shown_look (mod/src/variants.c, 810DBD9C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's variant_shown_look (mod/src/variants.c, 810DBD9C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DBD9C {
 typedef unsigned char u8;
 
@@ -122160,7 +122160,7 @@ s32 modrep_nat_810DBE30(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810DBE30::nm_entry(arg0);
 }
-// The mod's sel_family (mod/src/variants.c, 810DBE30), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's sel_family (mod/src/variants.c, 810DBE30), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DBE30 {
 typedef unsigned char u8;
 
@@ -122765,7 +122765,7 @@ u32 modrep_nat_810DC190(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     return nm_810DC190::nm_entry(arg0, arg1);
 }
-// The mod's ext_file_own (mod/src/files.c, 810DC190), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ext_file_own (mod/src/files.c, 810DC190), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DC190 {
 typedef unsigned char u8;
 
@@ -123412,7 +123412,7 @@ u32 modrep_nat_810DC488(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     return nm_810DC488::nm_entry(arg0, arg1);
 }
-// The mod's files_ext_read (mod/src/files.c, 810DC488), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's files_ext_read (mod/src/files.c, 810DC488), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DC488 {
 typedef unsigned char u8;
 
@@ -124047,7 +124047,7 @@ u32 modrep_nat_810DC7A0(recomp_context* ctx, u32 arg0, u32 arg1, u32 arg2) {
     nm_frame_base = frame.base;
     return nm_810DC7A0::nm_entry(arg0, arg1, arg2);
 }
-// The mod's files_read (mod/src/files.c, 810DC7A0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's files_read (mod/src/files.c, 810DC7A0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DC7A0 {
 typedef unsigned char u8;
 
@@ -124698,7 +124698,7 @@ u32 modrep_nat_810DC960(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810DC960::nm_entry(arg0);
 }
-// The mod's photo_tlut (mod/src/files.c, 810DC960), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's photo_tlut (mod/src/files.c, 810DC960), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DC960 {
 typedef unsigned char u8;
 
@@ -125314,7 +125314,7 @@ u32 modrep_nat_810DCCA8(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810DCCA8::nm_entry(arg0);
 }
-// The mod's photo_ci4 (mod/src/files.c, 810DCCA8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's photo_ci4 (mod/src/files.c, 810DCCA8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DCCA8 {
 typedef unsigned char u8;
 
@@ -125926,7 +125926,7 @@ namespace nm_810DCFF4 { u32 nm_entry(s32 arg0, s32 arg1); }
 u32 modrep_nat_810DCFF4(s32 arg0, s32 arg1) {
     return nm_810DCFF4::nm_entry(arg0, arg1);
 }
-// The mod's parts_costume_key (mod/src/parts.c, 810DCFF4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's parts_costume_key (mod/src/parts.c, 810DCFF4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DCFF4 {
 typedef unsigned char u8;
 
@@ -126545,7 +126545,7 @@ namespace nm_810DD020 { void nm_entry(P<u8> arg0, u32 arg1); }
 void modrep_nat_810DD020(P<u8> arg0, u32 arg1) {
     nm_810DD020::nm_entry(arg0, arg1);
 }
-// The mod's parts_fields_put (mod/src/parts.c, 810DD020), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's parts_fields_put (mod/src/parts.c, 810DD020), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DD020 {
 typedef unsigned char u8;
 
@@ -127165,7 +127165,7 @@ namespace nm_810DD058 { s32 nm_entry(s32 arg0); }
 s32 modrep_nat_810DD058(s32 arg0) {
     return nm_810DD058::nm_entry(arg0);
 }
-// The mod's stock_looks_offset (mod/src/parts.c, 810DD058), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's stock_looks_offset (mod/src/parts.c, 810DD058), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DD058 {
 typedef unsigned char u8;
 
@@ -127785,7 +127785,7 @@ void modrep_nat_810DD218(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_810DD218::nm_entry(arg0);
 }
-// The mod's parts_size_put (mod/src/parts.c, 810DD218), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's parts_size_put (mod/src/parts.c, 810DD218), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DD218 {
 typedef unsigned char u8;
 
@@ -128416,7 +128416,7 @@ void modrep_nat_810DDCA8(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_810DDCA8::nm_entry(arg0);
 }
-// The mod's skel_visible (mod/src/skel.c, 810DDCA8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's skel_visible (mod/src/skel.c, 810DDCA8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DDCA8 {
 typedef unsigned char u8;
 
@@ -129047,7 +129047,7 @@ namespace nm_810DE114 { s32 nm_entry(u32 arg0); }
 s32 modrep_nat_810DE114(u32 arg0) {
     return nm_810DE114::nm_entry(arg0);
 }
-// The mod's skel_origin (mod/src/skel.c, 810DE114), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's skel_origin (mod/src/skel.c, 810DE114), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DE114 {
 typedef unsigned char u8;
 
@@ -129643,7 +129643,7 @@ void modrep_nat_810DE12C(recomp_context* ctx, s32 arg0, s32 arg1) {
     frame.keep(0x8, ctx->r16);
     nm_810DE12C::nm_entry(arg0, arg1);
 }
-// The mod's skel_show (mod/src/skel.c, 810DE12C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's skel_show (mod/src/skel.c, 810DE12C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DE12C {
 typedef unsigned char u8;
 
@@ -130254,7 +130254,7 @@ void modrep_nat_810DE3D4(recomp_context* ctx, u32 arg0, s32 arg1, s32 arg2) {
     nm_frame_base = frame.base;
     nm_810DE3D4::nm_entry(arg0, arg1, arg2);
 }
-// The mod's skel_textures (mod/src/skel.c, 810DE3D4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's skel_textures (mod/src/skel.c, 810DE3D4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DE3D4 {
 typedef unsigned char u8;
 
@@ -130929,7 +130929,7 @@ void modrep_nat_810DFD4C(recomp_context* ctx, u32 arg0, s32 arg1, s32 arg2, s32 
     nm_ctx = ctx;
     nm_810DFD4C::nm_entry(arg0, arg1, arg2, arg3, arg4, arg5, arg6);
 }
-// The mod's pal_group_guard (mod/src/skel.c, 810DFD4C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's pal_group_guard (mod/src/skel.c, 810DFD4C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DFD4C {
 typedef unsigned char u8;
 
@@ -131531,7 +131531,7 @@ namespace nm_810DFED8 { s32 nm_entry(); }
 s32 modrep_nat_810DFED8() {
     return nm_810DFED8::nm_entry();
 }
-// The mod's hd_zbuf_wanted (mod/src/hd.c, 810DFED8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's hd_zbuf_wanted (mod/src/hd.c, 810DFED8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DFED8 {
 typedef unsigned char u8;
 
@@ -132251,7 +132251,7 @@ namespace nm_810DFEE4 { u32 nm_entry(); }
 u32 modrep_nat_810DFEE4() {
     return nm_810DFEE4::nm_entry();
 }
-// The mod's hd_dbg_pose (mod/src/hd.c, 810DFEE4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's hd_dbg_pose (mod/src/hd.c, 810DFEE4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DFEE4 {
 typedef unsigned char u8;
 
@@ -132971,7 +132971,7 @@ namespace nm_810DFF18 { u32 nm_entry(u32 arg0); }
 u32 modrep_nat_810DFF18(u32 arg0) {
     return nm_810DFF18::nm_entry(arg0);
 }
-// The mod's hd_zdl_orig (mod/src/hd.c, 810DFF18), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's hd_zdl_orig (mod/src/hd.c, 810DFF18), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810DFF18 {
 typedef unsigned char u8;
 
@@ -133692,7 +133692,7 @@ namespace nm_810E1830 { void nm_entry(); }
 void modrep_nat_810E1830() {
     nm_810E1830::nm_entry();
 }
-// The mod's hd_frame_done (mod/src/hd.c, 810E1830), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's hd_frame_done (mod/src/hd.c, 810E1830), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E1830 {
 typedef unsigned char u8;
 
@@ -134426,7 +134426,7 @@ void modrep_nat_810E18E0(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810E18E0::nm_entry();
 }
-// The mod's hands_wm_load (mod/src/hands.c, 810E18E0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's hands_wm_load (mod/src/hands.c, 810E18E0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E18E0 {
 typedef unsigned char u8;
 
@@ -135037,7 +135037,7 @@ namespace nm_810E1C8C { void nm_entry(s32 arg0); }
 void modrep_nat_810E1C8C(s32 arg0) {
     nm_810E1C8C::nm_entry(arg0);
 }
-// The mod's hands_wm_keep (mod/src/hands.c, 810E1C8C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's hands_wm_keep (mod/src/hands.c, 810E1C8C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E1C8C {
 typedef unsigned char u8;
 
@@ -135611,7 +135611,7 @@ namespace nm_810E2808 { s32 nm_entry(s32 arg0); }
 s32 modrep_nat_810E2808(s32 arg0) {
     return nm_810E2808::nm_entry(arg0);
 }
-// The mod's movex_legdrop_entry (mod/src/movex.c, 810E2808), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's movex_legdrop_entry (mod/src/movex.c, 810E2808), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E2808 {
 typedef unsigned char u8;
 
@@ -136232,7 +136232,7 @@ s32 modrep_nat_810E2830(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_frame_base = frame.base;
     return nm_810E2830::nm_entry(arg0, arg1);
 }
-// The mod's movex_qa_entry (mod/src/movex.c, 810E2830), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's movex_qa_entry (mod/src/movex.c, 810E2830), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E2830 {
 typedef unsigned char u8;
 
@@ -136860,7 +136860,7 @@ namespace nm_810E2980 { s32 nm_entry(s32 arg0, P<s16> arg1, s32 arg2, s32 arg3);
 s32 modrep_nat_810E2980(s32 arg0, P<s16> arg1, s32 arg2, s32 arg3) {
     return nm_810E2980::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's movex_qa_subs (mod/src/movex.c, 810E2980), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's movex_qa_subs (mod/src/movex.c, 810E2980), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E2980 {
 typedef unsigned char u8;
 
@@ -137496,7 +137496,7 @@ namespace nm_810E2B00 { s32 nm_entry(s32 arg0, P<s16> arg1, s32 arg2); }
 s32 modrep_nat_810E2B00(s32 arg0, P<s16> arg1, s32 arg2) {
     return nm_810E2B00::nm_entry(arg0, arg1, arg2);
 }
-// The mod's movex_qa_own (mod/src/movex.c, 810E2B00), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's movex_qa_own (mod/src/movex.c, 810E2B00), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E2B00 {
 typedef unsigned char u8;
 
@@ -138119,7 +138119,7 @@ namespace nm_810E2E9C { void nm_entry(s32 arg0, s32 arg1); }
 void modrep_nat_810E2E9C(s32 arg0, s32 arg1) {
     nm_810E2E9C::nm_entry(arg0, arg1);
 }
-// The mod's movex_pre (mod/src/movex.c, 810E2E9C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's movex_pre (mod/src/movex.c, 810E2E9C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E2E9C {
 typedef unsigned char u8;
 
@@ -138755,7 +138755,7 @@ namespace nm_810E3E34 { s32 nm_entry(u32 arg0, s32 arg1, s32 arg2); }
 s32 modrep_nat_810E3E34(u32 arg0, s32 arg1, s32 arg2) {
     return nm_810E3E34::nm_entry(arg0, arg1, arg2);
 }
-// The mod's movex_chain_pick (mod/src/movex.c, 810E3E34), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's movex_chain_pick (mod/src/movex.c, 810E3E34), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E3E34 {
 typedef unsigned char u8;
 
@@ -139410,7 +139410,7 @@ void modrep_nat_810E3FA4(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810E3FA4::nm_entry();
 }
-// The mod's movex_chain_step (mod/src/movex.c, 810E3FA4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's movex_chain_step (mod/src/movex.c, 810E3FA4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E3FA4 {
 typedef unsigned char u8;
 
@@ -140042,7 +140042,7 @@ namespace nm_810E3FA4 { void nm_bind() { chain_from.a = lift_mod_address(0, 0x20
 //   turnbuckle dive's landing 1, 2, its miss 3, its landing on the man 4 (wrestler_state_121_125_dive_from_turnbuckle); a
 //   double team's man 2 (wrestler_state_133_double_teamed_man); a turnaround's 3; a running grapple's 1 / 3. An entry with
 //   animations of its own has mx_n of them: past those it plays the No Mercy move's own (as the game would), never the number
-//   after its last -- which was no animation of this move (another move's, a model's file or none: the user, 2026-11-20,
+//   after its last -- which was no animation of this move (another move's, a model's file or none: play-test reports, 2026-11-20:
 //   "Ultimo Dragon's top turnbuckle move on a downed opponent glitches"; double-teamed, "he ended up standing while the CPU
 //   opponents did their animation on air").
 // Native C++ in place of Stage 1's translation of it, exactly as the random tester proved it against that translation
@@ -140054,7 +140054,7 @@ namespace nm_810E4184 { s32 nm_entry(u32 arg0, s32 arg1); }
 s32 modrep_nat_810E4184(u32 arg0, s32 arg1) {
     return nm_810E4184::nm_entry(arg0, arg1);
 }
-// The mod's movex_anim (mod/src/movex.c, 810E4184), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's movex_anim (mod/src/movex.c, 810E4184), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E4184 {
 typedef unsigned char u8;
 
@@ -140685,7 +140685,7 @@ s32 modrep_nat_810E4258(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810E4258::nm_entry(arg0);
 }
-// The mod's anim_frames (mod/src/movex.c, 810E4258), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's anim_frames (mod/src/movex.c, 810E4258), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E4258 {
 typedef unsigned char u8;
 
@@ -141317,7 +141317,7 @@ f32 modrep_nat_810E4300(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810E4300::nm_entry(arg0);
 }
-// The mod's anim_speed (mod/src/movex.c, 810E4300), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's anim_speed (mod/src/movex.c, 810E4300), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E4300 {
 typedef unsigned char u8;
 
@@ -141949,7 +141949,7 @@ s32 modrep_nat_810E43C4(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810E43C4::nm_entry(arg0);
 }
-// The mod's anim_endpose (mod/src/movex.c, 810E43C4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's anim_endpose (mod/src/movex.c, 810E43C4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E43C4 {
 typedef unsigned char u8;
 
@@ -142578,7 +142578,7 @@ u32 modrep_nat_810E4470(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810E4470::nm_entry(arg0);
 }
-// The mod's anim_recpart (mod/src/movex.c, 810E4470), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's anim_recpart (mod/src/movex.c, 810E4470), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E4470 {
 typedef unsigned char u8;
 
@@ -143216,7 +143216,7 @@ s32 modrep_nat_810E4560(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810E4560::nm_entry(arg0);
 }
-// The mod's anim_pose_now (mod/src/movex.c, 810E4560), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's anim_pose_now (mod/src/movex.c, 810E4560), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E4560 {
 typedef unsigned char u8;
 
@@ -143857,7 +143857,7 @@ void modrep_nat_810E468C(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_ctx = ctx;
     nm_810E468C::nm_entry(arg0, arg1);
 }
-// The mod's anim_details (mod/src/movex.c, 810E468C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's anim_details (mod/src/movex.c, 810E468C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E468C {
 typedef unsigned char u8;
 
@@ -144517,7 +144517,7 @@ void modrep_nat_810E48CC(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     nm_810E48CC::nm_entry(arg0, arg1);
 }
-// The mod's anim_stream (mod/src/movex.c, 810E48CC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's anim_stream (mod/src/movex.c, 810E48CC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E48CC {
 typedef unsigned char u8;
 
@@ -145156,7 +145156,7 @@ namespace nm_810E4B94 { u32 nm_entry(); }
 u32 modrep_nat_810E4B94() {
     return nm_810E4B94::nm_entry();
 }
-// The mod's ann_listed (mod/src/announce.c, 810E4B94), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ann_listed (mod/src/announce.c, 810E4B94), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E4B94 {
 typedef unsigned char u8;
 
@@ -145848,7 +145848,7 @@ namespace nm_810E4C60 { u32 nm_entry(u32 arg0); }
 u32 modrep_nat_810E4C60(u32 arg0) {
     return nm_810E4C60::nm_entry(arg0);
 }
-// The mod's ann_zdl_orig (mod/src/announce.c, 810E4C60), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ann_zdl_orig (mod/src/announce.c, 810E4C60), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E4C60 {
 typedef unsigned char u8;
 
@@ -146534,7 +146534,7 @@ namespace nm_810E4CE0 { s32 nm_entry(); }
 s32 modrep_nat_810E4CE0() {
     return nm_810E4CE0::nm_entry();
 }
-// The mod's ann_zbuf_wanted (mod/src/announce.c, 810E4CE0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ann_zbuf_wanted (mod/src/announce.c, 810E4CE0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E4CE0 {
 typedef unsigned char u8;
 
@@ -147218,7 +147218,7 @@ namespace nm_810E4CFC { u32 nm_entry(u32 arg0, u32 arg1); }
 u32 modrep_nat_810E4CFC(u32 arg0, u32 arg1) {
     return nm_810E4CFC::nm_entry(arg0, arg1);
 }
-// The mod's announce_file (mod/src/announce.c, 810E4CFC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's announce_file (mod/src/announce.c, 810E4CFC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E4CFC {
 typedef unsigned char u8;
 
@@ -147909,7 +147909,7 @@ namespace nm_810E50F0 { void nm_entry(u32 arg0, f32 arg1, f32 arg2); }
 void modrep_nat_810E50F0(u32 arg0, f32 arg1, f32 arg2) {
     nm_810E50F0::nm_entry(arg0, arg1, arg2);
 }
-// The mod's wr_put (mod/src/announce.c, 810E50F0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's wr_put (mod/src/announce.c, 810E50F0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E50F0 {
 typedef unsigned char u8;
 
@@ -148596,7 +148596,7 @@ void modrep_nat_810E512C(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810E512C::nm_entry();
 }
-// The mod's announce_table_move (mod/src/announce.c, 810E512C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's announce_table_move (mod/src/announce.c, 810E512C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E512C {
 typedef unsigned char u8;
 
@@ -149298,7 +149298,7 @@ void modrep_nat_810E51A4(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810E51A4::nm_entry();
 }
-// The mod's announce_scene (mod/src/announce.c, 810E51A4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's announce_scene (mod/src/announce.c, 810E51A4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E51A4 {
 typedef unsigned char u8;
 
@@ -150038,7 +150038,7 @@ void modrep_nat_810E53F4(recomp_context* ctx, P<u32> arg0) {
     nm_ctx = ctx;
     nm_810E53F4::nm_entry(arg0);
 }
-// The mod's teardown (mod/src/announce.c, 810E53F4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's teardown (mod/src/announce.c, 810E53F4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E53F4 {
 typedef unsigned char u8;
 
@@ -150751,7 +150751,7 @@ void modrep_nat_810E5FAC(recomp_context* ctx, P<u32> arg0) {
     nm_ctx = ctx;
     nm_810E5FAC::nm_entry(arg0);
 }
-// The mod's build_chair (mod/src/announce.c, 810E5FAC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's build_chair (mod/src/announce.c, 810E5FAC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E5FAC {
 typedef unsigned char u8;
 
@@ -151437,7 +151437,7 @@ namespace nm_810E9B98 { s32 nm_entry(P<u32> arg0); }
 s32 modrep_nat_810E9B98(P<u32> arg0) {
     return nm_810E9B98::nm_entry(arg0);
 }
-// The mod's mtx_badf (mod/src/announce.c, 810E9B98), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's mtx_badf (mod/src/announce.c, 810E9B98), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E9B98 {
 typedef unsigned char u8;
 
@@ -152121,7 +152121,7 @@ namespace nm_810E9CA4 { void nm_entry(); }
 void modrep_nat_810E9CA4() {
     nm_810E9CA4::nm_entry();
 }
-// The mod's announce_watch (mod/src/announce.c, 810E9CA4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's announce_watch (mod/src/announce.c, 810E9CA4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E9CA4 {
 typedef unsigned char u8;
 
@@ -152824,7 +152824,7 @@ void modrep_nat_810E9DCC(recomp_context* ctx, P<u32> arg0, P<u32> arg1, P<u32> a
     nm_ctx = ctx;
     nm_810E9DCC::nm_entry(arg0, arg1, arg2);
 }
-// The mod's qa_camera_mul (mod/src/announce.c, 810E9DCC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's qa_camera_mul (mod/src/announce.c, 810E9DCC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E9DCC {
 typedef unsigned char u8;
 
@@ -153522,7 +153522,7 @@ void modrep_nat_810E9E54(recomp_context* ctx, P<u32> arg0, P<u32> arg1) {
     nm_ctx = ctx;
     nm_810E9E54::nm_entry(arg0, arg1);
 }
-// The mod's look_view (mod/src/announce.c, 810E9E54), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's look_view (mod/src/announce.c, 810E9E54), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810E9E54 {
 typedef unsigned char u8;
 
@@ -154219,7 +154219,7 @@ namespace nm_810EA050 { s32 nm_entry(P<u32> arg0); }
 s32 modrep_nat_810EA050(P<u32> arg0) {
     return nm_810EA050::nm_entry(arg0);
 }
-// The mod's announce_where (mod/src/announce.c, 810EA050), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's announce_where (mod/src/announce.c, 810EA050), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EA050 {
 typedef unsigned char u8;
 
@@ -154911,7 +154911,7 @@ namespace nm_810EA280 { void nm_entry(); }
 void modrep_nat_810EA280() {
     nm_810EA280::nm_entry();
 }
-// The mod's announce_frame (mod/src/announce.c, 810EA280), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's announce_frame (mod/src/announce.c, 810EA280), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EA280 {
 typedef unsigned char u8;
 
@@ -155593,7 +155593,7 @@ namespace nm_810EA288 { u32 nm_entry(u32 arg0); }
 u32 modrep_nat_810EA288(u32 arg0) {
     return nm_810EA288::nm_entry(arg0);
 }
-// The mod's announce_owner (mod/src/announce.c, 810EA288), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's announce_owner (mod/src/announce.c, 810EA288), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EA288 {
 typedef unsigned char u8;
 
@@ -156292,7 +156292,7 @@ void modrep_nat_810EA67C(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     nm_810EA67C::nm_entry(arg0);
 }
-// The mod's free_part (mod/src/announce.c, 810EA67C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's free_part (mod/src/announce.c, 810EA67C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EA67C {
 typedef unsigned char u8;
 
@@ -156992,7 +156992,7 @@ void modrep_nat_810EA780(recomp_context* ctx, P<u32> arg0, P<u32> arg1, P<u32> a
     nm_frame_base = frame.base;
     nm_810EA780::nm_entry(arg0, arg1, arg2);
 }
-// The mod's mtx_mul (mod/src/announce.c, 810EA780), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's mtx_mul (mod/src/announce.c, 810EA780), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EA780 {
 typedef unsigned char u8;
 
@@ -157680,7 +157680,7 @@ void modrep_nat_810EA99C(recomp_context* ctx, s32 arg0, s32 arg1, s32 arg2, s32 
     LiftFrame frame(ctx, 0x10);
     nm_810EA99C::nm_entry(arg0, arg1, arg2, arg3, arg4, arg5, arg6);
 }
-// The mod's arcctl_port (mod/src/arcctl.c, 810EA99C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcctl_port (mod/src/arcctl.c, 810EA99C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EA99C {
 typedef unsigned char u8;
 
@@ -158317,7 +158317,7 @@ void modrep_nat_810EBFB8(recomp_context* ctx, s32 arg0, u32 arg1) {
     nm_frame_base = frame.base;
     nm_810EBFB8::nm_entry(arg0, arg1);
 }
-// The mod's arcctl_draw (mod/src/arcctl.c, 810EBFB8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcctl_draw (mod/src/arcctl.c, 810EBFB8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EBFB8 {
 typedef unsigned char u8;
 
@@ -158932,7 +158932,7 @@ namespace nm_810EC380 { s32 nm_entry(s32 arg0); }
 s32 modrep_nat_810EC380(s32 arg0) {
     return nm_810EC380::nm_entry(arg0);
 }
-// The mod's w_in (mod/src/arcctl.c, 810EC380), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's w_in (mod/src/arcctl.c, 810EC380), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EC380 {
 typedef unsigned char u8;
 
@@ -159485,7 +159485,7 @@ u32 modrep_nat_810EC5D0(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810EC5D0::nm_entry(arg0);
 }
-// The mod's story_card_text (mod/src/story.c, 810EC5D0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_card_text (mod/src/story.c, 810EC5D0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EC5D0 {
 typedef unsigned char u8;
 
@@ -160260,7 +160260,7 @@ u32 modrep_nat_810ECF28(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810ECF28::nm_entry(arg0);
 }
-// The mod's story_scene_text (mod/src/story.c, 810ECF28), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_scene_text (mod/src/story.c, 810ECF28), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810ECF28 {
 typedef unsigned char u8;
 
@@ -161029,7 +161029,7 @@ namespace nm_810EDC78 { s32 nm_entry(); }
 s32 modrep_nat_810EDC78() {
     return nm_810EDC78::nm_entry();
 }
-// The mod's story_active (mod/src/story.c, 810EDC78), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_active (mod/src/story.c, 810EDC78), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EDC78 {
 typedef unsigned char u8;
 
@@ -161790,7 +161790,7 @@ namespace nm_810EDC88 { s32 nm_entry(); }
 s32 modrep_nat_810EDC88() {
     return nm_810EDC88::nm_entry();
 }
-// The mod's story_xarena (mod/src/story.c, 810EDC88), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_xarena (mod/src/story.c, 810EDC88), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EDC88 {
 typedef unsigned char u8;
 
@@ -162559,7 +162559,7 @@ namespace nm_810EDCEC { void nm_entry(s32 arg0); }
 void modrep_nat_810EDCEC(s32 arg0) {
     nm_810EDCEC::nm_entry(arg0);
 }
-// The mod's story_save_swap (mod/src/story.c, 810EDCEC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_save_swap (mod/src/story.c, 810EDCEC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EDCEC {
 typedef unsigned char u8;
 
@@ -163353,7 +163353,7 @@ void modrep_nat_810EFEA8(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810EFEA8::nm_entry();
 }
-// The mod's story_rescan (mod/src/story.c, 810EFEA8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_rescan (mod/src/story.c, 810EFEA8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EFEA8 {
 typedef unsigned char u8;
 
@@ -164137,7 +164137,7 @@ s32 modrep_nat_810EFF8C(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810EFF8C::nm_entry();
 }
-// The mod's story_count (mod/src/story.c, 810EFF8C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_count (mod/src/story.c, 810EFF8C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810EFF8C {
 typedef unsigned char u8;
 
@@ -164926,7 +164926,7 @@ s32 modrep_nat_810F0204(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810F0204::nm_entry(arg0);
 }
-// The mod's story_belt (mod/src/story.c, 810F0204), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_belt (mod/src/story.c, 810F0204), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F0204 {
 typedef unsigned char u8;
 
@@ -165712,7 +165712,7 @@ s32 modrep_nat_810F035C(recomp_context* ctx, s32 arg0, P<s8> arg1, s32 arg2) {
     nm_ctx = ctx;
     return nm_810F035C::nm_entry(arg0, arg1, arg2);
 }
-// The mod's story_error (mod/src/story.c, 810F035C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_error (mod/src/story.c, 810F035C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F035C {
 typedef unsigned char u8;
 
@@ -166504,7 +166504,7 @@ s32 modrep_nat_810F04C0(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810F04C0::nm_entry(arg0);
 }
-// The mod's story_start_builtin (mod/src/story.c, 810F04C0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_start_builtin (mod/src/story.c, 810F04C0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F04C0 {
 typedef unsigned char u8;
 
@@ -167291,7 +167291,7 @@ namespace nm_810F0630 { s32 nm_entry(); }
 s32 modrep_nat_810F0630() {
     return nm_810F0630::nm_entry();
 }
-// The mod's story_tron_video (mod/src/story.c, 810F0630), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_tron_video (mod/src/story.c, 810F0630), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F0630 {
 typedef unsigned char u8;
 
@@ -168055,7 +168055,7 @@ void modrep_nat_810F0AD0(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_810F0AD0::nm_entry(arg0, arg1);
 }
-// The mod's apply_sets (mod/src/story.c, 810F0AD0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's apply_sets (mod/src/story.c, 810F0AD0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F0AD0 {
 typedef unsigned char u8;
 
@@ -168838,7 +168838,7 @@ namespace nm_810F1188 { s32 nm_entry(); }
 s32 modrep_nat_810F1188() {
     return nm_810F1188::nm_entry();
 }
-// The mod's story_arena_now (mod/src/story.c, 810F1188), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_arena_now (mod/src/story.c, 810F1188), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F1188 {
 typedef unsigned char u8;
 
@@ -169629,7 +169629,7 @@ s32 modrep_nat_810F1244(recomp_context* ctx, u32 arg0, u32 arg1, s32 arg2, s32 a
     nm_frame_base = frame.base;
     return nm_810F1244::nm_entry(arg0, arg1, arg2, arg3, arg4);
 }
-// The mod's run_conds (mod/src/story.c, 810F1244), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's run_conds (mod/src/story.c, 810F1244), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F1244 {
 typedef unsigned char u8;
 
@@ -170419,7 +170419,7 @@ u32 modrep_nat_810F13FC(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810F13FC::nm_entry();
 }
-// The mod's story_branch (mod/src/story.c, 810F13FC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_branch (mod/src/story.c, 810F13FC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F13FC {
 typedef unsigned char u8;
 
@@ -171266,7 +171266,7 @@ s32 modrep_nat_810F17C0(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_810F17C0::nm_entry(arg0, arg1);
 }
-// The mod's game_cond (mod/src/story.c, 810F17C0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's game_cond (mod/src/story.c, 810F17C0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F17C0 {
 typedef unsigned char u8;
 
@@ -172039,7 +172039,7 @@ s32 modrep_nat_810F1A0C(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_frame_base = frame.base;
     return nm_810F1A0C::nm_entry(arg0, arg1);
 }
-// The mod's story_co_call (mod/src/story.c, 810F1A0C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's story_co_call (mod/src/story.c, 810F1A0C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F1A0C {
 typedef unsigned char u8;
 
@@ -172807,7 +172807,7 @@ namespace nm_810F1A90 { f32 nm_entry(f32 arg0); }
 f32 modrep_nat_810F1A90(f32 arg0) {
     return nm_810F1A90::nm_entry(arg0);
 }
-// The mod's cam_sqrt (mod/src/story.c, 810F1A90), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's cam_sqrt (mod/src/story.c, 810F1A90), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F1A90 {
 typedef unsigned char u8;
 
@@ -173569,7 +173569,7 @@ void modrep_nat_810F44FC(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810F44FC::nm_entry();
 }
-// The mod's save_restore (mod/src/save.c, 810F44FC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's save_restore (mod/src/save.c, 810F44FC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F44FC {
 typedef unsigned char u8;
 
@@ -174185,7 +174185,7 @@ namespace nm_810F470C { void nm_entry(); }
 void modrep_nat_810F470C() {
     nm_810F470C::nm_entry();
 }
-// The mod's save_sidecar_loaded (mod/src/save.c, 810F470C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's save_sidecar_loaded (mod/src/save.c, 810F470C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F470C {
 typedef unsigned char u8;
 
@@ -174791,7 +174791,7 @@ namespace nm_810F4724 { s32 nm_entry(); }
 s32 modrep_nat_810F4724() {
     return nm_810F4724::nm_entry();
 }
-// The mod's save_sidecar_read (mod/src/save.c, 810F4724), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's save_sidecar_read (mod/src/save.c, 810F4724), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F4724 {
 typedef unsigned char u8;
 
@@ -175406,7 +175406,7 @@ void modrep_nat_810F4A48(recomp_context* ctx, u32 arg0, u32 arg1, u32 arg2) {
     frame.keep(0x30, ctx->r16);
     nm_810F4A48::nm_entry(arg0, arg1, arg2);
 }
-// The mod's qa_new_champion (mod/src/save.c, 810F4A48), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's qa_new_champion (mod/src/save.c, 810F4A48), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F4A48 {
 typedef unsigned char u8;
 
@@ -176014,7 +176014,7 @@ namespace nm_810F4E04 { u32 nm_entry(P<u32> arg0, P<u32> arg1, u32 arg2); }
 u32 modrep_nat_810F4E04(P<u32> arg0, P<u32> arg1, u32 arg2) {
     return nm_810F4E04::nm_entry(arg0, arg1, arg2);
 }
-// The mod's memcpy (mod/src/util.c, 810F4E04), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's memcpy (mod/src/util.c, 810F4E04), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F4E04 {
 
 typedef unsigned char u8;
@@ -176491,7 +176491,7 @@ namespace nm_810F4E30 { void nm_entry(u32 arg0); }
 void modrep_nat_810F4E30(u32 arg0) {
     nm_810F4E30::nm_entry(arg0);
 }
-// The mod's tron_frame_begin (mod/src/tron.c, 810F4E30), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_frame_begin (mod/src/tron.c, 810F4E30), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F4E30 {
 typedef unsigned char u8;
 
@@ -177113,7 +177113,7 @@ namespace nm_810F51AC { void nm_entry(); }
 void modrep_nat_810F51AC() {
     nm_810F51AC::nm_entry();
 }
-// The mod's tron_forget_patches (mod/src/tron.c, 810F51AC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_forget_patches (mod/src/tron.c, 810F51AC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F51AC {
 typedef unsigned char u8;
 
@@ -177738,7 +177738,7 @@ void modrep_nat_810F51B8(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810F51B8::nm_entry();
 }
-// The mod's tron_native_cancel (mod/src/tron.c, 810F51B8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_native_cancel (mod/src/tron.c, 810F51B8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F51B8 {
 typedef unsigned char u8;
 
@@ -178364,7 +178364,7 @@ s32 modrep_nat_810F5210(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_810F5210::nm_entry(arg0);
 }
-// The mod's tron_ring_song (mod/src/tron.c, 810F5210), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_ring_song (mod/src/tron.c, 810F5210), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F5210 {
 typedef unsigned char u8;
 
@@ -178991,7 +178991,7 @@ s32 modrep_nat_810F5240(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810F5240::nm_entry(arg0);
 }
-// The mod's tron_music (mod/src/tron.c, 810F5240), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_music (mod/src/tron.c, 810F5240), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F5240 {
 typedef unsigned char u8;
 
@@ -179641,7 +179641,7 @@ namespace nm_810F53A0 { void nm_entry(s32 arg0); }
 void modrep_nat_810F53A0(s32 arg0) {
     nm_810F53A0::nm_entry(arg0);
 }
-// The mod's tron_video_picked (mod/src/tron.c, 810F53A0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_video_picked (mod/src/tron.c, 810F53A0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F53A0 {
 typedef unsigned char u8;
 
@@ -180258,8 +180258,8 @@ namespace nm_810F53A0 { void nm_bind() { vid_k.a = lift_mod_address(0, 0x3373D4)
 
 // -----------------------------------------------------------------------------------------------------------------------------
 // New feature (Ultimate No Mercy): tron_story (mod/src/tron.c), the mod's function at 0x810F53E4.
-//   A story scene's Titantron shot (2026-11-02, the user: "a closeup of the titan tron in the arena, not just a full screen
-//   titantron"): the man's video on the arena's own screen while the shot lasts (story.c SO_TRON). 0: off.
+//   A story scene's Titantron shot (2026-11-02, requirement: a close-up of the Titantron in the arena, not just a full-screen
+//   Titantron): the man's video on the arena's own screen while the shot lasts (story.c SO_TRON). 0: off.
 // Native C++ in place of Stage 1's translation of it, exactly as the random tester proved it against that translation
 // (200,000 random tests, no difference, every instruction reached), with the game's bindings (tools/aot/mod_native.py).
 }  // (namespace game: the native mod's header goes outside it)
@@ -180269,7 +180269,7 @@ namespace nm_810F53E4 { void nm_entry(s32 arg0); }
 void modrep_nat_810F53E4(s32 arg0) {
     nm_810F53E4::nm_entry(arg0);
 }
-// The mod's tron_story (mod/src/tron.c, 810F53E4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_story (mod/src/tron.c, 810F53E4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F53E4 {
 typedef unsigned char u8;
 
@@ -180903,7 +180903,7 @@ namespace nm_810F5428 { void nm_entry(s32 arg0); }
 void modrep_nat_810F5428(s32 arg0) {
     nm_810F5428::nm_entry(arg0);
 }
-// The mod's tron_story_arena (mod/src/tron.c, 810F5428), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_story_arena (mod/src/tron.c, 810F5428), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F5428 {
 typedef unsigned char u8;
 
@@ -181523,7 +181523,7 @@ namespace nm_810F5434 { s32 nm_entry(s32 arg0, P<u32> arg1, P<u32> arg2); }
 s32 modrep_nat_810F5434(s32 arg0, P<u32> arg1, P<u32> arg2) {
     return nm_810F5434::nm_entry(arg0, arg1, arg2);
 }
-// The mod's tron_screen_place (mod/src/tron.c, 810F5434), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_screen_place (mod/src/tron.c, 810F5434), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F5434 {
 typedef unsigned char u8;
 
@@ -182155,7 +182155,7 @@ u32 modrep_nat_810F552C(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810F552C::nm_entry();
 }
-// The mod's tron_qa (mod/src/tron.c, 810F552C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_qa (mod/src/tron.c, 810F552C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F552C {
 typedef unsigned char u8;
 
@@ -182784,7 +182784,7 @@ s32 modrep_nat_810F5594(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810F5594::nm_entry();
 }
-// The mod's tron_mode (mod/src/tron.c, 810F5594), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_mode (mod/src/tron.c, 810F5594), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F5594 {
 typedef unsigned char u8;
 
@@ -183444,7 +183444,7 @@ void modrep_nat_810F571C(recomp_context* ctx) {
     nm_frame_base = frame.base;
     nm_810F571C::nm_entry();
 }
-// The mod's tron_main (mod/src/tron.c, 810F571C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_main (mod/src/tron.c, 810F571C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F571C {
 typedef unsigned char u8;
 
@@ -184111,7 +184111,7 @@ void modrep_nat_810F70C4(recomp_context* ctx) {
     frame.keep(0x34, ctx->r31);
     nm_810F70C4::nm_entry();
 }
-// The mod's hc_camera (mod/src/tron.c, 810F70C4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's hc_camera (mod/src/tron.c, 810F70C4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F70C4 {
 typedef unsigned char u8;
 
@@ -184757,7 +184757,7 @@ namespace nm_810F7394 { void nm_entry(u32 arg0, P<u32> arg1); }
 void modrep_nat_810F7394(u32 arg0, P<u32> arg1) {
     nm_810F7394::nm_entry(arg0, arg1);
 }
-// The mod's hc_mvp (mod/src/tron.c, 810F7394), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's hc_mvp (mod/src/tron.c, 810F7394), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F7394 {
 typedef unsigned char u8;
 
@@ -185383,7 +185383,7 @@ namespace nm_810F7494 { f32 nm_entry(f32 arg0); }
 f32 modrep_nat_810F7494(f32 arg0) {
     return nm_810F7494::nm_entry(arg0);
 }
-// The mod's hc_sqrt (mod/src/tron.c, 810F7494), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's hc_sqrt (mod/src/tron.c, 810F7494), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F7494 {
 typedef unsigned char u8;
 
@@ -186001,7 +186001,7 @@ namespace nm_810F7840 { void nm_entry(P<u32> arg0, u32 arg1); }
 void modrep_nat_810F7840(P<u32> arg0, u32 arg1) {
     nm_810F7840::nm_entry(arg0, arg1);
 }
-// The mod's mtx_fixed (mod/src/tron.c, 810F7840), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's mtx_fixed (mod/src/tron.c, 810F7840), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F7840 {
 typedef unsigned char u8;
 
@@ -186642,7 +186642,7 @@ void modrep_nat_810F9DC8(recomp_context* ctx, s32 arg0, u32 arg1) {
     frame.keep(0x0, ctx->r16);
     nm_810F9DC8::nm_entry(arg0, arg1);
 }
-// The mod's anim_find (mod/src/tron.c, 810F9DC8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's anim_find (mod/src/tron.c, 810F9DC8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810F9DC8 {
 typedef unsigned char u8;
 
@@ -187301,7 +187301,7 @@ void modrep_nat_810FA234(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810FA234::nm_entry();
 }
-// The mod's arena_raw_anim (mod/src/arena.c, 810FA234), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_raw_anim (mod/src/arena.c, 810FA234), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FA234 {
 typedef unsigned char u8;
 
@@ -187980,7 +187980,7 @@ s32 modrep_nat_810FA6B4(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810FA6B4::nm_entry();
 }
-// The mod's arena_current (mod/src/arena.c, 810FA6B4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_current (mod/src/arena.c, 810FA6B4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FA6B4 {
 typedef unsigned char u8;
 
@@ -188617,7 +188617,7 @@ u32 modrep_nat_810FA810(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_frame_base = frame.base;
     return nm_810FA810::nm_entry(arg0, arg1);
 }
-// The mod's arena_file (mod/src/arena.c, 810FA810), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_file (mod/src/arena.c, 810FA810), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FA810 {
 typedef unsigned char u8;
 
@@ -189253,7 +189253,7 @@ s32 modrep_nat_810FA9B4(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_810FA9B4::nm_entry();
 }
-// The mod's arena_count (mod/src/arena.c, 810FA9B4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_count (mod/src/arena.c, 810FA9B4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FA9B4 {
 typedef unsigned char u8;
 
@@ -189874,7 +189874,7 @@ s32 modrep_nat_810FB524(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810FB524::nm_entry(arg0);
 }
-// The mod's arena_there (mod/src/arena.c, 810FB524), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_there (mod/src/arena.c, 810FB524), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FB524 {
 typedef unsigned char u8;
 
@@ -190501,7 +190501,7 @@ s32 modrep_nat_810FB668(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810FB668::nm_entry(arg0);
 }
-// The mod's arena_venue (mod/src/arena.c, 810FB668), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_venue (mod/src/arena.c, 810FB668), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FB668 {
 typedef unsigned char u8;
 
@@ -191124,7 +191124,7 @@ void modrep_nat_810FB78C(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_810FB78C::nm_entry(arg0);
 }
-// The mod's arena_choose (mod/src/arena.c, 810FB78C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_choose (mod/src/arena.c, 810FB78C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FB78C {
 typedef unsigned char u8;
 
@@ -191738,7 +191738,7 @@ namespace nm_810FBED4 { s32 nm_entry(); }
 s32 modrep_nat_810FBED4() {
     return nm_810FBED4::nm_entry();
 }
-// The mod's arena_picked (mod/src/arena.c, 810FBED4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_picked (mod/src/arena.c, 810FBED4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FBED4 {
 typedef unsigned char u8;
 
@@ -192342,7 +192342,7 @@ namespace nm_810FBEE0 { s32 nm_entry(); }
 s32 modrep_nat_810FBEE0() {
     return nm_810FBEE0::nm_entry();
 }
-// The mod's arena_has_table (mod/src/arena.c, 810FBEE0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_has_table (mod/src/arena.c, 810FBEE0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FBEE0 {
 typedef unsigned char u8;
 
@@ -192939,7 +192939,7 @@ namespace nm_810FBEE0 { void nm_bind() { arena_no_table.a = lift_mod_address(0, 
 // New feature (Ultimate No Mercy): arena_ringstage_of (mod/src/arena.c), the mod's function at 0x810FBEF0.
 //   the ring arena of venue v about to be built (func_8001B220 -> 8001B548, or the ring made again in place at the
 //   entrances' end: func_8001B3E4 -> 8001C62C / 8001B548): its data
-//   Changed for new features (Ultimate No Mercy): the stages agent, 2026-11-20 -- the ring-and-stage map of venue v's ring
+//   Changed for new features (Ultimate No Mercy): the stages work, 2026-11-20 -- the ring-and-stage map of venue v's ring
 //   world, by itself (arena_ringstage.c ringstage_area_change asks it of the start venue, from backstage)
 // Native C++ in place of Stage 1's translation of it, exactly as the random tester proved it against that translation
 // (200,000 random tests, no difference, every instruction reached), with the game's bindings (tools/aot/mod_native.py).
@@ -192961,7 +192961,7 @@ s32 modrep_nat_810FBEF0(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_810FBEF0::nm_entry(arg0);
 }
-// The mod's arena_ringstage_of (mod/src/arena.c, 810FBEF0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_ringstage_of (mod/src/arena.c, 810FBEF0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FBEF0 {
 typedef unsigned char u8;
 
@@ -193592,7 +193592,7 @@ void modrep_nat_810FC9E8(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_810FC9E8::nm_entry(arg0);
 }
-// The mod's arena_hook_build (mod/src/arena.c, 810FC9E8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_hook_build (mod/src/arena.c, 810FC9E8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FC9E8 {
 typedef unsigned char u8;
 
@@ -194204,7 +194204,7 @@ void modrep_nat_810FCA30(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_810FCA30::nm_entry(arg0);
 }
-// The mod's arena_hook_scene (mod/src/arena.c, 810FCA30), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_hook_scene (mod/src/arena.c, 810FCA30), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FCA30 {
 typedef unsigned char u8;
 
@@ -194814,7 +194814,7 @@ namespace nm_810FD9F8 { void nm_entry(P<u16> arg0, P<u16> arg1, s32 arg2); }
 void modrep_nat_810FD9F8(P<u16> arg0, P<u16> arg1, s32 arg2) {
     nm_810FD9F8::nm_entry(arg0, arg1, arg2);
 }
-// The mod's arena_page_pad (mod/src/arena.c, 810FD9F8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_page_pad (mod/src/arena.c, 810FD9F8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FD9F8 {
 typedef unsigned char u8;
 
@@ -195427,7 +195427,7 @@ void modrep_nat_810FDA58(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_810FDA58::nm_entry();
 }
-// The mod's arena_frame (mod/src/arena.c, 810FDA58), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_frame (mod/src/arena.c, 810FDA58), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FDA58 {
 typedef unsigned char u8;
 
@@ -196040,7 +196040,7 @@ namespace nm_810FDE30 { s32 nm_entry(); }
 s32 modrep_nat_810FDE30() {
     return nm_810FDE30::nm_entry();
 }
-// The mod's ringstage_front (mod/src/arena_ringstage.c, 810FDE30), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ringstage_front (mod/src/arena_ringstage.c, 810FDE30), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FDE30 {
 typedef unsigned char u8;
 
@@ -196571,7 +196571,7 @@ f32 modrep_nat_810FDE54(recomp_context* ctx, f32 arg0, f32 arg1) {
     nm_ctx = ctx;
     return nm_810FDE54::nm_entry(arg0, arg1);
 }
-// The mod's ringstage_ground_at (mod/src/arena_ringstage.c, 810FDE54), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ringstage_ground_at (mod/src/arena_ringstage.c, 810FDE54), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FDE54 {
 typedef unsigned char u8;
 
@@ -197105,7 +197105,7 @@ namespace nm_810FE628 { void nm_entry(s32 arg0); }
 void modrep_nat_810FE628(s32 arg0) {
     nm_810FE628::nm_entry(arg0);
 }
-// The mod's ringstage_take (mod/src/arena_ringstage.c, 810FE628), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ringstage_take (mod/src/arena_ringstage.c, 810FE628), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FE628 {
 typedef unsigned char u8;
 
@@ -197662,7 +197662,7 @@ f32 modrep_nat_810FE9F8(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_810FE9F8::nm_entry(arg0);
 }
-// The mod's ringstage_lift (mod/src/arena_ringstage.c, 810FE9F8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ringstage_lift (mod/src/arena_ringstage.c, 810FE9F8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FE9F8 {
 typedef unsigned char u8;
 
@@ -198227,7 +198227,7 @@ void modrep_nat_810FEBD0(recomp_context* ctx, P<u32> arg0) {
     nm_ctx = ctx;
     nm_810FEBD0::nm_entry(arg0);
 }
-// The mod's ringstage_replay_lift (mod/src/arena_ringstage.c, 810FEBD0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ringstage_replay_lift (mod/src/arena_ringstage.c, 810FEBD0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FEBD0 {
 typedef unsigned char u8;
 
@@ -198769,7 +198769,7 @@ f32 modrep_nat_810FF668(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_810FF668::nm_entry(arg0);
 }
-// The mod's ringstage_shadow (mod/src/arena_ringstage.c, 810FF668), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ringstage_shadow (mod/src/arena_ringstage.c, 810FF668), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FF668 {
 typedef unsigned char u8;
 
@@ -199306,7 +199306,7 @@ void modrep_nat_810FF710(recomp_context* ctx, u32 arg0, s32 arg1, f32 arg2, f32 
     nm_ctx = ctx;
     nm_810FF710::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's ringstage_shadow_call (mod/src/arena_ringstage.c, 810FF710), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ringstage_shadow_call (mod/src/arena_ringstage.c, 810FF710), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FF710 {
 typedef unsigned char u8;
 
@@ -199851,7 +199851,7 @@ namespace nm_810FF7C8 { s32 nm_entry(u32 arg0); }
 s32 modrep_nat_810FF7C8(u32 arg0) {
     return nm_810FF7C8::nm_entry(arg0);
 }
-// The mod's ringstage_door_open (mod/src/arena_ringstage.c, 810FF7C8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ringstage_door_open (mod/src/arena_ringstage.c, 810FF7C8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FF7C8 {
 typedef unsigned char u8;
 
@@ -200403,7 +200403,7 @@ s32 modrep_nat_810FF9E4(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     return nm_810FF9E4::nm_entry(arg0, arg1);
 }
-// The mod's ringstage_area_change (mod/src/arena_ringstage.c, 810FF9E4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's ringstage_area_change (mod/src/arena_ringstage.c, 810FF9E4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_810FF9E4 {
 typedef unsigned char u8;
 
@@ -200949,7 +200949,7 @@ s32 modrep_nat_811005D8(recomp_context* ctx, f32 arg0, f32 arg1, f32 arg2, f32 a
     nm_ctx = ctx;
     return nm_811005D8::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's clear_line (mod/src/arena_ringstage.c, 811005D8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's clear_line (mod/src/arena_ringstage.c, 811005D8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811005D8 {
 typedef unsigned char u8;
 
@@ -201501,7 +201501,7 @@ s32 modrep_nat_81101008(recomp_context* ctx, f32 arg0, f32 arg1, f32 arg2, f32 a
     frame.keep_double(0x28, ctx->f20.u64);
     return nm_81101008::nm_entry(arg0, arg1, arg2, arg3, arg4);
 }
-// The mod's walls_clear (mod/src/arena_ringstage.c, 81101008), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's walls_clear (mod/src/arena_ringstage.c, 81101008), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81101008 {
 typedef unsigned char u8;
 
@@ -202061,7 +202061,7 @@ namespace nm_811026BC { f32 nm_entry(); }
 f32 modrep_nat_811026BC() {
     return nm_811026BC::nm_entry();
 }
-// The mod's qa_back_mid (mod/src/arena_ringstage.c, 811026BC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's qa_back_mid (mod/src/arena_ringstage.c, 811026BC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811026BC {
 typedef unsigned char u8;
 
@@ -202597,7 +202597,7 @@ namespace nm_811027BC { void nm_entry(P<u8> arg0, s32 arg1); }
 void modrep_nat_811027BC(P<u8> arg0, s32 arg1) {
     nm_811027BC::nm_entry(arg0, arg1);
 }
-// The mod's arena_entrance_fill (mod/src/arena_entrance.c, 811027BC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_entrance_fill (mod/src/arena_entrance.c, 811027BC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811027BC {
 typedef unsigned char u8;
 
@@ -203099,7 +203099,7 @@ namespace nm_81103320 { s32 nm_entry(s32 arg0, P<u32> arg1, P<u32> arg2); }
 s32 modrep_nat_81103320(s32 arg0, P<u32> arg1, P<u32> arg2) {
     return nm_81103320::nm_entry(arg0, arg1, arg2);
 }
-// The mod's arena_ring_set (mod/src/arena_ring.c, 81103320), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_ring_set (mod/src/arena_ring.c, 81103320), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81103320 {
 typedef unsigned char u8;
 
@@ -203583,7 +203583,7 @@ namespace nm_81103374 { s32 nm_entry(s32 arg0); }
 s32 modrep_nat_81103374(s32 arg0) {
     return nm_81103374::nm_entry(arg0);
 }
-// The mod's arena_ring_table (mod/src/arena_ring.c, 81103374), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_ring_table (mod/src/arena_ring.c, 81103374), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81103374 {
 typedef unsigned char u8;
 
@@ -204063,7 +204063,7 @@ void modrep_nat_81103388(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     nm_81103388::nm_entry(arg0);
 }
-// The mod's arena_ring_qa (mod/src/arena_ring.c, 81103388), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arena_ring_qa (mod/src/arena_ring.c, 81103388), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81103388 {
 typedef unsigned char u8;
 
@@ -204563,7 +204563,7 @@ void modrep_nat_8110397C(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     nm_8110397C::nm_entry(arg0);
 }
-// The mod's arcade_on_frame (mod/recomp/hooks_recomp.c, 8110397C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_frame (mod/recomp/hooks_recomp.c, 8110397C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8110397C {
 
 
@@ -205537,7 +205537,7 @@ void modrep_nat_8111F914(recomp_context* ctx, s32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_8111F914::nm_entry(arg0, arg1);
 }
-// The mod's plat_view_hd_pack (mod/recomp/hooks_recomp.c, 8111F914), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_view_hd_pack (mod/recomp/hooks_recomp.c, 8111F914), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111F914 {
 
 
@@ -206512,7 +206512,7 @@ void modrep_nat_8111F930(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_ctx = ctx;
     nm_8111F930::nm_entry(arg0, arg1);
 }
-// The mod's arcade_on_frame_list (mod/recomp/hooks_recomp.c, 8111F930), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_frame_list (mod/recomp/hooks_recomp.c, 8111F930), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111F930 {
 
 
@@ -207487,7 +207487,7 @@ void modrep_nat_8111F978(recomp_context* ctx, u32 arg0, u32 arg1, s32 arg2, s32 
     nm_ctx = ctx;
     nm_8111F978::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's arcade_on_frame_list_end (mod/recomp/hooks_recomp.c, 8111F978), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_frame_list_end (mod/recomp/hooks_recomp.c, 8111F978), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111F978 {
 
 
@@ -208460,7 +208460,7 @@ void modrep_nat_8111F99C(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_8111F99C::nm_entry();
 }
-// The mod's arcade_on_frame_list_sent (mod/recomp/hooks_recomp.c, 8111F99C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_frame_list_sent (mod/recomp/hooks_recomp.c, 8111F99C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111F99C {
 
 
@@ -209432,7 +209432,7 @@ void modrep_nat_8111F9B8(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_8111F9B8::nm_entry(arg0, arg1);
 }
-// The mod's plat_view_tron (mod/recomp/hooks_recomp.c, 8111F9B8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_view_tron (mod/recomp/hooks_recomp.c, 8111F9B8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111F9B8 {
 
 
@@ -210406,7 +210406,7 @@ s32 modrep_nat_8111F9D4(recomp_context* ctx, u32 arg0, u32 arg1, s32 arg2) {
     nm_ctx = ctx;
     return nm_8111F9D4::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_entrance_media (mod/recomp/hooks_recomp.c, 8111F9D4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_entrance_media (mod/recomp/hooks_recomp.c, 8111F9D4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111F9D4 {
 
 
@@ -211381,7 +211381,7 @@ void modrep_nat_8111F9F0(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_8111F9F0::nm_entry(arg0);
 }
-// The mod's arcade_on_frame_take (mod/recomp/hooks_recomp.c, 8111F9F0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_frame_take (mod/recomp/hooks_recomp.c, 8111F9F0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111F9F0 {
 
 
@@ -212359,7 +212359,7 @@ void modrep_nat_8111FA24(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_8111FA24::nm_entry();
 }
-// The mod's arcade_on_frame_taken (mod/recomp/hooks_recomp.c, 8111FA24), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_frame_taken (mod/recomp/hooks_recomp.c, 8111FA24), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FA24 {
 
 
@@ -213337,7 +213337,7 @@ void modrep_nat_8111FA40(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_8111FA40::nm_entry(arg0);
 }
-// The mod's arcade_on_scene_request (mod/recomp/hooks_recomp.c, 8111FA40), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_scene_request (mod/recomp/hooks_recomp.c, 8111FA40), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FA40 {
 
 
@@ -214322,7 +214322,7 @@ s32 modrep_nat_8111FAC0(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_8111FAC0::nm_entry();
 }
-// The mod's plat_heap_test (mod/recomp/hooks_recomp.c, 8111FAC0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_heap_test (mod/recomp/hooks_recomp.c, 8111FAC0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FAC0 {
 
 
@@ -215296,7 +215296,7 @@ void modrep_nat_8111FADC(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_8111FADC::nm_entry();
 }
-// The mod's arcade_on_rules_preset (mod/recomp/hooks_recomp.c, 8111FADC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_rules_preset (mod/recomp/hooks_recomp.c, 8111FADC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FADC {
 
 
@@ -216267,7 +216267,7 @@ namespace nm_8111FAF8 { void nm_entry(s32 arg0, u32 arg1, u32 arg2); }
 void modrep_nat_8111FAF8(s32 arg0, u32 arg1, u32 arg2) {
     nm_8111FAF8::nm_entry(arg0, arg1, arg2);
 }
-// The mod's arcade_on_menu_action (mod/recomp/hooks_recomp.c, 8111FAF8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_menu_action (mod/recomp/hooks_recomp.c, 8111FAF8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FAF8 {
 
 
@@ -217241,7 +217241,7 @@ void modrep_nat_8111FB04(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_8111FB04::nm_entry();
 }
-// The mod's arcade_on_menu_action_done (mod/recomp/hooks_recomp.c, 8111FB04), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_menu_action_done (mod/recomp/hooks_recomp.c, 8111FB04), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FB04 {
 
 
@@ -218218,7 +218218,7 @@ void modrep_nat_8111FB38(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_8111FB38::nm_entry();
 }
-// The mod's arcade_on_number_confirm (mod/recomp/hooks_recomp.c, 8111FB38), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_number_confirm (mod/recomp/hooks_recomp.c, 8111FB38), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FB38 {
 
 
@@ -219190,7 +219190,7 @@ void modrep_nat_8111FB54(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_8111FB54::nm_entry();
 }
-// The mod's arcade_on_number_setup (mod/recomp/hooks_recomp.c, 8111FB54), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_number_setup (mod/recomp/hooks_recomp.c, 8111FB54), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FB54 {
 
 
@@ -220162,7 +220162,7 @@ void modrep_nat_8111FB70(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_8111FB70::nm_entry();
 }
-// The mod's arcade_on_number_setup_done (mod/recomp/hooks_recomp.c, 8111FB70), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_number_setup_done (mod/recomp/hooks_recomp.c, 8111FB70), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FB70 {
 
 
@@ -221134,7 +221134,7 @@ void modrep_nat_8111FB8C(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     nm_8111FB8C::nm_entry(arg0);
 }
-// The mod's arcade_on_row_update (mod/recomp/hooks_recomp.c, 8111FB8C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_row_update (mod/recomp/hooks_recomp.c, 8111FB8C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FB8C {
 
 
@@ -222106,7 +222106,7 @@ void modrep_nat_8111FBA8(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_8111FBA8::nm_entry();
 }
-// The mod's arcade_on_row_update_done (mod/recomp/hooks_recomp.c, 8111FBA8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_row_update_done (mod/recomp/hooks_recomp.c, 8111FBA8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FBA8 {
 
 
@@ -223078,7 +223078,7 @@ void modrep_nat_8111FBC4(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_8111FBC4::nm_entry();
 }
-// The mod's arcade_on_pages_skip (mod/recomp/hooks_recomp.c, 8111FBC4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_pages_skip (mod/recomp/hooks_recomp.c, 8111FBC4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FBC4 {
 
 
@@ -224047,7 +224047,7 @@ namespace nm_8111FBE0 { void nm_entry(s32 arg0); }
 void modrep_nat_8111FBE0(s32 arg0) {
     nm_8111FBE0::nm_entry(arg0);
 }
-// The mod's arcade_on_cpu (mod/recomp/hooks_recomp.c, 8111FBE0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_cpu (mod/recomp/hooks_recomp.c, 8111FBE0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FBE0 {
 
 
@@ -225023,7 +225023,7 @@ void modrep_nat_8111FBEC(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_8111FBEC::nm_entry();
 }
-// The mod's arcade_on_cpu_done (mod/recomp/hooks_recomp.c, 8111FBEC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_cpu_done (mod/recomp/hooks_recomp.c, 8111FBEC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FBEC {
 
 
@@ -226003,7 +226003,7 @@ u32 modrep_nat_8111FC2C(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_8111FC2C::nm_entry(arg0);
 }
-// The mod's plat_reserve (mod/recomp/hooks_recomp.c, 8111FC2C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_reserve (mod/recomp/hooks_recomp.c, 8111FC2C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FC2C {
 
 
@@ -226977,7 +226977,7 @@ s32 modrep_nat_8111FC48(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_8111FC48::nm_entry();
 }
-// The mod's plat_wrestler_hd_count (mod/recomp/hooks_recomp.c, 8111FC48), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_hd_count (mod/recomp/hooks_recomp.c, 8111FC48), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FC48 {
 
 
@@ -227951,7 +227951,7 @@ void modrep_nat_8111FC64(recomp_context* ctx, s32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_8111FC64::nm_entry(arg0, arg1);
 }
-// The mod's plat_wrestler_hd_meta (mod/recomp/hooks_recomp.c, 8111FC64), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_hd_meta (mod/recomp/hooks_recomp.c, 8111FC64), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FC64 {
 
 
@@ -228925,7 +228925,7 @@ s32 modrep_nat_8111FC80(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_8111FC80::nm_entry();
 }
-// The mod's plat_arena_folder_count (mod/recomp/hooks_recomp.c, 8111FC80), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_arena_folder_count (mod/recomp/hooks_recomp.c, 8111FC80), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FC80 {
 
 
@@ -229899,7 +229899,7 @@ void modrep_nat_8111FC9C(recomp_context* ctx, s32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_8111FC9C::nm_entry(arg0, arg1);
 }
-// The mod's plat_arena_folder_get (mod/recomp/hooks_recomp.c, 8111FC9C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_arena_folder_get (mod/recomp/hooks_recomp.c, 8111FC9C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FC9C {
 
 
@@ -230877,7 +230877,7 @@ u32 modrep_nat_8111FCB8(recomp_context* ctx, s32 arg0, u32 arg1, u32 arg2) {
     nm_ctx = ctx;
     return nm_8111FCB8::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_arena_folder_file (mod/recomp/hooks_recomp.c, 8111FCB8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_arena_folder_file (mod/recomp/hooks_recomp.c, 8111FCB8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FCB8 {
 
 
@@ -231859,7 +231859,7 @@ u32 modrep_nat_8111FD28(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_8111FD28::nm_entry(arg0);
 }
-// The mod's plat_pack (mod/recomp/hooks_recomp.c, 8111FD28), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_pack (mod/recomp/hooks_recomp.c, 8111FD28), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FD28 {
 
 
@@ -232837,7 +232837,7 @@ s32 modrep_nat_8111FD6C(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_8111FD6C::nm_entry();
 }
-// The mod's plat_wrestler_video_count (mod/recomp/hooks_recomp.c, 8111FD6C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_video_count (mod/recomp/hooks_recomp.c, 8111FD6C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FD6C {
 
 
@@ -233811,7 +233811,7 @@ void modrep_nat_8111FD88(recomp_context* ctx, s32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_8111FD88::nm_entry(arg0, arg1);
 }
-// The mod's plat_wrestler_video_get (mod/recomp/hooks_recomp.c, 8111FD88), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_video_get (mod/recomp/hooks_recomp.c, 8111FD88), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FD88 {
 
 
@@ -234785,7 +234785,7 @@ s32 modrep_nat_8111FDA4(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_8111FDA4::nm_entry();
 }
-// The mod's plat_wrestler_theme_count (mod/recomp/hooks_recomp.c, 8111FDA4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_theme_count (mod/recomp/hooks_recomp.c, 8111FDA4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FDA4 {
 
 
@@ -235759,7 +235759,7 @@ void modrep_nat_8111FDC0(recomp_context* ctx, s32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_8111FDC0::nm_entry(arg0, arg1);
 }
-// The mod's plat_wrestler_theme_get (mod/recomp/hooks_recomp.c, 8111FDC0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_theme_get (mod/recomp/hooks_recomp.c, 8111FDC0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FDC0 {
 
 
@@ -236733,7 +236733,7 @@ s32 modrep_nat_8111FDDC(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_8111FDDC::nm_entry();
 }
-// The mod's plat_wrestler_count (mod/recomp/hooks_recomp.c, 8111FDDC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_count (mod/recomp/hooks_recomp.c, 8111FDDC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FDDC {
 
 
@@ -237707,7 +237707,7 @@ s32 modrep_nat_8111FDF8(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_8111FDF8::nm_entry();
 }
-// The mod's plat_stock_count (mod/recomp/hooks_recomp.c, 8111FDF8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_stock_count (mod/recomp/hooks_recomp.c, 8111FDF8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FDF8 {
 
 
@@ -238681,7 +238681,7 @@ void modrep_nat_8111FE14(recomp_context* ctx, s32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_8111FE14::nm_entry(arg0, arg1);
 }
-// The mod's plat_stock_get (mod/recomp/hooks_recomp.c, 8111FE14), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_stock_get (mod/recomp/hooks_recomp.c, 8111FE14), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FE14 {
 
 
@@ -239655,7 +239655,7 @@ s32 modrep_nat_8111FE30(recomp_context* ctx, s32 arg0, s32 arg1, u32 arg2) {
     nm_ctx = ctx;
     return nm_8111FE30::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_stock_photo (mod/recomp/hooks_recomp.c, 8111FE30), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_stock_photo (mod/recomp/hooks_recomp.c, 8111FE30), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FE30 {
 
 
@@ -240629,7 +240629,7 @@ void modrep_nat_8111FE4C(recomp_context* ctx, s32 arg0, s32 arg1, s32 arg2, s32 
     nm_ctx = ctx;
     nm_8111FE4C::nm_entry(arg0, arg1, arg2, arg3, arg4);
 }
-// The mod's plat_stock_note (mod/recomp/hooks_recomp.c, 8111FE4C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_stock_note (mod/recomp/hooks_recomp.c, 8111FE4C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FE4C {
 
 
@@ -241603,7 +241603,7 @@ s32 modrep_nat_8111FE7C(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_8111FE7C::nm_entry();
 }
-// The mod's plat_removed_count (mod/recomp/hooks_recomp.c, 8111FE7C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_removed_count (mod/recomp/hooks_recomp.c, 8111FE7C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FE7C {
 
 
@@ -242577,7 +242577,7 @@ s32 modrep_nat_8111FE98(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_8111FE98::nm_entry(arg0);
 }
-// The mod's plat_removed_get (mod/recomp/hooks_recomp.c, 8111FE98), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_removed_get (mod/recomp/hooks_recomp.c, 8111FE98), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FE98 {
 
 
@@ -243551,7 +243551,7 @@ void modrep_nat_8111FEB4(recomp_context* ctx, P<s8> arg0) {
     nm_ctx = ctx;
     nm_8111FEB4::nm_entry(arg0);
 }
-// The mod's plat_removal_text (mod/recomp/hooks_recomp.c, 8111FEB4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_removal_text (mod/recomp/hooks_recomp.c, 8111FEB4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FEB4 {
 
 
@@ -244525,7 +244525,7 @@ s32 modrep_nat_8111FED0(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_8111FED0::nm_entry(arg0);
 }
-// The mod's plat_family_of (mod/recomp/hooks_recomp.c, 8111FED0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_family_of (mod/recomp/hooks_recomp.c, 8111FED0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FED0 {
 
 
@@ -245499,7 +245499,7 @@ s32 modrep_nat_8111FEEC(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_8111FEEC::nm_entry(arg0);
 }
-// The mod's plat_family_size (mod/recomp/hooks_recomp.c, 8111FEEC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_family_size (mod/recomp/hooks_recomp.c, 8111FEEC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FEEC {
 
 
@@ -246473,7 +246473,7 @@ u32 modrep_nat_8111FF08(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_8111FF08::nm_entry(arg0, arg1);
 }
-// The mod's plat_family_variant (mod/recomp/hooks_recomp.c, 8111FF08), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_family_variant (mod/recomp/hooks_recomp.c, 8111FF08), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FF08 {
 
 
@@ -247447,7 +247447,7 @@ void modrep_nat_8111FF24(recomp_context* ctx, P<s8> arg0) {
     nm_ctx = ctx;
     nm_8111FF24::nm_entry(arg0);
 }
-// The mod's plat_family_text (mod/recomp/hooks_recomp.c, 8111FF24), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_family_text (mod/recomp/hooks_recomp.c, 8111FF24), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FF24 {
 
 
@@ -248421,7 +248421,7 @@ u32 modrep_nat_8111FF40(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_8111FF40::nm_entry(arg0);
 }
-// The mod's plat_family_slot (mod/recomp/hooks_recomp.c, 8111FF40), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_family_slot (mod/recomp/hooks_recomp.c, 8111FF40), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FF40 {
 
 
@@ -249395,7 +249395,7 @@ u32 modrep_nat_8111FF5C(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_8111FF5C::nm_entry(arg0);
 }
-// The mod's plat_hidden (mod/recomp/hooks_recomp.c, 8111FF5C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_hidden (mod/recomp/hooks_recomp.c, 8111FF5C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FF5C {
 
 
@@ -250369,7 +250369,7 @@ u32 modrep_nat_8111FF78(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_8111FF78::nm_entry(arg0);
 }
-// The mod's plat_wrestler_class (mod/recomp/hooks_recomp.c, 8111FF78), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_class (mod/recomp/hooks_recomp.c, 8111FF78), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FF78 {
 
 
@@ -251343,7 +251343,7 @@ s32 modrep_nat_8111FF94(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     return nm_8111FF94::nm_entry(arg0, arg1);
 }
-// The mod's plat_rivals (mod/recomp/hooks_recomp.c, 8111FF94), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_rivals (mod/recomp/hooks_recomp.c, 8111FF94), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FF94 {
 
 
@@ -252317,7 +252317,7 @@ s32 modrep_nat_8111FFB0(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_8111FFB0::nm_entry(arg0);
 }
-// The mod's plat_family_rest (mod/recomp/hooks_recomp.c, 8111FFB0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_family_rest (mod/recomp/hooks_recomp.c, 8111FFB0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FFB0 {
 
 
@@ -253291,7 +253291,7 @@ u32 modrep_nat_8111FFCC(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     return nm_8111FFCC::nm_entry(arg0, arg1);
 }
-// The mod's plat_wrestler_file (mod/recomp/hooks_recomp.c, 8111FFCC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_file (mod/recomp/hooks_recomp.c, 8111FFCC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FFCC {
 
 
@@ -254265,7 +254265,7 @@ s32 modrep_nat_8111FFE8(recomp_context* ctx, s32 arg0, s32 arg1, u32 arg2) {
     nm_ctx = ctx;
     return nm_8111FFE8::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_wrestler_model (mod/recomp/hooks_recomp.c, 8111FFE8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_model (mod/recomp/hooks_recomp.c, 8111FFE8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8111FFE8 {
 
 
@@ -255239,7 +255239,7 @@ void modrep_nat_81120004(recomp_context* ctx, s32 arg0, s32 arg1, s32 arg2, u32 
     nm_ctx = ctx;
     nm_81120004::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's plat_wrestler_model_note (mod/recomp/hooks_recomp.c, 81120004), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_model_note (mod/recomp/hooks_recomp.c, 81120004), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120004 {
 
 
@@ -256213,7 +256213,7 @@ void modrep_nat_81120020(recomp_context* ctx, u32 arg0, u32 arg1, u32 arg2) {
     nm_ctx = ctx;
     nm_81120020::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_wrestler_model_where (mod/recomp/hooks_recomp.c, 81120020), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_model_where (mod/recomp/hooks_recomp.c, 81120020), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120020 {
 
 
@@ -257187,7 +257187,7 @@ u32 modrep_nat_8112003C(recomp_context* ctx, s32 arg0, s32 arg1, u32 arg2) {
     nm_ctx = ctx;
     return nm_8112003C::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_wrestler_model_check (mod/recomp/hooks_recomp.c, 8112003C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_model_check (mod/recomp/hooks_recomp.c, 8112003C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8112003C {
 
 
@@ -258161,7 +258161,7 @@ void modrep_nat_81120058(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_81120058::nm_entry(arg0, arg1);
 }
-// The mod's plat_wrestler_file_pool (mod/recomp/hooks_recomp.c, 81120058), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_file_pool (mod/recomp/hooks_recomp.c, 81120058), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120058 {
 
 
@@ -259135,7 +259135,7 @@ void modrep_nat_81120074(recomp_context* ctx, s32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_81120074::nm_entry(arg0, arg1);
 }
-// The mod's plat_wrestler_get (mod/recomp/hooks_recomp.c, 81120074), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_get (mod/recomp/hooks_recomp.c, 81120074), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120074 {
 
 
@@ -260109,7 +260109,7 @@ s32 modrep_nat_81120090(recomp_context* ctx, s32 arg0, u32 arg1) {
     nm_ctx = ctx;
     return nm_81120090::nm_entry(arg0, arg1);
 }
-// The mod's plat_wrestler_slots (mod/recomp/hooks_recomp.c, 81120090), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_slots (mod/recomp/hooks_recomp.c, 81120090), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120090 {
 
 
@@ -261083,7 +261083,7 @@ void modrep_nat_811200AC(recomp_context* ctx, u32 arg0, u32 arg1, u32 arg2, u32 
     nm_ctx = ctx;
     nm_811200AC::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's plat_moves_note (mod/recomp/hooks_recomp.c, 811200AC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_moves_note (mod/recomp/hooks_recomp.c, 811200AC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811200AC {
 
 
@@ -262057,7 +262057,7 @@ s32 modrep_nat_811200C8(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     return nm_811200C8::nm_entry(arg0, arg1);
 }
-// The mod's plat_move_own (mod/recomp/hooks_recomp.c, 811200C8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_move_own (mod/recomp/hooks_recomp.c, 811200C8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811200C8 {
 
 
@@ -263031,7 +263031,7 @@ u32 modrep_nat_811200E4(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_811200E4::nm_entry();
 }
-// The mod's plat_move_lib_n (mod/recomp/hooks_recomp.c, 811200E4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_move_lib_n (mod/recomp/hooks_recomp.c, 811200E4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811200E4 {
 
 
@@ -264005,7 +264005,7 @@ u32 modrep_nat_81120100(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_81120100::nm_entry();
 }
-// The mod's plat_move_lib_stamp (mod/recomp/hooks_recomp.c, 81120100), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_move_lib_stamp (mod/recomp/hooks_recomp.c, 81120100), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120100 {
 
 
@@ -264979,7 +264979,7 @@ s32 modrep_nat_8112011C(recomp_context* ctx, s32 arg0, s32 arg1, u32 arg2) {
     nm_ctx = ctx;
     return nm_8112011C::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_wrestler_edit (mod/recomp/hooks_recomp.c, 8112011C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_edit (mod/recomp/hooks_recomp.c, 8112011C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8112011C {
 
 
@@ -265953,7 +265953,7 @@ s32 modrep_nat_81120138(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     return nm_81120138::nm_entry(arg0, arg1);
 }
-// The mod's plat_anim_meta (mod/recomp/hooks_recomp.c, 81120138), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_anim_meta (mod/recomp/hooks_recomp.c, 81120138), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120138 {
 
 
@@ -266927,7 +266927,7 @@ u32 modrep_nat_81120154(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_81120154::nm_entry(arg0);
 }
-// The mod's plat_anim_rom (mod/recomp/hooks_recomp.c, 81120154), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_anim_rom (mod/recomp/hooks_recomp.c, 81120154), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120154 {
 
 
@@ -267901,7 +267901,7 @@ void modrep_nat_81120170(recomp_context* ctx, u32 arg0, u32 arg1, u32 arg2) {
     nm_ctx = ctx;
     nm_81120170::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_anim_read (mod/recomp/hooks_recomp.c, 81120170), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_anim_read (mod/recomp/hooks_recomp.c, 81120170), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120170 {
 
 
@@ -268875,7 +268875,7 @@ void modrep_nat_8112018C(recomp_context* ctx, u32 arg0, u32 arg1, u32 arg2, u32 
     nm_ctx = ctx;
     nm_8112018C::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's plat_movex_where (mod/recomp/hooks_recomp.c, 8112018C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_movex_where (mod/recomp/hooks_recomp.c, 8112018C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8112018C {
 
 
@@ -269849,7 +269849,7 @@ s32 modrep_nat_811201A8(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     return nm_811201A8::nm_entry(arg0);
 }
-// The mod's plat_wrestler_find (mod/recomp/hooks_recomp.c, 811201A8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_find (mod/recomp/hooks_recomp.c, 811201A8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811201A8 {
 
 
@@ -270823,7 +270823,7 @@ u32 modrep_nat_811201C4(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_811201C4::nm_entry(arg0);
 }
-// The mod's plat_wrestler_id (mod/recomp/hooks_recomp.c, 811201C4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wrestler_id (mod/recomp/hooks_recomp.c, 811201C4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811201C4 {
 
 
@@ -271797,7 +271797,7 @@ void modrep_nat_811201E0(recomp_context* ctx, s32 arg0, s32 arg1, s32 arg2, s32 
     nm_ctx = ctx;
     nm_811201E0::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's plat_seat_note (mod/recomp/hooks_recomp.c, 811201E0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_seat_note (mod/recomp/hooks_recomp.c, 811201E0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811201E0 {
 
 
@@ -272771,7 +272771,7 @@ void modrep_nat_811201FC(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_ctx = ctx;
     nm_811201FC::nm_entry(arg0, arg1);
 }
-// The mod's plat_sidecar_put (mod/recomp/hooks_recomp.c, 811201FC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_sidecar_put (mod/recomp/hooks_recomp.c, 811201FC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811201FC {
 
 
@@ -273745,7 +273745,7 @@ s32 modrep_nat_81120218(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_81120218::nm_entry(arg0, arg1);
 }
-// The mod's plat_sidecar_get (mod/recomp/hooks_recomp.c, 81120218), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_sidecar_get (mod/recomp/hooks_recomp.c, 81120218), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120218 {
 
 
@@ -274719,7 +274719,7 @@ void modrep_nat_81120234(recomp_context* ctx, u32 arg0, u32 arg1, u32 arg2) {
     nm_ctx = ctx;
     nm_81120234::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_heap_note (mod/recomp/hooks_recomp.c, 81120234), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_heap_note (mod/recomp/hooks_recomp.c, 81120234), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120234 {
 
 
@@ -275693,7 +275693,7 @@ void modrep_nat_81120250(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_81120250::nm_entry(arg0);
 }
-// The mod's arcade_on_page_wait (mod/recomp/hooks_recomp.c, 81120250), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_page_wait (mod/recomp/hooks_recomp.c, 81120250), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120250 {
 
 
@@ -276667,7 +276667,7 @@ void modrep_nat_81120288(recomp_context* ctx, u32 arg0, s32 arg1, s32 arg2, u32 
     nm_ctx = ctx;
     nm_81120288::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's arcade_on_sprite_request (mod/recomp/hooks_recomp.c, 81120288), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_sprite_request (mod/recomp/hooks_recomp.c, 81120288), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120288 {
 
 
@@ -277639,7 +277639,7 @@ void modrep_nat_811202A4(recomp_context* ctx, u32 arg0, u32 arg1, s32 arg2, u32 
     nm_ctx = ctx;
     nm_811202A4::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's arcade_on_sprite_draw (mod/recomp/hooks_recomp.c, 811202A4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_sprite_draw (mod/recomp/hooks_recomp.c, 811202A4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811202A4 {
 
 
@@ -278611,7 +278611,7 @@ void modrep_nat_811202C4(recomp_context* ctx, u32 arg0, s32 arg1) {
     nm_ctx = ctx;
     nm_811202C4::nm_entry(arg0, arg1);
 }
-// The mod's arcade_on_menu_sprites (mod/recomp/hooks_recomp.c, 811202C4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_menu_sprites (mod/recomp/hooks_recomp.c, 811202C4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811202C4 {
 
 
@@ -279582,7 +279582,7 @@ namespace nm_811202E0 { void nm_entry(u32 arg0, P<u32> arg1, P<u32> arg2); }
 void modrep_nat_811202E0(u32 arg0, P<u32> arg1, P<u32> arg2) {
     nm_811202E0::nm_entry(arg0, arg1, arg2);
 }
-// The mod's arcade_on_camera (mod/recomp/hooks_recomp.c, 811202E0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_camera (mod/recomp/hooks_recomp.c, 811202E0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811202E0 {
 
 
@@ -280559,7 +280559,7 @@ void modrep_nat_811202EC(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_811202EC::nm_entry();
 }
-// The mod's arcade_on_overlay (mod/recomp/hooks_recomp.c, 811202EC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_overlay (mod/recomp/hooks_recomp.c, 811202EC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811202EC {
 
 
@@ -281531,7 +281531,7 @@ void modrep_nat_81120308(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120308::nm_entry();
 }
-// The mod's arcade_on_match_step (mod/recomp/hooks_recomp.c, 81120308), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_match_step (mod/recomp/hooks_recomp.c, 81120308), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120308 {
 
 
@@ -282504,7 +282504,7 @@ void modrep_nat_81120324(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120324::nm_entry();
 }
-// The mod's arcade_on_camera_built (mod/recomp/hooks_recomp.c, 81120324), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_camera_built (mod/recomp/hooks_recomp.c, 81120324), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120324 {
 
 
@@ -283480,7 +283480,7 @@ s32 modrep_nat_81120358(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_81120358::nm_entry(arg0);
 }
-// The mod's plat_key_down (mod/recomp/hooks_recomp.c, 81120358), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_key_down (mod/recomp/hooks_recomp.c, 81120358), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120358 {
 
 
@@ -284456,7 +284456,7 @@ s32 modrep_nat_81120378(recomp_context* ctx, u32 arg0, u32 arg1, u32 arg2, u32 a
     nm_ctx = ctx;
     return nm_81120378::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's plat_hd_blend (mod/recomp/hooks_recomp.c, 81120378), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_hd_blend (mod/recomp/hooks_recomp.c, 81120378), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120378 {
 
 
@@ -285430,7 +285430,7 @@ void modrep_nat_81120394(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     nm_81120394::nm_entry(arg0);
 }
-// The mod's plat_hd_hand (mod/recomp/hooks_recomp.c, 81120394), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_hd_hand (mod/recomp/hooks_recomp.c, 81120394), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120394 {
 
 
@@ -286404,7 +286404,7 @@ void modrep_nat_811203B0(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_811203B0::nm_entry(arg0);
 }
-// The mod's plat_hd_time (mod/recomp/hooks_recomp.c, 811203B0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_hd_time (mod/recomp/hooks_recomp.c, 811203B0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811203B0 {
 
 
@@ -287381,7 +287381,7 @@ u32 modrep_nat_811203CC(recomp_context* ctx, P<s8> arg0, u32 arg1) {
     nm_ctx = ctx;
     return nm_811203CC::nm_entry(arg0, arg1);
 }
-// The mod's plat_config (mod/recomp/hooks_recomp.c, 811203CC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_config (mod/recomp/hooks_recomp.c, 811203CC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811203CC {
 static unsigned int recomp_get_config_u32(NPtr<char> p0) { return lift_call<unsigned int>(nm_ctx, ::nm_native_call_recomp_get_config_u32)(p0); }   // (the original calls it: the stand-in)
 
@@ -288361,7 +288361,7 @@ void modrep_nat_81120454(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     nm_81120454::nm_entry(arg0);
 }
-// The mod's plat_picture (mod/recomp/hooks_recomp.c, 81120454), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_picture (mod/recomp/hooks_recomp.c, 81120454), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120454 {
 
 
@@ -289335,7 +289335,7 @@ void modrep_nat_81120470(recomp_context* ctx, s32 arg0, s32 arg1, s32 arg2) {
     nm_ctx = ctx;
     nm_81120470::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_host (mod/recomp/hooks_recomp.c, 81120470), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_host (mod/recomp/hooks_recomp.c, 81120470), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120470 {
 
 
@@ -290309,7 +290309,7 @@ void modrep_nat_8112048C(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_8112048C::nm_entry(arg0, arg1);
 }
-// The mod's plat_view_replace (mod/recomp/hooks_recomp.c, 8112048C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_view_replace (mod/recomp/hooks_recomp.c, 8112048C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8112048C {
 
 
@@ -291282,7 +291282,7 @@ void modrep_nat_811204A8(recomp_context* ctx, P<s8> arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_811204A8::nm_entry(arg0, arg1);
 }
-// The mod's plat_config_set (mod/recomp/hooks_recomp.c, 811204A8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_config_set (mod/recomp/hooks_recomp.c, 811204A8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811204A8 {
 
 
@@ -292259,7 +292259,7 @@ void modrep_nat_8112054C(recomp_context* ctx, s32 arg0, s32 arg1, s32 arg2, s32 
     nm_ctx = ctx;
     nm_8112054C::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's plat_comm_event (mod/recomp/hooks_recomp.c, 8112054C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_comm_event (mod/recomp/hooks_recomp.c, 8112054C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8112054C {
 
 
@@ -293233,7 +293233,7 @@ s32 modrep_nat_81120568(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_81120568::nm_entry(arg0);
 }
-// The mod's plat_comm_tick (mod/recomp/hooks_recomp.c, 81120568), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_comm_tick (mod/recomp/hooks_recomp.c, 81120568), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120568 {
 
 
@@ -294207,7 +294207,7 @@ void modrep_nat_81120584(recomp_context* ctx, s32 arg0, s32 arg1, s32 arg2) {
     nm_ctx = ctx;
     nm_81120584::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_comm_config (mod/recomp/hooks_recomp.c, 81120584), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_comm_config (mod/recomp/hooks_recomp.c, 81120584), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120584 {
 
 
@@ -295181,7 +295181,7 @@ void modrep_nat_811205A0(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_811205A0::nm_entry();
 }
-// The mod's plat_comm_reset (mod/recomp/hooks_recomp.c, 811205A0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_comm_reset (mod/recomp/hooks_recomp.c, 811205A0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811205A0 {
 
 
@@ -296155,7 +296155,7 @@ s32 modrep_nat_811205BC(recomp_context* ctx, s32 arg0, P<s8> arg1, s32 arg2) {
     nm_ctx = ctx;
     return nm_811205BC::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_pad_name (mod/recomp/hooks_recomp.c, 811205BC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_pad_name (mod/recomp/hooks_recomp.c, 811205BC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811205BC {
 
 
@@ -297129,7 +297129,7 @@ u32 modrep_nat_811205D8(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_811205D8::nm_entry(arg0);
 }
-// The mod's plat_pad_buttons (mod/recomp/hooks_recomp.c, 811205D8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_pad_buttons (mod/recomp/hooks_recomp.c, 811205D8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811205D8 {
 
 
@@ -298103,7 +298103,7 @@ s32 modrep_nat_811205F4(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     return nm_811205F4::nm_entry(arg0);
 }
-// The mod's plat_pad_learn_start (mod/recomp/hooks_recomp.c, 811205F4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_pad_learn_start (mod/recomp/hooks_recomp.c, 811205F4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811205F4 {
 
 
@@ -299077,7 +299077,7 @@ s32 modrep_nat_81120610(recomp_context* ctx, s32 arg0, P<s8> arg1, s32 arg2) {
     nm_ctx = ctx;
     return nm_81120610::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_pad_learn_read (mod/recomp/hooks_recomp.c, 81120610), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_pad_learn_read (mod/recomp/hooks_recomp.c, 81120610), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120610 {
 
 
@@ -300051,7 +300051,7 @@ s32 modrep_nat_8112062C(recomp_context* ctx, s32 arg0, P<s8> arg1) {
     nm_ctx = ctx;
     return nm_8112062C::nm_entry(arg0, arg1);
 }
-// The mod's plat_pad_learn_apply (mod/recomp/hooks_recomp.c, 8112062C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_pad_learn_apply (mod/recomp/hooks_recomp.c, 8112062C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8112062C {
 
 
@@ -301025,7 +301025,7 @@ void modrep_nat_81120648(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120648::nm_entry();
 }
-// The mod's plat_pad_swap (mod/recomp/hooks_recomp.c, 81120648), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_pad_swap (mod/recomp/hooks_recomp.c, 81120648), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120648 {
 
 
@@ -301999,7 +301999,7 @@ void modrep_nat_81120664(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120664::nm_entry();
 }
-// The mod's plat_quit (mod/recomp/hooks_recomp.c, 81120664), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_quit (mod/recomp/hooks_recomp.c, 81120664), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120664 {
 
 
@@ -302973,7 +302973,7 @@ s32 modrep_nat_81120680(recomp_context* ctx, s32 arg0, s32 arg1, P<s8> arg2, s32
     nm_ctx = ctx;
     return nm_81120680::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's plat_bind_name (mod/recomp/hooks_recomp.c, 81120680), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_bind_name (mod/recomp/hooks_recomp.c, 81120680), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120680 {
 
 
@@ -303947,7 +303947,7 @@ s32 modrep_nat_8112069C(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_8112069C::nm_entry(arg0, arg1);
 }
-// The mod's plat_bind_start (mod/recomp/hooks_recomp.c, 8112069C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_bind_start (mod/recomp/hooks_recomp.c, 8112069C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8112069C {
 
 
@@ -304921,7 +304921,7 @@ s32 modrep_nat_811206B8(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_811206B8::nm_entry();
 }
-// The mod's plat_bind_poll (mod/recomp/hooks_recomp.c, 811206B8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_bind_poll (mod/recomp/hooks_recomp.c, 811206B8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811206B8 {
 
 
@@ -305895,7 +305895,7 @@ void modrep_nat_811206D4(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     nm_811206D4::nm_entry(arg0, arg1);
 }
-// The mod's plat_bind_clear (mod/recomp/hooks_recomp.c, 811206D4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_bind_clear (mod/recomp/hooks_recomp.c, 811206D4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811206D4 {
 
 
@@ -306869,7 +306869,7 @@ void modrep_nat_811206F0(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_811206F0::nm_entry(arg0);
 }
-// The mod's plat_bind_reset (mod/recomp/hooks_recomp.c, 811206F0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_bind_reset (mod/recomp/hooks_recomp.c, 811206F0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811206F0 {
 
 
@@ -307843,7 +307843,7 @@ s32 modrep_nat_8112070C(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_8112070C::nm_entry(arg0, arg1);
 }
-// The mod's plat_bind_stick (mod/recomp/hooks_recomp.c, 8112070C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_bind_stick (mod/recomp/hooks_recomp.c, 8112070C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8112070C {
 
 
@@ -308817,7 +308817,7 @@ s32 modrep_nat_81120728(recomp_context* ctx) {
     nm_ctx = ctx;
     return nm_81120728::nm_entry();
 }
-// The mod's plat_story_scan (mod/recomp/hooks_recomp.c, 81120728), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_story_scan (mod/recomp/hooks_recomp.c, 81120728), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120728 {
 
 
@@ -309791,7 +309791,7 @@ s32 modrep_nat_81120744(recomp_context* ctx, s32 arg0, P<s8> arg1, s32 arg2) {
     nm_ctx = ctx;
     return nm_81120744::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_story_menu (mod/recomp/hooks_recomp.c, 81120744), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_story_menu (mod/recomp/hooks_recomp.c, 81120744), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120744 {
 
 
@@ -310765,7 +310765,7 @@ s32 modrep_nat_81120760(recomp_context* ctx, s32 arg0, P<s8> arg1, s32 arg2) {
     nm_ctx = ctx;
     return nm_81120760::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_story_error (mod/recomp/hooks_recomp.c, 81120760), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_story_error (mod/recomp/hooks_recomp.c, 81120760), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120760 {
 
 
@@ -311739,7 +311739,7 @@ s32 modrep_nat_8112077C(recomp_context* ctx, s32 arg0, P<u8> arg1, s32 arg2) {
     nm_ctx = ctx;
     return nm_8112077C::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_story_pack (mod/recomp/hooks_recomp.c, 8112077C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_story_pack (mod/recomp/hooks_recomp.c, 8112077C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8112077C {
 
 
@@ -312713,7 +312713,7 @@ s32 modrep_nat_81120798(recomp_context* ctx, P<u8> arg0, s32 arg1) {
     nm_ctx = ctx;
     return nm_81120798::nm_entry(arg0, arg1);
 }
-// The mod's plat_pages_pack (mod/recomp/hooks_recomp.c, 81120798), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_pages_pack (mod/recomp/hooks_recomp.c, 81120798), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120798 {
 
 
@@ -313687,7 +313687,7 @@ s32 modrep_nat_811207B4(recomp_context* ctx, s32 arg0, u32 arg1, u32 arg2, u32 a
     nm_ctx = ctx;
     return nm_811207B4::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's plat_game_call (mod/recomp/hooks_recomp.c, 811207B4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_game_call (mod/recomp/hooks_recomp.c, 811207B4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811207B4 {
 
 
@@ -314664,7 +314664,7 @@ void modrep_nat_81120D60(recomp_context* ctx, u32 arg0, s32 arg1, s32 arg2, u32 
     nm_ctx = ctx;
     nm_81120D60::nm_entry(arg0, arg1, arg2, arg3, arg4);
 }
-// The mod's plat_sprite_request (mod/recomp/hooks_recomp.c, 81120D60), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_sprite_request (mod/recomp/hooks_recomp.c, 81120D60), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120D60 {
 
 
@@ -315636,7 +315636,7 @@ u32 modrep_nat_81120D80(recomp_context* ctx, P<s8> arg0, u32 arg1) {
     nm_ctx = ctx;
     return nm_81120D80::nm_entry(arg0, arg1);
 }
-// The mod's plat_game_text (mod/recomp/hooks_recomp.c, 81120D80), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_game_text (mod/recomp/hooks_recomp.c, 81120D80), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120D80 {
 
 
@@ -316608,7 +316608,7 @@ void modrep_nat_81120D9C(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     nm_81120D9C::nm_entry(arg0);
 }
-// The mod's plat_game_text_free (mod/recomp/hooks_recomp.c, 81120D9C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_game_text_free (mod/recomp/hooks_recomp.c, 81120D9C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120D9C {
 
 
@@ -317580,7 +317580,7 @@ void modrep_nat_81120DB8(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     nm_81120DB8::nm_entry(arg0);
 }
-// The mod's plat_sound (mod/recomp/hooks_recomp.c, 81120DB8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_sound (mod/recomp/hooks_recomp.c, 81120DB8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120DB8 {
 
 
@@ -318552,7 +318552,7 @@ void modrep_nat_81120DD4(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_81120DD4::nm_entry(arg0);
 }
-// The mod's arcade_on_finalize (mod/recomp/hooks_recomp.c, 81120DD4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_finalize (mod/recomp/hooks_recomp.c, 81120DD4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120DD4 {
 
 
@@ -319526,7 +319526,7 @@ void modrep_nat_81120DF0(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120DF0::nm_entry();
 }
-// The mod's arcade_on_finalize_done (mod/recomp/hooks_recomp.c, 81120DF0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_finalize_done (mod/recomp/hooks_recomp.c, 81120DF0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120DF0 {
 
 
@@ -320500,7 +320500,7 @@ void modrep_nat_81120E0C(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120E0C::nm_entry();
 }
-// The mod's arcade_on_match_setup (mod/recomp/hooks_recomp.c, 81120E0C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_match_setup (mod/recomp/hooks_recomp.c, 81120E0C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120E0C {
 
 
@@ -321474,7 +321474,7 @@ void modrep_nat_81120E28(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120E28::nm_entry();
 }
-// The mod's arcade_on_rumble_frame (mod/recomp/hooks_recomp.c, 81120E28), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_rumble_frame (mod/recomp/hooks_recomp.c, 81120E28), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120E28 {
 
 
@@ -322448,7 +322448,7 @@ void modrep_nat_81120E4C(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120E4C::nm_entry();
 }
-// The mod's arcade_on_hud (mod/recomp/hooks_recomp.c, 81120E4C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's arcade_on_hud (mod/recomp/hooks_recomp.c, 81120E4C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120E4C {
 
 
@@ -323422,7 +323422,7 @@ void modrep_nat_81120E68(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_81120E68::nm_entry(arg0, arg1);
 }
-// The mod's bigshow_on_pack_record (mod/recomp/hooks_recomp.c, 81120E68), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's bigshow_on_pack_record (mod/recomp/hooks_recomp.c, 81120E68), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120E68 {
 
 
@@ -324394,7 +324394,7 @@ void modrep_nat_81120E84(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120E84::nm_entry();
 }
-// The mod's bigshow_on_pack_record_done (mod/recomp/hooks_recomp.c, 81120E84), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's bigshow_on_pack_record_done (mod/recomp/hooks_recomp.c, 81120E84), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120E84 {
 
 
@@ -325366,7 +325366,7 @@ void modrep_nat_81120EA0(recomp_context* ctx, u32 arg0, u32 arg1) {
     nm_ctx = ctx;
     nm_81120EA0::nm_entry(arg0, arg1);
 }
-// The mod's bigshow_on_pack_moves (mod/recomp/hooks_recomp.c, 81120EA0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's bigshow_on_pack_moves (mod/recomp/hooks_recomp.c, 81120EA0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120EA0 {
 
 
@@ -326338,7 +326338,7 @@ void modrep_nat_81120EBC(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120EBC::nm_entry();
 }
-// The mod's bigshow_on_pack_moves_done (mod/recomp/hooks_recomp.c, 81120EBC), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's bigshow_on_pack_moves_done (mod/recomp/hooks_recomp.c, 81120EBC), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120EBC {
 
 
@@ -327310,7 +327310,7 @@ void modrep_nat_81120ED8(recomp_context* ctx, u32 arg0, u32 arg1, u32 arg2, u32 
     nm_ctx = ctx;
     nm_81120ED8::nm_entry(arg0, arg1, arg2, arg3);
 }
-// The mod's roster_on_unpack (mod/recomp/hooks_recomp.c, 81120ED8), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_on_unpack (mod/recomp/hooks_recomp.c, 81120ED8), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120ED8 {
 
 
@@ -328282,7 +328282,7 @@ void modrep_nat_81120EF4(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120EF4::nm_entry();
 }
-// The mod's roster_on_unpack_done (mod/recomp/hooks_recomp.c, 81120EF4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_on_unpack_done (mod/recomp/hooks_recomp.c, 81120EF4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120EF4 {
 
 
@@ -329254,7 +329254,7 @@ void modrep_nat_81120F10(recomp_context* ctx, s32 arg0, u32 arg1, u32 arg2) {
     nm_ctx = ctx;
     nm_81120F10::nm_entry(arg0, arg1, arg2);
 }
-// The mod's roster_on_match_moves (mod/recomp/hooks_recomp.c, 81120F10), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_on_match_moves (mod/recomp/hooks_recomp.c, 81120F10), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120F10 {
 
 
@@ -330226,7 +330226,7 @@ void modrep_nat_81120F2C(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120F2C::nm_entry();
 }
-// The mod's roster_on_match_moves_done (mod/recomp/hooks_recomp.c, 81120F2C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's roster_on_match_moves_done (mod/recomp/hooks_recomp.c, 81120F2C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120F2C {
 
 
@@ -331198,7 +331198,7 @@ void modrep_nat_81120F48(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_81120F48::nm_entry(arg0);
 }
-// The mod's tron_on_music_stop (mod/recomp/hooks_recomp.c, 81120F48), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's tron_on_music_stop (mod/recomp/hooks_recomp.c, 81120F48), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120F48 {
 
 
@@ -332172,7 +332172,7 @@ void modrep_nat_81120F6C(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_81120F6C::nm_entry(arg0);
 }
-// The mod's media_on_menu_video (mod/recomp/hooks_recomp.c, 81120F6C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's media_on_menu_video (mod/recomp/hooks_recomp.c, 81120F6C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120F6C {
 
 
@@ -333144,7 +333144,7 @@ void modrep_nat_81120F88(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120F88::nm_entry();
 }
-// The mod's announce_on_table_setup (mod/recomp/hooks_recomp.c, 81120F88), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's announce_on_table_setup (mod/recomp/hooks_recomp.c, 81120F88), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120F88 {
 
 
@@ -334116,7 +334116,7 @@ void modrep_nat_81120FA4(recomp_context* ctx) {
     nm_ctx = ctx;
     nm_81120FA4::nm_entry();
 }
-// The mod's announce_on_table_frame (mod/recomp/hooks_recomp.c, 81120FA4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's announce_on_table_frame (mod/recomp/hooks_recomp.c, 81120FA4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120FA4 {
 
 
@@ -335090,7 +335090,7 @@ void modrep_nat_81120FC0(recomp_context* ctx, u32 arg0) {
     nm_ctx = ctx;
     nm_81120FC0::nm_entry(arg0);
 }
-// The mod's plat_guard (mod/recomp/hooks_recomp.c, 81120FC0), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_guard (mod/recomp/hooks_recomp.c, 81120FC0), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81120FC0 {
 
 
@@ -336067,7 +336067,7 @@ namespace nm_8112101C { u32 nm_entry(u32 arg0); }
 u32 modrep_nat_8112101C(u32 arg0) {
     return nm_8112101C::nm_entry(arg0);
 }
-// The mod's plat_wmport_rom (mod/recomp/hooks_recomp.c, 8112101C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wmport_rom (mod/recomp/hooks_recomp.c, 8112101C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8112101C {
 
 
@@ -337044,7 +337044,7 @@ void modrep_nat_81121024(recomp_context* ctx, u32 arg0, u32 arg1, u32 arg2) {
     nm_ctx = ctx;
     nm_81121024::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_wmport_read (mod/recomp/hooks_recomp.c, 81121024), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_wmport_read (mod/recomp/hooks_recomp.c, 81121024), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81121024 {
 
 
@@ -338031,7 +338031,7 @@ void modrep_nat_811210A4(recomp_context* ctx, u32 arg0, u32 arg1, u32 arg2) {
     nm_ctx = ctx;
     nm_811210A4::nm_entry(arg0, arg1, arg2);
 }
-// The mod's plat_content_read (mod/recomp/hooks_recomp.c, 811210A4), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's plat_content_read (mod/recomp/hooks_recomp.c, 811210A4), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_811210A4 {
 
 
@@ -339014,7 +339014,7 @@ void modrep_nat_81121120(recomp_context* ctx, s32 arg0, s32 arg1) {
     nm_ctx = ctx;
     nm_81121120::nm_entry(arg0, arg1);
 }
-// The mod's bigshow_on_story_part (mod/recomp/hooks_recomp.c, 81121120), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's bigshow_on_story_part (mod/recomp/hooks_recomp.c, 81121120), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81121120 {
 
 
@@ -339986,7 +339986,7 @@ void modrep_nat_8112113C(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_8112113C::nm_entry(arg0);
 }
-// The mod's bigshow_on_story_rival (mod/recomp/hooks_recomp.c, 8112113C), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's bigshow_on_story_rival (mod/recomp/hooks_recomp.c, 8112113C), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_8112113C {
 
 
@@ -340958,7 +340958,7 @@ void modrep_nat_81121158(recomp_context* ctx, s32 arg0) {
     nm_ctx = ctx;
     nm_81121158::nm_entry(arg0);
 }
-// The mod's bigshow_on_story_pick (mod/recomp/hooks_recomp.c, 81121158), compiled for the PC: scratch/agents/modnative1 native.py, prove_gen.py (2026-11-12)
+// The mod's bigshow_on_story_pick (mod/recomp/hooks_recomp.c, 81121158), compiled for the PC: scratch/work/modnative1 native.py, prove_gen.py (2026-11-12)
 namespace nm_81121158 {
 
 

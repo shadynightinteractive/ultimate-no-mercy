@@ -19,6 +19,7 @@ GAMEFN(void, func_8000CAF8, 0x8000CAF8u, (u32 part, s32 tex, s32 pal, s32 at, s3
 GAMEFN(void, func_8001089C, 0x8001089Cu, (u32 pool, u32 vertices, u32 commands));
 GAMEFN(void, func_8000D514, 0x8000D514u, (u32 entry, u32 pool, s32 file));
 GAMEFN(void, func_8000D688, 0x8000D688u, (u32 entry, s32 tex, s32 pal));
+GAMEFN(void, func_8000DD30, 0x8000DD30u, (u32 holder));
 
 #define BONES(slot) (SIXA_80091CC0 + (u32)(slot) * 0x1810u)
 #define PARTS(slot) (SIXA_800A4050 + (u32)(slot) * 0x5B0u)
@@ -33,17 +34,46 @@ GAMEFN(void, func_8000D688, 0x8000D688u, (u32 entry, s32 tex, s32 pal));
 #define PART(k) (PARTS(slot) + (u32)(k) * 0x34u)
 
 // ---- WrestleMania 2000's: loaded the first time one of its models is ---------------------------------
-static u32 wmh_ready;
+// On PC, func_80016D2C (hands_frame) runs natively in exe/WWFNoMercyRecomp/src/main/native/native_hands.cpp.
+// The static RDRAM buffers below and wmport_files.h's extras-patched tables stay here and are shared once
+// via hands_share() so hdrfill.bin patches the exact same .nrm symbols with zero ROM data in C++ source.
 #define AL __attribute__((aligned(8)))
 static u32 wmh_pool[4] AL;                                  // (func_8001089C's: vertices, commands)
 static u8 wmh_odd[2][11][16] AL, wmh_even[2][3][4][16] AL;  // the pose meshes (func_8000D514's entries)
 static u8 wmh_pics[NM_SLOTS_CAP][4][0x14] AL;               // each slot's hand pictures (64 x 32)
-static u8 wmh_pics_ready[NM_SLOTS_CAP];                     // ... loaded for that slot (wm_pics_load)
 static u8 wmh_special[4][0x14] AL;                          // pose 0x13's pictures
+
+extern void plat_hands_share(u32 ptrs);
+static u32 hands_share_ptrs[13] AL;
+static int hands_shared;
+void hands_share(void) {
+    if (hands_shared) return;
+    hands_shared = 1;
+    hands_share_ptrs[0]  = (u32)wmh_odd_files;
+    hands_share_ptrs[1]  = (u32)wmh_even_files;
+    hands_share_ptrs[2]  = (u32)wmh_pic_files;
+    hands_share_ptrs[3]  = (u32)wmh_special_files;
+    hands_share_ptrs[4]  = (u32)wmh_decal_files;
+    hands_share_ptrs[5]  = (u32)wmh_pose;
+    hands_share_ptrs[6]  = (u32)wmh_pool;
+    hands_share_ptrs[7]  = (u32)wmh_odd;
+    hands_share_ptrs[8]  = (u32)wmh_even;
+    hands_share_ptrs[9]  = (u32)wmh_pics;
+    hands_share_ptrs[10] = (u32)wmh_special;
+    hands_share_ptrs[11] = (u32)&arcade_extras_in;
+    hands_share_ptrs[12] = plat_config("qa_hands", 0);
+    plat_hands_share((u32)hands_share_ptrs);
+}
+
+#ifdef ARCADE_TEST
+static u32 wmh_ready;
+static u8 wmh_pics_ready[NM_SLOTS_CAP];                     // ... loaded for that slot (wm_pics_load)
+static u8 wmh_pics_tint[NM_SLOTS_CAP];                      // *0x80047EB2 tint mode baked into wmh_pics[slot]'s DL
+static u8 wmh_special_ready, wmh_special_tint;              // ... loaded, and tint mode baked into wmh_special's DL
 // WM2000's tables. Which pose mesh each hand piece takes in each of the 20 poses is WrestleMania 2000's own table
 // (its RAM 0x80041CD0..0x80041D20, ROM 0x428D0): wmport_files.h's wmh_pose[piece][pose], made from the player's
 // WrestleMania 2000 ROM (the importer: ri_wmport; the developer's gen/wmport.py) -- not written here (handsrom 2026-11-25,
-// the user: our source holds none of a game's data). Without that ROM it is zero and never read (wm_hands_there).
+// project rule: our source holds none of a game's data). Without that ROM it is zero and never read (wm_hands_there).
 static const s8 wm_side[4] = { 1, 1, 0, 0 }, wm_bone[4] = { 0x11, 0x12, 9, 10 }, wm_last[4] = { 3, 10, 3, 10 };
 
 // One slot's four hand pictures, loaded the first time that slot needs them. (2026-11-15, gameplayfix: they used to be
@@ -51,14 +81,38 @@ static const s8 wm_side[4] = { 1, 1, 0, 0 }, wm_bone[4] = { 0x11, 0x12, 9, 10 },
 // the ring at once put one in slot 6 or past it, whose pictures were never loaded: wm_keep copied its hand palette to
 // address 0 and the game crashed -- crash reports 2026-11-15 00:20 and 12:00 (20 and 10 in the ring; slots 8 and 6 held
 // Revenge imports with WrestleMania 2000's hands, SKEL_WM_REV without SKEL_WM_NMHANDS).)
+// Current combiner tint mode (*0x80047EB2): 1 in Front-End / menus (2-cycle ENV/PRIM tint), 0 in matches (1-cycle opaque).
+// Rebuilding wmh_pics / wmh_special whenever this flips prevents Front-End 2-cycle DLs from surviving into matches and
+// strobing at 30 Hz against the stale second copy of the double-buffered color-tint table (0x80062B68 / 0x80062B88).
+static u8 cur_tint_mode(void) { return (u8)(RD16(0x80047EB2u) != 0); }
+
 static void wm_pics_load(u32 slot) {
-    if (slot >= NM_SLOTS_CAP || wmh_pics_ready[slot]) return;
+    if (slot >= NM_SLOTS_CAP) return;
+    u8 tint = cur_tint_mode();
+    if (wmh_pics_ready[slot]) {
+        if (wmh_pics_tint[slot] == tint) return;
+        for (u32 i = 0; i < 4; i++) func_8000DD30((u32)wmh_pics[slot][i]);
+        wmh_pics_ready[slot] = 0;
+    }
     wmh_pics_ready[slot] = 1;
+    wmh_pics_tint[slot] = tint;
     for (u32 i = 0; i < 4; i++) func_8000D688((u32)wmh_pics[slot][i], wmh_pic_files[i][0], wmh_pic_files[i][1]);
 }
 
+static void wm_special_sync(void) {
+    u8 tint = cur_tint_mode();
+    if (wmh_special_ready) {
+        if (wmh_special_tint == tint) return;
+        for (u32 i = 0; i < 4; i++) func_8000DD30((u32)wmh_special[i]);
+        wmh_special_ready = 0;
+    }
+    wmh_special_ready = 1;
+    wmh_special_tint = tint;
+    for (u32 i = 0; i < 4; i++) func_8000D688((u32)wmh_special[i], wmh_special_files[i][0], wmh_special_files[i][1]);
+}
+
 void hands_wm_load(void) {
-    if (wmh_ready) return;
+    if (wmh_ready) { wm_special_sync(); return; }
     wmh_ready = 1;
     for (u32 i = 0; i < 4; i++) wmh_pool[i] = 0;              // (func_8001089C frees what one had)
     func_8001089C((u32)wmh_pool, 0x778, 0x3A0);
@@ -69,14 +123,21 @@ void hands_wm_load(void) {
             for (u32 p = 0; p < 4; p++) func_8000D514((u32)wmh_even[s][t][p], (u32)wmh_pool, wmh_even_files[s][t][p]);
     // (the slots of the match now, in the order they always were; a slot past them gets its own when it needs them)
     for (u32 slot = 0; slot < (u32)nm_slot_span(); slot++) wm_pics_load(slot);
-    for (u32 i = 0; i < 4; i++) func_8000D688((u32)wmh_special[i], wmh_special_files[i][0], wmh_special_files[i][1]);
+    wm_special_sync();
 }
 
 // func_80017190(slot) for a WM2000 model (its 8001770C): its hand pictures kept, the pose drawn none yet.
 // (The model is loaded on the loader's thread; the hands' files are loaded and its pictures kept on the
 // match's, the next frame: hands_frame.)
 static u8 wmh_keep[NM_SLOTS_CAP], wmh_kept[NM_SLOTS_CAP];
+static u32 qh_src[NM_SLOTS_CAP][4];          // (QA, handblink: the pose mesh hands_wm last drew each piece with)
 void hands_wm_keep(s32 slot) { if (slot >= 0 && slot < NM_SLOTS_CAP) { wmh_keep[slot] = 1; wmh_kept[slot] = 0; } }
+void hands_wm_reset(s32 slot) {
+    if (slot < 0 || slot >= NM_SLOTS_CAP) return;
+    wmh_keep[slot] = 0;
+    wmh_kept[slot] = 0;
+    for (u32 i = 0; i < 4; i++) qh_src[slot][i] = 0;
+}
 static int wm_keep(s32 slot) {
     if (!RD32(0x800484ECu)) return 0;
     wm_pics_load((u32)slot);
@@ -96,7 +157,6 @@ static int wm_keep(s32 slot) {
     return 1;
 }
 
-static u32 qh_src[NM_SLOTS_CAP][4];          // (QA, handblink: the pose mesh hands_wm last drew each piece with)
 static u8 qh_did[NM_SLOTS_CAP];              // (QA: hands_wm posed the slot this frame)
 static u32 qh_unposed[NM_SLOTS_CAP], qh_stale[NM_SLOTS_CAP];   // (QA: frames a kept WM2000-hands slot was not posed; frames an
                                              //  NM-hands slot showed another pose mesh than its pose names)
@@ -104,6 +164,7 @@ static void hands_wm(s32 slot) {
     u32 desc = DESC(slot);
     if (RD32(desc + SKEL_WM_FLAGS) & 4) return;
     s32 pose = RDS8(POSE(slot));
+    if (pose == 0x13) wm_special_sync();
     s32 kind = RDS8(desc + SKEL_WM_HANDS);
     for (u32 i = 0; i < 4; i++) {
         u32 shown = SHOWN(slot) + i;
@@ -112,7 +173,8 @@ static void hands_wm(s32 slot) {
         if (v == RDS8(shown)) continue;
         RD8(shown) = (u8)v;
         u32 src = (i & 1) ? (u32)wmh_odd[wm_side[i]][v] : (u32)wmh_even[wm_side[i]][kind][v];
-        u32 dst = pose == 0x13 ? (u32)wmh_special[i] : (u32)wmh_pics[slot][i];
+        // pose 0x13 is Mr. Socko on the left hand (pieces 0, 1: bones 0x11, 0x12); keep the right hand's own picture
+        u32 dst = (pose == 0x13 && i < 2) ? (u32)wmh_special[i] : (u32)wmh_pics[slot][i];
         func_8000DEC4(DRAW(slot) + i * 0x24u, BONE(wm_bone[i]), src, dst);
         qh_src[slot][i] = src;                                   // (QA: qa_hands_check, below)
         qh_did[slot] = 1;
@@ -131,8 +193,8 @@ static int wm_hands_there(void) {
     return arcade_extras_has(EXTRAS_WM2000) && *(volatile const u16*)&wmh_odd_files[0][0] != 0 &&
            *(volatile const u16*)&wmh_pic_files[0][0] != 0;
 }
-// A Revenge model made without WrestleMania 2000 (2026-11-19, c2hands; the user: "Revenge uses its own hands when WM2000 is
-// missing"): its hands' pictures are Revenge's own -- the palms as Revenge draws them, not turned round for WM2000's meshes,
+// A Revenge model made without WrestleMania 2000 (2026-11-19, c2hands; decision: Revenge uses its own hands when WM2000 is
+// missing): its hands' pictures are Revenge's own -- the palms as Revenge draws them, not turned round for WM2000's meshes,
 // the fingers Revenge's own picture, not WM2000's in his colours (the importer: ri_revimport rev_build_model, ri_wmport
 // rev_port_desc) -- so it is drawn with its own hand meshes as modelled, never WM2000's pose meshes, even when a WrestleMania
 // 2000 ROM is added later (an imported folder is made once).
@@ -140,7 +202,7 @@ static int own_hands(u32 desc) {
     return (RD32(desc + SKEL_WM_FLAGS) & (SKEL_WM_REV | SKEL_WM_OWNHANDS)) == (SKEL_WM_REV | SKEL_WM_OWNHANDS);
 }
 
-// ---- QA (handblink 2026-11-28; the user: "Revenge hands still blink sometimes ... with Nash in a Survivor Series match"): each
+// ---- QA (handblink 2026-11-28; a play-test report: Revenge hands still blinked sometimes, with Nash in a Survivor Series match): each
 // hand piece of every slot checked after the hands are posed, each frame -- off unless qa_hands. A piece is BAD on a frame when
 // its bone has no draw object, or that object names no points, no vertices or no display list; and for a piece hands_wm
 // posed with a pose mesh, when its object is not over the piece's current buffer and list (the triple buffer's +2), the list
@@ -226,8 +288,8 @@ void hands_frame(void) {
         hands_wm_load();
         wmh_kept[slot] = (u8)wm_keep(slot);
     }
-    // (handblink 2026-11-28, the user: "Revenge hands still blink sometimes. It just happened with Nash in a Survivor Series
-    //  match": the hands are posed for every slot of the match. This loop went to 4, the stock game's count -- the keep loop
+    // (handblink 2026-11-28, a play-test report: Revenge hands still blinked sometimes, with Nash in a Survivor Series
+    //  match: the hands are posed for every slot of the match. This loop went to 4, the stock game's count -- the keep loop
     //  above goes to every slot -- so a man in slot 4 or past it (a Survivor Series' men past two a side, a Lumberjack's
     //  lumberjacks, a Rumble's ring past four, a six-man's 5th and 6th) was never posed: a WrestleMania 2000-handed Revenge
     //  port there kept his own hand meshes under the WrestleMania 2000 pictures wm_keep had put on them, a No Mercy man his
@@ -242,7 +304,14 @@ void hands_frame(void) {
         u32 desc = DESC(slot);
         int nmh = 0;   // a WM2000 / Revenge model with No Mercy's hands: drawn as No Mercy's (their normal kind)
         if (skel_origin(desc) == SKEL_WM) {
-            if (!(RD32(desc + SKEL_WM_FLAGS) & SKEL_WM_NMHANDS)) { if (wmh_kept[slot]) hands_wm(slot); continue; }
+            if (!(RD32(desc + SKEL_WM_FLAGS) & SKEL_WM_NMHANDS)) {
+                if (wmh_kept[slot]) {
+                    if (wmh_pics_ready[slot] && wmh_pics_tint[slot] != cur_tint_mode())
+                        wmh_kept[slot] = (u8)wm_keep(slot);
+                    if (wmh_kept[slot]) hands_wm(slot);
+                }
+                continue;
+            }
             nmh = 1;
         }
         if (RD8(desc + 0x254) & 8) continue;
@@ -273,3 +342,4 @@ void hands_frame(void) {
     }
     qa_hands_check();
 }
+#endif

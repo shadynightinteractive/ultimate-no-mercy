@@ -33,7 +33,7 @@ A custom story is a JSON file in the game folder's `stories` folder. The game
 reads that folder each time you open the Custom Story list: no rebuild, just save the file and open the list
 again. Files whose names start with `test_` or `_` are skipped (`_roster.json` there is the list of Superstar
 names the stories may use: don't edit it; `_voices.json` the Superstars' voices). A story that doesn't compile stays
-on the list as `ERROR: <file>`: pick it to read the reason. The reason is in `NoMercyRecompiled.log` too (a line starting
+on the list as `ERROR: <file>`: pick it to read the reason. The reason is in `UltimateNoMercy.log` too (a line starting
 `[stories]`), and names the node, the step and what's wrong.
 
 `story.schema.json` here is a JSON Schema of the format, made from the compiler's tables by `gen\storyschema.py`: point
@@ -207,7 +207,7 @@ After the match, the branches are tried in order. The first one whose `if` holds
 | `"no dq"` | No DQ from now on. |
 | `"no countout"` | No more count-outs. |
 
-Not possible (`STORY_UPGRADE_REPORT.md` has why): a referee bump or swap (the game has no referee in a match: the counts are HUD
+Not possible: a referee bump or swap (the game has no referee in a match: the counts are HUD
 numbers), a pause for a bubble (it would be a 2D overlay), lights out, a weapon thrown in.
 
 ## Scenes: backstage interviews and cinematics
@@ -314,8 +314,6 @@ Test stories for QA are in `qa\stories_test` (`003_scene_interview.json`, `003_s
 `003_match_types.json`): a scenario's `"stories"` copies them into the run's stories folder.
 
 ## Not possible, and why
-
-`STORY_UPGRADE_REPORT.md` has the evidence for each.
 
 - 3-on-3, 2-on-3, 1-on-3, a gauntlet: the engine's teams are two men at most.
 - More than 4 cast roles: the engine has 8 role places, u16 each, with the next record right after them.

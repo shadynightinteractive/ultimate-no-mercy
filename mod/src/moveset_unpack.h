@@ -18,14 +18,14 @@
 //           moves.json named a move the exe doesn't know, so this entry keeps what his packed moveset gives (the exe's
 //           log names each one -- nothing is put in its place quietly);
 //   +3 u8   0;
-//   +4 u32  the move's ID (2026-11-13, the user: moves and animations of every AKI game may be built in, a library per
+//   +4 u32  the move's ID (2026-11-13: moves and animations of every AKI game may be built in, a library per
 //           source game, and folders may add their own; no fixed caps): 0 for one of No Mercy's own moves, else the exe's
 //           number for a move of a library or of his folder ("revenge:58", "own:sharpshooter"), whose animations and
 //           record the move rows will take from it (the next step, LIMITS.md #3: movex.c's rows from data). +0 is then the
 //           No Mercy move the entry is built on. Nothing here reads it yet.
 // The entries the game's layout names are the moveset as
 // the game knows it (157 of the 292; 159 in layout kind 1). The others the game fills itself in the match -- 13 every
-// wrestler has, 95 made from another entry's move, 27 left 0 (scratch\agents\movesets\reconcile.py) -- and the menus
+// wrestler has, 95 made from another entry's move, 27 left 0 (scratch\work\movesets\reconcile.py) -- and the menus
 // leave them 0; a list may still give one a move of its own, for the match (mu_match_build). 0 there: the game's own.
 #ifndef MOVESET_UNPACK_H
 #define MOVESET_UNPACK_H

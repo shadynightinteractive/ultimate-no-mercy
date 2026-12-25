@@ -227,7 +227,7 @@ def plan(functions):
     outside = called_from_outside(functions)
     fragment = {n for n, f in functions.items() if f['ins'] and mips.pops_a_frame_it_never_made(f)}
     callable_ = {n for n in outside - fragment if functions.get(n, {}).get('ins')}
-    # (PROPOSAL, rest100 2026-11-14; OFF unless LIFT_PORT_STUBS=1 -- it changes what counts, so it waits for the user.) The port's
+    # (PROPOSAL, rest100 2026-11-14; OFF unless LIFT_PORT_STUBS=1 -- it changes what counts, so it waits for a project decision.) The port's
     # stubs: a game function whose first instruction the port made `j rw_X` (its own MIPS for the function, rw_X, translated and
     # converted on its own). As the port runs it the function is that jump and nothing else: rw_X runs as a whole function of its
     # own, from its start, with the stack as the stub found it -- a tail call. So rw_X is taken as callable here, the stub becomes

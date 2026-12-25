@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The mod's own functions, one row each, for making them native (scratch/agents/modnative1, 2026-11-12).
+"""The mod's own functions, one row each, for making them native (scratch/work/modnative1, 2026-11-12).
 
 Reads (all read only):
-  scratch/agents/final081/aot/mod_aot/mod_aot_nomercy_arcade_*.c   Stage 1's translation of the built mod (nm_aot_nomercy_arcade_<address>):
+  scratch/work/final081/aot/mod_aot/mod_aot_nomercy_arcade_*.c   Stage 1's translation of the built mod (nm_aot_nomercy_arcade_<address>):
                                                                     the ORIGINAL each native function is proved against
   tools/lift/modrep/out/modrep_modfuncs.c               the same functions as modrep translates them (modfn_<address>): which
                                                                     addresses are the mod's own functions (not copies of the game's)

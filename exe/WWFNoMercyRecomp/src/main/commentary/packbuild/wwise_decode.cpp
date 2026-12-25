@@ -12,13 +12,17 @@ namespace comm_build {
 
 namespace {
 
+// Reads a 32-bit value in the byte order asked for.
 uint32_t rd32(const uint8_t* p, bool be) { return be ? get_u32be(p) : get_u32le(p); }
+// Reads a 16-bit value in the byte order asked for.
 uint16_t rd16(const uint8_t* p, bool be) { return be ? get_u16be(p) : get_u16le(p); }
 
-}  // namespace
-
-bool wem_decode(const uint8_t* data, size_t size, std::vector<int16_t>& out, int& rate, std::string& why) {
-    out.clear();
+// The decode, both ways: `s16` set -- the commentary's lines, exactly as before (mono only, no looping files, s16 as
+// vgmstream-cli writes it); `f32` set -- [wwe13 2026-11-28] a theme: any channel count, looping files too, libvorbis's
+// floats interleaved.
+bool decode(const uint8_t* data, size_t size, std::vector<int16_t>* s16, std::vector<float>* f32, int& rate, int& channels_out, std::string& why) {
+    if (s16) s16->clear();
+    if (f32) f32->clear();
     if (size < 0x0C || (std::memcmp(data, "RIFF", 4) != 0 && std::memcmp(data, "RIFX", 4) != 0)) { why = "not a Wwise file"; return false; }
     const bool be = std::memcmp(data, "RIFX", 4) == 0;
     if (std::memcmp(data + 8, "WAVE", 4) != 0) { why = "not a Wwise WAVE file"; return false; }
@@ -48,9 +52,11 @@ bool wem_decode(const uint8_t* data, size_t size, std::vector<int16_t>& out, int
     const uint16_t block_size = rd16(data + fmt_off + 0x0C, be), bits = rd16(data + fmt_off + 0x0E, be);
     const uint16_t extra_size = fmt_size > 0x10 ? rd16(data + fmt_off + 0x10, be) : 0;
     if (format != 0xFFFF) { why = "not Vorbis"; return false; }
-    if (channels != 1) { why = "not mono"; return false; }
+    if (s16 && channels != 1) { why = "not mono"; return false; }
+    if (channels < 1 || channels > 8) { why = "bad channel count"; return false; }
+    channels_out = channels;
     if (block_size != 0 || bits != 0) { why = "bad Vorbis fmt"; return false; }
-    if (smpl_off && smpl_size >= 0x34 && rd32(data + smpl_off + 0x1C, be) == 1 && rd32(data + smpl_off + 0x28, be) == 0) {
+    if (s16 && smpl_off && smpl_size >= 0x34 && rd32(data + smpl_off + 0x1C, be) == 1 && rd32(data + smpl_off + 0x28, be) == 0) {
         why = "a looping file";   // (vgmstream-cli would play it twice with a fade: not a commentary line)
         return false;
     }
@@ -128,20 +134,26 @@ bool wem_decode(const uint8_t* data, size_t size, std::vector<int16_t>& out, int
     if (!d) { why = "Vorbis setup rejected"; return false; }
 
     // ---- decode: num_samples samples; what the decoder can't give stays silent (vgmstream's render on a decode fail)
-    out.assign((size_t)num_samples, 0);
+    if (s16) s16->assign((size_t)num_samples, 0);
+    if (f32) f32->assign((size_t)num_samples * channels, 0.0f);
+    const size_t frames = (size_t)num_samples;
     size_t have = 0;
     VGMSTREAMCHANNEL ch{&sf, (off_t)(start_offset + audio_offset)};
     bool failed = false;
-    while (have < out.size() && !failed) {
+    while (have < frames && !failed) {
         float** pcm = nullptr;
         int got = vorbis_synthesis_pcmout(&d->vd, &pcm);
         if (got > 1024) got = 1024;                      // (VORBIS_CALL_SAMPLES)
         if (got > 0) {
-            const size_t take = std::min<size_t>((size_t)got, out.size() - have);
-            for (size_t i = 0; i < take; i++) {
-                int v = (int)(pcm[0][i] * 32767.0f);
-                out[have + i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
-            }
+            const size_t take = std::min<size_t>((size_t)got, frames - have);
+            if (s16)
+                for (size_t i = 0; i < take; i++) {
+                    int v = (int)(pcm[0][i] * 32767.0f);
+                    (*s16)[have + i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+                }
+            if (f32)
+                for (size_t i = 0; i < take; i++)
+                    for (int c = 0; c < channels; c++) (*f32)[(have + i) * channels + c] = pcm[c][i];
             have += take;
             vorbis_synthesis_read(&d->vd, got);
             continue;
@@ -161,6 +173,21 @@ bool wem_decode(const uint8_t* data, size_t size, std::vector<int16_t>& out, int
     delete d;
     if (failed && have == 0) { why = "Vorbis decode error"; return false; }
     return true;
+}
+
+}  // namespace
+
+// Decodes a Wwise .wem (Vorbis) file to 16-bit samples, giving its sample
+// rate. why says what was wrong when it fails.
+bool wem_decode(const uint8_t* data, size_t size, std::vector<int16_t>& out, int& rate, std::string& why) {
+    int channels = 0;
+    return decode(data, size, &out, nullptr, rate, channels, why);
+}
+
+// Decodes a Wwise .wem (Vorbis) file to floating-point samples, giving its
+// sample rate and channel count.
+bool wem_decode_float(const uint8_t* data, size_t size, std::vector<float>& out, int& rate, int& channels, std::string& why) {
+    return decode(data, size, nullptr, &out, rate, channels, why);
 }
 
 }  // namespace comm_build

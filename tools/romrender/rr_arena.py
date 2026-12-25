@@ -1,5 +1,5 @@
 """rr_arena.py (romrender, 2026-11-18): an arena's ARENA-page photo and VS backdrop, rendered by rr.py from the arena's
-own meshes and pictures as the pack has them (the user's decision A: no screenshots).
+own meshes and pictures as the pack has them (decision A: no screenshots).
 
     pieces: [(mesh file bytes (No Mercy's format), TEX file, palette file, quarter turns about y)]
     photo(pieces, W, H)      -> [(r, g, b, 255)] W x H: the arena from behind the ring's near side, down toward the stage

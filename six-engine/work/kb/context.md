@@ -125,7 +125,7 @@ over model instances of wrestlers. Not slot loops: controller ports, 4 corners/t
   dynarec, presses every 240 frames): match over at 99300 frames.
 - Open: results table (scr 28, 4 columns from ovl_c page records 0x8014D3F8.. type 0x7300..0x7303, x -42/6/54/102,
   stride 0x16) shows slots 0..3 only -- a slot 4/5 winner isn't on it.
-- Debug helpers this session: /tmp/devbox-0/odis.sh (ovl_e disassembly from a ROM), who82c/who08 (slog the store
+- Debug helpers: /tmp/devbox-0/odis.sh (ovl_e disassembly from a ROM), who82c/who08 (slog the store
   that changes a field), dbg/rumble6.py R6_SAVE=%d (numbered states).
 ## 2026-10-21: six_full85 -- Rumble results table
 - rw/r_results.c: rw_colrec (4 x 0x1C, word-aligned: +0x18 is read with lw) = the records the table shows; after a
@@ -186,7 +186,7 @@ over model instances of wrestlers. Not slot loops: controller ports, 4 corners/t
   whipped 0x0b,0x0c -> facing squared (+0x10C s32, atan2(dx,dz) 4096) + func_801202F4 test + func_800EB6D4(v,0x70);
   apron landers re-0x70'd on getting up. Rig all-CPU 8-man Rumble: 8 elims in ~3 min (stock AI: 1 in 5 min).
   Rig tools: /tmp/devbox-0/t/rr_metric.py (cpu0), mkrr2.py must be re-run after every test-blob build.
-- b90 (0.23.1, sha fbba9d79): user reported Rumble crashes + "whipped and phased outside onto the announce table".
+- b90 (0.23.1, sha fbba9d79): fixed Rumble crashes and whips phasing wrestlers outside onto the announce table.
   Cause (most likely): b89's whip (C-down injection) + forcing 0x70 on a man in the whip's paired states 0x0b/0x0c
   pulled both men out. Removed both; assist now only state 0x35 (alone); rr_over checks +0x348 body ptr; save-image
   unlock write only in menus; operator ROYAL RUMBLE > CPU GOES FOR ELIMINATIONS (rumble_ai). Six-man rig now exists:
@@ -200,7 +200,7 @@ over model instances of wrestlers. Not slot loops: controller ports, 4 corners/t
   8 MB game RAM then 4 MB mod memory from 0x81000000); NoMercyRecompiled.prev.log keeps the last session's log.
   Mod flight recorder at 0x807F2000 ('ARCL', state u32s, event count at +0x7C, 64 x 16-byte events from +0x80;
   codes FL_* in arcade.h). Fetch reports via device_stage_files and symbolize offsets against the kept .map.
-- b92 (mod 0.23.3, sha ac40f6e4): user: AI too aggressive; apron men knocked out by kicks from afar. Removed every
+- b92 (mod 0.23.3, sha ac40f6e4): play-test report: AI too aggressive; apron men knocked out by kicks from afar. Removed every
   forced elimination (rr_over / apron re-0x70 / lock-up toss / stagger assist / victim facing). AI is input-only now:
   focus target (+0x08) = lowest spirit; a man in DANGER (+0xEE bit 0: set by func_8011D05C when spirit hits 0, 300
   frames) -> at the ropes run+B, on the apron tie-up through the ropes + A; holds released (subs off). 6-man rig
@@ -327,10 +327,10 @@ over model instances of wrestlers. Not slot loops: controller ports, 4 corners/t
   (Big Show 9.5 s line -> 1.9 s). Now: leading silence off, areverse, leading silence off, areverse. Pack 72.8 MB, 4 parts.
 - Voice cloning test: <outside> (RUN VOICE TEST.bat: uv -> py3.11 venv, torch 2.5.1 cu124, f5-tts;
   gen.py reads lines.json, refs = JR WWE '13 clips 24 kHz; out\<id>_<ref>_<take>.wav, log.txt). Container/VM can't run it
-  (no pip in container, HF blocked, no GPU); the user runs the .bat.
+  (no pip in container, HF blocked, no GPU); the .bat is run by hand.
 - device_commit_files can write a STALE copy of a staged file that was edited after it was first written under
-  /mnt/user-data/outputs (seen with voicelab gen.py/.bat): commit a freshly-named copy and verify md5 on the device.
-- JR fine-tune (F5-TTS, user's <spec>): 30-min set = 420 WWE '13 JR clips (metadata30.csv, events entrance/finisher/
+  output directory: commit a freshly-named copy and verify md5 on the device.
+- JR fine-tune (F5-TTS): 30-min set = 420 WWE '13 JR clips (metadata30.csv, events entrance/finisher/
   match_start/win/kickout/big moves; pk<0.02, 2.5-10 s). prep30.py needs ArrowWriter.finalize() (else raw.arrow empty).
   Batch 1600 frames, accum 1, lr 2e-5, 30 epochs = 3810 updates at ~4.3 updates/s (~20 min incl. 3.4 GB checkpoint saves).
   The 5.3 h set with 2000-frame batches x2 accum ran 3-8 s/update (VRAM spill). Ckpts .venv\Lib\ckpts\jr30\.
@@ -352,7 +352,7 @@ over model instances of wrestlers. Not slot loops: controller ports, 4 corners/t
   clips with wrestler "*" (a) / "v*" (victim) = -2: picked in the named pass only if that wrestler has a name clip;
   chain() = the name to append; exe start() appends it after CHAIN_GAP_MS (60 ms); started() adds its length.
 
-## b110 (0.31.0): spliced calls from the user's QA'd Keep folder
+## b110 (0.31.0): spliced calls from the hand-checked Keep folder
 - REVIEW\Keep (PC voicelab) -> /tmp/devbox-0/keep/Keep: 125 JR names (35 wrestlers), 64 lead-ins, 13 Rumble lines. gen/mkkeep.py
   -> keep.json (kind name/lead/elim, game 0 WWE13 / 1 Legends from the source clip, heat = mean z of pitch, loudness,
   brightness within each game; leads 0.4 whole + 0.6 last second, db). Pack v4: 11th column "heat:db" (lead/name).
@@ -362,6 +362,6 @@ over model instances of wrestlers. Not slot loops: controller ports, 4 corners/t
 - Exe config talk bit 0x80 = no splices; mod comm_splice / "commentary_splice" (COMMENTARY page "NEW SPLICED COMMENTARY").
 - Rumble generic eliminations: "And the champ is out!" / Legends "Bam, bam" removed; ELIM_LINES (11 whole lines) + 2 Legends
   King openings ("He's been eliminated", "I don't believe it!").
-- AI voice: tabled (user: "not hitting"; AI name cuts were too short). jr120 = 2 h WWE '13 F5 fine-tune (15 epochs).
+- AI voice: tabled (not good enough; AI name cuts were too short). jr120 = 2 h WWE '13 F5 fine-tune (15 epochs).
 - whisper.cpp: rebuilt with GGML_NATIVE=OFF + AVX2 (a container move gave "Illegal instruction"); DTW times need -nfa.
 - Sim: splices ~1 in 25 lines; off bit -> 0.

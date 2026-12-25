@@ -1,0 +1,1344 @@
+{
+ "about": "World Tour's 222 moveset slots and the Revenge slot (of 279) each one means, read from the two games' own match code (World Tour's match overlay ROM 0xA69570, Revenge's ROM 0x834A0, both at RAM 0x80090000): the callers of each game's slot setter (WT 0x800A63F8 / RV 0x800A7C40, man+0x372 / +0x386) paired by their state handler (state tables WT 0x800E723C / RV 0x800E2FF0) and by the same tests of the man's flags and buttons (RV moved most flags: grapple flags x8, man flags x16) or the same slot tables. how: code = the two code paths match; code+votes = the handlers match and twin animations (the same men's identical animations) decide between leaves; empty = no World Tour man has a move there; open = no counterpart settled (no Revenge slot, or the code differs). Slot numbers and code addresses only. how: rule = no one-to-one counterpart in code; fitted by a stated rule from measured evidence (slots 88-102); 'nm': 'second' = takes the second of the No Mercy slots the Revenge slot's list place feeds. twins+records = code did not settle it; the same men's identical animations (twins over all men) and the 24-byte slot records' value distributions (records.json fields: damage, meters, chances, parts, part damage, reactions, links; summed total-variation distance over all men's records, Revenge slots of equal list run length not mapped otherwise) both point at the slot. by records = no code or twins; the slot records' value distributions alone (measure in 'why'), accepted by the coordinator.",
+ "worldtour_slots": 222,
+ "revenge_slots": 279,
+ "slots": [
+  {
+   "wt": 0,
+   "rv": 0,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the same slot table (WT 0x800E7920 = RV 0x800E3C20) at the same index (G&2, A/B, none/up/down)"
+  },
+  {
+   "wt": 1,
+   "rv": 1,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the same slot table (WT 0x800E7920 = RV 0x800E3C20) at the same index (G&2, A/B, none/up/down)"
+  },
+  {
+   "wt": 2,
+   "rv": 2,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the same slot table (WT 0x800E7920 = RV 0x800E3C20) at the same index (G&2, A/B, none/up/down)"
+  },
+  {
+   "wt": 3,
+   "rv": 3,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the same slot table (WT 0x800E7920 = RV 0x800E3C20) at the same index (G&2, A/B, none/up/down)"
+  },
+  {
+   "wt": 4,
+   "rv": 4,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 5,
+   "rv": 5,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): table entry + 5 by the move record flag (WT rec+0x20 & 0x3000, RV rec+0x20 & 0x1800)"
+  },
+  {
+   "wt": 6,
+   "rv": 6,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): table entry + 5 by the move record flag (WT rec+0x20 & 0x3000, RV rec+0x20 & 0x1800)"
+  },
+  {
+   "wt": 7,
+   "rv": 7,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): table entry + 5 by the move record flag (WT rec+0x20 & 0x3000, RV rec+0x20 & 0x1800)"
+  },
+  {
+   "wt": 8,
+   "rv": 8,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the same slot table (WT 0x800E7920 = RV 0x800E3C20) at the same index (G&2, A/B, none/up/down)"
+  },
+  {
+   "wt": 9,
+   "rv": 9,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 10,
+   "rv": 10,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 11,
+   "rv": 11,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 12,
+   "rv": 12,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 13,
+   "rv": 13,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the same slot table (WT 0x800E7920 = RV 0x800E3C20) at the same index (G&2, A/B, none/up/down)"
+  },
+  {
+   "wt": 14,
+   "rv": 14,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 15,
+   "rv": 15,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 16,
+   "rv": 16,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 17,
+   "rv": 17,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 18,
+   "rv": 18,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the same slot table (WT 0x800E7920 = RV 0x800E3C20) at the same index (G&2, A/B, none/up/down)"
+  },
+  {
+   "wt": 19,
+   "rv": 19,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 20,
+   "rv": 20,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 21,
+   "rv": 21,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 22,
+   "rv": 22,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 23,
+   "rv": 23,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the same slot table (WT 0x800E7920 = RV 0x800E3C20) at the same index (G&2, A/B, none/up/down)"
+  },
+  {
+   "wt": 24,
+   "rv": 24,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 25,
+   "rv": 25,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 26,
+   "rv": 26,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 27,
+   "rv": 27,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 28,
+   "rv": 28,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the same slot table (WT 0x800E7920 = RV 0x800E3C20) at the same index (G&2, A/B, none/up/down)"
+  },
+  {
+   "wt": 29,
+   "rv": 29,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 30,
+   "rv": 30,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 31,
+   "rv": 31,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 32,
+   "rv": 32,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 33,
+   "rv": 33,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the same slot table (WT 0x800E7920 = RV 0x800E3C20) at the same index (G&2, A/B, none/up/down)"
+  },
+  {
+   "wt": 34,
+   "rv": 34,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 35,
+   "rv": 35,
+   "how": "code",
+   "why": "WT 0x800D9CAC (state 68) / RV 0x800AD2C4 (state 75) set this same constant under the same button tests"
+  },
+  {
+   "wt": 36,
+   "rv": 36,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 37,
+   "rv": 37,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 38,
+   "rv": 38,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the same slot table (WT 0x800E7920 = RV 0x800E3C20) at the same index (G&2, A/B, none/up/down)"
+  },
+  {
+   "wt": 39,
+   "rv": 39,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 40,
+   "rv": 40,
+   "how": "code",
+   "why": "WT 0x800D9CAC (state 68) / RV 0x800AD2C4 (state 75) set this same constant under the same button tests"
+  },
+  {
+   "wt": 41,
+   "rv": 41,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 42,
+   "rv": 42,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 43,
+   "rv": 43,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the same slot table (WT 0x800E7920 = RV 0x800E3C20) at the same index (G&2, A/B, none/up/down)"
+  },
+  {
+   "wt": 44,
+   "rv": 44,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 45,
+   "rv": 45,
+   "how": "code",
+   "why": "WT 0x800D9CAC (state 68) / RV 0x800AD2C4 (state 75) set this same constant under the same button tests"
+  },
+  {
+   "wt": 46,
+   "rv": 46,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 47,
+   "rv": 47,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 48,
+   "rv": 48,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 49,
+   "rv": 49,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 50,
+   "rv": 50,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 51,
+   "rv": 51,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 52,
+   "rv": 52,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 53,
+   "rv": 53,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 54,
+   "rv": 54,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 55,
+   "rv": 55,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 56,
+   "rv": 56,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 57,
+   "rv": 57,
+   "how": "empty",
+   "why": "no World Tour man has a move here; same slot in Revenge (code_to_list runs equal 0-69)"
+  },
+  {
+   "wt": 58,
+   "rv": 58,
+   "how": "code",
+   "why": "WT 0x800D9CAC (state 68) / RV 0x800AD2C4 (state 75) set this same constant under the same button tests"
+  },
+  {
+   "wt": 59,
+   "rv": 59,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 60,
+   "rv": 60,
+   "how": "code",
+   "why": "follow-up: current slot + direction 1..4 (WT 0x800A7750, RV 0x800A8D14) or -2 (WT 0x800D9F68 / RV 0x800AD454) from a slot paired above; same arithmetic, runs equal 0-69"
+  },
+  {
+   "wt": 61,
+   "rv": 61,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70), G&8 (RV G&0x40): table WT 0x800E7938 entry 0 (A) / RV 0x800E3C38, which has no direction split"
+  },
+  {
+   "wt": 62,
+   "rv": 61,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70), G&8 (RV G&0x40): table WT 0x800E7938 entry 1 (A+dir) / RV 0x800E3C38, which has no direction split"
+  },
+  {
+   "wt": 63,
+   "rv": 62,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70), G&8 (RV G&0x40): table WT 0x800E7938 entry 2 (B) / RV 0x800E3C38, which has no direction split"
+  },
+  {
+   "wt": 64,
+   "rv": 62,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70), G&8 (RV G&0x40): table WT 0x800E7938 entry 3 (B+dir) / RV 0x800E3C38, which has no direction split"
+  },
+  {
+   "wt": 65,
+   "rv": 63,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70), G&8 (RV G&0x40): table WT 0x800E7938 entry 4 (G&2 A) / RV 0x800E3C38, which has no direction split"
+  },
+  {
+   "wt": 66,
+   "rv": 63,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70), G&8 (RV G&0x40): table WT 0x800E7938 entry 5 (G&2 A+dir) / RV 0x800E3C38, which has no direction split"
+  },
+  {
+   "wt": 67,
+   "rv": 64,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70), G&8 (RV G&0x40): table WT 0x800E7938 entry 6 (G&2 B) / RV 0x800E3C38, which has no direction split"
+  },
+  {
+   "wt": 68,
+   "rv": 64,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70), G&8 (RV G&0x40): table WT 0x800E7938 entry 7 (G&2 B+dir) / RV 0x800E3C38, which has no direction split"
+  },
+  {
+   "wt": 69,
+   "rv": 65,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): G&0x80 & flags 1,2,0x80000 all set & G&8 (RV 0x400, 0x200003, 0x40)"
+  },
+  {
+   "wt": 70,
+   "rv": 68,
+   "how": "code",
+   "why": "opponent-set reversal WT 0x800C7680 / RV 0x800D05E4: G&8 (RV 0x40), !G&2"
+  },
+  {
+   "wt": 71,
+   "rv": 69,
+   "how": "code",
+   "why": "opponent-set reversal WT 0x800C7680 / RV 0x800D05E4: G&8 (RV 0x40), G&2"
+  },
+  {
+   "wt": 72,
+   "rv": null,
+   "how": "open",
+   "why": "only reachable as table entry + 5 (WT 0x800C6DFC), a path no man's record takes (flag 0x3000 only on slots 18/23/38); meaning not settled"
+  },
+  {
+   "wt": 73,
+   "rv": null,
+   "how": "open",
+   "why": "only reachable as table entry + 5 (WT 0x800C6DFC), a path no man's record takes (flag 0x3000 only on slots 18/23/38); meaning not settled"
+  },
+  {
+   "wt": 74,
+   "rv": 71,
+   "how": "twins+records",
+   "why": "twin animations: WT 74's first animations are Revenge 71's for 751 man-places (next 166: 306); slot records closest to RV 71 (summed distribution distance 0.52, next 1.98); code alone did not settle it (not set by a constant or table; reached by follow-up arithmetic; counterpart not settled)"
+  },
+  {
+   "wt": 75,
+   "rv": 75,
+   "how": "twins+records",
+   "why": "slot records closest to RV 75 (0.83, next 1.92); twins split 71 395 / 75 375 (generic animations); 74-77 follow Revenge's 4-way blocks one place in (71, 75, 79, 83); code alone did not settle it (not set by a constant or table; reached by follow-up arithmetic; counterpart not settled)"
+  },
+  {
+   "wt": 76,
+   "rv": 79,
+   "how": "twins+records",
+   "why": "twin animations RV 79 164 (next 83: 54); slot records closest to RV 79 (0.99, next 1.97); code alone did not settle it (not set by a constant or table; reached by follow-up arithmetic; counterpart not settled)"
+  },
+  {
+   "wt": 77,
+   "rv": 83,
+   "how": "twins+records",
+   "why": "slot records closest to RV 83 (1.11, next 2.49); twins split 79 79 / 83 73 (generic animations); 74-77 follow Revenge's 4-way blocks one place in (71, 75, 79, 83); code alone did not settle it (not set by a constant or table; reached by follow-up arithmetic; counterpart not settled)"
+  },
+  {
+   "wt": 78,
+   "rv": 70,
+   "how": "code+votes",
+   "why": "grapple a downed man WT 0x800C5C7C (state 61) / RV 0x800CF1B8 (state 69): single-animation slot (none / !G&2); RV splits by the opponent +0x28&0x40 instead of direction, twin votes (13+ men) pick the pairing"
+  },
+  {
+   "wt": 79,
+   "rv": 74,
+   "how": "code+votes",
+   "why": "grapple a downed man WT 0x800C5C7C (state 61) / RV 0x800CF1B8 (state 69): single-animation slot (dir / !G&2); RV splits by the opponent +0x28&0x40 instead of direction, twin votes (13+ men) pick the pairing"
+  },
+  {
+   "wt": 80,
+   "rv": 78,
+   "how": "code+votes",
+   "why": "grapple a downed man WT 0x800C5C7C (state 61) / RV 0x800CF1B8 (state 69): single-animation slot (none / G&2); RV splits by the opponent +0x28&0x40 instead of direction, twin votes (13+ men) pick the pairing"
+  },
+  {
+   "wt": 81,
+   "rv": 82,
+   "how": "code+votes",
+   "why": "grapple a downed man WT 0x800C5C7C (state 61) / RV 0x800CF1B8 (state 69): single-animation slot (dir / G&2); RV splits by the opponent +0x28&0x40 instead of direction, twin votes (13+ men) pick the pairing"
+  },
+  {
+   "wt": 82,
+   "rv": 132,
+   "how": "code",
+   "why": "WT 0x800C7A18 (state 64) / RV 0x800D0818 (states 72-73): the same slot set for both men at sub-step 5"
+  },
+  {
+   "wt": 83,
+   "rv": 95,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): G&0x10 (RV 0x80), A or B, !G&2"
+  },
+  {
+   "wt": 84,
+   "rv": 96,
+   "how": "code",
+   "why": "follow-up of slot 83 (RV 95): + direction 1, same arithmetic"
+  },
+  {
+   "wt": 85,
+   "rv": 97,
+   "how": "code",
+   "why": "follow-up of slot 83 (RV 95): + direction 2, same arithmetic"
+  },
+  {
+   "wt": 86,
+   "rv": 98,
+   "how": "code",
+   "why": "follow-up of slot 83 (RV 95): + direction 3, same arithmetic"
+  },
+  {
+   "wt": 87,
+   "rv": 99,
+   "how": "code",
+   "why": "follow-up of slot 83 (RV 95): + direction 4, same arithmetic"
+  },
+  {
+   "wt": 88,
+   "rv": 100,
+   "how": "rule",
+   "why": "RULE (owner decision 12-01: fit, not the style fallback). The grapple leaf G&0x10 & G&2 (WT 0x800C6DFC, state 62) picks by the stick with A or B (none 88, up 93, down 98; a block of 5 each: the move and its follow-ups +1..+4); Revenge's same leaf (RV 0x800D00FC, state 70, G&0x80 & G&2) picks by the button (A 100, B 105; also blocks of 5). No WT animation there has a twin at RV 100/105 (WT's appear only at RV 95/105/110), so the rule is from the moves' 24-byte slot records (damage, meters, chance levels, body parts, part damage; records.json): the 21 men in both games, same-man field agreement 88:100 216 vs 105 175, 93: 188 vs 160, 98: 184 vs 185; all men (42 WT, 75 RV records), summed distribution distance (lower is closer) 88: RV100 2.77 / RV105 3.01, 93: 3.24 / 2.82, 98: 3.60 / 2.34. So none -> A (both measures), down -> B (distribution, same-man tie), up -> B's second No Mercy slot: Revenge's place for 105 feeds two No Mercy slots (123 and 128, frozen rev_moveset_picks positions; 100 feeds 118 and 129), so 98 fills 123 and 93 fills 128 (93 is the B-like variant on distribution; same-man leans A, the weaker measure). Follow-ups keep their place in the block (+k -> +k: the generic follow-up animations of these blocks are Revenge's +k ones for 42 / 11 / 8 / 14 men). This slot: direction none -> A (RV 100)."
+  },
+  {
+   "wt": 89,
+   "rv": 101,
+   "how": "rule",
+   "why": "follow-up +1 of slot 88 -> follow-up +1 of RV 100 (see slot 88)"
+  },
+  {
+   "wt": 90,
+   "rv": 102,
+   "how": "rule",
+   "why": "follow-up +2 of slot 88 -> follow-up +2 of RV 100 (see slot 88)"
+  },
+  {
+   "wt": 91,
+   "rv": 103,
+   "how": "rule",
+   "why": "follow-up +3 of slot 88 -> follow-up +3 of RV 100 (see slot 88)"
+  },
+  {
+   "wt": 92,
+   "rv": 104,
+   "how": "rule",
+   "why": "follow-up +4 of slot 88 -> follow-up +4 of RV 100 (see slot 88)"
+  },
+  {
+   "wt": 93,
+   "rv": 105,
+   "how": "rule",
+   "why": "RULE (owner decision 12-01: fit, not the style fallback). The grapple leaf G&0x10 & G&2 (WT 0x800C6DFC, state 62) picks by the stick with A or B (none 88, up 93, down 98; a block of 5 each: the move and its follow-ups +1..+4); Revenge's same leaf (RV 0x800D00FC, state 70, G&0x80 & G&2) picks by the button (A 100, B 105; also blocks of 5). No WT animation there has a twin at RV 100/105 (WT's appear only at RV 95/105/110), so the rule is from the moves' 24-byte slot records (damage, meters, chance levels, body parts, part damage; records.json): the 21 men in both games, same-man field agreement 88:100 216 vs 105 175, 93: 188 vs 160, 98: 184 vs 185; all men (42 WT, 75 RV records), summed distribution distance (lower is closer) 88: RV100 2.77 / RV105 3.01, 93: 3.24 / 2.82, 98: 3.60 / 2.34. So none -> A (both measures), down -> B (distribution, same-man tie), up -> B's second No Mercy slot: Revenge's place for 105 feeds two No Mercy slots (123 and 128, frozen rev_moveset_picks positions; 100 feeds 118 and 129), so 98 fills 123 and 93 fills 128 (93 is the B-like variant on distribution; same-man leans A, the weaker measure). Follow-ups keep their place in the block (+k -> +k: the generic follow-up animations of these blocks are Revenge's +k ones for 42 / 11 / 8 / 14 men). This slot: direction up -> B, the second No Mercy slot of RV 105 (128).",
+   "nm": "second"
+  },
+  {
+   "wt": 94,
+   "rv": 106,
+   "how": "rule",
+   "why": "follow-up +1 of slot 93 -> follow-up +1 of RV 105 (see slot 93), its second No Mercy use",
+   "nm": "second"
+  },
+  {
+   "wt": 95,
+   "rv": 107,
+   "how": "rule",
+   "why": "follow-up +2 of slot 93 -> follow-up +2 of RV 105 (see slot 93), its second No Mercy use",
+   "nm": "second"
+  },
+  {
+   "wt": 96,
+   "rv": 108,
+   "how": "rule",
+   "why": "follow-up +3 of slot 93 -> follow-up +3 of RV 105 (see slot 93), its second No Mercy use",
+   "nm": "second"
+  },
+  {
+   "wt": 97,
+   "rv": 109,
+   "how": "rule",
+   "why": "follow-up +4 of slot 93 -> follow-up +4 of RV 105 (see slot 93), its second No Mercy use",
+   "nm": "second"
+  },
+  {
+   "wt": 98,
+   "rv": 105,
+   "how": "rule",
+   "why": "RULE (owner decision 12-01: fit, not the style fallback). The grapple leaf G&0x10 & G&2 (WT 0x800C6DFC, state 62) picks by the stick with A or B (none 88, up 93, down 98; a block of 5 each: the move and its follow-ups +1..+4); Revenge's same leaf (RV 0x800D00FC, state 70, G&0x80 & G&2) picks by the button (A 100, B 105; also blocks of 5). No WT animation there has a twin at RV 100/105 (WT's appear only at RV 95/105/110), so the rule is from the moves' 24-byte slot records (damage, meters, chance levels, body parts, part damage; records.json): the 21 men in both games, same-man field agreement 88:100 216 vs 105 175, 93: 188 vs 160, 98: 184 vs 185; all men (42 WT, 75 RV records), summed distribution distance (lower is closer) 88: RV100 2.77 / RV105 3.01, 93: 3.24 / 2.82, 98: 3.60 / 2.34. So none -> A (both measures), down -> B (distribution, same-man tie), up -> B's second No Mercy slot: Revenge's place for 105 feeds two No Mercy slots (123 and 128, frozen rev_moveset_picks positions; 100 feeds 118 and 129), so 98 fills 123 and 93 fills 128 (93 is the B-like variant on distribution; same-man leans A, the weaker measure). Follow-ups keep their place in the block (+k -> +k: the generic follow-up animations of these blocks are Revenge's +k ones for 42 / 11 / 8 / 14 men). This slot: direction down -> B (RV 105, its first No Mercy slot 123)."
+  },
+  {
+   "wt": 99,
+   "rv": 106,
+   "how": "rule",
+   "why": "follow-up +1 of slot 98 -> follow-up +1 of RV 105 (see slot 98)"
+  },
+  {
+   "wt": 100,
+   "rv": 107,
+   "how": "rule",
+   "why": "follow-up +2 of slot 98 -> follow-up +2 of RV 105 (see slot 98)"
+  },
+  {
+   "wt": 101,
+   "rv": 108,
+   "how": "rule",
+   "why": "follow-up +3 of slot 98 -> follow-up +3 of RV 105 (see slot 98)"
+  },
+  {
+   "wt": 102,
+   "rv": 109,
+   "how": "rule",
+   "why": "follow-up +4 of slot 98 -> follow-up +4 of RV 105 (see slot 98)"
+  },
+  {
+   "wt": 103,
+   "rv": 120,
+   "how": "code",
+   "why": "WT 0x800AFEFC (state 109) / RV 0x800A5BAC (state 124): first of the two slots set at sub-step 0"
+  },
+  {
+   "wt": 104,
+   "rv": 121,
+   "how": "code",
+   "why": "WT 0x800AFEFC (state 109) / RV 0x800A5BAC (state 124): second of the two slots"
+  },
+  {
+   "wt": 105,
+   "rv": 124,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): G&0x60 (RV 0x300) & G&0x20 (RV 0x100), A or B"
+  },
+  {
+   "wt": 106,
+   "rv": 128,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): G&0x60 (RV 0x300) & !G&0x20 (RV !0x100), A or B"
+  },
+  {
+   "wt": 107,
+   "rv": 138,
+   "how": "code",
+   "why": "WT 0x800AF2D0 (state 104) / RV 0x800A52D4 (state 119): flag 0x100, !G&2 (RV flag x8, no G&2 split)"
+  },
+  {
+   "wt": 108,
+   "rv": 138,
+   "how": "code",
+   "why": "WT 0x800AF2D0 (state 104) / RV 0x800A52D4 (state 119): flag 0x100, G&2 (RV flag x8, no G&2 split)"
+  },
+  {
+   "wt": 109,
+   "rv": 139,
+   "how": "code",
+   "why": "WT 0x800AF2D0 (state 104) / RV 0x800A52D4 (state 119): flag 0x200, !G&2 (RV flag x8, no G&2 split)"
+  },
+  {
+   "wt": 110,
+   "rv": 139,
+   "how": "code",
+   "why": "WT 0x800AF2D0 (state 104) / RV 0x800A52D4 (state 119): flag 0x200, G&2 (RV flag x8, no G&2 split)"
+  },
+  {
+   "wt": 111,
+   "rv": 140,
+   "how": "code",
+   "why": "WT 0x800AF2D0 (state 104) / RV 0x800A52D4 (state 119): flag 0x400 (RV flag x8, no G&2 split)"
+  },
+  {
+   "wt": 112,
+   "rv": null,
+   "how": "empty",
+   "why": "no World Tour man has a move here"
+  },
+  {
+   "wt": 113,
+   "rv": null,
+   "how": "empty",
+   "why": "no World Tour man has a move here"
+  },
+  {
+   "wt": 114,
+   "rv": 143,
+   "how": "code+votes",
+   "why": "WT 0x800DCB80 (state 103) / RV 0x800C94D4: the same tests of the opponent +0x350 (RV +0x360) bits 0x10,1,2,4; twin votes agree"
+  },
+  {
+   "wt": 115,
+   "rv": null,
+   "how": "empty",
+   "why": "no World Tour man has a move here"
+  },
+  {
+   "wt": 116,
+   "rv": null,
+   "how": "empty",
+   "why": "no World Tour man has a move here"
+  },
+  {
+   "wt": 117,
+   "rv": 146,
+   "how": "by records",
+   "why": "no code or twin evidence; the 24-byte slot records' value distributions over all men point at RV 146 (summed total-variation distance 0.65 against 2.94 for the next Revenge slot of equal run length 2 not mapped otherwise); accepted on that measure (coordinator 12-01)"
+  },
+  {
+   "wt": 118,
+   "rv": 147,
+   "how": "code",
+   "why": "WT 0x800CCE78 (state 29) / RV 0x800C5448 (state 31): B, !far (same float test and sub-case test)"
+  },
+  {
+   "wt": 119,
+   "rv": 148,
+   "how": "code",
+   "why": "WT 0x800CCE78 (state 29) / RV 0x800C5448 (state 31): B, !far, sub-case (same float test and sub-case test)"
+  },
+  {
+   "wt": 120,
+   "rv": 149,
+   "how": "code",
+   "why": "WT 0x800CCE78 (state 29) / RV 0x800C5448 (state 31): B, far (same float test and sub-case test)"
+  },
+  {
+   "wt": 121,
+   "rv": 150,
+   "how": "code",
+   "why": "WT 0x800CCE78 (state 29) / RV 0x800C5448 (state 31): B, far, sub-case (same float test and sub-case test)"
+  },
+  {
+   "wt": 122,
+   "rv": 172,
+   "how": "code+votes",
+   "why": "WT 0x800CD688 (state 31) / RV 0x800C5D50: man flag clear (WT +0x18&0x200000, RV +0x20&0x1000000); twin votes agree"
+  },
+  {
+   "wt": 123,
+   "rv": 157,
+   "how": "code",
+   "why": "WT 0x800CD3D4 (state 30) / RV 0x800C5A30 (state 32): flag clear, no direction"
+  },
+  {
+   "wt": 124,
+   "rv": 159,
+   "how": "code",
+   "why": "WT 0x800CD3D4 (state 30) / RV 0x800C5A30 (state 32): flag clear, direction held"
+  },
+  {
+   "wt": 125,
+   "rv": 161,
+   "how": "code",
+   "why": "state 7 WT 0x800CC6D8 / RV 0x800C4C60: man +0x20&4 (RV +0x28&4) set"
+  },
+  {
+   "wt": 126,
+   "rv": 163,
+   "how": "code",
+   "why": "state 7 WT 0x800CC6D8 / RV 0x800C4C60: man +0x20&4 clear (also WT state 21 0x800CC3A4)"
+  },
+  {
+   "wt": 127,
+   "rv": 174,
+   "how": "code+votes",
+   "why": "state 6 WT 0x800A9730 / RV 0x8009F654: same handler shape (set, play, then state 0x27 / RV 0x2b); twin votes agree"
+  },
+  {
+   "wt": 128,
+   "rv": 165,
+   "how": "code",
+   "why": "state 7 WT 0x800CC6D8 / RV 0x800C4C60: the opponent down"
+  },
+  {
+   "wt": 129,
+   "rv": 173,
+   "how": "by records",
+   "why": "no code or twin evidence; the 24-byte slot records' value distributions over all men point at RV 173 (summed total-variation distance 0.24 against 3.92 for the next Revenge slot of equal run length 1 not mapped otherwise); accepted on that measure (coordinator 12-01)"
+  },
+  {
+   "wt": 130,
+   "rv": 181,
+   "how": "code+votes",
+   "why": "WT 0x800CCB44 (states 26-28) / RV 0x800C5198 (states 27-29): same state-by-state choice (WT 0x1a-0x1c = RV 0x1b-0x1d); twin votes agree"
+  },
+  {
+   "wt": 131,
+   "rv": 182,
+   "how": "code+votes",
+   "why": "WT 0x800CCB44 (states 26-28) / RV 0x800C5198 (states 27-29): same state-by-state choice (WT 0x1a-0x1c = RV 0x1b-0x1d); twin votes agree"
+  },
+  {
+   "wt": 132,
+   "rv": 183,
+   "how": "code+votes",
+   "why": "WT 0x800CCB44 (states 26-28) / RV 0x800C5198 (states 27-29): same state-by-state choice (WT 0x1a-0x1c = RV 0x1b-0x1d); twin votes agree"
+  },
+  {
+   "wt": 133,
+   "rv": 184,
+   "how": "code+votes",
+   "why": "WT 0x800CCB44 (states 26-28) / RV 0x800C5198 (states 27-29): same state-by-state choice (WT 0x1a-0x1c = RV 0x1b-0x1d); twin votes agree"
+  },
+  {
+   "wt": 134,
+   "rv": null,
+   "how": "open",
+   "why": "not set by a constant; counterpart not settled"
+  },
+  {
+   "wt": 135,
+   "rv": null,
+   "how": "open",
+   "why": "not set by a constant; counterpart not settled"
+  },
+  {
+   "wt": 136,
+   "rv": 153,
+   "how": "code",
+   "why": "WT 0x800AE7E8 (state 81) / RV 0x800A4030 (state 89): no position bit set, none of bits 1,2; RV collapses to 0x99 or follows the record chain to its A/B slots (twin votes)"
+  },
+  {
+   "wt": 137,
+   "rv": 153,
+   "how": "code+votes",
+   "why": "WT 0x800AE7E8 (state 81) / RV 0x800A4030 (state 89): no position bit set, bit 2 only; RV collapses to 0x99 or follows the record chain to its A/B slots (twin votes)"
+  },
+  {
+   "wt": 138,
+   "rv": 155,
+   "how": "code+votes",
+   "why": "WT 0x800AE7E8 (state 81) / RV 0x800A4030 (state 89): no position bit set, bit 1 only; RV collapses to 0x99 or follows the record chain to its A/B slots (twin votes)"
+  },
+  {
+   "wt": 139,
+   "rv": 156,
+   "how": "code+votes",
+   "why": "WT 0x800AE7E8 (state 81) / RV 0x800A4030 (state 89): no position bit set, bits 1 and 2; RV collapses to 0x99 or follows the record chain to its A/B slots (twin votes)"
+  },
+  {
+   "wt": 140,
+   "rv": 158,
+   "how": "code",
+   "why": "WT 0x800AE7E8 (state 81) / RV 0x800A4030 (state 89): position bit 0x4 (RV bit 0x2)"
+  },
+  {
+   "wt": 141,
+   "rv": 160,
+   "how": "code",
+   "why": "WT 0x800AE7E8 (state 81) / RV 0x800A4030 (state 89): position bit 0x8 (RV bit 0x4)"
+  },
+  {
+   "wt": 142,
+   "rv": 162,
+   "how": "code",
+   "why": "WT 0x800AE7E8 (state 81) / RV 0x800A4030 (state 89): position bit 0x10 (RV bit 0x8)"
+  },
+  {
+   "wt": 143,
+   "rv": 164,
+   "how": "code",
+   "why": "WT 0x800AE7E8 (state 81) / RV 0x800A4030 (state 89): position bit 0x20 (RV bit 0x10)"
+  },
+  {
+   "wt": 144,
+   "rv": 166,
+   "how": "code",
+   "why": "WT 0x800AE7E8 (state 81) / RV 0x800A4030 (state 89): position bit 0x40 (RV bit 0x20)"
+  },
+  {
+   "wt": 145,
+   "rv": 192,
+   "how": "code",
+   "why": "running: WT 0x800AAD54 (state 24) / RV 0x800A1004 (state 25), the one slot set at sub-step 0"
+  },
+  {
+   "wt": 146,
+   "rv": 187,
+   "how": "twins+records",
+   "why": "twin animations RV 187 (10 man-places, no other); slot records closest to RV 187 (0.02, next 1.54); code alone did not settle it (WT 0x800E57A0 / 0x800E5AB0 (states 0 / 116); no Revenge setter found yet)"
+  },
+  {
+   "wt": 147,
+   "rv": null,
+   "how": "open",
+   "why": "WT 0x800E57A0 / 0x800E5AB0 (states 0 / 116); no Revenge setter found yet"
+  },
+  {
+   "wt": 148,
+   "rv": 190,
+   "how": "code",
+   "why": "running WT 0x800AA614 (state 22) / RV 0x800A01B8 (state 24): sub-step 0, man +0x1c&8 clear (RV +0x24&0x80)"
+  },
+  {
+   "wt": 149,
+   "rv": 193,
+   "how": "code+votes",
+   "why": "WT 0x800BDC60 (state 9) / RV 0x800DBB88 (state 100): the button-press slot; twin votes agree"
+  },
+  {
+   "wt": 150,
+   "rv": 191,
+   "how": "code",
+   "why": "running WT 0x800AA614 (state 22) / RV 0x800A01B8 (state 24): sub-step 2"
+  },
+  {
+   "wt": 151,
+   "rv": null,
+   "how": "open",
+   "why": "not set by a constant; counterpart not settled"
+  },
+  {
+   "wt": 152,
+   "rv": null,
+   "how": "open",
+   "why": "not set by a constant; counterpart not settled"
+  },
+  {
+   "wt": 153,
+   "rv": 194,
+   "how": "code",
+   "why": "running WT 0x800AA614 (state 22) / RV 0x800A01B8 (state 24): sub-step 0, man +0x1c&8 set (RV +0x24&0x80)"
+  },
+  {
+   "wt": 154,
+   "rv": 175,
+   "how": "code+votes",
+   "why": "WT 0x800CDD70 (states 35,78,79) / RV 0x800C6420 (states 34-35): first slot; twin votes agree"
+  },
+  {
+   "wt": 155,
+   "rv": 176,
+   "how": "code+votes",
+   "why": "WT 0x800CDD70 / RV 0x800C6420: second slot; twin votes agree"
+  },
+  {
+   "wt": 156,
+   "rv": 177,
+   "how": "code",
+   "why": "WT 0x800CDD70 / RV 0x800C6420: the slot for one state (WT 0x4f, RV 0x56)"
+  },
+  {
+   "wt": 157,
+   "rv": 180,
+   "how": "code+votes",
+   "why": "WT 0x800CDBB0 (state 32) / RV 0x800C61E0: one slot at sub-step 0; twin votes agree"
+  },
+  {
+   "wt": 158,
+   "rv": 196,
+   "how": "code+votes",
+   "why": "WT 0x800D1B80 (state 51) / RV 0x800CBC4C (state 59): man, bit 1 (WT +0x2e, RV +0x36); the opponent's slot = the man's + 1 in RV; twin votes (161 -> 199) fix the order"
+  },
+  {
+   "wt": 159,
+   "rv": 198,
+   "how": "code+votes",
+   "why": "WT 0x800D1B80 (state 51) / RV 0x800CBC4C (state 59): man, bits 1+2 (WT +0x2e, RV +0x36); the opponent's slot = the man's + 1 in RV; twin votes (161 -> 199) fix the order"
+  },
+  {
+   "wt": 160,
+   "rv": 197,
+   "how": "code+votes",
+   "why": "WT 0x800D1B80 (state 51) / RV 0x800CBC4C (state 59): opponent, bit 1 (WT +0x2e, RV +0x36); the opponent's slot = the man's + 1 in RV; twin votes (161 -> 199) fix the order"
+  },
+  {
+   "wt": 161,
+   "rv": 199,
+   "how": "code+votes",
+   "why": "WT 0x800D1B80 (state 51) / RV 0x800CBC4C (state 59): opponent, bits 1+2 (WT +0x2e, RV +0x36); the opponent's slot = the man's + 1 in RV; twin votes (161 -> 199) fix the order"
+  },
+  {
+   "wt": 162,
+   "rv": 200,
+   "how": "code+votes",
+   "why": "WT 0x800D1B80 (state 51) / RV 0x800CBC4C (state 59): man, no bit 1 (WT +0x2e, RV +0x36); the opponent's slot = the man's + 1 in RV; twin votes (161 -> 199) fix the order"
+  },
+  {
+   "wt": 163,
+   "rv": 202,
+   "how": "code+votes",
+   "why": "WT 0x800D1B80 (state 51) / RV 0x800CBC4C (state 59): man, bit 2 (WT +0x2e, RV +0x36); the opponent's slot = the man's + 1 in RV; twin votes (161 -> 199) fix the order"
+  },
+  {
+   "wt": 164,
+   "rv": 201,
+   "how": "code+votes",
+   "why": "WT 0x800D1B80 (state 51) / RV 0x800CBC4C (state 59): opponent, no bit 1 (WT +0x2e, RV +0x36); the opponent's slot = the man's + 1 in RV; twin votes (161 -> 199) fix the order"
+  },
+  {
+   "wt": 165,
+   "rv": 203,
+   "how": "code+votes",
+   "why": "WT 0x800D1B80 (state 51) / RV 0x800CBC4C (state 59): opponent, bit 2 (WT +0x2e, RV +0x36); the opponent's slot = the man's + 1 in RV; twin votes (161 -> 199) fix the order"
+  },
+  {
+   "wt": 166,
+   "rv": null,
+   "how": "open",
+   "why": "WT 0x800BC63C family (returns a slot) / RV 0x800DA9C0: split differs, not settled"
+  },
+  {
+   "wt": 167,
+   "rv": null,
+   "how": "open",
+   "why": "WT 0x800BC63C family / RV 0x800DA9C0: split differs, not settled"
+  },
+  {
+   "wt": 168,
+   "rv": 214,
+   "how": "code",
+   "why": "WT 0x800BC63C / RV 0x800DA9C0: the opponent in the corner case, man bit clear (WT +0x1c&0x1000, RV +0x24&0x80000)"
+  },
+  {
+   "wt": 169,
+   "rv": 215,
+   "how": "code",
+   "why": "WT 0x800BC63C / RV 0x800DA9C0: same case, man bit set"
+  },
+  {
+   "wt": 170,
+   "rv": null,
+   "how": "open",
+   "why": "WT 0x800BC63C family / RV 0x800DA9C0: split differs, not settled"
+  },
+  {
+   "wt": 171,
+   "rv": null,
+   "how": "open",
+   "why": "WT 0x800BC63C family / RV 0x800DA9C0: split differs, not settled"
+  },
+  {
+   "wt": 172,
+   "rv": 218,
+   "how": "code+votes",
+   "why": "corner climb: WT 0x800BF81C (state 87, near a turnbuckle) / RV 0x800DD6BC (states 107-111) -- Revenge moved the corner choice; twin votes (strong) agree"
+  },
+  {
+   "wt": 173,
+   "rv": 219,
+   "how": "twins+records",
+   "why": "twin animations RV 218 1297 (already WT 172's) then 219 754; slot records closest to RV 219 (0.25, next 4.88); code alone did not settle it (WT 0x800BF81C (state 87) not near a corner; RV state 101 sets 0xdd but twin votes point at 0xda/0xdb -- not settled)"
+  },
+  {
+   "wt": 174,
+   "rv": null,
+   "how": "open",
+   "why": "WT 0x800BF81C (state 87) opponent-flag case; no Revenge counterpart found"
+  },
+  {
+   "wt": 175,
+   "rv": 221,
+   "how": "code",
+   "why": "WT 0x800BEB8C (state 88) / RV 0x800DC7A0 (states 101-102): set the slot, clear the same man flag (WT +0x1c&4, RV +0x24&0x40), then state 0x27 / RV 0x2b"
+  },
+  {
+   "wt": 176,
+   "rv": 224,
+   "how": "code+votes",
+   "why": "WT 0x800BEFE0 (state 89) / RV 0x800DCD6C (state 104): set the slot, clear the same man flag (WT 8, RV 0x80), then state 0x27 / 0x2b; twin votes agree"
+  },
+  {
+   "wt": 177,
+   "rv": 231,
+   "how": "code",
+   "why": "WT 0x800BF268 (state 90) / RV 0x800DD190 (state 105): one slot, then state 0x27 / 0x2b"
+  },
+  {
+   "wt": 178,
+   "rv": 225,
+   "how": "code",
+   "why": "WT 0x800BF618 (state 91) / RV 0x800DCFC4 (state 106): opponent flag clear; RV has no split"
+  },
+  {
+   "wt": 179,
+   "rv": 225,
+   "how": "code",
+   "why": "WT 0x800BF618 (state 91) / RV 0x800DCFC4 (state 106): opponent flag set; RV has no split"
+  },
+  {
+   "wt": 180,
+   "rv": null,
+   "how": "open",
+   "why": "WT 0x800BF43C (state 92): Revenge has no such state"
+  },
+  {
+   "wt": 181,
+   "rv": 232,
+   "how": "code",
+   "why": "WT 0x800BC63C / RV 0x800DA9C0: opponent in state 0x67 (RV 0x75), sub-step < 3, opponent bit clear (WT +0x1c&0x10, RV +0x24&0x100)"
+  },
+  {
+   "wt": 182,
+   "rv": 233,
+   "how": "code",
+   "why": "WT 0x800BC63C / RV 0x800DA9C0: same, bit set"
+  },
+  {
+   "wt": 183,
+   "rv": 60,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70) and WT 0x800D9CAC / RV 0x800AD2C4: the opponent's set, A and B together, !G&8"
+  },
+  {
+   "wt": 184,
+   "rv": 67,
+   "how": "code",
+   "why": "grapple handler WT 0x800C6DFC (state 62) / RV 0x800D00FC (state 70): the opponent's set, A and B together, G&8 (RV G&0x40)"
+  },
+  {
+   "wt": 185,
+   "rv": 127,
+   "how": "code",
+   "why": "opponent-set reversal WT 0x800C7680 / RV 0x800D05E4: G&0x20 (RV 0x100)"
+  },
+  {
+   "wt": 186,
+   "rv": 131,
+   "how": "code",
+   "why": "opponent-set reversal WT 0x800C7680 / RV 0x800D05E4: G&0x40 (RV 0x200)"
+  },
+  {
+   "wt": 187,
+   "rv": null,
+   "how": "empty",
+   "why": "no World Tour man has a move here"
+  },
+  {
+   "wt": 188,
+   "rv": null,
+   "how": "empty",
+   "why": "no World Tour man has a move here"
+  },
+  {
+   "wt": 189,
+   "rv": null,
+   "how": "empty",
+   "why": "no World Tour man has a move here"
+  },
+  {
+   "wt": 190,
+   "rv": 239,
+   "how": "code",
+   "why": "hold block 0: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 191,
+   "rv": 240,
+   "how": "code",
+   "why": "hold block 1: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 192,
+   "rv": 241,
+   "how": "code",
+   "why": "hold block 2: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 193,
+   "rv": 242,
+   "how": "code",
+   "why": "hold block 3: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 194,
+   "rv": 243,
+   "how": "code",
+   "why": "hold block 4: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 195,
+   "rv": 244,
+   "how": "code",
+   "why": "hold block 5: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 196,
+   "rv": 245,
+   "how": "code",
+   "why": "hold block 6: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 197,
+   "rv": 246,
+   "how": "code",
+   "why": "hold block 7: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 198,
+   "rv": 247,
+   "how": "code",
+   "why": "hold block 8: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 199,
+   "rv": 248,
+   "how": "code",
+   "why": "hold block 9: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 200,
+   "rv": 249,
+   "how": "code",
+   "why": "hold block 10: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 201,
+   "rv": 250,
+   "how": "code",
+   "why": "hold block 11: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 202,
+   "rv": 251,
+   "how": "code",
+   "why": "hold block 12: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 203,
+   "rv": 252,
+   "how": "code",
+   "why": "hold block 13: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 204,
+   "rv": 253,
+   "how": "code",
+   "why": "hold block 14: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 205,
+   "rv": 254,
+   "how": "code",
+   "why": "hold block 15: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 206,
+   "rv": 255,
+   "how": "code",
+   "why": "hold block 16: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 207,
+   "rv": 256,
+   "how": "code",
+   "why": "hold block 17: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 208,
+   "rv": 257,
+   "how": "code",
+   "why": "hold block 18: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 209,
+   "rv": 258,
+   "how": "code",
+   "why": "hold block 19: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 210,
+   "rv": 259,
+   "how": "code",
+   "why": "hold block 20: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 211,
+   "rv": 260,
+   "how": "code",
+   "why": "hold block 21: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 212,
+   "rv": 261,
+   "how": "code",
+   "why": "hold block 22: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 213,
+   "rv": 262,
+   "how": "code",
+   "why": "hold block 23: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 214,
+   "rv": 263,
+   "how": "code",
+   "why": "hold block 24: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 215,
+   "rv": 264,
+   "how": "code",
+   "why": "hold block 25: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 216,
+   "rv": 265,
+   "how": "code",
+   "why": "hold block 26: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 217,
+   "rv": 266,
+   "how": "code",
+   "why": "hold block 27: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 218,
+   "rv": 267,
+   "how": "code",
+   "why": "hold block 28: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 219,
+   "rv": 268,
+   "how": "code",
+   "why": "hold block 29: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 220,
+   "rv": 269,
+   "how": "code",
+   "why": "hold block 30: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  },
+  {
+   "wt": 221,
+   "rv": 270,
+   "how": "code",
+   "why": "hold block 31: record byte 0x1B + 0xBE (WT 0x800C83F4/0x800CF860/0x800D1DF0) = + 0xEF in RV (0x800CA304/0x800CBE30), same block index"
+  }
+ ]
+}

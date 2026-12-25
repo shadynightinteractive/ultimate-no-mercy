@@ -12,7 +12,7 @@ import argparse, filecmp, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.dirname(os.path.dirname(HERE))                    # the worktree
-PRIV = os.path.dirname(os.path.dirname(SRC))                    # private\ (the worktree is private\wt\romimport)
+PRIV = os.path.dirname(os.path.dirname(SRC))                    # parent private directory
 REF_DATA = os.path.join(PRIV, "data")
 REF_GEN = os.path.join(PRIV, "generated", "mod", "src")
 REF_BUILD = os.path.join(PRIV, "build", "mod", "build")
@@ -20,7 +20,7 @@ PY = sys.executable
 OUT = os.path.join(SRC, "scratch", "chain")                    # (the ROM-only tree's scratch: steps that take an out folder)
 REF_WMLIB = os.path.join(PRIV, "scratch", "romimport", "wmlib_today")   # (wmlib.py run on today's captures, 2026-11-18: equal to the shipped bin)
 REF_WRESTLERS = os.path.join(PRIV, "reference", "wrestlers_tested")
-# The NEW references (the user's decisions A / B / C): a file made differently on purpose is compared with its copy under one
+# The NEW references (decisions A / B / C): a file made differently on purpose is compared with its copy under one
 # of these folders, at the same place relative to private\ (each written by its job's newref.py after it checked that nothing
 # else differs from the reference before it); every other file still with the old one.
 #   romrender (A): wmport.bin (the arenas' page photos / VS backdrops; Bret's / Neidhart's Titantron frames removed), every

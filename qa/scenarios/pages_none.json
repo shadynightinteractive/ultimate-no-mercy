@@ -1,5 +1,5 @@
 {
-  "about": "2026-10-30, the user: 'the game will dynamically allow any number of pages ... a JSON system ... the game should not break': no select_pages.json -- the game's own thirteen pages through the new code (roster_pages_n); Z on the select (the page list?), down, Z; then R round all. Pages dumped from the RAM after (qa\\pages_dump.py)",
+  "about": "2026-10-30: any number of pages, from a JSON file, and the game must not break: no select_pages.json -- the game's own thirteen pages through the new code (roster_pages_n); Z on the select (the page list?), down, Z; then R round all. Pages dumped from the RAM after (qa\\pages_dump.py)",
   "match": "arcade",
   "matches": 0,
   "seconds": 170,

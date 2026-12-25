@@ -21,7 +21,7 @@ the game is planned. On the project's own PC the steps below make the tested fol
     Neidhart, 39 of the 52 never-ported men; one theme a folder) his Redux entrance theme -- the song's clip at its own
     speed, as loud as the game's other themes (`mod\gen\reduxmusic.py`); without it they have
     Revenge's own theme. Added later, `tools\romimport\reduxthemes.py` puts the themes into their folders -- only where
-    the theme is still the importer's own, never over one the player changed (the user's rules, 2026-11-18).
+    the theme is still the importer's own, never over one the player changed (project rules, 2026-11-18).
   - optional: your own music files in `mod\music\` (`<his name>.mp3`): such a file is his theme, before any of the above.
   A missing ROM leaves its wrestlers out; the game still runs.
 - The project's toolchain (`toolchain\`: Python 3.10 with numpy, scipy and Pillow; the emulator core in `rig\core\`).

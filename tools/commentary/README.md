@@ -1,8 +1,8 @@
 # Commentary: the pack made from the player's own WWE '13 disc
 
-Jim Ross and Jerry Lawler's lines come from WWE '13 (Wii). The audio never ships. What ships is the **recipe**
+Jim Ross, Jerry Lawler and Michael Cole's lines come from WWE '13 (Wii). The audio never ships. What ships is the **recipe**
 (`exe/WWFNoMercyRecomp/assets/commentary/wwe13/`: which line of the disc makes which clip, how it is trimmed and encoded,
-and the director's index -- our ids and TAGS, not the transcripts: the user's decision, 2026-11-18). The game makes the pack itself, natively, the first time it finds the
+and the director's index -- our ids and TAGS, not the transcripts: a project decision, 2026-11-18). The game makes the pack itself, natively, the first time it finds the
 player's WWE '13 image in `roms\`. Players need no Python and no other program.
 
 ## What the player does
@@ -10,7 +10,7 @@ player's WWE '13 image in `roms\`. Players need no Python and no other program.
 Put the WWE '13 (Wii) disc image in the game's `roms\` folder, as **RVZ** (Dolphin: right-click the game, *Convert
 File...*, RVZ) or WIA, or put a folder of the disc's files there (Dolphin: *Properties, Filesystem, Extract Entire
 Disc*). A plain `.iso` / `.wbfs` is encrypted: it works too when the player puts **their own Wii key file** beside
-it in `roms\` (the user's decision, 2026-11-18): BootMii's `keys.bin` (as Dolphin reads it: the common key at 0x114), or
+it in `roms\` (a project decision, 2026-11-18): BootMii's `keys.bin` (as Dolphin reads it: the common key at 0x114), or
 `common-key.bin` / `common_key.bin` / `commonkey.bin` / `ckey.bin` (the 16 bytes), or the same names as `.txt` (32 hex
 digits). Each candidate is only tried: the disc's partition must decrypt to a Wii boot header. **No key is shipped,
 embedded, downloaded or logged.** Without a key file the game writes `commentary\wwe13_import_report.txt` (and the log, and
@@ -63,7 +63,7 @@ made. Three things change:
 | `check_target.py` / `comm_pack_test` (native): the recipe + the installed AI-free pack's clips (by SHA-1) + the moves table made from the ROM | the old target **22812f22...** byte for byte (now `old_target_sha1`, reference only: see below; 4,149 clips, 5,160 lines; with the old text index instead of the tags: 4d8aeb43...) |
 | `comm_moves_test` (native) / `rebuild.recipe_moves` (Python): the moves table made from the player's ROM by `moves_refs.tsv` | the old moves.tsv byte for byte (1,454 rows) |
 | `director_same_test` (native): the director on the pack with the text (4d8aeb43) and on the pack with the tags (22812f22), the same 300,000 scripted events, clock and seed | the same line, chained name and gain at every step (135,221 lines said, 4,361 with a name, 4,632 counts) |
-| `diff_aifree.py`: the text target (4d8aeb43) vs the installed AI-free pack (8fedf2c2...) | the same moves table and the same 4,149 clips. It leaves out 1,249 clips, all from Legends of WrestleMania: 1,411 Legends rows, plus Hogan's 12 rows, which are Legends audio. That is the user's decision, WWE '13 only. |
+| `diff_aifree.py`: the text target (4d8aeb43) vs the installed AI-free pack (8fedf2c2...) | the same moves table and the same 4,149 clips. It leaves out 1,249 clips, all from Legends of WrestleMania: 1,411 Legends rows, plus Hogan's 12 rows, which are Legends audio. That is a project decision, WWE '13 only. |
 | `test_paging.py`: FFmpeg's Ogg paging model + `replace_comment` headers on every pack clip | 3,999 / 3,999 byte for byte (initial padding 512) |
 | `test_encode.py`: native encoder vs FFmpeg + `replace_comment`, 300 inputs (trim and no trim, 20 and 22.05 kHz) | 300 / 300 (run with the Windows rint, as Windows FFmpeg has it) |
 | `test_platform.py` + `test_platform_linux.sh`: native Windows build vs the same code built on Linux (gcc, glibc), 150 inputs | 150 / 150 with vorbis_compat (124 / 150 without: libvorbis's Windows rint) |
@@ -74,13 +74,13 @@ made. Three things change:
 
 ## With the real disc (2026-11-18): the canonical pack
 
-The user's WWE '13 (USA) disc image (Wii, game id S3XE78, RVZ, 4.06 GB) was the final test. The native reader reads it in
+A WWE '13 (USA) disc image (Wii, game id S3XE78, RVZ, 4.06 GB) was the final test. The native reader reads it in
 place (461 files listed in 0.3 s; the recipe's 4,071 lines all found, all in `sound/Comm.pck`, english(us)).
 
-**The user's decision (2026-11-18): the pack this builder makes from the disc is the canonical pack.** Its SHA-1,
-**97cc39d1...** (recipe.json `target_sha1`), is the target. Each clip's SHA-1 is `clips.tsv`'s `disc_sha1`, and
+**Project decision (2026-11-18, expanded 2026-12-23 for 0.88.0): the pack this builder makes from the disc is the canonical pack.** Its SHA-1,
+**71ace333...** (`recipe.json` `target_sha1`, 5,728 clips / 6,890 lines / 86,529,482 bytes, covering JR, King and Michael Cole; previously **97cc39d1...** for the original 4,149 clips), is the target. Each clip's SHA-1 is `clips.tsv`'s `disc_sha1`, and
 "identical" in the game's report means those bytes. The developer's old pack (22812f22..., `old_target_sha1`; its
-clips' SHA-1 are in `sha1`) is kept as reference only: it is no longer the target.
+original 4,149 clips' SHA-1 are in `sha1`) is kept as reference only: it is no longer the target.
 
 What the disc showed:
 
@@ -112,7 +112,7 @@ What the disc showed:
 
 ## Tags, not text; the moves table from the ROM (2026-11-18)
 
-The user's decision: no transcripts on GitHub. The standing rule: no extracted game material. So:
+Project decision: no transcripts on GitHub. The standing rule: no extracted game material. So:
 
 - **`lines.tsv`'s last column holds a tag, not the text** (`make_tags.py`, run once by the developer). The game reads the
   text for two things only (`director.cpp`):

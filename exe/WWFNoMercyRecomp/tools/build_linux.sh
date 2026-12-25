@@ -18,7 +18,7 @@
 #   ARCADE_DXC           path of dxc (else the one on PATH)           ARCADE_PLUME_DIR   plume's folder (default <exe_src>/third_party/plume)
 #   ARCADE_FFMPEG_DIR    an installed FFmpeg 8.1.3 (include/, lib/); if unset it is built from FFMPEG_SRC (a source tree) or FFMPEG_TARBALL
 #   JOBS                 compile jobs (default: all cores)            CMAKE_EXTRA        more arguments for cmake
-#   BUNDLE_SDL           [smallfix 2026-11-13, the user's choice] 1 (the default: the standalone tarball): SDL2 is shipped in lib/ with its
+#   BUNDLE_SDL           [smallfix 2026-11-13, a project decision] 1 (the default: the standalone tarball): SDL2 is shipped in lib/ with its
 #                        licence -- SDL2_LIB=<folder with libSDL2-2.0.so.0>, else the one the built program is linked against; SDL2_LICENSE=
 #                        <its LICENSE.txt>, else the one beside that SDL2 (SDL's own install) or the distribution's copy.
 #                        0: SDL2 is not shipped and comes from the system the game runs on -- the Steam package (build_steamrt.sh), whose
@@ -55,7 +55,7 @@ echo "== configure and build in $BUILD/obj"
 cmake -S "$HERE" -B "$BUILD/obj" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
       -DARCADE_VIEW_BACKEND=vulkan -DARCADE_FFMPEG_DIR="$ARCADE_FFMPEG_DIR" ${ARCADE_PLUME_DIR:+-DARCADE_PLUME_DIR="$ARCADE_PLUME_DIR"} \
       ${ARCADE_DXC:+-DARCADE_DXC="$ARCADE_DXC"} -DARCADE_FFMPEG_LAZY=ON ${CMAKE_EXTRA} > "$BUILD/configure.log" 2>&1 || { tail -20 "$BUILD/configure.log"; exit 1; }
-ninja -C "$BUILD/obj" -j"$JOBS" NoMercyRecompiled > "$BUILD/build.log" 2>&1 || { tail -30 "$BUILD/build.log"; exit 1; }
+ninja -C "$BUILD/obj" -j"$JOBS" UltimateNoMercy > "$BUILD/build.log" 2>&1 || { tail -30 "$BUILD/build.log"; exit 1; }
 EXE="$BUILD/obj/Ultimate No Mercy"
 
 # 3. checks the release depends on
@@ -124,7 +124,7 @@ else SDLNOTE="SDL2 is the system's (2.26 or newer; on Steam, the Steam Linux Run
 README=$(cat <<'EOF'
 Ultimate No Mercy for Linux / Steam Deck (x86_64)
 
-This package holds no game data (the user, 2026-11-14: "No game data shipped, rom(s) needed.").
+This package holds no game data: your own ROMs are needed.
 Put your WWF No Mercy (USA) (Rev 1) ROM, a .z64 file, in roms/ (the game says so at start-up if it is missing); the
 WrestleMania 2000, WCW/nWo Revenge and No Mercy Plus V3 ROMs / patch add their parts. On the first start the game makes
 everything it makes from a ROM, from yours, and checks each file (firstrun/firstrun.py, with the system's python3).
@@ -140,10 +140,10 @@ printf '%s\n' "${README/@SDLNOTE@/$SDLNOTE}" > "$P/README-LINUX.txt"
 # [privacy 2026-11-13] Nothing of the build machine in the package. The compilers write their name and the distribution that made
 # them into each program's .comment section ("GCC: (Ubuntu ...)"): that section goes, from the program and the libraries
 # (the code and the symbols stay). Then the package must not hold the build machine's folders -- this source folder, the
-# build folder, the home folder (the user's name is in it) -- or the release stops here.
+# build folder, the home folder (the account's name is in it) -- or the release stops here.
 objcopy --remove-section=.comment "$P/Ultimate No Mercy"
 for f in "$P"/lib/lib*.so*; do [ -L "$f" ] || objcopy --remove-section=.comment "$f"; done
-# (smallfix 2026-11-13, approved by the user for 0.82) Only folders two or more deep. Inside the Steam build's container these three
+# (smallfix 2026-11-13, approved for 0.82) Only folders two or more deep. Inside the Steam build's container these three
 # are /src, /out and /root: they name nothing of the machine and are in every container build (librecomp's assert messages say
 # /src/lib/..., FFmpeg's configure line says --prefix=/out/ffmpeg), so the check stopped every Steam build. A machine's own folders
 # (/home/<name>/..., /mnt/<drive>/...) are always two or more deep, so they are still looked for.

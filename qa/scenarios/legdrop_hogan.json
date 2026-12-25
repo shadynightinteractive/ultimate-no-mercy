@@ -1,5 +1,5 @@
 {
-  "about": "2026-10-30, the user: \"We just need Hogan's leg drop to land, the opponent to get hit and take damage as if it's a powerful finishing move\" -- HOLLYWOOD HOGAN (the CPU), SPECIAL kept full (qa_special 5), put at an end of the Rock whenever he lies on the mat and grappling (qa_headgrab: the ends in turn), nothing forced: at the head the game's own pick is his ground special (155: the People's Elbow special with his taunt and leg drop, revanims legdrop_pair). The Rock's body health in state.csv bs_tries (x10). The leg landing, the Rock reacting and staying down, the damage: looked at",
+  "about": "2026-10-30: Hogan's leg drop must land, the opponent hit and hurt as by a powerful finishing move -- HOLLYWOOD HOGAN (the CPU), SPECIAL kept full (qa_special 5), put at an end of the Rock whenever he lies on the mat and grappling (qa_headgrab: the ends in turn), nothing forced: at the head the game's own pick is his ground special (155: the People's Elbow special with his taunt and leg drop, revanims legdrop_pair). The Rock's body health in state.csv bs_tries (x10). The leg landing, the Rock reacting and staying down, the damage: looked at",
   "wrestlers": [
     "HOLLYWOOD HOGAN",
     "THE ROCK"

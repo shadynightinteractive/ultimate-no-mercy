@@ -1,5 +1,5 @@
 {
-  "about": "sameperson (2026-11-27, the user: every random draw skips other versions or variants, the Rumble's too): the game-menu Royal Rumble from Regular's Multi Play, computer-only (qa_reg_player 1), with NO WOMEN / ANNOUNCERS and ONE OF EACH both OFF -- before, its field was then the game's own one-a-page draw, two of one man possible. Now it is drawn again with the same-person test: no two of one person in the order (qa_sameperson 5: the four picks, then every drawn man against all before him), the test seen refusing at least one version (lj_y), the women's and announcers' pages allowed (NO WOMEN off).",
+  "about": "sameperson (2026-11-27: every random draw skips other versions or variants, the Rumble's too): the game-menu Royal Rumble from Regular's Multi Play, computer-only (qa_reg_player 1), with NO WOMEN / ANNOUNCERS and ONE OF EACH both OFF -- before, its field was then the game's own one-a-page draw, two of one man possible. Now it is drawn again with the same-person test: no two of one person in the order (qa_sameperson 5: the four picks, then every drawn man against all before him), the test seen refusing at least one version (lj_y), the women's and announcers' pages allowed (NO WOMEN off).",
   "match": "arcade",
   "wrestlers": [
     "STEVE AUSTIN",

@@ -2,6 +2,7 @@
 #include <ultramodern/ultra64.h>
 #include <ultramodern/ultramodern.hpp>
 #include "recomp.h"
+#include <ultramodern/lockstep.hpp>
 
 extern "C" void osInitialize_recomp(uint8_t * rdram, recomp_context * ctx) {
     osInitialize();
@@ -17,23 +18,28 @@ extern "C" void osCreateThread_recomp(uint8_t* rdram, recomp_context* ctx) {
 }
 
 extern "C" void osStartThread_recomp(uint8_t* rdram, recomp_context* ctx) {
+    ultramodern::lockstep::CallSp call_sp_{ ctx->r29 };   // (whiteq: where the caller waits, lockstep only)
     osStartThread(rdram, (int32_t)ctx->r4);
 }
 
 extern "C" void osStopThread_recomp(uint8_t * rdram, recomp_context * ctx) {
+    ultramodern::lockstep::CallSp call_sp_{ ctx->r29 };   // (whiteq: where the caller waits, lockstep only)
     osStopThread(rdram, (int32_t)ctx->r4);
 }
 
 extern "C" void osDestroyThread_recomp(uint8_t * rdram, recomp_context * ctx) {
+    ultramodern::lockstep::CallSp call_sp_{ ctx->r29 };   // (whiteq: where the caller waits, lockstep only)
     osDestroyThread(rdram, (int32_t)ctx->r4);
 }
 
 extern "C" void osYieldThread_recomp(uint8_t * rdram, recomp_context * ctx) {
+    ultramodern::lockstep::CallSp call_sp_{ ctx->r29 };   // (whiteq: where the caller waits, lockstep only)
     assert(false);
     // osYieldThread(rdram);
 }
 
 extern "C" void osSetThreadPri_recomp(uint8_t* rdram, recomp_context* ctx) {
+    ultramodern::lockstep::CallSp call_sp_{ ctx->r29 };   // (whiteq: where the caller waits, lockstep only)
     osSetThreadPri(rdram, (int32_t)ctx->r4, (OSPri)ctx->r5);
 }
 
@@ -50,14 +56,17 @@ extern "C" void osCreateMesgQueue_recomp(uint8_t* rdram, recomp_context* ctx) {
 }
 
 extern "C" void osRecvMesg_recomp(uint8_t* rdram, recomp_context* ctx) {
+    ultramodern::lockstep::CallSp call_sp_{ ctx->r29 };   // (whiteq: where the caller waits, lockstep only)
     ctx->r2 = osRecvMesg(rdram, (int32_t)ctx->r4, (int32_t)ctx->r5, (s32)ctx->r6);
 }
 
 extern "C" void osSendMesg_recomp(uint8_t* rdram, recomp_context* ctx) {
+    ultramodern::lockstep::CallSp call_sp_{ ctx->r29 };   // (whiteq: where the caller waits, lockstep only)
     ctx->r2 = osSendMesg(rdram, (int32_t)ctx->r4, (OSMesg)ctx->r5, (s32)ctx->r6);
 }
 
 extern "C" void osJamMesg_recomp(uint8_t* rdram, recomp_context* ctx) {
+    ultramodern::lockstep::CallSp call_sp_{ ctx->r29 };   // (whiteq: where the caller waits, lockstep only)
     ctx->r2 = osJamMesg(rdram, (int32_t)ctx->r4, (OSMesg)ctx->r5, (s32)ctx->r6);
 }
 

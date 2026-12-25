@@ -6,6 +6,9 @@
 
 namespace ri {
 
+// Encodes a theme's samples as VADPCM and returns the files a wrestler folder
+// holds for it: the sound data, its code book and loop information, with the
+// loop start "ls".
 ThemeFiles theme_encode(const std::vector<int16_t>& pcm, int64_t ls, double rate) {
     (void)rate;    // (the VADPCM tools' output doesn't depend on the rate)
     VadpcmOut v = vadpcm_encode(pcm.data(), pcm.size(), (int)std::llround(rate));
@@ -28,6 +31,8 @@ ThemeFiles theme_encode(const std::vector<int16_t>& pcm, int64_t ls, double rate
 // Python's "%.1f" (round half to even on the exact binary value: printf does the same)
 static std::string f1(double x) { return strf("%.1f", x); }
 
+// Makes the theme files for one of Revenge's songs, rendered as Revenge plays
+// it at an entrance, with a line saying what it is.
 ThemeFiles revenge_theme_files(const Bytes& rom, int song) {
     revplay::Result r; std::string err;
     if (!revplay::theme(rom, song, r, err)) fail("Revenge's song %04X: %s", song, err.c_str());
@@ -37,6 +42,7 @@ ThemeFiles revenge_theme_files(const Bytes& rom, int song) {
     return t;
 }
 
+// Makes the theme files for one of Revenge Redux's songs.
 ThemeFiles redux_theme_files(const Bytes& rom, int song) {
     revplay::Result r; std::string err;
     if (!revplay::clip_theme(rom, song, r, err)) fail("Revenge Redux's song %02X: %s", song, err.c_str());
@@ -74,6 +80,7 @@ const std::vector<ReduxPort>& redux_ports() {
     return P;
 }
 
+// A name reduced for matching: letters and digits only, in lower case.
 std::string norm_name(const std::string& s) {
     std::string o;
     for (unsigned char c : s) if (isalnum(c)) o += (char)tolower(c);
@@ -83,6 +90,8 @@ std::string norm_name(const std::string& s) {
 static const uint32_t THEME_LIST = 0xDAF60;     // Redux's ROM: (model code, 4 songs, 0) rows up to 0xFFFF
 static const int SONG0 = 0x18, SONG_LAST = 0x41;
 
+// The Redux song given to a wrestler code in the patched ROM's theme list, if
+// it is one of Redux's own songs.
 std::optional<int> redux_song_for(const Bytes& rom, uint32_t code) {
     for (uint32_t at = THEME_LIST; at + 8 <= rom.size(); at += 8) {
         uint32_t c = be16(&rom[at]);
@@ -97,11 +106,15 @@ std::optional<int> redux_song_for(const Bytes& rom, uint32_t code) {
     return std::nullopt;
 }
 
+// The Redux song for a wrestler found by name among the known ports.
 std::optional<int> redux_song_of(const Bytes& rom, const std::string& name) {
     for (auto& p : redux_ports()) if (norm_name(p.name) == norm_name(name)) return redux_song_for(rom, p.code);
     return std::nullopt;
 }
 
+// The wrestler code a folder stands for: by the folder's ID if it is one of
+// the known ports, otherwise from the hexadecimal source code recorded in the
+// folder.
 std::optional<uint32_t> redux_code_of_folder(const std::string& fid, const std::string& source_code) {
     for (auto& p : redux_ports()) for (auto* f : p.folder_ids) if (fid == f) return p.code;
     if (source_code.size() > 2 && (source_code[0] == '0') && (source_code[1] == 'x' || source_code[1] == 'X'))

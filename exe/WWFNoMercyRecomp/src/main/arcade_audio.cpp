@@ -31,16 +31,32 @@ extern RspUcodeFunc nomercy_audio_ucode;
 namespace {
 using u32 = uint32_t;
 
+// Clamps a wide value to the signed 16-bit range of a sample.
 inline int16_t clamp16(int64_t x) { return x > 32767 ? int16_t(32767) : x < -32768 ? int16_t(-32768) : int16_t(x); }
 // (a x b as fractions, rounded)
 inline int16_t mulf(int a, int b) { const int v = (a * b + 0x4000) >> 15; return int16_t(v > 32767 ? 32767 : v); }
 // (what's already there x 0x7FFF, plus a x b: the mixers' step)
 inline int16_t mix(int old, int a, int b) { const int v = (old * 0x7FFF + a * b + 0x4000) >> 15; return int16_t(v > 32767 ? 32767 : v < -32768 ? -32768 : v); }
 
+inline uint16_t bswap16(uint16_t x) {
+#if defined(__clang__) || defined(__GNUC__)
+    return __builtin_bswap16(x);
+#else
+    return uint16_t((x << 8) | (x >> 8));
+#endif
+}
+inline uint32_t bswap32(uint32_t x) {
+#if defined(__clang__) || defined(__GNUC__)
+    return __builtin_bswap32(x);
+#else
+    return (x >> 24) | ((x >> 8) & 0xFF00u) | ((x << 8) & 0xFF0000u) | (x << 24);
+#endif
+}
+
 struct WriteRec { u32 dram, len, op, at; };
 
 struct Sound {
-    uint8_t d[0x1000]{};
+    alignas(16) uint8_t d[0x1000]{};
     uint8_t* R = nullptr;           // the game's memory (bytes: address ^ 3)
     u32 loop = 0;                   // SETLOOP's address
     std::vector<WriteRec>* rec = nullptr;
@@ -48,23 +64,63 @@ struct Sound {
 
     int16_t r16(u32 a) const { return int16_t(uint16_t(d[a & 0xFFF] << 8 | d[(a + 1) & 0xFFF])); }
     void w16(u32 a, int v) { d[a & 0xFFF] = uint8_t(v >> 8); d[(a + 1) & 0xFFF] = uint8_t(v); }
-    void from_game(u32 at, u32 dram, u32 len) { dram &= 0xFFFFF8u; for (u32 i = 0; i < len; i++) d[(at + i) & 0xFFF] = R[(dram + i) ^ 3u]; }
+    void from_game(u32 at, u32 dram, u32 len) {
+        dram &= 0xFFFFF8u;
+        const u32 a = at & 0xFFFu;
+        if (a + len <= 0x1000u) {
+            u32 i = 0;
+            for (; i + 4u <= len; i += 4u) {
+                u32 w;
+                memcpy(&w, R + dram + i, 4);
+                w = bswap32(w);
+                memcpy(d + a + i, &w, 4);
+            }
+            for (; i < len; i++) d[a + i] = R[(dram + i) ^ 3u];
+            return;
+        }
+        for (u32 i = 0; i < len; i++) d[(at + i) & 0xFFF] = R[(dram + i) ^ 3u];
+    }
     void to_game(u32 at, u32 dram, u32 len) {
         dram &= 0xFFFFF8u;
-        for (u32 i = 0; i < len; i++) R[(dram + i) ^ 3u] = d[(at + i) & 0xFFF];
+        const u32 a = at & 0xFFFu;
+        if (a + len <= 0x1000u) {
+            u32 i = 0;
+            for (; i + 4u <= len; i += 4u) {
+                u32 w;
+                memcpy(&w, d + a + i, 4);
+                w = bswap32(w);
+                memcpy(R + dram + i, &w, 4);
+            }
+            for (; i < len; i++) R[(dram + i) ^ 3u] = d[a + i];
+        } else {
+            for (u32 i = 0; i < len; i++) R[(dram + i) ^ 3u] = d[(at + i) & 0xFFF];
+        }
         if (rec) rec->push_back({ dram, len, cur_op, cur_at });
+    }
+    // Sixteen-byte aligned load/store helpers for known 16-byte-aligned DMEM slots.
+    template <typename T>
+    void load16_aligned(T* v, u32 a) const {
+        uint16_t t[8];
+        memcpy(t, d + a, 16);
+        for (u32 i = 0; i < 8; i++) v[i] = T(bswap16(t[i]));
+    }
+    template <typename T>
+    void store16_aligned(const T* v, u32 a) {
+        uint16_t t[8];
+        for (u32 i = 0; i < 8; i++) t[i] = bswap16(uint16_t(v[i]));
+        memcpy(d + a, t, 16);
     }
     // A sixteen-byte load or store reaches only as far as the next sixteen-byte boundary.
     void load16(int16_t* v, u32 a) const {
         a &= 0xFFF;
-        if (!(a & 15u)) { uint16_t t[8]; memcpy(t, d + a, 16); for (u32 i = 0; i < 8; i++) v[i] = int16_t(uint16_t(t[i] << 8 | t[i] >> 8)); return; }
+        if (!(a & 15u)) { load16_aligned(v, a); return; }
         uint8_t b[16]; for (u32 i = 0; i < 8; i++) { b[2 * i] = uint8_t(uint16_t(v[i]) >> 8); b[2 * i + 1] = uint8_t(v[i]); }
         for (u32 i = 0; a + i <= (a | 15u); i++) b[i] = d[a + i];
         for (u32 i = 0; i < 8; i++) v[i] = int16_t(uint16_t(b[2 * i] << 8 | b[2 * i + 1]));
     }
     void store16(const int16_t* v, u32 a) {
         a &= 0xFFF;
-        if (!(a & 15u)) { uint16_t t[8]; for (u32 i = 0; i < 8; i++) { const uint16_t e = uint16_t(v[i]); t[i] = uint16_t(e << 8 | e >> 8); } memcpy(d + a, t, 16); return; }
+        if (!(a & 15u)) { store16_aligned(v, a); return; }
         for (u32 i = 0; a + i <= (a | 15u); i++) { const uint16_t e = uint16_t(v[i / 2]); d[a + i] = uint8_t((i & 1u) ? e : e >> 8); }
     }
 
@@ -88,11 +144,18 @@ void Sound::adpcm(u32 w0, u32 w1) {
     if (count) {
         uint8_t hdr = d[in & 0xFFF], raw[8];
         for (u32 i = 0; i < 8; i++) raw[i] = d[(in + 1 + i) & 0xFFF];
+        int last_pred = -1;
+        int16_t b1[8], b2[8];
         do {
-            const u32 book = 0x3F0u + (hdr & 0xFu) * 32u;
+            const int pred = int(hdr & 0xFu);
+            const u32 book = 0x3F0u + u32(pred) * 32u;
+            if (pred != last_pred) {
+                load16_aligned(b1, book);
+                load16_aligned(b2, book + 16u);
+                last_pred = (book < 0x4F0u) ? pred : -1;
+            }
             const int shift = 12 - (hdr >> 4);
-            int16_t b1[8], b2[8], s[16], a[8], c[8];
-            for (u32 i = 0; i < 8; i++) { b1[i] = r16(book + 2 * i); b2[i] = r16(book + 16 + 2 * i); }
+            int16_t s[16], a[8], c[8];
             for (u32 i = 0; i < 8; i++) { s[2 * i] = int16_t(uint16_t((raw[i] & 0xF0u) << 8)); s[2 * i + 1] = int16_t(uint16_t((raw[i] & 0x0Fu) << 12)); }
             if (shift > 0) for (int16_t& v : s) v = int16_t(v >> shift);
             const auto half = [&](int16_t* o, const int16_t* n, int l1, int l2) {
@@ -109,6 +172,7 @@ void Sound::adpcm(u32 w0, u32 w1) {
             hdr = d[in & 0xFFF];
             for (u32 i = 0; i < 8; i++) raw[i] = d[(in + 1 + i) & 0xFFF];
             store16(a, q); store16(c, q + 0x10u);
+            if ((q & 0xFFFu) < 0x4F0u || (q & 0xFFFu) > 0xFD0u) last_pred = -1;
             q += 0x20u;
             count -= 0x20;
         } while (count > 0);
@@ -134,7 +198,7 @@ void Sound::resample(u32 w0, u32 w1) {
             const int16_t p0 = mulf(r16(at), f[0]), p1 = mulf(r16(at + 2), f[1]), p2 = mulf(r16(at + 4), f[2]), p3 = mulf(r16(at + 6), f[3]);
             o[n] = clamp16(clamp16(p0 + p1) + clamp16(p2 + p3));
         }
-        store16(o, out);
+        store16_aligned(o, out);
     }
     const u32 at = base + 2u * (acc >> 16);
     for (u32 i = 0; i < 8; i++) d[(0xFA0u + i)] = d[(at + i) & 0xFFF];
@@ -150,11 +214,11 @@ void Sound::envmixer(u32 w0, u32 w1) {
     if (!start) from_game(0xFA0u, state, 0x50);
     int16_t lv[8] = {}, rv[8] = {}, vol[8];          // (the two sides' volumes, top half)
     uint16_t lf[8] = {}, rf[8] = {};                 // (and their fractions)
-    if (!start) for (u32 i = 0; i < 8; i++) {
-        lv[i] = r16(0xFA0u + 2 * i); lf[i] = uint16_t(r16(0xFB0u + 2 * i));
-        rv[i] = r16(0xFC0u + 2 * i); rf[i] = uint16_t(r16(0xFD0u + 2 * i));
+    if (!start) {
+        load16_aligned(lv, 0xFA0u); load16_aligned(lf, 0xFB0u);
+        load16_aligned(rv, 0xFC0u); load16_aligned(rf, 0xFD0u);
     }
-    for (u32 i = 0; i < 8; i++) vol[i] = r16(0xFE0u + 2 * i);
+    load16_aligned(vol, 0xFE0u);
     const int ltarget = vol[0], lramp = vol[1], rtarget = vol[3], rramp = vol[4], dry = vol[6], wet = vol[7];
     const uint16_t lfrac = uint16_t(vol[2]), rfrac = uint16_t(vol[5]);
     const auto towards = [](int16_t* v, int ramp, int target) { for (u32 i = 0; i < 8; i++) v[i] = int16_t(ramp >= 0 ? (v[i] < target ? v[i] : target) : (v[i] > target ? v[i] : target)); };
@@ -165,14 +229,17 @@ void Sound::envmixer(u32 w0, u32 w1) {
     int left = 0x170;
     int16_t s[8], a[8], b[8], c[8], e[8];
     const auto group = [&](bool mid_step) {
-        load16(s, in); load16(a, dl); load16(b, wl); load16(c, dr); load16(e, wr);
+        load16_aligned(s, in); load16_aligned(a, dl); load16_aligned(b, wl); load16_aligned(c, dr); load16_aligned(e, wr);
         for (u32 i = 0; i < 8; i++) { a[i] = mix(a[i], s[i], mulf(lv[i], dry)); b[i] = mix(b[i], s[i], mulf(lv[i], wet)); }
-        if (mid_step) {                              // (what's saved of the left side is from before this step)
-            for (u32 i = 0; i < 8; i++) { w16(0xFA0u + 2 * i, lv[i]); w16(0xFB0u + 2 * i, lf[i]); }
+        if (mid_step) {                              // (what's saved of the left side is from before this step; nothing reads 0xFA0..0xFBF until after the loop)
+            if (left == 0x10) {
+                store16_aligned(lv, 0xFA0u);
+                store16_aligned(lf, 0xFB0u);
+            }
             step(lv, lf, lramp, lfrac);
         }
         for (u32 i = 0; i < 8; i++) { c[i] = mix(c[i], s[i], mulf(rv[i], dry)); e[i] = mix(e[i], s[i], mulf(rv[i], wet)); }
-        store16(a, dl); store16(b, wl); store16(c, dr); store16(e, wr);
+        store16_aligned(a, dl); store16_aligned(b, wl); store16_aligned(c, dr); store16_aligned(e, wr);
         in += 0x10u; dl += 0x10u; wl += 0x10u; dr += 0x10u; wr += 0x10u; left -= 0x10;
     };
     if (start) {                                     // (the first 8 samples: each from the start volume, a step's share along)
@@ -196,10 +263,13 @@ void Sound::envmixer(u32 w0, u32 w1) {
         towards(rv, rramp, rtarget);
         group(true);
     } while (left > 0);
-    for (u32 i = 0; i < 8; i++) { w16(0xFC0u + 2 * i, rv[i]); w16(0xFD0u + 2 * i, rf[i]); w16(0xFE0u + 2 * i, vol[i]); }
+    store16_aligned(rv, 0xFC0u); store16_aligned(rf, 0xFD0u); store16_aligned(vol, 0xFE0u);
     to_game(0xFA0u, state, 0x50);
 }
 
+// The MIXER command: adds one buffer into another at a gain, eight samples at
+// a time over the whole frame. The next block is read before this one is
+// written, as the chip does it.
 void Sound::mixer(u32 w0, u32 w1) {
     const int gain = int16_t(w0);
     u32 to = (w1 & 0xFFFFu) + 0x4F0u, from = (w1 >> 16) + 0x4F0u;
@@ -213,6 +283,8 @@ void Sound::mixer(u32 w0, u32 w1) {
     }
 }
 
+// Runs one sound task: clears the working memory, copies in the task header,
+// then works through the command list the game wrote.
 void Sound::run(const u32* task) {
     memset(d, 0, 0xF80);
     loop = 0;
@@ -274,8 +346,14 @@ Sound sound;
 const u32* task_now = nullptr;
 }  // namespace
 
+// Notes the task the game has just handed over, for arcade_audio_ucode to
+// run.
 void arcade_audio_task(const void* task) { task_now = static_cast<const u32*>(task); }
 
+// The sound chip's entry point: runs the noted task in plain C++ and reports
+// it finished. It refuses to run if the resampler's filter was never read
+// from the ROM. A build with ARCADE_AUDIO_TWIN can also run the reference
+// path and compare.
 RspExitReason arcade_audio_ucode(uint8_t* rdram, [[maybe_unused]] uint32_t ucode_addr) {
     // [audiotable 2026-11-18] main.cpp's start-up fills the filter from the ROM or stops the game; never resample with none
     if (!arcade_audio_filter_ready()) { fprintf(stderr, "[audio] the resampler's filter was never read from the ROM\n"); fflush(stderr); abort(); }

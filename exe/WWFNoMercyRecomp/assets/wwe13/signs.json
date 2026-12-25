@@ -1,0 +1,4554 @@
+{
+ "about": "Ultimate No Mercy's recipe for WWE '13's crowd signs (wwe13crowd step 12): which of WWE '13's own sign pictures (pac/audience.pac on the player's own disc) a ringside fan may hold, for whom and in which years. No disc material: sign numbers, our wrestlers' identity keys (editor data aliases.json character keys) and years, and a word on what each picture shows so it can be reviewed. Used by src/main/wwe13/wwe13_signs.cpp when the game makes a WWE '13 arena; reviewed with the contact sheet of every sign (docs/WWE13.md, 'The crowd's signs').",
+ "keys": "An identity key is a character key of the identity list (editor data aliases.json: steve_austin, the_rock ...) or, for a wrestler that list knows by his name only, his full name as it matches (upper case, letters and digits) written in lower case with underscores (x_pac, chris_jericho); keys are compared without their underscores.",
+ "rule": "A superstar set's sign naming someone (\"who\") is held only when one of those people is in the match, as a version whose year is in \"years\" (inclusive): his own set. A pool sign shows in any match, as WWE '13 has them -- one naming someone too (its \"who\" and \"years\" are only what it shows; the owner, 2026-12-02: \"Generic pool is fine\"). A superstar set's sign without \"who\" is generic: always allowed. A version's year: \"version_years\" by his string ID, else \"game_years\" by the game he comes from; a version of no known game has no year, and no sign naming him is held.",
+ "version": 1,
+ "game_years": {
+  "WWF No Mercy": 2000,
+  "No Mercy Plus V3": 2000,
+  "WWF WrestleMania 2000": 1999,
+  "WCW/nWo Revenge": 1998,
+  "WWF WarZone - Badd Blood": 1998,
+  "WCW vs. nWo: World Tour": 1997
+ },
+ "version_years": {
+  "undertaker_1999": 1999,
+  "shawn_michaels": 1998
+ },
+ "superstars": [
+  {
+   "wwe13": 100,
+   "name": "The Rock",
+   "signs": [
+    {
+     "id": 1001,
+     "shows": "Brahma bull logo",
+     "who": [
+      "the_rock"
+     ],
+     "years": [
+      1998,
+      2030
+     ]
+    },
+    {
+     "id": 1002,
+     "shows": "BOOTS TO ASSES",
+     "who": [
+      "the_rock"
+     ],
+     "years": [
+      1999,
+      2003
+     ]
+    },
+    {
+     "id": 1003,
+     "shows": "THE ROCK HAS COME HOME",
+     "who": [
+      "the_rock"
+     ],
+     "years": [
+      2011,
+      2013
+     ]
+    },
+    {
+     "id": 1004,
+     "shows": "TEAM BRING IT",
+     "who": [
+      "the_rock"
+     ],
+     "years": [
+      2011,
+      2013
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 101,
+   "name": "Steve Austin",
+   "signs": [
+    {
+     "id": 1011,
+     "shows": "AUSTIN 3:16",
+     "who": [
+      "steve_austin"
+     ],
+     "years": [
+      1996,
+      2003
+     ]
+    },
+    {
+     "id": 1012,
+     "shows": "AND THAT'S THE BOTTOM LINE",
+     "who": [
+      "steve_austin"
+     ],
+     "years": [
+      1996,
+      2003
+     ]
+    },
+    {
+     "id": 1013,
+     "shows": "DTA (skull)",
+     "who": [
+      "steve_austin"
+     ],
+     "years": [
+      1997,
+      2003
+     ]
+    },
+    {
+     "id": 1014,
+     "shows": "GIMME A HELL YEAH!",
+     "who": [
+      "steve_austin"
+     ],
+     "years": [
+      1998,
+      2003
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 102,
+   "name": "Triple H",
+   "signs": [
+    {
+     "id": 1021,
+     "shows": "skull and cross logo (his 2000s logo)",
+     "who": [
+      "triple_h"
+     ],
+     "years": [
+      2002,
+      2030
+     ]
+    },
+    {
+     "id": 1022,
+     "shows": "C.O.O. (sledgehammers)",
+     "who": [
+      "triple_h"
+     ],
+     "years": [
+      2011,
+      2013
+     ]
+    },
+    {
+     "id": 1023,
+     "shows": "THE GAME",
+     "who": [
+      "triple_h"
+     ],
+     "years": [
+      1999,
+      2030
+     ]
+    },
+    {
+     "id": 1024,
+     "shows": "THE GAME (skull)",
+     "who": [
+      "triple_h"
+     ],
+     "years": [
+      1999,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 103,
+   "name": "The Undertaker",
+   "signs": [
+    {
+     "id": 1031,
+     "shows": "20-0",
+     "who": [
+      "undertaker"
+     ],
+     "years": [
+      2012,
+      2013
+     ]
+    },
+    {
+     "id": 1032,
+     "shows": "LAST OF AN ERA",
+     "who": [
+      "undertaker"
+     ],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 1033,
+     "shows": "THE PHENOM",
+     "who": [
+      "undertaker"
+     ],
+     "years": [
+      1990,
+      2030
+     ]
+    },
+    {
+     "id": 1034,
+     "shows": "the Dead Man in his hat, UNDERTAKER",
+     "who": [
+      "undertaker"
+     ],
+     "years": [
+      1990,
+      1999
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 104,
+   "name": "Chris Jericho",
+   "signs": [
+    {
+     "id": 1041,
+     "shows": "IN Y2J WE TRUST",
+     "who": [
+      "chris_jericho"
+     ],
+     "years": [
+      1999,
+      2030
+     ]
+    },
+    {
+     "id": 1042,
+     "shows": "Y2J RETURNS!",
+     "who": [
+      "chris_jericho"
+     ],
+     "years": [
+      2007,
+      2013
+     ]
+    },
+    {
+     "id": 1043,
+     "shows": "TRUE BEST IN THE WORLD",
+     "who": [
+      "chris_jericho"
+     ],
+     "years": [
+      2012,
+      2013
+     ]
+    },
+    {
+     "id": 1044,
+     "shows": "2ND BEST IN THE WORLD",
+     "who": [
+      "chris_jericho"
+     ],
+     "years": [
+      2012,
+      2013
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 107,
+   "name": "Kane",
+   "signs": [
+    {
+     "id": 1071,
+     "shows": "KANE!",
+     "who": [
+      "kane"
+     ],
+     "years": [
+      1997,
+      2030
+     ]
+    },
+    {
+     "id": 1072,
+     "shows": "BROTHERS OF DESTRUCTION",
+     "who": [
+      "kane",
+      "undertaker"
+     ],
+     "years": [
+      1998,
+      2030
+     ]
+    },
+    {
+     "id": 1073,
+     "shows": "DEVIL'S FAVORITE DEMON",
+     "who": [
+      "kane"
+     ],
+     "years": [
+      1997,
+      2030
+     ]
+    },
+    {
+     "id": 1074,
+     "shows": "KANE IS CRAZY!",
+     "who": [
+      "kane"
+     ],
+     "years": [
+      1997,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 110,
+   "name": "Edge",
+   "signs": [
+    {
+     "id": 1101,
+     "shows": "Rated-R logo",
+     "who": [
+      "edge"
+     ],
+     "years": [
+      2006,
+      2011
+     ]
+    },
+    {
+     "id": 1102,
+     "shows": "SPEAR SPEAR SPEAR",
+     "who": [
+      "edge"
+     ],
+     "years": [
+      2000,
+      2030
+     ]
+    },
+    {
+     "id": 1103,
+     "shows": "THE MASTER MANIPULATOR",
+     "who": [
+      "edge"
+     ],
+     "years": [
+      2007,
+      2011
+     ]
+    },
+    {
+     "id": 1104,
+     "shows": "EDGE logo",
+     "who": [
+      "edge"
+     ],
+     "years": [
+      1998,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 114,
+   "name": "JBL",
+   "signs": [
+    {
+     "id": 1141,
+     "shows": "IN JBL WE TRUST",
+     "who": [
+      "bradshaw"
+     ],
+     "years": [
+      2004,
+      2009
+     ]
+    },
+    {
+     "id": 1142,
+     "shows": "JBL logo",
+     "who": [
+      "bradshaw"
+     ],
+     "years": [
+      2004,
+      2009
+     ]
+    },
+    {
+     "id": 1143,
+     "shows": "SELF PROCLAIMED WRESTLING GOD",
+     "who": [
+      "bradshaw"
+     ],
+     "years": [
+      2004,
+      2009
+     ]
+    },
+    {
+     "id": 1144,
+     "shows": "TEXAS LONGHORN",
+     "who": [
+      "bradshaw"
+     ],
+     "years": [
+      1996,
+      1998
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 115,
+   "name": "Mr. McMahon",
+   "signs": [
+    {
+     "id": 1151,
+     "shows": "DON'T CROSS THE BOSS",
+     "who": [
+      "vince_mcmahon"
+     ],
+     "years": [
+      1997,
+      2030
+     ]
+    },
+    {
+     "id": 1152,
+     "shows": "VINNIE MAC ATTACK!",
+     "who": [
+      "vince_mcmahon"
+     ],
+     "years": [
+      1997,
+      2030
+     ]
+    },
+    {
+     "id": 1153,
+     "shows": "GENETIC JACKHAMMER",
+     "who": [
+      "vince_mcmahon"
+     ],
+     "years": [
+      2005,
+      2030
+     ]
+    },
+    {
+     "id": 1154,
+     "shows": "YOU'VE GOT NO CHANCE!",
+     "who": [
+      "vince_mcmahon"
+     ],
+     "years": [
+      1998,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 123,
+   "name": "Rey Mysterio",
+   "signs": [
+    {
+     "id": 1231,
+     "shows": "BOOYAKA! BOOYAKA!",
+     "who": [
+      "rey_mysterio"
+     ],
+     "years": [
+      1996,
+      2030
+     ]
+    },
+    {
+     "id": 1232,
+     "shows": "THAT'S MY PUEBLO!",
+     "who": [
+      "rey_mysterio"
+     ],
+     "years": [
+      2005,
+      2013
+     ]
+    },
+    {
+     "id": 1233,
+     "shows": "RESPECT THE MASK",
+     "who": [
+      "rey_mysterio"
+     ],
+     "years": [
+      1996,
+      2030
+     ]
+    },
+    {
+     "id": 1234,
+     "shows": "his mask logo with the cross",
+     "who": [
+      "rey_mysterio"
+     ],
+     "years": [
+      2005,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 124,
+   "name": "Bradshaw (APA)",
+   "signs": [
+    {
+     "id": 1241,
+     "shows": "HELL'S HENCHMEN",
+     "who": [
+      "bradshaw",
+      "faarooq"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    },
+    {
+     "id": 1242,
+     "shows": "ACOLYTES",
+     "who": [
+      "bradshaw",
+      "faarooq"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    },
+    {
+     "id": 1243,
+     "shows": "CAN I BE YOUR ACOLYTE?",
+     "who": [
+      "bradshaw",
+      "faarooq"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    },
+    {
+     "id": 1244,
+     "shows": "ACOLYTES",
+     "who": [
+      "bradshaw",
+      "faarooq"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 125,
+   "name": "Big Show",
+   "signs": [
+    {
+     "id": 1251,
+     "shows": "WEAPON OF MASS DESTRUCTION",
+     "who": [
+      "big_show"
+     ],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 1252,
+     "shows": "WORLD'S LARGEST ATHLETE",
+     "who": [
+      "big_show"
+     ],
+     "years": [
+      1999,
+      2030
+     ]
+    },
+    {
+     "id": 1253,
+     "shows": "INCOMING WMD!!",
+     "who": [
+      "big_show"
+     ],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 1254,
+     "shows": "his fist logo",
+     "who": [
+      "big_show"
+     ],
+     "years": [
+      2008,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 131,
+   "name": "CM Punk",
+   "signs": [
+    {
+     "id": 1311,
+     "shows": "BEST IN THE WORLD",
+     "who": [
+      "cm_punk"
+     ],
+     "years": [
+      2006,
+      2030
+     ]
+    },
+    {
+     "id": 1312,
+     "shows": "FUEL DIGS CRAZY CHICKS",
+     "who": [
+      "cm_punk"
+     ],
+     "years": [
+      2006,
+      2030
+     ]
+    },
+    {
+     "id": 1313,
+     "shows": "PIPE BOMB!",
+     "who": [
+      "cm_punk"
+     ],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 1314,
+     "shows": "STRAIGHT EDGE",
+     "who": [
+      "cm_punk"
+     ],
+     "years": [
+      2006,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 139,
+   "name": "John Cena",
+   "signs": [
+    {
+     "id": 1391,
+     "shows": "THE PERSON BEHIND ME CAN'T SEE YOU",
+     "who": [],
+     "years": [
+      2005,
+      2030
+     ]
+    },
+    {
+     "id": 1392,
+     "shows": "RISE ABOVE HATE",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 1393,
+     "shows": "WHAT COLOR SHIRT IS IT THIS WEEK?",
+     "who": [],
+     "years": [
+      2005,
+      2030
+     ]
+    },
+    {
+     "id": 1394,
+     "shows": "ATTITUDE ADJUSTMENT NEEDED",
+     "who": [],
+     "years": [
+      2005,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 145,
+   "name": "Shawn Michaels (DX)",
+   "signs": [
+    {
+     "id": 1451,
+     "shows": "his heartbreak logo",
+     "who": [
+      "shawn_michaels"
+     ],
+     "years": [
+      1996,
+      2030
+     ]
+    },
+    {
+     "id": 1452,
+     "shows": "THE SHOW STOPPER",
+     "who": [
+      "shawn_michaels"
+     ],
+     "years": [
+      1995,
+      2030
+     ]
+    },
+    {
+     "id": 1453,
+     "shows": "SHAWN MICHAELS (heart)",
+     "who": [
+      "shawn_michaels"
+     ],
+     "years": [
+      1995,
+      2030
+     ]
+    },
+    {
+     "id": 1454,
+     "shows": "SWEET CHIN MUSIC",
+     "who": [
+      "shawn_michaels"
+     ],
+     "years": [
+      1995,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 147,
+   "name": "Stephanie McMahon",
+   "signs": [
+    {
+     "id": 1471,
+     "shows": "DADDY'S PRINCESS",
+     "who": [
+      "stephanie_mcmahon"
+     ],
+     "years": [
+      1999,
+      2001
+     ]
+    },
+    {
+     "id": 1472,
+     "shows": "IT'S STEPH'S TIME",
+     "who": [
+      "stephanie_mcmahon"
+     ],
+     "years": [
+      2000,
+      2030
+     ]
+    },
+    {
+     "id": 1473,
+     "shows": "BILLION DOLLAR PRINCESS",
+     "who": [
+      "stephanie_mcmahon"
+     ],
+     "years": [
+      2000,
+      2030
+     ]
+    },
+    {
+     "id": 1474,
+     "shows": "THE BOSS'S DAUGHTER",
+     "who": [
+      "stephanie_mcmahon"
+     ],
+     "years": [
+      1999,
+      2002
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 152,
+   "name": "Shane McMahon",
+   "signs": [
+    {
+     "id": 1521,
+     "shows": "I'M FROM THE MEAN STREETS OF GREENWICH",
+     "who": [
+      "shane_mcmahon"
+     ],
+     "years": [
+      1999,
+      2001
+     ]
+    },
+    {
+     "id": 1522,
+     "shows": "SHANE-O-MAC",
+     "who": [
+      "shane_mcmahon"
+     ],
+     "years": [
+      1998,
+      2030
+     ]
+    },
+    {
+     "id": 1523,
+     "shows": "FOUNDER OF THE UNION",
+     "who": [
+      "shane_mcmahon"
+     ],
+     "years": [
+      1999,
+      1999
+     ]
+    },
+    {
+     "id": 1524,
+     "shows": "HERE COMES THE MONEY",
+     "who": [
+      "shane_mcmahon"
+     ],
+     "years": [
+      1998,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 156,
+   "name": "Eddie Guerrero",
+   "signs": [
+    {
+     "id": 1561,
+     "shows": "VIVA LA RAZA!",
+     "who": [
+      "eddie_guerrero"
+     ],
+     "years": [
+      2002,
+      2005
+     ]
+    },
+    {
+     "id": 1562,
+     "shows": "LIES, CHEATS & STEALS",
+     "who": [
+      "eddie_guerrero"
+     ],
+     "years": [
+      2003,
+      2005
+     ]
+    },
+    {
+     "id": 1563,
+     "shows": "LATINO HEAT",
+     "who": [
+      "eddie_guerrero"
+     ],
+     "years": [
+      2000,
+      2005
+     ]
+    },
+    {
+     "id": 1564,
+     "shows": "ORIGINAL LOW-RIDER",
+     "who": [
+      "eddie_guerrero"
+     ],
+     "years": [
+      2002,
+      2005
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 161,
+   "name": "Randy Orton",
+   "signs": [
+    {
+     "id": 1611,
+     "shows": "RKO logo",
+     "who": [],
+     "years": [
+      2004,
+      2030
+     ]
+    },
+    {
+     "id": 1612,
+     "shows": "VIPER (skull)",
+     "who": [],
+     "years": [
+      2004,
+      2030
+     ]
+    },
+    {
+     "id": 1613,
+     "shows": "a snake",
+     "who": [],
+     "years": [
+      2004,
+      2030
+     ]
+    },
+    {
+     "id": 1614,
+     "shows": "a snake, APEX PREDATOR",
+     "who": [],
+     "years": [
+      2004,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 164,
+   "name": "Kelly Kelly",
+   "signs": [
+    {
+     "id": 1641,
+     "shows": "K2 ME TOO!",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 1642,
+     "shows": "I'M JELLI OF KELLY",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 1643,
+     "shows": "SO HOT THEY NAMED HER TWICE",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 1644,
+     "shows": "HOLLA HOLLA KELLY KELLY",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 166,
+   "name": "The Great Khali",
+   "signs": [
+    {
+     "id": 1661,
+     "shows": "THE GREAT KHALI (eyes)",
+     "who": [],
+     "years": [
+      2006,
+      2030
+     ]
+    },
+    {
+     "id": 1662,
+     "shows": "FROM INDIA, WITH LOVE",
+     "who": [],
+     "years": [
+      2006,
+      2030
+     ]
+    },
+    {
+     "id": 1663,
+     "shows": "PUNJABI NIGHTMARE",
+     "who": [],
+     "years": [
+      2006,
+      2030
+     ]
+    },
+    {
+     "id": 1664,
+     "shows": "BRING BACK THE KISS CAM!!",
+     "who": [],
+     "years": [
+      2006,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 176,
+   "name": "Kofi Kingston",
+   "signs": [
+    {
+     "id": 1761,
+     "shows": "a Jamaican flag",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 1762,
+     "shows": "BOOM",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 1763,
+     "shows": "KOFI",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 1764,
+     "shows": "BOOM BOOM BOOM",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 177,
+   "name": "Bret Hart",
+   "signs": [
+    {
+     "id": 1771,
+     "shows": "YOU GOTTA HAVE HART (skull)",
+     "who": [
+      "bret_hart"
+     ],
+     "years": [
+      1990,
+      1999
+     ]
+    },
+    {
+     "id": 1772,
+     "shows": "HITMAN",
+     "who": [
+      "bret_hart"
+     ],
+     "years": [
+      1990,
+      2030
+     ]
+    },
+    {
+     "id": 1773,
+     "shows": "PUT 'EM IN THE SHARPSHOOTER!",
+     "who": [
+      "bret_hart"
+     ],
+     "years": [
+      1990,
+      2000
+     ]
+    },
+    {
+     "id": 1774,
+     "shows": "THE EXCELLENCE OF EXECUTION",
+     "who": [
+      "bret_hart"
+     ],
+     "years": [
+      1990,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 179,
+   "name": "Mark Henry",
+   "signs": [
+    {
+     "id": 1791,
+     "shows": "HALL OF PAIN INDUCTEE",
+     "who": [
+      "mark_henry"
+     ],
+     "years": [
+      2011,
+      2013
+     ]
+    },
+    {
+     "id": 1792,
+     "shows": "HALL OF PAIN INDUCTOR",
+     "who": [
+      "mark_henry"
+     ],
+     "years": [
+      2011,
+      2013
+     ]
+    },
+    {
+     "id": 1793,
+     "shows": "ALL WILL SUFFER",
+     "who": [
+      "mark_henry"
+     ],
+     "years": [
+      2011,
+      2013
+     ]
+    },
+    {
+     "id": 1794,
+     "shows": "WORLD'S STRONGEST FAN",
+     "who": [
+      "mark_henry"
+     ],
+     "years": [
+      1996,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 201,
+   "name": "Santino Marella",
+   "signs": [
+    {
+     "id": 2011,
+     "shows": "a cobra",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2012,
+     "shows": "GO SANTINO!",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2013,
+     "shows": "BEWARE THE COBRA",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2014,
+     "shows": "YOU SON A MAGUN!",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 205,
+   "name": "Cody Rhodes",
+   "signs": [
+    {
+     "id": 2051,
+     "shows": "SMOKE AND MIRRORS",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2052,
+     "shows": "CROSS RHODES",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2053,
+     "shows": "his logo",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2054,
+     "shows": "FROM LEGACY TO LEGENDARY",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 212,
+   "name": "British Bulldog",
+   "signs": [
+    {
+     "id": 2121,
+     "shows": "BULLDOG (skull)",
+     "who": [
+      "british_bulldog"
+     ],
+     "years": [
+      1990,
+      2000
+     ]
+    },
+    {
+     "id": 2122,
+     "shows": "UNLEASH THE BULLDOG",
+     "who": [
+      "british_bulldog"
+     ],
+     "years": [
+      1990,
+      2000
+     ]
+    },
+    {
+     "id": 2123,
+     "shows": "a bulldog on the Union Jack",
+     "who": [
+      "british_bulldog"
+     ],
+     "years": [
+      1990,
+      2000
+     ]
+    },
+    {
+     "id": 2124,
+     "shows": "YOU'RE GONNA BE DOGFOOD",
+     "who": [
+      "british_bulldog"
+     ],
+     "years": [
+      1990,
+      2000
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 218,
+   "name": "The Miz",
+   "signs": [
+    {
+     "id": 2181,
+     "shows": "MIZ IS AWWW FULL",
+     "who": [],
+     "years": [
+      2009,
+      2030
+     ]
+    },
+    {
+     "id": 2182,
+     "shows": "SKULL CRUSHING FINALE",
+     "who": [],
+     "years": [
+      2009,
+      2030
+     ]
+    },
+    {
+     "id": 2183,
+     "shows": "MIZ IS AWESOME",
+     "who": [],
+     "years": [
+      2009,
+      2030
+     ]
+    },
+    {
+     "id": 2184,
+     "shows": "I'M AWESOME",
+     "who": [],
+     "years": [
+      2009,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 219,
+   "name": "Zack Ryder",
+   "signs": [
+    {
+     "id": 2191,
+     "shows": "TAKE CARE SPIKE YOUR HAIR",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 2192,
+     "shows": "LONG ISLAND ICED Z",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 2193,
+     "shows": "YOU KNOW IT",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 2194,
+     "shows": "ARE YOU SERIOUS BRO?",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 224,
+   "name": "Beth Phoenix",
+   "signs": [
+    {
+     "id": 2241,
+     "shows": "THE MIGHTY GLAMAZON",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2242,
+     "shows": "PINUP STRONG",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2243,
+     "shows": "BETH PHOENIX",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2244,
+     "shows": "THE DOMINANT DIVA",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 238,
+   "name": "Big Boss Man",
+   "signs": [
+    {
+     "id": 2381,
+     "shows": "BOSS MAN SLAM",
+     "who": [
+      "big_boss_man"
+     ],
+     "years": [
+      1988,
+      2003
+     ]
+    },
+    {
+     "id": 2382,
+     "shows": "BIG BOSS",
+     "who": [
+      "big_boss_man"
+     ],
+     "years": [
+      1988,
+      2003
+     ]
+    },
+    {
+     "id": 2383,
+     "shows": "BIG BOSS MAN (sunglasses)",
+     "who": [
+      "big_boss_man"
+     ],
+     "years": [
+      1988,
+      2003
+     ]
+    },
+    {
+     "id": 2384,
+     "shows": "THE ENFORCER",
+     "who": [
+      "big_boss_man"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 245,
+   "name": "Cactus Jack",
+   "signs": [
+    {
+     "id": 2451,
+     "shows": "crossed guns",
+     "who": [
+      "cactus_jack"
+     ],
+     "years": [
+      1991,
+      2000
+     ]
+    },
+    {
+     "id": 2452,
+     "shows": "WANTED: CACTUS JACK",
+     "who": [
+      "cactus_jack"
+     ],
+     "years": [
+      1991,
+      2000
+     ]
+    },
+    {
+     "id": 2453,
+     "shows": "HARDCORE LEGEND",
+     "who": [
+      "cactus_jack",
+      "mankind",
+      "dude_love",
+      "mick_foley"
+     ],
+     "years": [
+      1998,
+      2030
+     ]
+    },
+    {
+     "id": 2454,
+     "shows": "BANG BANG!!",
+     "who": [
+      "cactus_jack"
+     ],
+     "years": [
+      1991,
+      2000
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 246,
+   "name": "Mankind",
+   "signs": [
+    {
+     "id": 2461,
+     "shows": "MR. SOCKO BRINGS HOME THE GOLD",
+     "who": [
+      "mankind"
+     ],
+     "years": [
+      1998,
+      1999
+     ]
+    },
+    {
+     "id": 2462,
+     "shows": "MRS. FOLEY'S BABY BOY",
+     "who": [
+      "mankind"
+     ],
+     "years": [
+      1996,
+      2000
+     ]
+    },
+    {
+     "id": 2463,
+     "shows": "HAVE A NICE DAY!",
+     "who": [
+      "mankind"
+     ],
+     "years": [
+      1996,
+      2000
+     ]
+    },
+    {
+     "id": 2464,
+     "shows": "MANKIND",
+     "who": [
+      "mankind"
+     ],
+     "years": [
+      1996,
+      2000
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 247,
+   "name": "Dude Love",
+   "signs": [
+    {
+     "id": 2471,
+     "shows": "DUDE LOVE (heart)",
+     "who": [
+      "dude_love"
+     ],
+     "years": [
+      1997,
+      1999
+     ]
+    },
+    {
+     "id": 2472,
+     "shows": "a peace sign",
+     "who": [
+      "dude_love"
+     ],
+     "years": [
+      1997,
+      1999
+     ]
+    },
+    {
+     "id": 2473,
+     "shows": "flowers",
+     "who": [
+      "dude_love"
+     ],
+     "years": [
+      1997,
+      1999
+     ]
+    },
+    {
+     "id": 2474,
+     "shows": "DUDE LOVE",
+     "who": [
+      "dude_love"
+     ],
+     "years": [
+      1997,
+      1999
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 261,
+   "name": "Ted DiBiase (Jr.)",
+   "signs": [
+    {
+     "id": 2611,
+     "shows": "A MILLION DOLLAR DREAM",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2612,
+     "shows": "THE FORTUNATE SON",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2613,
+     "shows": "I WANNA COME FROM MONEY",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2614,
+     "shows": "I COME FROM MONEY",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 267,
+   "name": "Jack Swagger",
+   "signs": [
+    {
+     "id": 2671,
+     "shows": "SWAGGER BOMB",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2672,
+     "shows": "NICE HAIRCUT",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2673,
+     "shows": "ALL AMERICAN AMERICAN",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2674,
+     "shows": "FEAR THE ANKLE LOCK",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 271,
+   "name": "Primo",
+   "signs": [
+    {
+     "id": 2711,
+     "shows": "BACKSTABBER",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2712,
+     "shows": "SO COOL",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2713,
+     "shows": "PRIMO!",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2714,
+     "shows": "COUSINS RULE!",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 272,
+   "name": "R-Truth",
+   "signs": [
+    {
+     "id": 2721,
+     "shows": "LITTLE JIMMY'S TAG TEAM PARTNER",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2722,
+     "shows": "JIMMY JIMMY",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2723,
+     "shows": "LITTLE JIMMY SAYS",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2724,
+     "shows": "I CAN SEE LITTLE JIMMY!",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 275,
+   "name": "Dolph Ziggler",
+   "signs": [
+    {
+     "id": 2751,
+     "shows": "DZ",
+     "who": [],
+     "years": [
+      2009,
+      2030
+     ]
+    },
+    {
+     "id": 2752,
+     "shows": "SHOW OFF",
+     "who": [],
+     "years": [
+      2009,
+      2030
+     ]
+    },
+    {
+     "id": 2753,
+     "shows": "ZIG ZAG",
+     "who": [],
+     "years": [
+      2009,
+      2030
+     ]
+    },
+    {
+     "id": 2754,
+     "shows": "IT'S NOT SHOWING OFF...",
+     "who": [],
+     "years": [
+      2009,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 276,
+   "name": "Christian",
+   "signs": [
+    {
+     "id": 2761,
+     "shows": "his emblem",
+     "who": [
+      "christian"
+     ],
+     "years": [
+      2004,
+      2030
+     ]
+    },
+    {
+     "id": 2762,
+     "shows": "NEXT ON THE PEEP SHOW!",
+     "who": [
+      "christian"
+     ],
+     "years": [
+      2004,
+      2006
+     ]
+    },
+    {
+     "id": 2763,
+     "shows": "Ch (a periodic table square)",
+     "who": [
+      "christian"
+     ],
+     "years": [
+      2009,
+      2013
+     ]
+    },
+    {
+     "id": 2764,
+     "shows": "CHRISTIAN'S PEEPS!",
+     "who": [
+      "christian"
+     ],
+     "years": [
+      2004,
+      2013
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 279,
+   "name": "Sheamus",
+   "signs": [
+    {
+     "id": 2791,
+     "shows": "WHITE NOISE",
+     "who": [],
+     "years": [
+      2009,
+      2030
+     ]
+    },
+    {
+     "id": 2792,
+     "shows": "CELTIC CROSS",
+     "who": [],
+     "years": [
+      2009,
+      2030
+     ]
+    },
+    {
+     "id": 2793,
+     "shows": "CELTIC WARRIOR",
+     "who": [],
+     "years": [
+      2009,
+      2030
+     ]
+    },
+    {
+     "id": 2794,
+     "shows": "a shark",
+     "who": [],
+     "years": [
+      2009,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 292,
+   "name": "Eve",
+   "signs": [
+    {
+     "id": 2921,
+     "shows": "EXECUTIVE ADMINISTRATOR",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2922,
+     "shows": "THE HELLACIOUS HEARTBREAKER",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2923,
+     "shows": "SHE LOOKS GOOD TO ME",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    },
+    {
+     "id": 2924,
+     "shows": "PEOPLE POWER ADMINISTRATOR",
+     "who": [],
+     "years": [
+      2007,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 294,
+   "name": "Brie Bella",
+   "signs": [
+    {
+     "id": 2941,
+     "shows": "BRIE BELLA",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2942,
+     "shows": "TWIN MAGIC",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2943,
+     "shows": "BRIE IS MORE THAN JUST EYE CANDY",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2944,
+     "shows": "a heart, BRIE",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 295,
+   "name": "Nikki Bella",
+   "signs": [
+    {
+     "id": 2951,
+     "shows": "NIKKI IS PRETTIER THAN BRIE!",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2952,
+     "shows": "I CAN'T TELL THEM APART",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2953,
+     "shows": "TWICE THE PRETTY",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2954,
+     "shows": "#BELLAARMY",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 297,
+   "name": "Alicia Fox",
+   "signs": [
+    {
+     "id": 2971,
+     "shows": "ONE HOT FOX!",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2972,
+     "shows": "MARRY ME ALICIA!",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2973,
+     "shows": "I LOVE YOU ALICIA!",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 2974,
+     "shows": "WHAT A FOX!",
+     "who": [],
+     "years": [
+      2008,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 300,
+   "name": "John Laurinaitis",
+   "signs": [
+    {
+     "id": 3001,
+     "shows": "MY NAME IS MR. JOHN LAURINAITIS",
+     "who": [],
+     "years": [
+      2011,
+      2012
+     ]
+    },
+    {
+     "id": 3002,
+     "shows": "PEOPLE POWER",
+     "who": [],
+     "years": [
+      2011,
+      2012
+     ]
+    },
+    {
+     "id": 3003,
+     "shows": "BIG JOHNNY",
+     "who": [],
+     "years": [
+      2011,
+      2012
+     ]
+    },
+    {
+     "id": 3004,
+     "shows": "FUTURE ENDEAVORED",
+     "who": [],
+     "years": [
+      2011,
+      2012
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 302,
+   "name": "Trish Stratus",
+   "signs": [
+    {
+     "id": 3021,
+     "shows": "I WANNA BE STRATUS-FIED",
+     "who": [
+      "trish_stratus"
+     ],
+     "years": [
+      2000,
+      2006
+     ]
+    },
+    {
+     "id": 3022,
+     "shows": "TRISH IS QUITE A DISH!",
+     "who": [
+      "trish_stratus"
+     ],
+     "years": [
+      2000,
+      2006
+     ]
+    },
+    {
+     "id": 3023,
+     "shows": "TAKE ME TO THE STRATUSPHERE!",
+     "who": [
+      "trish_stratus"
+     ],
+     "years": [
+      2000,
+      2006
+     ]
+    },
+    {
+     "id": 3024,
+     "shows": "CANADA'S GREATEST EXPORT",
+     "who": [
+      "trish_stratus"
+     ],
+     "years": [
+      2000,
+      2006
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 305,
+   "name": "Lita",
+   "signs": [
+    {
+     "id": 3051,
+     "shows": "QUEEN OF XTREME",
+     "who": [
+      "lita"
+     ],
+     "years": [
+      2000,
+      2006
+     ]
+    },
+    {
+     "id": 3052,
+     "shows": "LITA-CANRANA ME!",
+     "who": [
+      "lita"
+     ],
+     "years": [
+      2000,
+      2006
+     ]
+    },
+    {
+     "id": 3053,
+     "shows": "LITA",
+     "who": [
+      "lita"
+     ],
+     "years": [
+      2000,
+      2006
+     ]
+    },
+    {
+     "id": 3054,
+     "shows": "MARRY ME LITA",
+     "who": [
+      "lita"
+     ],
+     "years": [
+      2000,
+      2006
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 308,
+   "name": "Kharma",
+   "signs": [
+    {
+     "id": 3081,
+     "shows": "KHARMA IS HARM",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3082,
+     "shows": "no Divas",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3083,
+     "shows": "KHARMA WILL DESTROY YOU!",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3084,
+     "shows": "THE ONE-WOMAN WRECKING CREW!",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 309,
+   "name": "Hunico",
+   "signs": [
+    {
+     "id": 3091,
+     "shows": "LOW RIDIN' STYLE!",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3092,
+     "shows": "TOO COOL FOR A MASK",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3093,
+     "shows": "HUNICO IS MY HOMIE!",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3094,
+     "shows": "a lowrider bike",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 310,
+   "name": "Mike Tyson",
+   "signs": [
+    {
+     "id": 3101,
+     "shows": "BADDEST MAN ON THE PLANET",
+     "who": [],
+     "years": [
+      1998,
+      1998
+     ]
+    },
+    {
+     "id": 3102,
+     "shows": "IRON MIKE",
+     "who": [],
+     "years": [
+      1998,
+      1998
+     ]
+    },
+    {
+     "id": 3103,
+     "shows": "THE BADDEST ENFORCER EVER!",
+     "who": [],
+     "years": [
+      1998,
+      1998
+     ]
+    },
+    {
+     "id": 3104,
+     "shows": "TYSON + DX = AWESOME",
+     "who": [],
+     "years": [
+      1998,
+      1998
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 311,
+   "name": "Ken Shamrock",
+   "signs": [
+    {
+     "id": 3111,
+     "shows": "a shamrock",
+     "who": [
+      "ken_shamrock"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    },
+    {
+     "id": 3112,
+     "shows": "THE WORLD'S MOST DANGEROUS MAN",
+     "who": [
+      "ken_shamrock"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    },
+    {
+     "id": 3113,
+     "shows": "ANKLE LOCK... TAP OR SNAP!",
+     "who": [
+      "ken_shamrock"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    },
+    {
+     "id": 3114,
+     "shows": "I'M GOING TO SNAP!",
+     "who": [
+      "ken_shamrock"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 312,
+   "name": "Road Dogg",
+   "signs": [
+    {
+     "id": 3121,
+     "shows": "OH YOU DIDN'T KNOW?",
+     "who": [
+      "road_dogg"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    },
+    {
+     "id": 3122,
+     "shows": "a dog's skull",
+     "who": [
+      "road_dogg"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    },
+    {
+     "id": 3123,
+     "shows": "WELCOME TO THE DOGHOUSE",
+     "who": [
+      "road_dogg"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    },
+    {
+     "id": 3124,
+     "shows": "ROAD DOGG (bone)",
+     "who": [
+      "road_dogg"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 313,
+   "name": "Billy Gunn",
+   "signs": [
+    {
+     "id": 3131,
+     "shows": "MR. ASS (lips)",
+     "who": [
+      "mr_ass"
+     ],
+     "years": [
+      1999,
+      2000
+     ]
+    },
+    {
+     "id": 3132,
+     "shows": "ASS-TITUDE",
+     "who": [
+      "mr_ass"
+     ],
+     "years": [
+      1999,
+      2000
+     ]
+    },
+    {
+     "id": 3133,
+     "shows": "BADD ASS (a gun)",
+     "who": [
+      "mr_ass"
+     ],
+     "years": [
+      1999,
+      2000
+     ]
+    },
+    {
+     "id": 3134,
+     "shows": "I'LL MAKE U FAMEASS",
+     "who": [
+      "mr_ass"
+     ],
+     "years": [
+      1999,
+      2000
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 314,
+   "name": "X-Pac",
+   "signs": [
+    {
+     "id": 3141,
+     "shows": "D-X",
+     "who": [
+      "triple_h",
+      "x_pac",
+      "road_dogg",
+      "mr_ass",
+      "shawn_michaels",
+      "chyna"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    },
+    {
+     "id": 3142,
+     "shows": "X-PAC",
+     "who": [
+      "x_pac"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    },
+    {
+     "id": 3143,
+     "shows": "D-GENERATION X-PAC",
+     "who": [
+      "x_pac"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    },
+    {
+     "id": 3144,
+     "shows": "MAKE SOME NOISE!!",
+     "who": [
+      "x_pac"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 315,
+   "name": "Faarooq",
+   "signs": [
+    {
+     "id": 3151,
+     "shows": "CAN I BE YOUR ACOLYTE?",
+     "who": [
+      "bradshaw",
+      "faarooq"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    },
+    {
+     "id": 3152,
+     "shows": "HELL'S HENCHMEN",
+     "who": [
+      "bradshaw",
+      "faarooq"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    },
+    {
+     "id": 3153,
+     "shows": "HELL'S HENCHMEN",
+     "who": [
+      "bradshaw",
+      "faarooq"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    },
+    {
+     "id": 3154,
+     "shows": "ACOLYTES",
+     "who": [
+      "bradshaw",
+      "faarooq"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 316,
+   "name": "The Godfather",
+   "signs": [
+    {
+     "id": 3161,
+     "shows": "PIMPIN' AIN'T EASY!",
+     "who": [
+      "godfather"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    },
+    {
+     "id": 3162,
+     "shows": "his hat",
+     "who": [
+      "godfather"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    },
+    {
+     "id": 3163,
+     "shows": "WHERE DA HONEYS AT?",
+     "who": [
+      "godfather"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    },
+    {
+     "id": 3164,
+     "shows": "PIMP DROP",
+     "who": [
+      "godfather"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 318,
+   "name": "Jinder Mahal",
+   "signs": [
+    {
+     "id": 3181,
+     "shows": "JINDER MAHAL",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3182,
+     "shows": "PUNJABI CLUTCH",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3183,
+     "shows": "BETTER THAN YOU PEASANTS",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3184,
+     "shows": "MAHARAJA OF THE RING",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 319,
+   "name": "Brodus Clay",
+   "signs": [
+    {
+     "id": 3191,
+     "shows": "FUNKASAURUS",
+     "who": [],
+     "years": [
+      2012,
+      2030
+     ]
+    },
+    {
+     "id": 3192,
+     "shows": "FUNKASAURUS",
+     "who": [],
+     "years": [
+      2012,
+      2030
+     ]
+    },
+    {
+     "id": 3193,
+     "shows": "a cassette",
+     "who": [],
+     "years": [
+      2012,
+      2030
+     ]
+    },
+    {
+     "id": 3194,
+     "shows": "BC",
+     "who": [],
+     "years": [
+      2012,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 321,
+   "name": "Epico",
+   "signs": [
+    {
+     "id": 3211,
+     "shows": "a Puerto Rico flag",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3212,
+     "shows": "GANGSTA",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3213,
+     "shows": "EPICO!",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3214,
+     "shows": "LET THE DANCING BEGIN!",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 322,
+   "name": "Alberto Del Rio",
+   "signs": [
+    {
+     "id": 3221,
+     "shows": "ALBERTO DEL RIO",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3222,
+     "shows": "EL PATRON",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3223,
+     "shows": "Ricardo Rodriguez",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3224,
+     "shows": "RRRRR RIO!",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 324,
+   "name": "Daniel Bryan",
+   "signs": [
+    {
+     "id": 3241,
+     "shows": "I'M BETTER BECAUSE I EAT MEAT!",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3242,
+     "shows": "NO! NO! NO!",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3243,
+     "shows": "THE YES LOCK",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3244,
+     "shows": "YES! YES! YES!",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 325,
+   "name": "Wade Barrett",
+   "signs": [
+    {
+     "id": 3251,
+     "shows": "INTO THE WASTELAND",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3252,
+     "shows": "BARE KNUCKLE BRAWLER",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3253,
+     "shows": "BARRETT BARRAGE",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3254,
+     "shows": "WINDS OF CHANGE",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 326,
+   "name": "David Otunga",
+   "signs": [
+    {
+     "id": 3261,
+     "shows": "LAWYER OR SUPERSTAR?",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3262,
+     "shows": "PROFESSIONAL POSER",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3263,
+     "shows": "OTUNGA'S SUCH A POSER",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3264,
+     "shows": "PUT THE COFFEE DOWN",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 327,
+   "name": "Justin Gabriel",
+   "signs": [
+    {
+     "id": 3271,
+     "shows": "THE CAPETOWN WEREWOLF",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3272,
+     "shows": "CAPE TOWN FLYER",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3273,
+     "shows": "THE DAREDEVIL",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3274,
+     "shows": "THE SOUTH AFRICAN SENSATION",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 332,
+   "name": "Hawk",
+   "signs": [
+    {
+     "id": 3321,
+     "shows": "INCOMING DOOMSDAY DEVICE!",
+     "who": [
+      "hawk",
+      "road_warrior_hawk",
+      "animal",
+      "road_warrior_animal"
+     ],
+     "years": [
+      1984,
+      2003
+     ]
+    },
+    {
+     "id": 3322,
+     "shows": "ROAD WARRIORS",
+     "who": [
+      "hawk",
+      "road_warrior_hawk",
+      "animal",
+      "road_warrior_animal"
+     ],
+     "years": [
+      1984,
+      2003
+     ]
+    },
+    {
+     "id": 3323,
+     "shows": "HAWK logo",
+     "who": [
+      "hawk",
+      "road_warrior_hawk"
+     ],
+     "years": [
+      1984,
+      2003
+     ]
+    },
+    {
+     "id": 3324,
+     "shows": "OOOOOOH WHAT A RUSH!",
+     "who": [
+      "hawk",
+      "road_warrior_hawk",
+      "animal",
+      "road_warrior_animal"
+     ],
+     "years": [
+      1984,
+      2003
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 333,
+   "name": "Animal",
+   "signs": [
+    {
+     "id": 3331,
+     "shows": "WARRIOR",
+     "who": [
+      "hawk",
+      "road_warrior_hawk",
+      "animal",
+      "road_warrior_animal"
+     ],
+     "years": [
+      1984,
+      2003
+     ]
+    },
+    {
+     "id": 3332,
+     "shows": "GREATEST TAG TEAM OF ALL TIME",
+     "who": [
+      "hawk",
+      "road_warrior_hawk",
+      "animal",
+      "road_warrior_animal"
+     ],
+     "years": [
+      1984,
+      2003
+     ]
+    },
+    {
+     "id": 3333,
+     "shows": "ANIMAL logo",
+     "who": [
+      "animal",
+      "road_warrior_animal"
+     ],
+     "years": [
+      1984,
+      2003
+     ]
+    },
+    {
+     "id": 3334,
+     "shows": "ROAD WARRIORS RULE!",
+     "who": [
+      "hawk",
+      "road_warrior_hawk",
+      "animal",
+      "road_warrior_animal"
+     ],
+     "years": [
+      1984,
+      2003
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 335,
+   "name": "Kevin Nash",
+   "signs": [
+    {
+     "id": 3351,
+     "shows": "OUTSIDER",
+     "who": [
+      "kevin_nash",
+      "diesel"
+     ],
+     "years": [
+      1996,
+      1999
+     ]
+    },
+    {
+     "id": 3352,
+     "shows": "KEVIN NASH ONE-MAN WOLFPAC",
+     "who": [
+      "kevin_nash"
+     ],
+     "years": [
+      1998,
+      1999
+     ]
+    },
+    {
+     "id": 3353,
+     "shows": "NASH",
+     "who": [
+      "kevin_nash"
+     ],
+     "years": [
+      1996,
+      2030
+     ]
+    },
+    {
+     "id": 3354,
+     "shows": "BIG DADDY COOL",
+     "who": [
+      "kevin_nash",
+      "diesel"
+     ],
+     "years": [
+      1993,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 337,
+   "name": "Vader",
+   "signs": [
+    {
+     "id": 3371,
+     "shows": "THE MASTODON",
+     "who": [
+      "vader"
+     ],
+     "years": [
+      1996,
+      1998
+     ]
+    },
+    {
+     "id": 3372,
+     "shows": "V (a bomb)",
+     "who": [
+      "vader"
+     ],
+     "years": [
+      1990,
+      1998
+     ]
+    },
+    {
+     "id": 3373,
+     "shows": "VADER logo",
+     "who": [
+      "vader"
+     ],
+     "years": [
+      1990,
+      1998
+     ]
+    },
+    {
+     "id": 3374,
+     "shows": "IT'S VADER TIME",
+     "who": [
+      "vader"
+     ],
+     "years": [
+      1990,
+      1998
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 338,
+   "name": "Booker T",
+   "signs": [
+    {
+     "id": 3381,
+     "shows": "I CAN DIG IT!",
+     "who": [
+      "booker_t"
+     ],
+     "years": [
+      1998,
+      2030
+     ]
+    },
+    {
+     "id": 3382,
+     "shows": "SUCKAAAAA!",
+     "who": [
+      "booker_t"
+     ],
+     "years": [
+      1998,
+      2030
+     ]
+    },
+    {
+     "id": 3383,
+     "shows": "SPIN-A-ROONIE!",
+     "who": [
+      "booker_t"
+     ],
+     "years": [
+      1998,
+      2030
+     ]
+    },
+    {
+     "id": 3384,
+     "shows": "SIX TIME WORLD CHAMPION!",
+     "who": [
+      "booker_t"
+     ],
+     "years": [
+      2006,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 339,
+   "name": "Heath Slater",
+   "signs": [
+    {
+     "id": 3391,
+     "shows": "YOU SING LIKE A BIRD",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3392,
+     "shows": "GO BACK TO NXT!",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3393,
+     "shows": "ONE-MAN ROCK BAND!",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    },
+    {
+     "id": 3394,
+     "shows": "SLATER'S HAIR ROCKS!",
+     "who": [],
+     "years": [
+      2010,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 342,
+   "name": "Sin Cara",
+   "signs": [
+    {
+     "id": 3421,
+     "shows": "CAUGHT UP IN THE LIGHTS",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3422,
+     "shows": "DON'T BLINK OR YOU'LL MISS IT!",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3423,
+     "shows": "SIN CARA logo",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    },
+    {
+     "id": 3424,
+     "shows": "SIN CARA",
+     "who": [],
+     "years": [
+      2011,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 343,
+   "name": "Brock Lesnar",
+   "signs": [
+    {
+     "id": 3431,
+     "shows": "HERE COMES THE PAIN",
+     "who": [],
+     "years": [
+      2002,
+      2030
+     ]
+    },
+    {
+     "id": 3432,
+     "shows": "THE BEAST",
+     "who": [],
+     "years": [
+      2002,
+      2030
+     ]
+    },
+    {
+     "id": 3433,
+     "shows": "F5",
+     "who": [],
+     "years": [
+      2002,
+      2030
+     ]
+    },
+    {
+     "id": 3434,
+     "shows": "BROCK LESNAR (skull)",
+     "who": [],
+     "years": [
+      2002,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 344,
+   "name": "The Rock (Attitude Era)",
+   "signs": [
+    {
+     "id": 3441,
+     "shows": "FINALLY...",
+     "who": [
+      "the_rock"
+     ],
+     "years": [
+      1998,
+      2003
+     ]
+    },
+    {
+     "id": 3442,
+     "shows": "SMACKDOWN HOTEL",
+     "who": [
+      "the_rock"
+     ],
+     "years": [
+      1998,
+      2001
+     ]
+    },
+    {
+     "id": 3443,
+     "shows": "LAYETH THE SMACKETH DOWN",
+     "who": [
+      "the_rock"
+     ],
+     "years": [
+      1998,
+      2003
+     ]
+    },
+    {
+     "id": 3444,
+     "shows": "THE PEOPLE'S CHAMP",
+     "who": [
+      "the_rock"
+     ],
+     "years": [
+      1998,
+      2002
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 345,
+   "name": "Hunter Hearst Helmsley",
+   "signs": [
+    {
+     "id": 3451,
+     "shows": "the blueblood",
+     "who": [
+      "hunter_hearst_helmsley"
+     ],
+     "years": [
+      1995,
+      1998
+     ]
+    },
+    {
+     "id": 3452,
+     "shows": "CONNECTICUT BLUEBLOOD",
+     "who": [
+      "hunter_hearst_helmsley"
+     ],
+     "years": [
+      1995,
+      1998
+     ]
+    },
+    {
+     "id": 3453,
+     "shows": "WINNING JUST COMES NATURALLY",
+     "who": [
+      "hunter_hearst_helmsley"
+     ],
+     "years": [
+      1995,
+      1998
+     ]
+    },
+    {
+     "id": 3454,
+     "shows": "HIGH CLASS",
+     "who": [
+      "hunter_hearst_helmsley"
+     ],
+     "years": [
+      1995,
+      1998
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 346,
+   "name": "The Undertaker (Attitude Era)",
+   "signs": [
+    {
+     "id": 3461,
+     "shows": "THE PHENOM (purple)",
+     "who": [
+      "undertaker"
+     ],
+     "years": [
+      1990,
+      2030
+     ]
+    },
+    {
+     "id": 3462,
+     "shows": "REST IN... PEACE!",
+     "who": [
+      "undertaker"
+     ],
+     "years": [
+      1990,
+      1999
+     ]
+    },
+    {
+     "id": 3463,
+     "shows": "THE PHENOM",
+     "who": [
+      "undertaker"
+     ],
+     "years": [
+      1990,
+      2030
+     ]
+    },
+    {
+     "id": 3464,
+     "shows": "REST IN... PEACE!",
+     "who": [
+      "undertaker"
+     ],
+     "years": [
+      1990,
+      1999
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 347,
+   "name": "Chris Jericho (classic)",
+   "signs": [
+    {
+     "id": 3471,
+     "shows": "AYATOLLAH OF ROCK 'N' ROLLA!",
+     "who": [
+      "chris_jericho"
+     ],
+     "years": [
+      1999,
+      2003
+     ]
+    },
+    {
+     "id": 3472,
+     "shows": "SAVE US Y2J",
+     "who": [
+      "chris_jericho"
+     ],
+     "years": [
+      1999,
+      2001
+     ]
+    },
+    {
+     "id": 3473,
+     "shows": "RAW IS JERICHO",
+     "who": [
+      "chris_jericho"
+     ],
+     "years": [
+      1999,
+      2002
+     ]
+    },
+    {
+     "id": 3474,
+     "shows": "BREAK THE WALLS DOWN",
+     "who": [
+      "chris_jericho"
+     ],
+     "years": [
+      1999,
+      2005
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 348,
+   "name": "Kane (Attitude Era)",
+   "signs": [
+    {
+     "id": 3481,
+     "shows": "his mask",
+     "who": [
+      "kane"
+     ],
+     "years": [
+      1997,
+      2002
+     ]
+    },
+    {
+     "id": 3482,
+     "shows": "FEED THE FLAMES",
+     "who": [
+      "kane"
+     ],
+     "years": [
+      1997,
+      2002
+     ]
+    },
+    {
+     "id": 3483,
+     "shows": "THAT'S GOTTA BE KANE!",
+     "who": [
+      "kane"
+     ],
+     "years": [
+      1997,
+      2002
+     ]
+    },
+    {
+     "id": 3484,
+     "shows": "HELLFIRE + BRIMSTONE = KANE",
+     "who": [
+      "kane"
+     ],
+     "years": [
+      1997,
+      2002
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 349,
+   "name": "Edge (alternate gear)",
+   "signs": [
+    {
+     "id": 3491,
+     "shows": "EDGE (green spikes)",
+     "who": [
+      "edge"
+     ],
+     "years": [
+      1998,
+      2002
+     ]
+    },
+    {
+     "id": 3492,
+     "shows": "YOU THINK YOU KNOW ME",
+     "who": [
+      "edge"
+     ],
+     "years": [
+      2004,
+      2011
+     ]
+    },
+    {
+     "id": 3493,
+     "shows": "TLC MASTER",
+     "who": [
+      "edge",
+      "christian"
+     ],
+     "years": [
+      2000,
+      2002
+     ]
+    },
+    {
+     "id": 3494,
+     "shows": "EDGE-HEAD",
+     "who": [
+      "edge"
+     ],
+     "years": [
+      2000,
+      2002
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 350,
+   "name": "Christian (alternate gear)",
+   "signs": [
+    {
+     "id": 3501,
+     "shows": "DO THE 5 SECOND POSE",
+     "who": [
+      "edge",
+      "christian"
+     ],
+     "years": [
+      2000,
+      2002
+     ]
+    },
+    {
+     "id": 3502,
+     "shows": "FOR THE BENEFIT OF THOSE WITH FLASH PHOTOGRAPHY",
+     "who": [
+      "edge",
+      "christian"
+     ],
+     "years": [
+      2000,
+      2002
+     ]
+    },
+    {
+     "id": 3503,
+     "shows": "BROODING CHRISTIAN",
+     "who": [
+      "christian"
+     ],
+     "years": [
+      1998,
+      1999
+     ]
+    },
+    {
+     "id": 3504,
+     "shows": "CON-CHAIR-TO",
+     "who": [
+      "edge",
+      "christian"
+     ],
+     "years": [
+      2000,
+      2002
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 351,
+   "name": "Big Show (Attitude Era)",
+   "signs": [
+    {
+     "id": 3511,
+     "shows": "PAUL WIGHT",
+     "who": [
+      "big_show"
+     ],
+     "years": [
+      1999,
+      2000
+     ]
+    },
+    {
+     "id": 3512,
+     "shows": "THE GIANT",
+     "who": [
+      "big_show"
+     ],
+     "years": [
+      1995,
+      1999
+     ]
+    },
+    {
+     "id": 3513,
+     "shows": "PAUL WIGHT",
+     "who": [
+      "big_show"
+     ],
+     "years": [
+      1999,
+      2000
+     ]
+    },
+    {
+     "id": 3514,
+     "shows": "BIG NASTY",
+     "who": [
+      "big_show"
+     ],
+     "years": [
+      2000,
+      2001
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 352,
+   "name": "Mark Henry (Attitude Era)",
+   "signs": [
+    {
+     "id": 3521,
+     "shows": "WORLD'S STRONGEST MAN",
+     "who": [
+      "mark_henry"
+     ],
+     "years": [
+      1996,
+      2030
+     ]
+    },
+    {
+     "id": 3522,
+     "shows": "NATION OF DOMINATION'S STRONGEST MEMBER",
+     "who": [
+      "mark_henry"
+     ],
+     "years": [
+      1997,
+      1999
+     ]
+    },
+    {
+     "id": 3523,
+     "shows": "ENFORCER OF THE DOMINATION",
+     "who": [
+      "mark_henry"
+     ],
+     "years": [
+      1997,
+      1999
+     ]
+    },
+    {
+     "id": 3524,
+     "shows": "MARK HENRY",
+     "who": [
+      "mark_henry"
+     ],
+     "years": [
+      1996,
+      2030
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 356,
+   "name": "John Cena (Thuganomics)",
+   "signs": [
+    {
+     "id": 3561,
+     "shows": "a target",
+     "who": [],
+     "years": [
+      2002,
+      2004
+     ]
+    },
+    {
+     "id": 3562,
+     "shows": "WORD LIFE",
+     "who": [],
+     "years": [
+      2002,
+      2004
+     ]
+    },
+    {
+     "id": 3563,
+     "shows": "CHAIN GANG SOLDIER",
+     "who": [],
+     "years": [
+      2002,
+      2004
+     ]
+    },
+    {
+     "id": 3564,
+     "shows": "THUGANOMICS",
+     "who": [],
+     "years": [
+      2002,
+      2004
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 357,
+   "name": "Lita (Attitude Era)",
+   "signs": [
+    {
+     "id": 3571,
+     "shows": "R-RATED DIVA",
+     "who": [
+      "lita"
+     ],
+     "years": [
+      2006,
+      2006
+     ]
+    },
+    {
+     "id": 3572,
+     "shows": "EXTREME DIVA",
+     "who": [
+      "lita"
+     ],
+     "years": [
+      2000,
+      2006
+     ]
+    },
+    {
+     "id": 3573,
+     "shows": "HARDCORE DIVA",
+     "who": [
+      "lita"
+     ],
+     "years": [
+      2000,
+      2002
+     ]
+    },
+    {
+     "id": 3574,
+     "shows": "LITA & EDGE FOREVER",
+     "who": [
+      "lita",
+      "edge"
+     ],
+     "years": [
+      2005,
+      2006
+     ]
+    }
+   ]
+  },
+  {
+   "wwe13": 358,
+   "name": "Triple H (Attitude Era)",
+   "signs": [
+    {
+     "id": 3581,
+     "shows": "HHH",
+     "who": [
+      "triple_h"
+     ],
+     "years": [
+      1998,
+      2030
+     ]
+    },
+    {
+     "id": 3582,
+     "shows": "FOR THE THOUSANDS IN ATTENDANCE...",
+     "who": [
+      "triple_h",
+      "x_pac",
+      "road_dogg",
+      "mr_ass",
+      "shawn_michaels",
+      "chyna"
+     ],
+     "years": [
+      1998,
+      2000
+     ]
+    },
+    {
+     "id": 3583,
+     "shows": "the DX logo",
+     "who": [
+      "triple_h",
+      "x_pac",
+      "road_dogg",
+      "mr_ass",
+      "shawn_michaels",
+      "chyna"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    },
+    {
+     "id": 3584,
+     "shows": "BREAK IT DOWN",
+     "who": [
+      "triple_h",
+      "x_pac",
+      "road_dogg",
+      "mr_ass",
+      "shawn_michaels",
+      "chyna"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    }
+   ]
+  }
+ ],
+ "pools": [
+  {
+   "pool": "attitude",
+   "signs": [
+    {
+     "id": 7001,
+     "shows": "IF YOU'RE NOT DOWN WITH THAT",
+     "who": [
+      "triple_h",
+      "x_pac",
+      "road_dogg",
+      "mr_ass",
+      "shawn_michaels",
+      "chyna"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    },
+    {
+     "id": 7011,
+     "shows": "NEXT KING OF THE RING"
+    },
+    {
+     "id": 7021,
+     "shows": "HE'S NOT \"DOWN WITH THAT\"",
+     "who": [
+      "triple_h",
+      "x_pac",
+      "road_dogg",
+      "mr_ass",
+      "shawn_michaels",
+      "chyna"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    },
+    {
+     "id": 7031,
+     "shows": "YOU'RE FIRED!"
+    },
+    {
+     "id": 7041,
+     "shows": "BRING OUT DA DIVAS"
+    },
+    {
+     "id": 7051,
+     "shows": "JUST MARRIED"
+    },
+    {
+     "id": 7061,
+     "shows": "THE PEOPLE'S SIGN",
+     "who": [
+      "the_rock"
+     ],
+     "years": [
+      1998,
+      2003
+     ]
+    },
+    {
+     "id": 7071,
+     "shows": "HIGH FLIERS DO IT FROM THE TOP ROPE!"
+    },
+    {
+     "id": 7081,
+     "shows": "TWO WORDS...",
+     "who": [
+      "triple_h",
+      "x_pac",
+      "road_dogg",
+      "mr_ass",
+      "shawn_michaels",
+      "chyna"
+     ],
+     "years": [
+      1997,
+      2000
+     ]
+    },
+    {
+     "id": 7091,
+     "shows": "FREE THE PUPPIES"
+    },
+    {
+     "id": 7101,
+     "shows": "MONDAY NIGHT WARS"
+    },
+    {
+     "id": 7111,
+     "shows": "RAW > NITRO"
+    },
+    {
+     "id": 7121,
+     "shows": "ALREADY HEARD THE RESULTS ON WCW"
+    },
+    {
+     "id": 7131,
+     "shows": "VINCE FEARS WCW"
+    },
+    {
+     "id": 7141,
+     "shows": "HANGOVER 3:16",
+     "who": [
+      "steve_austin"
+     ],
+     "years": [
+      1996,
+      2003
+     ]
+    },
+    {
+     "id": 7151,
+     "shows": "IN YOUR HOUSE"
+    },
+    {
+     "id": 4801,
+     "shows": "I LIKE PUPPIES"
+    },
+    {
+     "id": 4811,
+     "shows": "JABRONI"
+    },
+    {
+     "id": 4821,
+     "shows": "BEER ME"
+    },
+    {
+     "id": 4831,
+     "shows": "TIME TO OPEN A CAN"
+    },
+    {
+     "id": 4841,
+     "shows": "WCW"
+    },
+    {
+     "id": 4861,
+     "shows": "THANKS VINCE"
+    },
+    {
+     "id": 4871,
+     "shows": "I'M ON VHS"
+    },
+    {
+     "id": 4881,
+     "shows": "GIMMIE A HELL YEAH"
+    },
+    {
+     "id": 4911,
+     "shows": "I'M DOWN WITH THAT!"
+    },
+    {
+     "id": 4921,
+     "shows": "OOOOOOOH, FEISTY!!"
+    },
+    {
+     "id": 4931,
+     "shows": "THOU SHALT BEER ME"
+    },
+    {
+     "id": 4941,
+     "shows": "GET THE LADDERS"
+    },
+    {
+     "id": 4951,
+     "shows": "WE WANT TABLES"
+    },
+    {
+     "id": 4961,
+     "shows": "QUIET! I CAN'T HEAR J.R."
+    },
+    {
+     "id": 4981,
+     "shows": "I THINK HE MEANS IT JR"
+    },
+    {
+     "id": 4991,
+     "shows": "JUST BRING IT!"
+    },
+    {
+     "id": 5041,
+     "shows": "I'M YOUR PAPI"
+    },
+    {
+     "id": 5051,
+     "shows": "YOU SUCK"
+    },
+    {
+     "id": 5091,
+     "shows": "WWF ATTITUDE"
+    },
+    {
+     "id": 5111,
+     "shows": "nWo"
+    },
+    {
+     "id": 5121,
+     "shows": "nWo WOLFPAC"
+    },
+    {
+     "id": 5131,
+     "shows": "STONE COLD IS MY DRINKING BUDDY"
+    },
+    {
+     "id": 5161,
+     "shows": "WHO CARES ABOUT KEVIN NASH?"
+    },
+    {
+     "id": 5181,
+     "shows": "ECW"
+    },
+    {
+     "id": 5201,
+     "shows": "OPEN ONE UP!"
+    },
+    {
+     "id": 5211,
+     "shows": "CORPORATION LACKEY"
+    },
+    {
+     "id": 5221,
+     "shows": "RAW IS A WARZONE"
+    },
+    {
+     "id": 5231,
+     "shows": "WARZONE"
+    },
+    {
+     "id": 5241,
+     "shows": "SECURITY TOOK MY SIGN"
+    },
+    {
+     "id": 5251,
+     "shows": "NITRO JUST RAN OUT OF FUEL!"
+    },
+    {
+     "id": 5261,
+     "shows": "OH HELL YEAH, FRONT ROW!"
+    },
+    {
+     "id": 5271,
+     "shows": "WCW FEARS 3:16"
+    },
+    {
+     "id": 5281,
+     "shows": "BEER 3:16"
+    },
+    {
+     "id": 5291,
+     "shows": "RAW IS NITRO"
+    },
+    {
+     "id": 5301,
+     "shows": "WCW - WE CAN'T WRESTLE"
+    },
+    {
+     "id": 5311,
+     "shows": "EXTREMELY CRAPPY WRESTLING = ECW"
+    },
+    {
+     "id": 5321,
+     "shows": "THE KLIQ RULES"
+    },
+    {
+     "id": 5331,
+     "shows": "ROCKY! ROCKY! ROCKY!"
+    }
+   ]
+  },
+  {
+   "pool": "modern",
+   "signs": [
+    {
+     "id": 6001,
+     "shows": "I SUBMIT TO DIVAS"
+    },
+    {
+     "id": 6011,
+     "shows": "PEOPLE POWER (John Laurinaitis)",
+     "who": [],
+     "names": "a WWE '13 superstar none of our wrestlers is",
+     "years": [
+      2011,
+      2012
+     ]
+    },
+    {
+     "id": 6021,
+     "shows": "BEAST MODE"
+    },
+    {
+     "id": 6031,
+     "shows": "LITTLE JIMMY (R-Truth)",
+     "who": [],
+     "names": "a WWE '13 superstar none of our wrestlers is",
+     "years": [
+      2008,
+      2030
+     ]
+    },
+    {
+     "id": 6041,
+     "shows": "KING OF KINGS",
+     "who": [
+      "triple_h"
+     ],
+     "years": [
+      2002,
+      2030
+     ]
+    },
+    {
+     "id": 6051,
+     "shows": "SETTLE IT IN THE RING"
+    },
+    {
+     "id": 6061,
+     "shows": "I (heart) U"
+    },
+    {
+     "id": 6071,
+     "shows": "YOU STILL GOT IT"
+    },
+    {
+     "id": 6081,
+     "shows": "THE RING IS GONNA BREAK"
+    },
+    {
+     "id": 6091,
+     "shows": "MY ENTRANCE WAS BETTER"
+    },
+    {
+     "id": 6101,
+     "shows": "I BROUGHT MY OWN SINGLET"
+    },
+    {
+     "id": 6111,
+     "shows": "F.T.W."
+    },
+    {
+     "id": 6121,
+     "shows": "I (heart) DEMONS"
+    },
+    {
+     "id": 6131,
+     "shows": "TAG ME IN"
+    },
+    {
+     "id": 6141,
+     "shows": "GO BIG OR SELL OUT"
+    },
+    {
+     "id": 6151,
+     "shows": "KUNG FU TRENDING WORLDWIDE"
+    },
+    {
+     "id": 4001,
+     "shows": "U.S.A."
+    },
+    {
+     "id": 4011,
+     "shows": "YOLO"
+    },
+    {
+     "id": 4021,
+     "shows": "HATER"
+    },
+    {
+     "id": 4051,
+     "shows": "MEMBER OF THE PARTNERSHIP FOR A WOO WOO WOO AMERICA"
+    },
+    {
+     "id": 4061,
+     "shows": "LEADER OF THE ZACK PACK"
+    },
+    {
+     "id": 4071,
+     "shows": "ZACK RYDER FOR THE MAIN EVENT"
+    },
+    {
+     "id": 4091,
+     "shows": "NO! NO! NO!"
+    },
+    {
+     "id": 4101,
+     "shows": "SI! SI! SI!"
+    },
+    {
+     "id": 4131,
+     "shows": "GOAT FACE"
+    },
+    {
+     "id": 4161,
+     "shows": "CENA DOESN'T SUCK!"
+    },
+    {
+     "id": 4181,
+     "shows": "FOREIGN OBJECT DISTRIBUTOR"
+    },
+    {
+     "id": 4191,
+     "shows": "YOU'RE $0 MONEY"
+    },
+    {
+     "id": 4201,
+     "shows": "I FOUND A TOOTH"
+    },
+    {
+     "id": 4211,
+     "shows": "I HAVE THE ROCK'S COOKBOOK"
+    },
+    {
+     "id": 4251,
+     "shows": "WITHOUT ME YOU'D JUST BE AWESO"
+    },
+    {
+     "id": 4261,
+     "shows": "WOO! WOO! WOO!"
+    },
+    {
+     "id": 4271,
+     "shows": "I DIG CRAZY CHICKS"
+    },
+    {
+     "id": 4281,
+     "shows": "PUT THE MASK BACK ON"
+    },
+    {
+     "id": 4301,
+     "shows": "RAW 1000+ EPISODES"
+    },
+    {
+     "id": 4321,
+     "shows": "FINALLY...!"
+    },
+    {
+     "id": 4341,
+     "shows": "SAVE US STONE COLD"
+    },
+    {
+     "id": 4371,
+     "shows": "I HEAR LITTLE JIMMY"
+    },
+    {
+     "id": 4381,
+     "shows": "HI MOM"
+    },
+    {
+     "id": 4391,
+     "shows": "SIGN"
+    },
+    {
+     "id": 4401,
+     "shows": "WE WANT TABLES"
+    },
+    {
+     "id": 4411,
+     "shows": "BOO"
+    },
+    {
+     "id": 4421,
+     "shows": "THIS END UP (UPSIDE DOWN)"
+    },
+    {
+     "id": 4431,
+     "shows": "YOU'RE CRAZY!"
+    },
+    {
+     "id": 4441,
+     "shows": "YOU'RE NO WRESTLING GOD"
+    },
+    {
+     "id": 4451,
+     "shows": "DEFINITELY IN MY FAV 5"
+    },
+    {
+     "id": 4461,
+     "shows": "PUT YOUR SIGN DOWN!"
+    },
+    {
+     "id": 4471,
+     "shows": "HELLO, MY NAME IS THAT GUY"
+    },
+    {
+     "id": 4481,
+     "shows": "MY SIGN HAS MORE TALENT THAN YOU!"
+    },
+    {
+     "id": 4491,
+     "shows": "THE NEXT INTERNET CHAMPION"
+    },
+    {
+     "id": 4501,
+     "shows": "THIS GUY SMELLS"
+    },
+    {
+     "id": 4511,
+     "shows": "IT DOESN'T MATTER WHAT MY SIGN SAYS!"
+    },
+    {
+     "id": 4521,
+     "shows": "I HATE SIGNS!"
+    },
+    {
+     "id": 4531,
+     "shows": "I WON A SLAMMY FOR THIS SIGN!"
+    }
+   ]
+  }
+ ]
+}

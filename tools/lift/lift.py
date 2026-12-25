@@ -22,8 +22,8 @@ import collections, concurrent.futures, glob, hashlib, json, os, re, subprocess,
 # The independence check's and the random-input tester's runs at once (LIFT_WORKERS; 3 until 2026-11-06, from a night
 # memory ran short -- each tester reserves its 4 GB of game memory but commits only what it touches)
 # Priority (2026-11-11). LIFT_PRIORITY=low runs the whole pipeline at below-normal priority, and everything it starts -- testers,
-# m2c, the compiler -- inherits that: for when the user is using the PC, so their programs and the game tests go first. By default
-# it runs at normal priority: the user, 2026-11-11, with agents working overnight, "Put the run first" (at low priority it got ~3.8
+# m2c, the compiler -- inherits that: for when someone else is using the PC, so other programs and the game tests go first. By default
+# it runs at normal priority: a decision of 2026-11-11, with other jobs running overnight, to put the run first (at low priority it got ~3.8
 # of the PC's cores). Either way the testers' limits are CPU time (fuzz_main.cpp fuzz_clock_ms), so priority never changes a result.
 # (The handle and argument types are given: without them ctypes passed GetCurrentProcess's -1 as a 32-bit int, which on 64-bit
 #  Windows isn't the current process, and the call did nothing -- 0.76.0's workers were all Normal.)
@@ -46,11 +46,12 @@ sys.path.insert(0, HERE)
 import to_asm
 import port_additions
 import division_checks
-import unreach      # (instructions that can never run, beyond the division checks: approved by the user 2026-11-09, strict mode only)
+import unreach      # (instructions that can never run, beyond the division checks: approved 2026-11-09, strict mode only)
 import abi      # (functions that don't keep to the calling rules, with their extra registers made explicit: abi.py, 2026-11-07)
 import modrep   # (the mod's replacement functions, convertible as modrep_<name>: modrep.py, 2026-11-08)
 import hooks    # (the game functions the mods only hook, converted with the hook calls: hooks.py, 2026-11-12)
 import tidy     # (the readability passes on the finished C++: tidy.py, 2026-11-12)
+import native_overrides   # (our native C++ in place of a converted function's entry: native_overrides.py, nativeov 2026-11-28)
 from mips import uses_defs, cfg, BRANCH, uses_defs_at, uses_defs_in, pops_a_frame_it_never_made, returned_in
 import mips
 
@@ -60,9 +61,31 @@ GAME = os.path.join(PORT, 'src', 'game')
 MOD = os.path.join(ROOT, 'mod')
 M2C = os.path.join(HERE, 'third_party', 'm2c')
 CANDIDATES = os.path.join(HERE, 'candidates.json')
+# ---- The originals tier (approved 2026-11-29; docs/NATIVE_MIGRATION.md 5.5) ----
+# A function a mod replaces (REPLACED_BY_MOD: a RECOMP_PATCH, an edited MIPS copy in mod.S, a replacement in a built .nrm) is
+# refused by `candidates` ("the mod patches it"): converted callers would reach the converted original and skip the mod's version.
+# Its ORIGINAL can still be converted and proved, to the same bar as every other function, so that once the mod lets go of it a
+# native override (native_overrides.py) can take it over with the proved original as game::orig::<name>. LIFT_ORIGINALS=1 runs
+# candidates, fuzz, too-few, reach and score for those originals only, in files of their own -- candidates_orig.json and
+# fuzz/report_orig.txt -- so nothing of theirs can reach candidates.json, report.txt, the counted figure or a release while the
+# mod still replaces them. `release` refuses to run with it. The plain `score` shows them on a line of their own ("proved
+# originals of mod-replaced functions"), never in the figure.
+ORIGINALS = os.environ.get('LIFT_ORIGINALS') == '1'
+CANDIDATES_ORIG = os.path.join(HERE, 'candidates_orig.json')
+# (LIFT_BASES=1: the relocated-table transform's second proof -- table_bases.py: the originals tier's functions with their
+#  listed address literals read through lift_bases, tested against the translated originals with every base at its default.
+#  candidates_bases.json (made by `table_bases.py prove`) and fuzz/report_bases.txt; like the originals tier, never released.)
+BASES = os.environ.get('LIFT_BASES') == '1'
+CANDIDATES_BASES = os.path.join(HERE, 'candidates_bases.json')
+if ORIGINALS and BASES:
+    raise SystemExit('lift.py: LIFT_ORIGINALS=1 and LIFT_BASES=1 are two separate runs')
+if ORIGINALS:
+    CANDIDATES = CANDIDATES_ORIG
+if BASES:
+    CANDIDATES = CANDIDATES_BASES
 CLANG = os.path.join(ROOT, 'toolchain', 'llvm-mingw', 'bin', 'x86_64-w64-mingw32-clang++.exe')
 MIN_CHECKED = 2
-# A function counts as proved only after this many compared tests on random inputs (the standard as stated to the user:
+# A function counts as proved only after this many compared tests on random inputs (the stated standard:
 # 200,000). The tester stops a slow function at its time limit (fuzz_main.cpp MOST_MILLISECONDS), and until 2026-11-08 a
 # function so stopped could be proved on as few as MIN_CHECKED tests -- 0.65.0 shipped some proved on a few hundred. Those
 # now wait as 'too few tests' (fuzz/too_few.txt) until a longer run gives them the full count. (LIFT_FULL_TESTS can lower it
@@ -118,7 +141,7 @@ def with_system(analysis, functions):
     SYSTEM.update(handled)
     SYSTEM_REFUSED.clear()
     SYSTEM_REFUSED.update(refused)
-    # (2026-11-12, scratch/agents/modglue) The port's exports the mod imports (recomp_arcade_*), which only the mod's copies
+    # (2026-11-12, scratch/work/modglue) The port's exports the mod imports (recomp_arcade_*), which only the mod's copies
     #  call: model() never reads them (it looks for a definition under the export's own name), so they stayed "calls a system
     #  function". Those whose registered function's reads system_reads.table() can tell become callees like a game function's:
     #  in the analysis with what they read, and stood in for by the ordinary stand-in (fuzz_stand_in: it notes what they read,
@@ -136,7 +159,7 @@ def with_system(analysis, functions):
     for n, m in handled.items():
         analysis[n] = {'use': m['use'], 'own': m['use'], 'n': 0}
     # The mod's own functions a copy of the mod's calls (2026-11-12, modcopies; "calls between mod functions rewritten to
-    # stand-ins in the test build", the user's approval of the same day). What each reads is analyse.py's, worked out from its
+    # stand-ins in the test build", approved the same day). What each reads is analyse.py's, worked out from its
     # translation (modrep_modfuncs.c) the way a game function's is, and kept apart in analysis_mod.json. With it here, a copy's
     # call to one is checked as a call to a game function is: it must pass all it reads, and read nothing it can't be given;
     # m2c is told its parameters (prototype), the call becomes lift_call (convert_calls), and the tester stands in for it on
@@ -321,7 +344,7 @@ def float_at_returns(f):
     return True
 
 
-# Double parameters and results (2026-11-12, agent "refused2"; the user approved them for 0.81 at 16:3x). By the N64's calling
+# Double parameters and results (2026-11-12, work item "refused2"; approved for 0.81 at 16:3x). By the N64's calling
 # rules a double parameter comes in a pair of float registers, f12:f13 for the first and f14:f15 for the second (when only floats
 # come before it), and a double result goes back in f0:f1: libm's frexp and ldexp (func_800325E8, func_800326C8) and the
 # functions around them (func_800326EC, func_8002C7AC). Until now a function reading f13 or f15 was refused before m2c ("reads a
@@ -371,7 +394,7 @@ def double_result(name, functions):
     hands back its caller's, is not: func_800EBD2C converted with it as a double result read the context's stale pair where
     the original reads its own (calls@19, 11 of 249,996 tests, 2026-11-12) -- abi.py's call_store_sites keeps a caller's v0
     or f0 in step before such a call, but not a pair. Nor is a function with a call: what a callee leaves isn't followed here.
-    (2026-11-12, agent "refused2")"""
+    (2026-11-12, work item "refused2")"""
     f = functions.get(name)
     if not f or not f['ins'] or f.get('calls') or not float_at_returns(f):
         return False
@@ -518,7 +541,7 @@ def prototype(callee, functions, analysis, reads_after, caller_reads=None):
             kinds.append('f32')
         elif later:
             kinds.append('s32')
-    # (2026-11-12, agent "refused2": a function with double parameters is declared with them, f64, by the N64's rules -- see
+    # (2026-11-12, work item "refused2": a function with double parameters is declared with them, f64, by the N64's rules -- see
     #  double_parameter_halves. Every other function's declaration is as it was.)
     halves = double_parameter_halves(functions.get(callee)) & use
     if halves and double_kinds(use, halves) is not None:
@@ -554,7 +577,7 @@ def prototype(callee, functions, analysis, reads_after, caller_reads=None):
         result = 'f32' if read == {'f0'} else 's32'
     elif not read and len(always) == 1:
         result = 'f32' if always == {'f0'} else 's32'
-    # (2026-11-12, agent "refused2") A float result that is the pair f0:f1, written by a double instruction before every return
+    # (2026-11-12, work item "refused2") A float result that is the pair f0:f1, written by a double instruction before every return
     # (double_at_returns), for a caller that reads f1 after it: a double. Declared f32, m2c's caller took a float made from f0
     # alone, where the original reads both (func_800EBD2C's `c.lt.d $f0, $f2` after rw_contact_cap). A caller that doesn't
     # read f1 keeps the declaration it had, and so its C++.
@@ -600,7 +623,7 @@ def computed_frame_reads(text):
     return computed and stack_arg_store
 
 
-# m2c's results, kept (2026-11-12, the speed agent): the candidates stage ran m2c afresh on every function every night, though
+# m2c's results, kept (2026-11-12, the speed work): the candidates stage ran m2c afresh on every function every night, though
 # most are given exactly the same assembly and context as the night before. m2c is a program of the input alone -- the same
 # assembly, context and options give the same C (checked on 0.79.0's inputs: candidates.json came out the same with the cache
 # as without it and as 0.79.0's own, every function's C++ included) -- so its output is kept in m2c_cache/, one file per key: a
@@ -631,7 +654,7 @@ def m2c_source_hash():
 
 
 def unchecked_divisions(text):
-    """(2026-11-12, agent "refused") Whether a function's assembly has fewer of the compiler's `break` than divisions: code with
+    """(2026-11-12, work item "refused") Whether a function's assembly has fewer of the compiler's `break` than divisions: code with
     divisions no check guards (hand-written: rw_80118A20, rw_800EC484), as refuse_c counts them. m2c then writes each div and
     divu with --n64-division, as LIFT_DIV(a, b) and the like (lift_mem.h), which give the N64's results by zero and for the
     most negative number by -1, where C++'s / would stop the PC. A function whose divisions all have the checks keeps C++'s /:
@@ -722,7 +745,7 @@ def run_m2c_fresh(name, asm, context):
             p = subprocess.run(command[:-1] + ['--split-delay-slots', asm], cwd=M2C, capture_output=True, text=True, timeout=120)
         if p.returncode == 0 and 'A branch condition is changed by its delay slot' in p.stdout:
             p = subprocess.run(command[:-1] + ['--split-all-delay-slots', asm], cwd=M2C, capture_output=True, text=True, timeout=120)
-        # (2026-11-12, agent "refused") m2c holds a stack argument as an expression until its call; where what it is made from
+        # (2026-11-12, work item "refused") m2c holds a stack argument as an expression until its call; where what it is made from
         # changes before the call and can't be pinned where it was stored (a variable assigned again: func_800EFFD4), it writes
         # the error "Stack arg changed before the call". --early-stack-args writes every stack argument to its slot where the
         # original stores it, and the call reads the slot -- what the original does -- so that can't arise. Only for such a
@@ -766,7 +789,7 @@ def exact_spill_slots(c, f):
         word = re.fullmatch(r'(?:s32|u32|M2C_UNK32|\w+ \*+)', declared)
         if word and kinds.get(offset) and kinds[offset] <= {'lw', 'sw'}:
             return m.group(1)
-        # (2026-11-12, agent "refused") A word moved both ways, lw / sw and lwc1 / swc1 -- func_8012BF50's sp18 and
+        # (2026-11-12, work item "refused") A word moved both ways, lw / sw and lwc1 / swc1 -- func_8012BF50's sp18 and
         # modrep_func_8012CB8C's sp10-sp34, floats stored with swc1 and handed on with lw, or a callee's results read back
         # with lwc1 -- and declared a 32-bit integer or a float: the word itself, LiftWord<T> (lift_mem.h Ref<LiftWord<T>>),
         # which reads and stores the bits whichever kind each instruction moves, and converts nothing. Anything else done with
@@ -781,7 +804,7 @@ def exact_spill_slots(c, f):
 
 
 def jump_index_locals(c, name):
-    """(2026-11-12, agent "refused2") A table jump's index as the translator switches on it, lift_ji_<jr> (to_asm.py
+    """(2026-11-12, work item "refused2") A table jump's index as the translator switches on it, lift_ji_<jr> (to_asm.py
     find_slot_tables: stored at the sll, read for the lookup): m2c takes the name for a global, `extern s32 lift_ji_...;`. It is
     the function's own: a local, s32, declared first in its body. (Nothing else is called that; without one the text is as it was.)"""
     names = sorted(set(re.findall(r'\blift_ji_[0-9A-F]{8}\b', c)))
@@ -1234,7 +1257,7 @@ def arg_sources(args):
         if out and position and int(re.fullmatch(r'arg(\d+)', args[position - 1][1]).group(1)) >= i:
             return None         # (m2c put them out of order, func_8001C62C's `f32 arg1, s16 arg0`: it read registers the rules don't explain)
         if doubles and floats_ok and t in ('f32', 'f64'):
-            # (2026-11-12, agent "refused2") With a double among them (double_parameter_halves): the first two parameters, while
+            # (2026-11-12, work item "refused2") With a double among them (double_parameter_halves): the first two parameters, while
             # only floats come before, are in f12 and f14 -- a double the pair f12:f13 or f14:f15, the even register's 64 bits in
             # the context -- and m2c names them by those registers, arg0 and arg1, as it does floats: (f64 arg0, f64 arg1),
             # (f32 arg0, f64 arg1), (f64 arg0, f32 arg1). An integer after them is named by its argument slot, a double
@@ -1695,13 +1718,21 @@ OVERLAY_HELPER = [
 # m2c's "unset register" warning, as after any call. The tester sees each such call: its lookup hands back, on both sides, a
 # stand-in that notes the address looked up and all six parameter registers (fuzz_main.cpp fuzz_overlay_unknown_address), so
 # a wrong address, a missing call or a parameter register out of step is a difference.
+def bases_helper():
+    """(The table bases' second proof, LIFT_BASES: lift_bases.h as table_bases.py writes it, and the bases themselves -- each at its
+    default, never written by the tester.)"""
+    import table_bases
+    text = table_bases.header_text(table_bases.load())
+    return [l for l in text.split(chr(10)) if l != '#pragma once'] + ['LiftBases lift_bases;', '']
+
+
 POINTER_HELPER = [
     '// A call through a pointer, made as the translated original makes it (tools/lift/lift.py, "Calls through a pointer"): the',
     '// address in that register of the context, looked up by the runtime at that moment (LOOKUP_FUNC, get_function).',
     'template <int REGISTER> void lift_pointer(uint8_t* rdram, recomp_context* ctx) { LOOKUP_FUNC((&ctx->r0)[REGISTER])(rdram, ctx); }',
     '']
 POINTER_REASON = 'calls through a pointer'
-# (2026-11-12, trial 5; approved by the user 2026-11-11.) The first round converts a function with its registers in C
+# (2026-11-12, trial 5; approved 2026-11-11.) The first round converts a function with its registers in C
 # variables, and m2c reads v1 after any call as that call's -- written `ctx->r3` by read_v1_after_calls. Where the callee
 # leaves v1 alone, the original reads its OWN v1 there, which the converted function never put in the context. The plain
 # functions' tester can't catch it: its stand-ins change v1 on every call. So a function with such a read
@@ -1733,7 +1764,7 @@ def pointer_sites(f):
 
 
 def unread_parameters(c, analysis):
-    """(2026-11-12, agent "refused") A parameter register a callee never reads, which m2c had no value for: passed on as the
+    """(2026-11-12, work item "refused") A parameter register a callee never reads, which m2c had no value for: passed on as the
     context holds it.
 
     prototype() declares a function with stack parameters with all of a0-a3 before them, whether it reads them or not -- the
@@ -1841,7 +1872,7 @@ def overlay_prototype(target, at_address, functions, analysis, caller_reads, may
     a converted caller would read what the C++ left there and not what the original did (prototype has the same reasoning for one
     function). When the caller reads neither: the one they all always set, or no result.
 
-    may_leave (2026-11-12, agent "refused"): for abi.py's round, which keeps such a register in step. There a call's result is
+    may_leave (2026-11-12, work item "refused"): for abi.py's round, which keeps such a register in step. There a call's result is
     taken from the context too (lift_call hands back ctx->r2), and before a call that may leave the register as it was, the
     function's own value is stored there (abi.call_store_sites, C1): the context then holds the original's register after the
     call whichever function ran, as it does for a named callee that may not set it. So the result is declared in the register
@@ -2003,7 +2034,7 @@ UNSET_ARGUMENT = re.compile(r'\s*(?:\((?:' + TYPES + r')\)\s*)*M2C_ERROR\(/\* Re
 
 def unread_parameters_left(c, analysis, overlays=None):
     """m2c's "Read from unset register $aN" as argument N of a call to a function that never reads aN, made M2C_LEFT(aN)
-    (2026-11-12, modleft; named so by final081: agent "refused"'s unread_parameters, above, runs first and takes such an
+    (2026-11-12, modleft; named so by final081: work item "refused"'s unread_parameters, above, runs first and takes such an
     argument in its own place as ((s32) ctx->rN); this takes what that leaves -- overlay calls, tail calls). Returns the new text.
 
     A declaration (prototype) gives a function every parameter up to the last register it reads: func_8014175C reads a3 only,
@@ -2095,13 +2126,13 @@ def convert_calls(c, name, declared, analysis, overlays=None, functions=None, by
         use = set(overlays[callee]) if callee in overlays else set(analysis.get(callee, {}).get('use', []))
         halves = (use & {'f13', 'f15'}) & double_parameter_halves((functions or {}).get(callee)) if callee not in overlays else set()
         if halves and halves == use & {'f13', 'f15'} and double_kinds(use, halves) is not None:
-            # (2026-11-12, agent "refused2") Its double parameters, declared f64 (prototype, double_kinds): the call has to pass
+            # (2026-11-12, work item "refused2") Its double parameters, declared f64 (prototype, double_kinds): the call has to pass
             # every parameter of that declaration, and lift_call puts each double in its pair of float registers.
             count, _ = split_arguments(c, m.end())
             if count < len(double_kinds(use, halves)):
                 return None, 'a call passes fewer parameters than the function reads'
         elif use & {'f13', 'f15'}:
-            # (2026-11-12, agent "refused") A double parameter, f12:f13 or f14:f15 (func_800326EC, func_8002C7AC: libm's
+            # (2026-11-12, work item "refused") A double parameter, f12:f13 or f14:f15 (func_800326EC, func_8002C7AC: libm's
             # ldexp and the like). prototype() declares it f32 and m2c passes `(f32) x` there, a float made from the double,
             # where the original hands on the double's two words: func_80032314 and func_8002C58C, converted once nothing
             # else stopped them, were DIFFERENT so (calls@14:converted=437F0000,original=0). Neither m2c's declaration nor
@@ -2126,7 +2157,7 @@ def convert_calls(c, name, declared, analysis, overlays=None, functions=None, by
         if ret in ('s64', 'u64', 'M2C_UNK64') or '?' in ret or (ret == 'f64' and not double_result(callee, functions or {})):
             return None, 'a call has a 64-bit result'       # (a double, f0:f1, only as prototype declares one: 2026-11-12, "refused2")
         if ret == 'f32' and 'f1' in (by_caller or {}).get((name, callee), set()):
-            # (2026-11-12, agent "refused2") The caller reads f1 after it as well -- the pair f0:f1, a double -- where the
+            # (2026-11-12, work item "refused2") The caller reads f1 after it as well -- the pair f0:f1, a double -- where the
             # declaration has a float: m2c's C would make a double from the float in f0 (func_800EBD2C's `c.lt.d $f0, $f2`
             # after rw_contact_cap, which double_result can't vouch for). Only that function, of all that convert.
             return None, 'reads a double result its declaration takes as a float'
@@ -2209,7 +2240,7 @@ def frame_float_reads_into_ints(cpp):
     def field(m):
         return '%s%s = M2C_FIELD(%s, P<s32> , %s);' % (m.group(1), m.group(2), m.group(3), m.group(4)) if m.group(2) in ints else m.group(0)
     cpp = re.sub(r'^([ \t]*)(\w+) = M2C_FIELD\(([^=;]*), P<f32> , (-?\w+)\);$', field, cpp, flags=re.M)
-    # (2026-11-12, agent "refused2") And the other way: a frame word read with lw into a variable m2c has as a float, the whole
+    # (2026-11-12, work item "refused2") And the other way: a frame word read with lw into a variable m2c has as a float, the whole
     # of an assignment, `temp_v1_6 = Ref<s32>(frame.at(0xC4));` with temp_v1_6 an f32 -- func_8012069C moves a vector's words
     # with lw and sw into spB4, which it reads back with lwc1, so m2c made the variables floats, and C++ converted the number:
     # the callee got 1.0f where the original hands on 1 (calls@A1, 6 of 238,513 tests). The read is written as the float it's
@@ -2220,7 +2251,7 @@ def frame_float_reads_into_ints(cpp):
     return re.sub(r'\b(\w+) = Ref<(?:s32|u32)>\(frame\.at\((\w+)\)\);', frame_int, cpp)
 
 
-# ---- C++ every compiler takes (the Linux proof, 2026-11-13; into 0.81 by agent "linuxfix") ----
+# ---- C++ every compiler takes (the Linux proof, 2026-11-13; into 0.81 by work item "linuxfix") ----
 # clang takes two things m2c writes that GCC (11, 12) and the C++20 standard refuse; lifted.cpp had 24 such spots in 7 functions:
 #   - a label with nothing after it but the closing brace (`case 7:` / `block_75:` then `}`): a label must label a statement
 #     until C++23. An empty statement after it changes nothing a compiler may do.
@@ -2381,7 +2412,7 @@ def name_frame_slots(cpp, f, undeclared):
     types = {}
     for name in undeclared:
         offset = int(FRAME_NAME.match(name).group(1), 16)
-        # (A slot only ldc1 or sdc1 use, 2026-11-12, agent "refused": a double, Ref<f64>. func_800DB2A4 saves f26:f27 with sdc1
+        # (A slot only ldc1 or sdc1 use, 2026-11-12, work item "refused": a double, Ref<f64>. func_800DB2A4 saves f26:f27 with sdc1
         #  where m2c doesn't see a save -- the function reads f26 before -- and names the slot unkspC0. Only where no other
         #  instruction gives the slot a type, which was refused here before: a slot that has one keeps it.)
         kinds = loads.get(offset) or stores.get(offset) or doubles.get(offset)
@@ -2398,7 +2429,7 @@ WORD_PARAMETER_TYPES = re.compile(r'(?:s32|u32|f32|M2C_UNK|M2C_UNK32|P<.*>)')
 
 
 def parameter_slots(cpp, f, args, sources):
-    """A parameter whose address the function takes, `&arg2` (2026-11-12, agent "refused"): its home slot in game memory.
+    """A parameter whose address the function takes, `&arg2` (2026-11-12, work item "refused"): its home slot in game memory.
 
     The N64's calling rules give each of the first four parameters a word in the caller's frame, just above the callee's
     (sp + 4N on the way in). A function that needs a parameter in memory -- vsprintf's list of extra arguments (func_80036AD0
@@ -2488,7 +2519,7 @@ def entry_values(cpp, abi_plan=None):
     set it), becomes that register: ((s32)ctx->r17) for s1. The converted function never writes those registers in ctx, and what
     it calls keeps them, so they still hold the value they came in with. A saved float register's: see below (2026-11-12; until
     then refused)."""
-    # (A saved float register's, 2026-11-12, agent "refused": f20-f31, its 32 bits as a float -- an even one is the low word of
+    # (A saved float register's, 2026-11-12, work item "refused": f20-f31, its 32 bits as a float -- an even one is the low word of
     #  its pair in the context, an odd one the high word of the even one's, as the translated code keeps them (the N64's
     #  32-bit float mode, ctx->f_odd). func_800DB2A4 stores f26:f27 whole with sdc1 where m2c sees no save, and the slot's
     #  double is GLUE_F64(saved_reg_f27, var_f26). Not one abi.py keeps in step: the context's copy changes as it runs.)
@@ -2725,7 +2756,7 @@ def patched_by_mod():
                 # (Only the name a RECOMP_PATCH line defines and the one a RECOMP_HOOK names, 2026-11-12: every func_ name on such
                 #  a line was taken until then, and hooks_recomp.c's `RECOMP_PATCH void func_800132D8(s32 slot, s32 n) {
                 #  func_80012B24(...` kept func_80012B24 out, which nothing patches or hooks: it is only called there.
-                #  scratch/agents/modnative PLAN.md, "Kind E". With an overlay's name too, as below.)
+                #  scratch/work/modnative PLAN.md, "Kind E". With an overlay's name too, as below.)
                 for m in re.finditer(r'\bRECOMP_PATCH\s+[A-Za-z_][\w \t*]*?\b(func_[0-9A-F]{8}(?:_ovl_\w+)?)\s*\(', text):
                     names.add(m.group(1))
                     replaced_names.add(m.group(1))
@@ -2746,7 +2777,7 @@ def patched_by_mod():
     # And what the built mods themselves say they replace and hook (2026-11-12): each .nrm's symbol file, as the mod loader reads
     # it. The searches above read only our mod's sources, and the other mods the game loads hook game functions those never
     # name -- aki_quickmatch's hooks on func_80106AB0 (the intro, each frame) and func_80113E30 (match set-up) -- so 0.79.0
-    # converted func_80106AB0, and converted callers' calls of it skipped the hook (the qa agent, 2026-11-12). For our mod the
+    # converted func_80106AB0, and converted callers' calls of it skipped the hook (the QA work, 2026-11-12). For our mod the
     # .nrm agrees with the lists above: its 165 replacements and 52 hook places are all in them (checked 2026-11-12).
     for nrm in mods_as_built():
         replaced, hooked = mod_targets(nrm)
@@ -2813,7 +2844,7 @@ def mods_as_built():
     #  gets (install_base.ps1, make_package.ps1) and what tools/aot/aot.py reads: the score no longer depends on a game folder)
     shipped = os.path.join(ROOT, 'exe', 'WWFNoMercyRecomp', 'assets', 'mods')
     others = sorted(p for p in glob.glob(os.path.join(shipped, '*.nrm')) if os.path.basename(p).lower() != 'nomercy_arcade.nrm')
-    # (2026-11-17, pipefix: no installed game, or one with none of the other mods -- another agent had moved game\ aside -- and the
+    # (2026-11-17, pipefix: no installed game, or one with none of the other mods -- another job had moved game\ aside -- and the
     #  AkiMods' hooks went unread without a word: func_80106AB0, which aki_quickmatch hooks, would have converted, its hook
     #  skipped by converted callers, as in 0.79.0. The game always ships them (tools\layout\install_base.ps1): their absence
     #  stops lift.py. LIFT_MOD_NRMS lists the mods outright. (newuser: since read from the source tree, not the game folder.)
@@ -2973,7 +3004,7 @@ def compiles(job):
     helpers += modrep.CPP_HELPER if 'lift_mod_address(' in code else []   # (a copy of the mod's that uses the mod's data: modrep.py)
     # (With the unaligned word helpers when it uses them, as lifted.cpp and the tester have them: UNALIGNED_HELPERS.)
     open(path, 'w').write('\n'.join(['#include "lift_call.h"'] + helpers + callee_declarations(callees) + unaligned_helpers([code]) + [code, '']))
-    # (2026-11-13, the Linux proof; agent "linuxfix") And with clang's -Wreturn-type as an error: a function with a result that can
+    # (2026-11-13, the Linux proof; work item "linuxfix") And with clang's -Wreturn-type as an error: a function with a result that can
     # reach its end without a return. That is undefined in C++ -- a compiler may do anything on that path, and GCC and clang
     # both warned for func_801409D4 (s32), which passed every test only because the path's result happened to be what the
     # original left in v0. clang's check is on its own view of the paths, so it can also refuse one whose end can't be reached
@@ -3086,6 +3117,15 @@ def candidates(asm, work):
 
     plain = []
     only = subset_names()
+    if ORIGINALS:
+        # (The originals tier: the functions a mod replaces, and only those -- all of them, or those of LIFT_SUBSET. Anything else
+        #  named is a mistake: candidates_orig.json must hold nothing but originals of replaced functions.)
+        others = sorted(n for n in (only or ()) if n not in REPLACED_BY_MOD)
+        if others:
+            raise SystemExit('lift.py (LIFT_ORIGINALS): not replaced by a mod, so not for the originals tier: %s' % ', '.join(others))
+        only = set(REPLACED_BY_MOD) if only is None else only
+        only = {n for n in only if not modrep.is_modrep(n) and n in index}
+        print('the originals tier: %d functions a mod replaces' % len(only))
     # (The checks before m2c, as one function so abi.py's second round can ask them again with its own reasons let through:
     #  abi_ok. Otherwise the same checks in the same order as before, 2026-11-07.)
     def first_refusal(name, v, abi_ok=False):
@@ -3109,7 +3149,9 @@ def candidates(asm, work):
         if not_plain_calls(functions[name], analysis, abi_ok, at_address):
             why = not_plain_calls(functions[name], analysis, abi_ok, at_address)
             return jumps_why(name) if why == 'jumps into another function' else why
-        if set(pieces_of(name)) & patched:
+        # (The originals tier, LIFT_ORIGINALS: the original of a whole function the mod replaces goes on to the checks below,
+        #  as any function does. Only that one: a function a piece of which is replaced, or one only hooked, is as before.)
+        if set(pieces_of(name)) & patched and not (ORIGINALS and pieces_of(name) == [name] and name in REPLACED_BY_MOD):
             # (2026-11-12, modhooks: one the mods only hook converts, with the hook calls in its wrapper -- hooks.py -- if it is
             #  whole, not put together from pieces; one whose hooked copy isn't its translated original says why.)
             if pieces_of(name) == [name] and name in hookable:
@@ -3118,6 +3160,12 @@ def candidates(asm, work):
                 return hook_why[name]
             else:
                 return 'the mod patches it'
+        if any('pause_self(' in (translated_text(p) or '') for p in pieces_of(name)):
+            # (origtier 2026-11-29: an endless loop on one instruction (`b .`), which the translator writes as its pause_self
+            #  helper. The random-input tester has no stand-in for it (its build did not link: func_80003BD0, the first such
+            #  function to reach it, an original the mod replaces), and a test of it could never end. Refused, as any function
+            #  the tester can't run. No function converted before had one.)
+            return "has an endless loop on one instruction (the translator's pause_self): the tester can't run it"
         if calls_saved_register_helper(pieces_of(name)) and not abi_ok:
             # (2026-11-11, trial 5: abi.py's round takes these -- see helpers_writing_saved_registers -- so only the first
             #  round refuses.)
@@ -3141,7 +3189,7 @@ def candidates(asm, work):
             # rest. (Until 2026-11-07 any call in lower case, or any changed stretch without an instruction comment, was refused
             # here, which also caught the translator's own helpers -- do_break, do_lwl -- and the labels it renumbers.)
             return port_why(name, pieces_of(name), functions, separate, analysis, port_found)
-        # (2026-11-12, agent "refused2": and f13 and f15 where they are halves of double parameters, double_parameter_halves.)
+        # (2026-11-12, work item "refused2": and f13 and f15 where they are halves of double parameters, double_parameter_halves.)
         if set(analysis.get(name, {}).get('use', [])) - {'a0', 'a1', 'a2', 'a3', 'f12', 'f14', 'gp'} -                 double_parameter_halves(functions[name]) and not abi_ok:
             return 'reads a register other than its parameters'
         if {mn for mn, _ in functions[name]['ins'].values()} & REFUSED:
@@ -3311,7 +3359,7 @@ def candidates(asm, work):
                 continue
             if n not in overlays:
                 # (2026-11-11: its overlay calls, if it has any, as the first round's loop works them out for a plain function.
-                #  2026-11-12, agent "refused": with a result some function at the address may not set -- this round keeps it
+                #  2026-11-12, work item "refused": with a result some function at the address may not set -- this round keeps it
                 #  in step, overlay_prototype's may_leave.)
                 info, why = overlay_info(n, may_leave=True)
                 if why:
@@ -3348,7 +3396,7 @@ def candidates(asm, work):
             if regs:
                 job, why = prepare(n, n in bounded, regs)
                 if job is None:
-                    # (2026-11-12, agent "refused": why the loads couldn't be placed, kept beside the reason. It was dropped, so
+                    # (2026-11-12, work item "refused": why the loads couldn't be placed, kept beside the reason. It was dropped, so
                     #  a function refused for m2c's warning said nothing of how far this got.)
                     reload_why[n] = why
                     prepare(n, n in bounded)
@@ -3374,9 +3422,9 @@ def candidates(asm, work):
             refuse(name, 'm2c failed')
             continue
         c = exact_spill_slots(c, functions[name])
-        c = jump_index_locals(c, name)       # (2026-11-12, agent "refused2")
+        c = jump_index_locals(c, name)       # (2026-11-12, work item "refused2")
         c = read_v1_after_calls(c, name)
-        c = unread_parameters(c, analysis)        # (2026-11-12, agent "refused")
+        c = unread_parameters(c, analysis)        # (2026-11-12, work item "refused")
         # (2026-11-11, trial 5) A jump table's address as a value: `lift_out_s3 = (s32) &jtbl_801552A0;`. Where the compiler
         # keeps a table's address in a register (to_asm.py find_kept_tables) and that register is one abi.py keeps in step,
         # the store after its `addiu $s3, $s3, %lo(jtbl_801552A0)` comes out so, and nothing in the C++ is called that
@@ -3456,7 +3504,7 @@ def candidates(asm, work):
         if sources is None or ret in ('s64', 'u64', 'M2C_UNK64'):
             refuse(name, 'has 64-bit or mixed float parameters')
             continue
-        # (2026-11-12, agent "refused2") Each pair let through as a double parameter before m2c (double_parameter_halves) has to be
+        # (2026-11-12, work item "refused2") Each pair let through as a double parameter before m2c (double_parameter_halves) has to be
         # one in m2c's signature too: a double taken from that pair. And a double anywhere else, or a double result, only with
         # those: m2c made its own guess otherwise, from instructions this pass doesn't look at. (f64 was refused here until now.)
         halves = double_parameter_halves(functions[name]) & set(analysis.get(name, {}).get('use', []))
@@ -3474,7 +3522,7 @@ def candidates(asm, work):
         if ret == 'f32':
             kept |= {'f0'}
         elif ret == 'f64':
-            kept |= {'f0', 'f1'}      # (a double result, the pair: 2026-11-12, agent "refused2")
+            kept |= {'f0', 'f1'}      # (a double result, the pair: 2026-11-12, work item "refused2")
         elif ret != 'void':
             kept |= {'v0'}
         lost = (wrote - kept) & relied.get(name, set())
@@ -3524,11 +3572,11 @@ def candidates(asm, work):
                 # it as M2C_STACK_ARG(type, offset), the slot in the frame, which is game memory at the original's offsets.
                 # Until then that was an m2c error ('Unable to find stack arg'), and the function was refused.
                 # (And a halfword or byte stored there with sh or sb, M2C_STACK_ARG(s16 / s8, ...): m2c's STACK_ARG_CTYPES,
-                #  2026-11-12, agent "refused". Ref<s16> stores the register's low 16 bits, as sh does.)
+                #  2026-11-12, work item "refused". Ref<s16> stores the register's low 16 bits, as sh does.)
                 cpp = re.sub(r'\bM2C_STACK_ARG\((s32|f32|s16|s8), (0x[0-9A-F]+)\)', r'Ref<\1>(frame.at(\2))', cpp)
                 cpp, why = name_frame_slots(cpp, functions[name], undeclared)
                 if cpp is not None:
-                    cpp, why = parameter_slots(cpp, functions[name], args, sources)      # (2026-11-12, agent "refused")
+                    cpp, why = parameter_slots(cpp, functions[name], args, sources)      # (2026-11-12, work item "refused")
                 if cpp is None:
                     del pending[name]
                     refuse(name, why)
@@ -3621,6 +3669,16 @@ def candidates(asm, work):
     for name, why in reload_why.items():
         if 'why' in results.get(name, {}):
             results[name]['reload_why'] = why      # (2026-11-12: see abi_round's retry)
+    if ORIGINALS:
+        # (The originals tier: each entry says it is the game's original of a function a mod replaces, and which mods hook it
+        #  too -- a function still hooked once the mod's replacement goes would convert with its hook calls (hooks.py), and its
+        #  plain original proved here is then not what runs.)
+        hooked_now = hooks.hooked()
+        for name in only:
+            if name in results:
+                results[name]['original'] = True
+                if name in hooked_now:
+                    results[name]['also_hooked'] = sorted(at for at in ('entry', 'return') if hooked_now[name].get(at))
     if only is not None and os.path.exists(CANDIDATES):   # (a subset: merged into the full list)
         merged = json.load(open(CANDIDATES))
         merged.update(results)
@@ -4729,7 +4787,7 @@ def comment_lines(text):
     return ['// ' + line.rstrip('\\') for line in shown.split('\n')]
 
 
-# (2026-11-13, agent "preserve"; the user's choice) A converted function the mod has a hand in says so in one first line: the mod's
+# (2026-11-13, work item "preserve"; a project decision) A converted function the mod has a hand in says so in one first line: the mod's
 # own code (a C patch, RECOMP_PATCH) is a new feature; a game function it patches (an edited copy of the game's MIPS) or hooks is
 # changed for them. Comments only: check-names proves the machine code the same.
 NEW_FEATURE = '// New feature (Ultimate No Mercy)'
@@ -4770,7 +4828,7 @@ def function_comment(name, v, proved, info=None, callers=None):
         lines.append("// Has gotos where m2c couldn't find the loop or the if: its structure is to be tidied by hand.")
     if callers:
         lines.append('// Called by: %s%s.' % (', '.join(callers[:4]), ' and %d more' % (len(callers) - 4) if len(callers) > 4 else ''))
-    # (2026-11-16, honesty: the user's approval of the outside review's item 3) What the note says is the evidence there is, in
+    # (2026-11-16, honesty: approval of the outside review's item 3) What the note says is the evidence there is, in
     #  plain words: "Random-tested: ..." (score's evidence_note), not "Proved". A release's text is always made by score; anything
     #  else -- check-names' builds -- gives '' and gets the plain line below.
     lines.append('// ' + ('%s.' % proved if proved else 'Under comparison with the original: not yet random-tested to the standard.'))
@@ -4934,8 +4992,8 @@ def unaligned_originals(text):
     return UNALIGNED_ORIGINALS if re.search(r'\bdo_(?:lwl|lwr|swl|swr)\(', text) else []
 
 
-# (2026-11-16, honesty: the user's approval of the outside review's items 3 and 4, and the user's naming rule) What lifted.cpp's
-#  header says the project is and what the evidence for each function is. The label is the first of the user's three, the one
+# (2026-11-16, honesty: approval of the outside review's items 3 and 4, and the project's naming rule) What lifted.cpp's
+#  header says the project is and what the evidence for each function is. The label is the first of the project's three, the one
 #  whose gate is met: "non-matching decompilation in progress, N% converted", N the counted figure of the release (score's, as
 #  night.ps1 reads it: converted and random-tested). The later labels ("non-matching decompilation", "decompilation") wait for
 #  their gates -- every game function converted and RecompiledFuncs out of the build -- and the word "proved" for the in-play
@@ -5024,16 +5082,16 @@ def adapter_body(name, v, shown=None):
     if v['ret'] == 'f32':
         return 'ctx->f0.fl = ' + call + ';'
     if v['ret'] == 'f64':
-        return 'ctx->f0.d = ' + call + ';'      # (a double result, in the pair f0:f1: 2026-11-12, agent "refused2")
+        return 'ctx->f0.d = ' + call + ';'      # (a double result, in the pair f0:f1: 2026-11-12, work item "refused2")
     return 'ctx->r2 = lift_ret<%s>(%s);' % (v['ret'], call)
 
 
-# (2026-11-16, honesty: the user's approval of the outside review's item 4) The converted functions the mod has a hand in -- the
+# (2026-11-16, honesty: approval of the outside review's item 4) The converted functions the mod has a hand in -- the
 #  ones mod_mark marks, "Changed for new features" and "New feature" -- are written into a file of their own, lifted_changed.inc,
 #  so lifted.cpp's own text is the game's code. Each function's text is exactly what it was in the one file (the tester compiles
 #  each function from lift.py's own text, not from these files, so nothing tested changes).
 #  ONE translation unit: lifted.cpp #includes lifted_changed.inc at its end, and the build compiles lifted.cpp alone, as before.
-#  Measured first (scratch/agents/honesty, logs/split_machine_code.txt): compiled as a file of its own, with the build's own
+#  Measured first (scratch/work/honesty, logs/split_machine_code.txt): compiled as a file of its own, with the build's own
 #  compile line, 382 functions' machine code changed -- all 374 there, which reached lift_rdram through mingw's .refptr
 #  indirection (data in another file), 17 of them also called what the one file had inlined; and 8 in lifted.cpp, whose
 #  inlining changed. In one translation unit the compiler sees what it saw before; check-names compiles that unit.
@@ -5055,15 +5113,26 @@ def in_changed_file(name, v):
 
 
 def release_texts(cands, proved, names, callers, figure=None):
-    """{file name: its text} for a release: lifted.cpp and lifted_changed.inc (or lifted.cpp alone with LIFT_SPLIT=0)."""
+    """{file name: its text} for a release: lifted.cpp and lifted_changed.inc (or lifted.cpp alone with LIFT_SPLIT=0), with the
+    native overrides (native_overrides.json) put in by native_overrides.apply_texts: with none listed, the release as before."""
+    global RELEASE_OVERRIDES, RELEASE_BASE
     if not split_release():
-        return {'lifted.cpp': release_text(cands, proved, names, callers, figure=figure)}
-    # (The named fields worked out once, for every function, as the one file did: field_param_kinds fills in cands.)
-    fields = read_fields() if names else ({}, {})
-    if fields[0]:
-        field_param_kinds(cands, names, *fields)
-    return {'lifted.cpp': release_text(cands, proved, names, callers, part='game', figure=figure, fields=fields),
-            CHANGED_FILE: release_text(cands, proved, names, callers, part='changed', figure=figure, fields=fields)}
+        texts = {'lifted.cpp': release_text(cands, proved, names, callers, figure=figure)}
+    else:
+        # (The named fields worked out once, for every function, as the one file did: field_param_kinds fills in cands.)
+        fields = read_fields() if names else ({}, {})
+        if fields[0]:
+            field_param_kinds(cands, names, *fields)
+        texts = {'lifted.cpp': release_text(cands, proved, names, callers, part='game', figure=figure, fields=fields),
+                 CHANGED_FILE: release_text(cands, proved, names, callers, part='changed', figure=figure, fields=fields)}
+    # (nativeov 2026-11-28: the same transform `native_overrides.py apply` makes on a committed release, so a release and a
+    #  list applied between releases are the same text. RELEASE_BASE: lifted.cpp's text without them, for known_releases.txt.)
+    RELEASE_BASE = texts['lifted.cpp']
+    texts, RELEASE_OVERRIDES = native_overrides.apply_texts(texts, native_overrides.load())
+    return texts
+
+
+RELEASE_OVERRIDES, RELEASE_BASE = [], ''
 
 
 def one_unit(texts):
@@ -5130,7 +5199,7 @@ def release_text(cands, proved, names, callers, part=None, figure=None, fields=N
         #  must reach it through its entry, which the loader points elsewhere when the hooks waiting on it aren't these.
         #  hooks.py, 2026-11-12)
         out += ['extern "C" %svoid %s(uint8_t* rdram, recomp_context* ctx) {' % ('__attribute__((noinline)) ' if cands[name].get('hooks') else '', name),
-                '    lift_rdram = rdram;',
+                '    lift_set_rdram(rdram);',
                 cands[name].get('port', {}).get('entry', '') + '    ' + hook_wrapped(name, cands[name], adapter_body(name, cands[name], shown)), '}', '']
     # The mod's copies converted (modrep.py): the table the game's mod loader reads. (Always written, empty without any, so the
     # loader's side always finds it.)
@@ -5217,7 +5286,11 @@ def write_release(cands, proved, figure=None):
         for n in stale:
             print("not released: %s -- the mod's copy has changed since it was converted" % n)
         proved = {n: v for n, v in proved.items() if n not in stale}
+    # (nativeov: a listed function must be converted, proved and plain -- native_overrides.check)
+    native_overrides.check(native_overrides.load(), cands, proved, in_changed_file)
     texts = release_texts(cands, proved, names, callers_of(to_asm.read_functions()), figure)
+    native_overrides.write(GAME, RELEASE_OVERRIDES)
+    native_overrides.note_release(RELEASE_BASE)
     # (With LIFT_SPLIT=0 everything is in lifted.cpp, which then does not include lifted_changed.inc; that is still written, with
     #  nothing in it but its note, so no older one is left beside a lifted.cpp it doesn't belong to.)
     texts.setdefault(CHANGED_FILE, '// lifted_changed.inc: empty in this release (LIFT_SPLIT=0: every converted function is in lifted.cpp).\n'
@@ -5264,7 +5337,7 @@ def check_names():
         if p.returncode != 0:
             raise SystemExit(p.stderr[:1000])
         return open(dump, 'rb').read()
-    # (The two builds at once, 2026-11-12, the speed agent: each is one compiler on one core, and neither needs the other. The
+    # (The two builds at once, 2026-11-12, the speed work: each is one compiler on one core, and neither needs the other. The
     #  same commands and the same comparison as when they ran one after the other.)
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         sections = list(pool.map(compiled, ['plain', 'named'], [one_unit(plain_texts), one_unit(named_texts)]))
@@ -5401,7 +5474,7 @@ def originals_with_notes(names, heading, functions=None, port=None, chunks=None)
     for name in names:
         start = len(orig)
         group = (functions or {}).get(name, {}).get('pieces', [name])
-        # (2026-11-13, modnative5: the user's rule (5) -- a native candidate's internal callees run through it, their originals
+        # (2026-11-13, modnative5: project rule (5) -- a native candidate's internal callees run through it, their originals
         #  pieces of its own: prove_gen.py THRU. Every other function's group is as before.)
         group = group + [p for p in THRU_GROUPS.get(name, []) if p not in group]
         slots = {}
@@ -5412,7 +5485,7 @@ def originals_with_notes(names, heading, functions=None, port=None, chunks=None)
         for piece in group:
             t = original_text(piece)
             if name in LOOP_TICK_NAMES:
-                t = loop_ticks_original(t)      # (a native candidate's: its loops counted, the user's rule (3). 2026-11-13, modnative5)
+                t = loop_ticks_original(t)      # (a native candidate's: its loops counted, project rule (3). 2026-11-13, modnative5)
             t = re.sub(r'// 0x([0-9A-F]{8}): [^\n]*', mark, t)
             calls = (port or {}).get(name)
             if calls and piece == name:
@@ -5514,7 +5587,7 @@ def run_independence(tests):
         for reg in origins[n]:
             reads = [k for a, k in SLOTS[n].items() if a in functions[n]['ins'] and reg in uses_defs_in(functions[n], a)[0]]
             jobs.append((n, reg, reads))
-    # The result cache (2026-11-12, the speed agent): each register's test has a key, a hash of everything it is made from -- the
+    # The result cache (2026-11-12, the speed work): each register's test has a key, a hash of everything it is made from -- the
     # tester's sources, headers, compiler and flags, the FUZZ_ settings, the tests asked for, the generated file's fixed text, and
     # the function's own part of it (its original as noted here, the stand-ins of what it names, its table row), the register and
     # the instructions that read it. Only a verdict a fresh run can't better is kept (independence_keeps). LIFT_NO_CACHE=1: run all.
@@ -5636,7 +5709,7 @@ def independence_verdict(result):
 # adds the ones that keep the register an input -- too few comparisons, the reads never ran, a crash, a time-out in a test that was
 # truly stuck (run's INDEPENDENCE_STUCK_CPU; one a busy PC starved runs again) -- which a fresh run on a faster core could only
 # turn into 'independent' by getting further in the same 40 seconds: keeping them can never drop an input, only miss one a lucky
-# run would have dropped. 'cautious' unless LIFT_INDEPENDENCE_KEEP=exact. (The speed agent's two proposals, 2026-11-12: with
+# run would have dropped. 'cautious' unless LIFT_INDEPENDENCE_KEEP=exact. (The speed work's two proposals, 2026-11-12: with
 # 'exact' a night with nothing changed still runs 129 of 0.79.0's 650 registers, 'cautious' 3.)
 INDEPENDENCE_KEEP = os.environ.get('LIFT_INDEPENDENCE_KEEP', 'cautious')
 INDEPENDENCE_STUCK_CPU = 160        # (CPU seconds: four times the tester's own limit, as the wall clock's 480 s was set)
@@ -5743,7 +5816,7 @@ def write_twin(cands):
                     '    original_%s(rdram, ctx, reached_%s);' % (name, name),
                     '    lift_twin_compare(entry, lift_table, lift_count, entry_sp, true, side_bits, ctx->f0.u32l, kept.same_as(ctx));']
         elif v['ret'] == 'f64':
-            # (A double result: its 64 bits against the pair f0:f1's. 2026-11-12, agent "refused2")
+            # (A double result: its 64 bits against the pair f0:f1's. 2026-11-12, work item "refused2")
             out += ['    f64 side = ' + call + ';', '    uint64_t side_bits; std::memcpy(&side_bits, &side, 8);', '    lift_twin_side_end();',
                     '    original_%s(rdram, ctx, reached_%s);' % (name, name),
                     '    lift_twin_compare(entry, lift_table, lift_count, entry_sp, true, side_bits, ctx->f0.u64, kept.same_as(ctx));']
@@ -5757,7 +5830,9 @@ def write_twin(cands):
 
 
 FUZZ = os.path.join(HERE, 'fuzz')
-FUZZ_REPORT = os.path.join(FUZZ, 'report.txt')
+FUZZ_REPORT_ORIG = os.path.join(FUZZ, 'report_orig.txt')     # (the originals tier's report: see ORIGINALS)
+FUZZ_REPORT_BASES = os.path.join(FUZZ, 'report_bases.txt')     # (the table bases' second proof: see BASES)
+FUZZ_REPORT = FUZZ_REPORT_ORIG if ORIGINALS else FUZZ_REPORT_BASES if BASES else os.path.join(FUZZ, 'report.txt')
 
 
 def calls_system(f):
@@ -5767,7 +5842,7 @@ def calls_system(f):
 
 
 def stand_in_double_bits(use):
-    """(2026-11-12, agent "refused2") The stand-in's notes of the second halves of double parameters, f13 (0x40) and f15 (0x80), for
+    """(2026-11-12, work item "refused2") The stand-in's notes of the second halves of double parameters, f13 (0x40) and f15 (0x80), for
     a callee that reads them: a converted caller has to pass the double's whole 64 bits, which f12's and f14's 32 alone don't
     show (func_80032314 and func_8002C58C, passing a float made from a double, showed only in f12's word). 0 for a callee that
     reads neither, so every other stand-in's line is as it was."""
@@ -5798,7 +5873,7 @@ def original_addresses(f):
     `lui` upper half, every value made from one by `addiu` / `ori`, and every fixed place a load or a store reaches through one (its
     offset added) -- the same values m2c folds into the constants of the converted text, worked out from the instructions instead.
     Over the function's control flow (mips.cfg, delay slots included), each register's possible values joined from every way in, so
-    it is what any way through makes. (2026-11-12: the "tidy" agent's proposal, approved by the user the same day. Until then the
+    it is what any way through makes. (2026-11-12: the "tidy" work's proposal, approved the same day. Until then the
     addresses were every 0x80xxxxxx in the converted C++, so a change to the text -- tidy.py dropping a temporary -- could change its
     own test's inputs. Now the converted text can never change them. FUZZ_ADDR_FROM_TEXT=1: from the text, as before.)"""
     addrs, succ = cfg(f)
@@ -5992,7 +6067,7 @@ def fuzz_compare_constants(f, most=96):
 def param_kinds(v):
     """The parameters' kinds by number, for the tester: see FuzzFunction in fuzz/fuzz.h."""
     if v.get('native', {}).get('fast_params'):
-        return ''       # (2026-11-13, modnative5: the user's rule (3) -- by register instead, native_rules_lines)
+        return ''       # (2026-11-13, modnative5: project rule (3) -- by register instead, native_rules_lines)
     kinds = {}
     params = [(t, n) for t, n in parse_signature(v['cpp'])[1] if n != 'ctx']
     for (t, n), source in zip(params, v['sources']):
@@ -6009,7 +6084,7 @@ def param_kinds(v):
                 kinds[i] = pk[str(i)]
         else:
             # (A float that came in an integer register or stack slot: 'g', its bits put there as a word, a number and never NaN.)
-            # (A double in f12:f13 or f14:f15: 'd', 2026-11-12, agent "refused2".)
+            # (A double in f12:f13 or f14:f15: 'd', 2026-11-12, work item "refused2".)
             kinds[i] = 'd' if t == 'f64' else ('f' if source.startswith('ctx->f') else 'g') if t == 'f32' else 'i'
     return ''.join(kinds.get(i, '.') for i in range(max(kinds) + 1)) if kinds else ''
 
@@ -6019,7 +6094,7 @@ def fuzz_input_registers(v):
     change (FuzzFunction's input_registers in fuzz/fuzz.h): abi.py's inputs (s4, v1, t0, ...) and gp for a function that reads it
     (its C++ reads ctx->r28 -- see LIFT_GP in candidates). 0 for most. 2026-11-08, scratch/lift_steer"""
     bits = abi.mask(v['abi']['inputs']) if v.get('abi') else 0
-    # (2026-11-13, modnative5: the user's rule (3) -- a native fast-convention function's integer parameters past a0-a3)
+    # (2026-11-13, modnative5: project rule (3) -- a native fast-convention function's integer parameters past a0-a3)
     for w, _ in v.get('native', {}).get('fast_params', []):
         if w.startswith('r') and not 4 <= int(w[1:]) <= 7:
             bits |= 1 << int(w[1:])
@@ -6096,7 +6171,7 @@ def fuzz_compares(text):
 
 
 def fuzz_shards(name):
-    """(Proposed 2026-11-12 by agent "tail", APPROVED by the user 2026-11-12; off unless LIFT_SHARDS is set: night.ps1's longer pass.) How many tester processes one
+    """(Proposed 2026-11-12 by work item "tail", APPROVED 2026-11-12; off unless LIFT_SHARDS is set: night.ps1's longer pass.) How many tester processes one
     function's tests are split across: LIFT_SHARDS=K, for the functions listed in LIFT_SHARD_ONLY (a file of names; all when
     unset). Each shard runs tests / K of its own random tests (its own FUZZ_SEED: shard 0 the default sequence, shard i seed
     9000 + i), every one exactly as a single run makes and compares them -- the original's whole work, the same limits -- and
@@ -6110,9 +6185,9 @@ def fuzz_shards(name):
     return k
 
 
-# ---- Game shards on idle threads (2026-11-17, agent shardgame: the user's approval of 2026-11-17 to split a slow game
+# ---- Game shards on idle threads (2026-11-17, work item shardgame: approved 2026-11-17, to split a slow game
 #      function's random tests across idle threads; TESTER CHANGE in how runs are made and filed -- nothing counts from it
-#      until its independent review: scratch/agents/shardgame/REVIEW_SHARDGAME.txt) ----
+#      until its independent review: scratch/work/shardgame/REVIEW_SHARDGAME.txt) ----
 # LIFT_GAME_SHARDS=K (2..64): every function this fuzz pass runs is K tester processes, exactly as fuzz_shards makes one
 # function's K shards -- shard 0 the default sequence, shard i seed 9000 + i (FUZZ_SEED=s: s * 1000 + i), tests / K each, the
 # same tester, arguments and limits -- but the K x (functions) processes go into ONE pool of LIFT_WORKERS, slowest functions
@@ -6126,7 +6201,7 @@ def fuzz_shards(name):
 # place and run exactly as before.
 GAME_SHARDS = int(os.environ.get('LIFT_GAME_SHARDS', '0') or '0')
 GAME_SHARDS_READ = int(os.environ.get('LIFT_GAME_SHARDS_READ', '0') or '0')
-GAME_SHARDS_MOST = 64       # (the seeds checked: scratch/agents/shardgame/seeds.py places every start of 9001..9063 exactly)
+GAME_SHARDS_MOST = 64       # (the seeds checked: scratch/work/shardgame/seeds.py places every start of 9001..9063 exactly)
 for _k in (GAME_SHARDS, GAME_SHARDS_READ):
     if _k and not 2 <= _k <= GAME_SHARDS_MOST:
         raise SystemExit('LIFT_GAME_SHARDS / LIFT_GAME_SHARDS_READ: 2 to %d (or unset)' % GAME_SHARDS_MOST)
@@ -6151,7 +6226,7 @@ def game_shard_line(name, parts, per, tests):
     summed, the reached instructions or-ed, the first difference is the first shard's that has one. The plain-random count
     (8th field) is each shard's up to its share `per` (a shard past it only by the NaN make-up of part 1), and if any shard
     is short of its share the whole is short: under `tests`, so never proved.
-    (shardfold 2026-11-17, the review's fixes 2 and 3 -- scratch/agents/reviewsh/REVIEW_REVIEWSH.txt:) a crash in ANY shard is the
+    (shardfold 2026-11-17, the review's fixes 2 and 3 -- scratch/work/reviewsh/REVIEW_REVIEWSH.txt:) a crash in ANY shard is the
     whole's line, even when an earlier shard timed out (a known crash is never hidden as 'not done'); the counts (fields 1, 2, 3
     and 7) must be plain non-negative decimal numbers, the reached mask hexadecimal digits, the instruction count a decimal number,
     and the first-difference field '-' exactly when that shard's differences are 0 (the tester sets both together: note() in
@@ -6225,7 +6300,7 @@ def fuzz_one(job):
         # (See fuzz_shards. A shard that crashed or timed out makes the whole line that, as for one run.)
         per = -(-tests // shards)
         with concurrent.futures.ThreadPoolExecutor(max_workers=shards) as pool:
-            # (PROPOSED 2026-11-14, from the offline mod part 1's P2, written by collect084 -- a TESTER CHANGE, for the user: under
+            # (PROPOSED 2026-11-14, from the offline mod part 1's P2, written by collect084 -- a TESTER CHANGE, for review: under
             #  FUZZ_SEED=s a shard i > 0 had seed 9000 + i, the default run's, so a second-seed run split into shards repeated the
             #  first run's sequences in every shard but shard 0. With FUZZ_SEED set, shard i is seed s * 1000 + i; unset, as before.)
             second = os.environ.get('FUZZ_SEED')
@@ -6288,7 +6363,7 @@ def fuzz_original_text(text):
     # (Here each instruction counts how many times it ran, not just that it did: the tester's steered part keeps a test that ran one
     #  a new number of times, which is how a loop shows it's getting further. See FUZZ_REACHED in fuzz/fuzz.h. 2026-11-07)
     text = re.sub(r'reached\[(\d+)\] = 1;', r'FUZZ_REACHED(reached[\1]);', text)
-    # (2026-11-13, final082. TESTER CHANGE, approved by the user) After each float multiplication, division, addition, subtraction
+    # (2026-11-13, final082. TESTER CHANGE, approved) After each float multiplication, division, addition, subtraction
     #  and square root of the originals, FUZZ_NAN_MADE (fuzz/fuzz.h): a NaN made there from numbers sets the test aside, as a NaN
     #  operand's does -- the N64 stops on that invalid operation, and which NaN comes out is the CPU's, not the game's.
     #  (The translator writes these as MUL_S / MUL_D / DIV_S / DIV_D, sqrtf / sqrt, and a + b / a - b of two registers.)
@@ -6327,8 +6402,8 @@ FUZZ_GEN_TEXT = {
 FUZZ_HARNESS_LEVEL = '-O2'
 FUZZ_COMPILE_FLAGS = ['-std=c++20', '-O1', '-fwrapv', '-fno-strict-aliasing', '-ffp-contract=off', '-Wno-everything', '-DARCADE_LIFT_FUZZ',
                       '-DNDEBUG', '-static']
-# (2026-11-16, agent argcheck: the argument compare, FUZZ_ARGS_STRICT=1 -- approved by the user 2026-11-16, nothing counts from it
-#  until its independent review: scratch/agents/argcheck/REVIEW_ARGCHECK.txt. See "The argument compare" in fuzz/fuzz_main.cpp.
+# (2026-11-16, work item argcheck: the argument compare, FUZZ_ARGS_STRICT=1 -- approved 2026-11-16, nothing counts from it
+#  until its independent review: scratch/work/argcheck/REVIEW_ARGCHECK.txt. See "The argument compare" in fuzz/fuzz_main.cpp.
 #  Off: no flag, every line and key as before.)
 ARGS_STRICT = os.environ.get('FUZZ_ARGS_STRICT') == '1'
 if ARGS_STRICT:
@@ -6360,7 +6435,7 @@ _unreach_roots = None
 def never_returns(f):
     """1 if a function has no return instruction (no `jr $ra`): a thread's body (func_80000E3C, the VI manager's loop), whose tests
     can't end by themselves -- the tester then ends each at its K-th call (fuzz_main.cpp cut_call; FuzzFunction.never_returns).
-    0 for every other function, whose tests stay exactly as they were. (2026-11-12, the rule the user approved.)"""
+    0 for every other function, whose tests stay exactly as they were. (2026-11-12, the approved rule.)"""
     return 0 if any(mn == 'jr' and ops.strip() == '$ra' for mn, ops in f['ins'].values()) else 1
 
 
@@ -6369,7 +6444,7 @@ def unreach_dead(name, f):
     refuses). unreach_roots.json gives the other ways into it (unreach_roots.py)."""
     global _unreach_roots
     if modrep.is_modrep(name):
-        # (Rule R, proposed 2026-11-12 by agent "partial", approved by the user 2026-11-12. One of the mod's copies is only ever
+        # (Rule R, proposed 2026-11-12 by work item "partial", approved 2026-11-12. One of the mod's copies is only ever
         #  entered at its start -- the mod's loader puts it in place of the game function, the recompiler's lookup finds a function
         #  by its first address only, and its branches and jump tables stay inside it -- and no other way into it is recorded
         #  (unreach_roots is for the game's functions). So the checker, run with no other ways in, proves what it proves for any
@@ -6382,14 +6457,14 @@ def unreach_dead(name, f):
     if _unreach_roots is None:
         _unreach_roots = {n: set(v) for n, v in json.load(open(UNREACH_ROOTS))['roots'].items()} if os.path.exists(UNREACH_ROOTS) else {}
     rule_p_ready()
-    # (Rule E, proposed 2026-11-12 by agent "partial2", APPROVED by the user 2026-11-12: on. In the port a game function is entered only at its
+    # (Rule E, proposed 2026-11-12 by work item "partial2", APPROVED 2026-11-12: on. In the port a game function is entered only at its
     #  first instruction, as rule R says of the mod's copies: see unreach.RULE_E. So no other ways in.)
     why, dead = unreach.dead(f, () if unreach.RULE_E else _unreach_roots.get(name, ()), keep_saved=False)
     return set() if why else set(dead)
 
 
 def rule_p_ready():
-    """Rule P (proposed 2026-11-12 by agent "partial2", APPROVED by the user 2026-11-12: on): the functions proved to give s0-s7, fp and sp back,
+    """Rule P (proposed 2026-11-12 by work item "partial2", APPROVED 2026-11-12: on): the functions proved to give s0-s7, fp and sp back,
     worked out once from every function's MIPS (unreach.preserving_functions). Part 1 only: the mod's copies (P_COPIES) and
     the native functions (P_NATIVE) are separate proposals."""
     if unreach.RULE_P and not unreach.PRESERVING:
@@ -6551,7 +6626,7 @@ def fuzz_line_meets_bar(line):
     try:
         if int(different):
             return not first.startswith('crashed')
-        # (Plain random tests only, 2026-11-09, the user's decision: steered and boundary tests still run, but don't count. A line
+        # (Plain random tests only, 2026-11-09, a project decision: steered and boundary tests still run, but don't count. A line
         #  with no 8th column has no such count, so it can't be kept as proved.)
         random_tests = int(fields[7]) if len(fields) == 8 else 0
         return bin(int(reached, 16)).count('1') >= int(total) and random_tests >= FULL_TESTS
@@ -6559,7 +6634,7 @@ def fuzz_line_meets_bar(line):
         return False
 
 
-# Settled lines (2026-11-12, the speed agent). A line short of the bar was run again every night, though its test hadn't changed:
+# Settled lines (2026-11-12, the speed work). A line short of the bar was run again every night, though its test hadn't changed:
 # the tests are the same sequence on every run (fuzz_main.cpp starts from a fixed state; only FUZZ_SEED, the reach pass's, changes
 # it) and each part stops at a CPU-time limit, so a fresh run with no more time repeats the same tests and stops at about the same
 # place. 0.79.0's 20-minute pass spent 2 h 20 on 24 functions, 20 of which came out short again (8 under a quarter of the count). So
@@ -6590,8 +6665,8 @@ def fuzz_line_settled(line):
 
 
 def private_table_lines(cands, run, mod_places):
-    """The mod's private data in PC memory, for the tester (2026-11-12, scratch/agents/modglue; its exact form CONFIRMED by the
-    user 2026-11-12 -- see "The mod's private data in PC memory" in fuzz/fuzz_main.cpp). A candidate with 'private' (the names
+    """The mod's private data in PC memory, for the tester (2026-11-12; see "The mod's private data in PC memory" in
+    fuzz/fuzz_main.cpp). A candidate with 'private' (the names
     of the mod's private symbols its converted side keeps as host objects) gets a table: each symbol's N64 place (mod.map, moved
     as the tester moves the mod), size, layout and host object. The host objects are defined here and nowhere else, so the
     converted side has no private data the tester doesn't know of. The layout is private_data.py's 'widths' (each field's
@@ -6602,7 +6677,7 @@ def private_table_lines(cands, run, mod_places):
         return []
     rows = {r['name']: r for r in json.load(open(os.path.join(HERE, 'private_data.json')))}
     shift = (mod_places[0] - modrep.sections()[0][0]) if mod_places and modrep.sections() else 0
-    out = ["// The mod's private data in PC memory (lift.py private_table_lines; the rule the user confirmed 2026-11-12)"]
+    out = ["// The mod's private data in PC memory (lift.py private_table_lines)"]
     defined = set()     # (each host object once, however many of the functions tested use it)
     for n in users:
         entries = []
@@ -6617,10 +6692,10 @@ def private_table_lines(cands, run, mod_places):
                 defined.add(c)
                 out += ['extern "C" { alignas(8) u8 lift_mod_private_%s[%d]; }   // %s, at %s as linked' % (c, r['size'], s, r['address'])]
             out += ['static const u8 private_widths_%s_%s[] = {%s};' % (n, c, ', '.join(str(w) for w in r['widths']))]
-            # (2026-11-13, modnative5: the user's rule (2) -- a byte the mod's compiler shrank a variable to holds 0 or 1 only:
+            # (2026-11-13, modnative5: project rule (2) -- a byte the mod's compiler shrank a variable to holds 0 or 1 only:
             #  the tester's zero_or_one. Every other entry is written as before.)
             shrunk = s in cands[n].get('native', {}).get('shrunk', []) and r['size'] == 1
-            # (2026-11-14, modnative7, rule NM_RULE_WRITES -- approved by the user 2026-11-14, OFF until an independent review: a private scalar's values are
+            # (2026-11-14, modnative7, rule NM_RULE_WRITES -- approved 2026-11-14, OFF until an independent review: a private scalar's values are
             #  only those the mod's own writes can give it, prove_gen.py's 'values' from private_values.py: a list, or a range
             #  lowest..highest. Without the switch every entry is written as before.)
             values = cands[n].get('native', {}).get('values', {}).get(s) if os.environ.get('NM_RULE_WRITES') == '1' else None
@@ -6651,7 +6726,7 @@ def native_where(field):
 
 
 def native_rules_lines(cands, run):
-    """The user's rules of 2026-11-13 for the mod's own functions made native (scratch/agents/modnative5): for each native
+    """The project rules of 2026-11-13 for the mod's own functions made native (scratch/work/modnative5): for each native
     candidate tested, the tester's FuzzNativeRules (fuzz/fuzz.h) -- (1) its narrow parameters, each extended as its C type
     says; (3) its own parameters' registers and kinds when the mod's compiler gave it its fast convention, and the loop
     budget; and with them (4), the set-aside for an index past an array's end (fuzz_main.cpp, "Outside an object"). Only native
@@ -6675,7 +6750,7 @@ def native_rules_lines(cands, run):
 
 
 def native_fast_callees(cands, run):
-    """(2026-11-13, modnative5: the user's rule (3)) The mod's own functions with the fast convention that native candidates
+    """(2026-11-13, modnative5: project rule (3)) The mod's own functions with the fast convention that native candidates
     call with a float or more than four parameters: stand-in name -> the registers they are given, as the candidates' stubs
     fill them (prove_gen.py fast_stub). The same for every caller: it is the callee's convention."""
     out = {}
@@ -6686,7 +6761,7 @@ def native_fast_callees(cands, run):
 
 
 def loop_ticks_original(text):
-    """(2026-11-13, modnative5: the user's rule (3), the register-only-loop budget) A native candidate's original with each
+    """(2026-11-13, modnative5: project rule (3), the register-only-loop budget) A native candidate's original with each
     backward jump -- a goto to a label above it: every loop's -- counting one pass (lift_fuzz_loop_tick, fuzz_main.cpp), as the
     native code's loop conditions count theirs (nm_native.h NM_TICK). Nothing else in it changes."""
     seen = set()
@@ -6700,7 +6775,7 @@ def loop_ticks_original(text):
     return '\n'.join(out)
 
 
-# ---- The step limit (2026-11-14, scratch/agents/rules084: the user's approval of 2026-11-14 for 0.84; TESTER CHANGE, nothing
+# ---- The step limit (2026-11-14, scratch/work/rules084: approved 2026-11-14 for 0.84; TESTER CHANGE, nothing
 #      counts from it until an independent review approves it -- REVIEW_STEPLIMIT.txt) ----
 # For the tester only (run_fuzz), never the game: each loop pass of both versions calls lift_fuzz_step (fuzz/fuzz.h), and a run
 # past the step limit has run long, as one past the access limit has (fuzz_main.cpp "The step limit"). Every cycle a run can
@@ -6714,6 +6789,8 @@ def loop_ticks_original(text):
 STEP_TICKS = os.environ.get('LIFT_STEP_LIMIT') == '1'
 if STEP_TICKS:
     os.environ['FUZZ_STEP_LIMIT'] = '1'
+if os.environ.get('LIFT_STEP_MIXED_RETEST') == '1':
+    os.environ['FUZZ_STEP_MIXED_RETEST'] = '1'
 
 
 def step_ticks_original(text):
@@ -6774,7 +6851,7 @@ def tester_cpp(v):
     return v['cpp'] if marked is None else marked
 
 
-# ---- The write cut (2026-11-15, scratch/agents/rules084: a PROPOSAL for the user's "find another way" -- nothing counts from
+# ---- The write cut (2026-11-15, scratch/work/rules084: a PROPOSAL for another way, as requested -- nothing counts from
 #      it until an independent review: REVIEW_WRITECUT.txt; TESTER CHANGE) ----
 # The functions whose tests that both versions run past the access limit are compared up to a cut instead of set aside
 # (fuzz_main.cpp "The write cut"). Each with why. OFF unless LIFT_WRITE_CUT=1: then the tester gets fuzz_write_cut for them,
@@ -6796,12 +6873,12 @@ def write_cut_lines(run):
 
 
 LOOP_TICK_NAMES = set()     # (run_fuzz: the native candidates whose originals count their loops' passes)
-THRU_GROUPS = {}            # (run_fuzz: a native candidate -> the internal functions run through it, the user's rule (5))
+THRU_GROUPS = {}            # (run_fuzz: a native candidate -> the internal functions run through it, project rule (5))
 
 
 def native_mod_image(build, shift):
     """(path, bytes, hash) of the mod's read-only image as the tester puts it in memory for a native mod function (2026-11-12,
-    scratch/agents/modnative1): mod_binary.bin from the mod's start (0x81000000, as linked) up to its first code -- .rodata,
+    scratch/work/modnative1): mod_binary.bin from the mod's start (0x81000000, as linked) up to its first code -- .rodata,
     the compiler's constant pools and strings, the jump tables -- each word in the PC's order (game memory's), and each word
     the linker relocated (mod.elf's R_MIPS_32 there) moved as the tester moves the mod, when it points into the mod."""
     build_dir = modrep.MOD_BUILD
@@ -6832,7 +6909,7 @@ def native_mod_image(build, shift):
 
 
 def original_mod_places(text, mod_places):
-    """The places in the mod's sections a translated original makes (2026-11-13, scratch/agents/modnative2): each
+    """The places in the mod's sections a translated original makes (2026-11-13, scratch/work/modnative2): each
     RELOC_LO16(section, offset) -- the low half the loader completes an address with, so the offset is the whole address in its
     section -- where that section is in the tester (mod_places). A native mod function's test inputs: see run_fuzz."""
     return {mod_places[int(k)] + int(o, 0) for k, o in re.findall(r'\bRELOC_LO16\((\d+), (0X[0-9A-F]+|\d+)\)', text)
@@ -6916,25 +6993,25 @@ def run_fuzz(tests):
     port_calls = {n: sorted(cands[n]['port']['externs']) for n in names if cands[n].get('port', {}).get('externs')}
     heading = '// The translated originals, for the random-input tester. WRITTEN BY tools/lift/lift.py.'
     chunks = {}
-    use_hooked_originals(cands)     # (a function converted with its hook calls: its original with them too. hooks.py)
+    use_hooked_originals({n: cands[n] for n in names})     # (a function converted with its hook calls: its original with them too. hooks.py)
     LOOP_TICK_NAMES.clear()
     THRU_GROUPS.clear()
     THRU_GROUPS.update({n: cands[n]['native']['thru'] for n in names if cands[n].get('native', {}).get('thru')})
     LOOP_TICK_NAMES.update(n for n in names if cands[n].get('native', {}).get('loop_budget'))
-    fast_callees = native_fast_callees(cands, names)     # (the user's rule (3): see stand_in below. 2026-11-13, modnative5)
+    fast_callees = native_fast_callees(cands, names)     # (project rule (3): see stand_in below. 2026-11-13, modnative5)
     # (2026-11-13 modnative5: the narrow results of the callees native candidates call -- the stand-in's v0 extended as the
-    #  callee's IR says, as rule (1) extends narrow parameters. Approved by the user 2026-11-14 and on from then (modnative6):
+    #  callee's IR says, as rule (1) extends narrow parameters. Approved 2026-11-14 and on from then (modnative6):
     #  LIFT_NM_NARROW_RESULTS=0 turns it off, every stand-in line as before.)
     narrow_results = {c: k for n in names for c, k in cands[n].get('native', {}).get('narrow_results', {}).items()}         if os.environ.get('LIFT_NM_NARROW_RESULTS', '1') == '1' else {}
     # (2026-11-14, modnative7: the narrow-argument rule's lists -- prove_gen.py narrow_args, strict: callees proved to ignore the
-    #  high bits -- approved by the user 2026-11-14; NM_NO_LOWBITS=1 turns it off here too; see stand_in)
+    #  high bits -- approved 2026-11-14; NM_NO_LOWBITS=1 turns it off here too; see stand_in)
     narrow_args = {c: regs for n in names for c, regs in cands[n].get('native', {}).get('narrow_args', {}).items()} \
         if os.environ.get('NM_NO_LOWBITS') != '1' else {}
-    # (2026-11-14, modnative7: narrow results made STRICT, approved by the user 2026-11-14 -- a callee's result is extended only
+    # (2026-11-14, modnative7: narrow results made STRICT, approved 2026-11-14 -- a callee's result is extended only
     #  when every candidate of the run that calls it is proved to ignore its high bits: if one isn't (prove_gen.py's
     #  narrow_results_unproved), that callee's stand-in gives all 32 bits, as for any callee)
     unproved_results = {c for n in names for c in cands[n].get('native', {}).get('narrow_results_unproved', [])}
-    # (2026-11-14, NM_DECLARED_PARAMS -- APPROVED by the user for 0.84, and by the independent review (scratch/agents/reviewnm084,
+    # (2026-11-14, NM_DECLARED_PARAMS -- APPROVED for 0.84, and by the independent review (scratch/work/reviewnm084,
     #  2026-11-15; REVIEW_declared_params.txt): it counts. The 0.84 night run sets NM_DECLARED_PARAMS=1.) A callee whose parameters are known for certain -- one of the mod's own functions by its
     #  definition, a host import by the port's C++ (prove_gen.py declared_masks) -- has its stand-in note only those registers.
     #  Every candidate of the run that calls it adds its mask (the union: more registers, never fewer). Off, every line as before.
@@ -6973,7 +7050,7 @@ def run_fuzz(tests):
             ext = {'zb': '(u32)(u8)', 'sb': '(s32)(s8)', 'zh': '(u32)(u16)', 'sh': '(s32)(s16)', 'z1': '1u & (u32)'}[narrow_results[c]]
             line = line[:-1].rstrip() + ' ctx->r2 = (gpr)(int64_t)(s32)(%s(u32)ctx->r2); }' % ext
         if c in narrow_args:
-            # (2026-11-14, modnative7, approved by the user 2026-11-14 in its strict form; NM_NO_LOWBITS=1 off: a callee proved from
+            # (2026-11-14, modnative7, approved 2026-11-14 in its strict form; NM_NO_LOWBITS=1 off: a callee proved from
             #  its own code to ignore the bits of a narrow argument above 8 / 16 (prove_gen.py narrow_args, narrow_proof.py) has
             #  that argument noted by those low bits only, the same on both sides. Every other stand-in line is as before.)
             cut = ' '.join('ctx->r%d = (gpr)(int64_t)(s32)(u32)(%s)ctx->r%d;' % (g, 'u16' if k in ('zh', 'sh') else 'u8', g)
@@ -7003,7 +7080,7 @@ def run_fuzz(tests):
             return 'extern "C" void %s(uint8_t* rdram, recomp_context* ctx) { fuzz_stand_in_abi(%d, 0x%X, %d, 0x%016Xull, 0x%016Xull, 0x%016Xull, ctx); }' % (
                 c, stand_in_number(c), mask, slots, abi.extra_reads(c, analysis), writes(c) | handed, surely(c))
         if c in fast_callees:
-            # (2026-11-13, modnative5: the user's rule (3) -- one of the mod's functions with its compiler's fast convention, which a
+            # (2026-11-13, modnative5: project rule (3) -- one of the mod's functions with its compiler's fast convention, which a
             #  native candidate calls with a float or more than four parameters: its stand-in notes the registers they come in,
             #  a0-a3 as any stand-in does and the others -- t0-t8, v1, f0-f18 -- after them. fuzz_mod_stand_in_fast.)
             regs = [native_where(x) for x in fast_callees[c]]
@@ -7077,8 +7154,8 @@ def run_fuzz(tests):
             len(mod_places), ', '.join('(int32_t)0x%08Xu' % a for a in mod_places)), 'int32_t* section_addresses = lift_mod_section_address;', '']
         # (The mod's whole section gets random contents in a test of a copy: fuzz_main.cpp, fuzz_mod_region.)
         mod_text += ['void fuzz_mod_region(u32* start, u32* bytes) { *start = 0x%08Xu; *bytes = 0x%Xu; }' % (mod_places[0], modrep.sections()[0][1] if modrep.sections() else 0), '']
-    # (2026-11-12, scratch/agents/modnative1) The mod's own functions made native (candidates with 'native': prove_gen.py): their
-    #  tests have the mod's read-only image in memory, its built bytes, not random ones -- the tester addition the user approved
+    # (2026-11-12, scratch/work/modnative1) The mod's own functions made native (candidates with 'native': prove_gen.py): their
+    #  tests have the mod's read-only image in memory, its built bytes, not random ones -- the approved tester addition
     #  (fuzz_main.cpp fuzz_mod_image). Only theirs: the line names them, and only their keys hold the image (by its hash).
     image_lines = []
     image_range = (0, 0)
@@ -7105,7 +7182,7 @@ def run_fuzz(tests):
             addresses = sorted(original_addresses(functions[name]) | {int(a, 16) for a in re.findall(r'0x80[0-9A-Fa-f]{6}\b', port.get('entry', '') + ''.join(port.get('wrappers', [])))})
         # (A copy of the mod's: the places in the mod it names, where they are here, get random contents too.)
         if v.get('native'):
-            # (2026-11-13, scratch/agents/modnative2) One of the mod's own functions made native: its places in the mod come from
+            # (2026-11-13, scratch/work/modnative2) One of the mod's own functions made native: its places in the mod come from
             #  its ORIGINAL -- each address the translation's RELOC_LO16(section, offset) completes, as the loader relocates it --
             #  never from the native C++, whose text (its views' lift_mod_address) must not choose its own test's inputs (the rule
             #  of original_addresses above). The mod's read-only image is left out: in these tests it is the built mod's constant
@@ -7133,7 +7210,7 @@ def run_fuzz(tests):
         # The compiler's checks after a division that division_checks.py proves can never run (the divisor can't be 0, or -1,
         # there): counted as reached from the start, since no test can run them. Every other instruction still has to run.
         # And the instructions unreach.py proves can never run from the function's start or any other way into it
-        # (unreach_roots.json), strict mode: after a call nothing is known, saved registers included (2026-11-09, the user's approval;
+        # (unreach_roots.json), strict mode: after a call nothing is known, saved registers included (2026-11-09, approved;
         # independently reviewed). Like the division checks, they only count as reached: every other instruction still has to
         # run in a compared test, and a difference anywhere is still a difference.
         never = sorted(SLOTS[name][a] for a in division_checks.dead_checks(functions[name]) | unreach_dead(name, functions[name])
@@ -7152,7 +7229,7 @@ def run_fuzz(tests):
         extra = ', %d, 0x%016Xull, %d' % (1 if port else 0, abi.mask(v['abi']['out']) if v.get('abi') else 0, 1 if v.get('abi') else 0)
         # (and the registers besides a0-a3 it reads, for part 4: fuzz_input_registers)
         # (and whether it has no return instruction -- a thread's body, which loops for ever: each of its tests then ends at its
-        #  K-th call, fuzz_main.cpp cut_call; the rule the user approved 2026-11-12, scratch/agents/neverran)
+        #  K-th call, fuzz_main.cpp cut_call; the rule approved 2026-11-12, scratch/work/neverran)
         row = '    {"%s", original_%s, converted_%s, "%s", %d, reached_%s, %d, addresses_%s, constants_%s, %d%s, compares_%s, %d, 0x%08Xu, %d, %d},' % (
             name, name, name, param_kinds(v), result, name, sizes[name], name, name, len(constants), extra, name, len(compares),
             fuzz_input_registers(v), calls_system(functions[name]), never_returns(functions[name]))
@@ -7196,10 +7273,10 @@ def run_fuzz(tests):
             head += ['\n'.join(HOOK_TESTER + hook_places(name, v))]     # (its hook places: hooks.py, 2026-11-12)
         head += [stand_in(c, bool(v.get('abi'))) for c in callees]
         if v.get('private'):
-            # (The mod's private data in PC memory, the user's rule of 2026-11-12: its table is part of the test. Nothing for any other.)
+            # (The mod's private data in PC memory, the rule of 2026-11-12: its table is part of the test. Nothing for any other.)
             head += ['\n'.join(private_table_lines({name: v}, [name], mod_places))]
         if v.get('native'):
-            head += ['\n'.join(native_rules_lines({name: v}, [name]))]     # (the user's rules of 2026-11-13: native candidates only)
+            head += ['\n'.join(native_rules_lines({name: v}, [name]))]     # (project rules of 2026-11-13: native candidates only)
         if name in WRITE_CUT_NAMES:
             head += ['\n'.join(write_cut_lines([name]))]      # (the write cut, 2026-11-15: in its key only)
         if ARGS_STRICT:
@@ -7216,7 +7293,7 @@ def run_fuzz(tests):
         #  lookup in its own text, the original's LOOKUP_FUNC or the converted one's lift_lookup / lift_pointer, or get_function
         #  itself. Nothing else in a test calls it -- its callees are stand-ins, which never look up -- so for any other function
         #  the table can't change what its test does. Until 2026-11-11 every key held the whole table, and a new overlay address
-        #  anywhere re-tested all ~3,000 functions; the user: "If it's all the same for verifying ... go the fastest route".
+        #  anywhere re-tested all ~3,000 functions; the decision: when verification is the same, take the fastest route.
         #  With it, a function calling through a pointer has the pointer helper in its key: POINTER_HELPER goes into its test and
         #  was in no key, 2026-11-11.)
         if LOOKUP_IN_TEXT.search('\n'.join(texts)):
@@ -7259,7 +7336,7 @@ def run_fuzz(tests):
         return (fuzz_line_meets_bar(e.get('line', '')) or fuzz_line_settled(e.get('line', '')) is not None) and \
             all(e.get('time', {}).get(k, 0) >= v for k, v in given.items())
     # Where a function's line is kept in its cache file: under its name -- and in the reach pass's, under its name and the seed's
-    # tag (2026-11-12, the speed agent). Until then the reach pass kept one line per function, under its name alone: each seed's
+    # tag (2026-11-12, the speed work). Until then the reach pass kept one line per function, under its name alone: each seed's
     # line took the place of the one before, so the next night's seed 1 found seed 6's line, whose key (it ends in the seed) never
     # matched, and every seed ran again -- the reach.json 0.79.0 started from had 97 of its 112 lines from seed 6, 11 from seed 1.
     # The key is unchanged; only where the line is filed. (A line filed the old way, under the name alone, is still found: its key
@@ -7337,7 +7414,8 @@ def run_fuzz(tests):
                             {c for n in run for c in functions[n]['calls'].values()})
         out = ['// fuzz_gen.cpp: the candidates to test and their originals, for the random-input tester. WRITTEN BY tools/lift/lift.py.'] + FUZZ_GEN_TEXT['top'] + OVERLAY_HELPER + (
             POINTER_HELPER if any('lift_pointer<' in cands[n]['cpp'] for n in run) else []) + (
-            TAIL_HELPER if any(TAIL_USE in cands[n]['cpp'] for n in run) else []) + callee_declarations(run_called) + ['']
+            TAIL_HELPER if any(TAIL_USE in cands[n]['cpp'] for n in run) else []) + (
+            bases_helper() if any('LIFT_BASE(' in cands[n]['cpp'] for n in run) else []) + callee_declarations(run_called) + ['']
         if any(cands[n].get('hooks') for n in run):
             # (The hook places of the functions converted with their hook calls, for both versions: hooks.py, 2026-11-12.)
             out += HOOK_TESTER + [line for n in run for line in hook_places(n, cands[n])] + ['']
@@ -7501,7 +7579,7 @@ def counted_once(proved_names, analysis, stubs_out=None):
 
 
 def port_stubs(separate, proved_names, place, held, every):
-    """(2026-11-14, merge083: the user's counting decision of 2026-11-14) The six-man port's stubs: a game function whose first
+    """(2026-11-14, merge083: the counting decision of 2026-11-14) The six-man port's stubs: a game function whose first
     instruction the port made `j rw_X` -- its own MIPS for the function, rw_X, translated and converted on its own (rest100's
     MAP.md group G). As the port runs it, the function is that jump: rw_X does its work. So, as a function the mod replaces counts
     through its proved copy, a stub counts as converted -- each of its places once -- when its rw_X is proved. Only counting:
@@ -7608,7 +7686,7 @@ def inplay_notes(cands, names, folder=None):
 
 
 def evidence_note(in_play, plain_random):
-    """A converted function's note in lifted.cpp: the evidence it has, said as it is (2026-11-16, honesty: the user's approval of
+    """A converted function's note in lifted.cpp: the evidence it has, said as it is (2026-11-16, honesty: approval of
     the outside review's item 3). The random-input tester's count always; the in-play twin check's (lift_twin.cpp) only when it
     has compared the function at least once -- a note never names a check that did not run. "Random-tested", not "Proved": the
     tester's evidence is strong, not a proof (lifted.cpp's header says what it rests on)."""
@@ -7671,6 +7749,13 @@ def score(paths, write):
     #  there. So no count is made from FUZZ_ARGS_STRICT=1 alone.)
     if ARGS_STRICT and os.environ.get('LIFT_CHECK_READS') != '1':
         raise SystemExit('lift.py: FUZZ_ARGS_STRICT=1 counts only with LIFT_CHECK_READS=1 too (reviewac G1): not scoring')
+    if ORIGINALS or BASES:
+        # (The originals tier never makes a release: its functions are still replaced by the mod. See ORIGINALS.)
+        if write:
+            raise SystemExit('lift.py: LIFT_ORIGINALS=1 / LIFT_BASES=1 -- never released (the mod still replaces these functions)')
+        score_originals(None, verbose=True, bases=BASES)
+        return
+    readchecked = None      # (the strict read-set checker's findings, for the originals tier's line too: score_originals)
     cands = json.load(open(CANDIDATES))
     index_total = sum(v['size'] for v in cands.values())
     # (Whatever the random-input tester last found always counts.)
@@ -7695,8 +7780,8 @@ def score(paths, write):
         else:
             proved[name] = evidence_note(in_play.get(name, {}).get('checked', 0), random_only.get(name, {}).get('plain_random', 0))
     ins = lambda names: sum(cands[n]['size'] for n in names)
-    # (2026-11-16, agent argcheck: the strict read-set checker, LIFT_CHECK_READS=1 -- approved by the user 2026-11-16, nothing counts
-    #  from it until its independent review: scratch/agents/argcheck/REVIEW_ARGCHECK.txt. readcheck.py works out again, with code
+    # (2026-11-16, work item argcheck: the strict read-set checker, LIFT_CHECK_READS=1 -- approved 2026-11-16, nothing counts
+    #  from it until its independent review: scratch/work/argcheck/REVIEW_ARGCHECK.txt. readcheck.py works out again, with code
     #  of its own and the strict rule for a saved register's store to the stack, which registers each function reads; a proved
     #  function whose analysis.json `use` (or analysis_mod.json's) leaves out one of them that the independence files don't
     #  explain is not counted: "analysis disagrees", until it is explained; and, rule B below, neither is a proved caller of
@@ -7720,7 +7805,7 @@ def score(paths, write):
         others = sorted(set(found) - set(disagrees))
         if others:
             print('  (not proved, so nothing to take off: %s)' % ', '.join('%s +%s' % (n, ','.join(found[n])) for n in others))
-        # (Rule B -- APPROVED by the user 2026-11-16, the independent review's (reviewac) recommendation: a proved CALLER of a
+        # (Rule B -- APPROVED 2026-11-16, the independent review's (reviewac) recommendation: a proved CALLER of a
         #  function with an unexplained finding is not counted either, until the finding is explained. Its stand-in for that
         #  callee was made from the short read set, so its proof may have passed a register the callee reads -- an argument the
         #  argument compare skips (passed through from entry), or any other register kind (s/fp/gp/t/v/f20+, fcc). A call, a
@@ -7731,6 +7816,7 @@ def score(paths, write):
         print('rule B (LIFT_CHECK_READS): %d proved functions call one the analysis disagrees with -- not counted:' % len(rule_b))
         for n in sorted(rule_b):
             print('  calls a function analysis disagrees with: %s -> %s' % (n, ', '.join(rule_b[n])))
+        readchecked = (found, ck)
     # (2026-11-17, pipefix) A converted copy of the mod's counts only while it is the shipped mod's copy: the hash it was converted
     #  from must be the one the mod as built now (mod/build/mod_six, what ships) has -- the very test the game's mod loader makes
     #  before it uses one, and write_release's before it releases one. The 0.84 night counted 133 copies made from the mod as
@@ -7752,7 +7838,7 @@ def score(paths, write):
         proved[n] += '. ' + text
     game_proved = [n for n in proved if not modrep.is_modrep(n)]
     old = 'proved: %d functions, %d instructions, %.2f%% of the game' % (len(game_proved), ins(game_proved), 100 * ins(game_proved) / all_total)
-    # (2026-11-12, middles; the HEADLINE since the user's decision of 2026-11-12, final081: each of the game's instructions counted
+    # (2026-11-12, middles; the HEADLINE since the decision of 2026-11-12, final081: each of the game's instructions counted
     #  once -- a piece or a middle with what holds it, counted_once. The old count stays beside it, labelled: it adds up whole
     #  translated functions, and the game's total has the middles' instructions twice. If the new one can't be worked out it says
     #  why and the old line is the headline, so a release never stops for it.)
@@ -7781,13 +7867,13 @@ def score(paths, write):
         if once_total:
             # (rest100, 2026-11-14) The share above is of the OLD total, which counts the middles twice (383,750 in 0.82), while
             # the headline's is counted once (359,285): added to the headline it understated the whole by 0.50%. Checked on 0.82
-            # (scratch/agents/rest100/map.py): the 27,793 instructions the copies stand in for are exactly the counted-once places
+            # (scratch/work/rest100/map.py): the 27,793 instructions the copies stand in for are exactly the counted-once places
             # of their replaced functions, none of them in the headline -- so over the counted-once total this is their share.
             print("  the same counted once: %.2f%% of the game (headline plus copies: %.2f%%)" % (
                 100 * stands_for / once_total, 100 * (held + stands_for) / once_total))
             figure = 100 * (held + stands_for) / once_total
     if once_total and stubs.get('stubs'):
-        # (2026-11-14, merge083: the user's decision -- a port stub counts through its proved rw_ replacement, as a mod-replaced
+        # (2026-11-14, merge083: a project decision -- a port stub counts through its proved rw_ replacement, as a mod-replaced
         #  function counts through its proved copy. A stub the mod also replaces with a proved copy is in the copies' line
         #  already: not again here.)
         # (pipefix, 2026-11-17: and a stub the mod replaces at all is the mod's copy as the game runs it, not the jump to rw_X --
@@ -7811,6 +7897,8 @@ def score(paths, write):
     print('DIFFERENT: %d functions, %d instructions' % (len(differing), ins([n for n, _ in differing])))
     for n, s in differing[:40]:
         print('  %s %d of %d: %s' % (n, s['different'], s['checked'], s['first']))
+    # (The originals tier, apart from every figure above: see ORIGINALS. Only when its files are there.)
+    score_originals(readchecked, verbose=False)
     if write:
         only = os.environ.get('LIFT_ONLY')
         if only:
@@ -7819,6 +7907,218 @@ def score(paths, write):
             proved = {n: v for n, v in proved.items() if n in keep}
             print('LIFT_ONLY: %d of them' % len(proved))
         write_release(cands, proved, '%.2f%%' % figure if figure is not None else None)
+
+
+def score_originals(readchecked, verbose, bases=False, released=False):
+    """The originals tier's line (see ORIGINALS): the originals of mod-replaced functions in candidates_orig.json that
+    fuzz/report_orig.txt proves, by exactly the bar of score() -- no difference, every instruction reached by a compared test or
+    shown dead by the reviewed checker, FULL_TESTS plain random tests, and with LIFT_CHECK_READS the strict read-set checker and
+    rule B. Never part of the counted figure, the copies' line or a release. readchecked: score()'s (findings, checker), or None
+    to work them out here when LIFT_CHECK_READS=1. Returns the proved names, or None without the tier's files. bases: the same
+    for the table bases' second proof (candidates_bases.json, fuzz/report_bases.txt: table_bases.py)."""
+    cpath, rpath = (CANDIDATES_BASES, FUZZ_REPORT_BASES) if bases else (CANDIDATES_ORIG, FUZZ_REPORT_ORIG)
+    if not (os.path.exists(cpath) and os.path.exists(rpath)):
+        return None
+    cands = json.load(open(cpath))
+    seen = read_reports([rpath])
+    proved, differing, partial, never, too_few = [], [], [], [], []
+    for name, s in sorted(seen.items()):
+        if 'cpp' not in cands.get(name, {}) or not cands[name].get('original'):
+            continue
+        if s['different']:
+            differing.append((name, s))
+        elif s['checked'] < MIN_CHECKED:
+            never.append(name)
+        elif s['reached'] < s['total']:
+            partial.append(name)
+        elif s['plain_random'] < FULL_TESTS:
+            too_few.append(name)
+        else:
+            proved.append(name)
+    not_counted = {}
+    if os.environ.get('LIFT_CHECK_READS') == '1':
+        if readchecked is None:
+            import readcheck
+            ck = readcheck.Checker(HERE)
+            reads, _ = ck.run(explained=True)
+            both = json.load(open(os.path.join(HERE, 'analysis.json')))
+            if os.path.exists(os.path.join(HERE, 'analysis_mod.json')):
+                both.update(json.load(open(os.path.join(HERE, 'analysis_mod.json'))))
+            readchecked = (readcheck.findings(reads, both), ck)
+        found, ck = readchecked
+        for n in proved:
+            if n in found:
+                not_counted[n] = 'analysis disagrees: reads %s' % ','.join(found[n])
+        for n, cs in ck.callers_of(set(found)).items():
+            if n in proved and n not in not_counted:
+                not_counted[n] = 'rule B: calls %s' % ', '.join(cs)
+    # (Still replaced by a mod: an original whose function the mod no longer replaces belongs to the main tier -- candidates
+    #  converts it there -- and is not counted here. released: origtier-release's question, which is only whether the original
+    #  is proved: it releases exactly those the mod has let go, until the night converts them.)
+    if not REPLACED_BY_MOD:
+        patched_by_mod()
+    for n in proved:
+        if n not in REPLACED_BY_MOD and n not in not_counted and not released:
+            not_counted[n] = 'no longer replaced by a mod: the main tier converts it'
+    proved = [n for n in proved if n not in not_counted]
+    ins = lambda names: sum(cands[n]['size'] for n in names)
+    tier = [n for n, v in cands.items() if v.get('original') or n in REPLACED_BY_MOD]
+    converted = [n for n, v in cands.items() if 'cpp' in v and v.get('original')]
+    print(('table bases, proof 2 (the transformed originals, every base at its default): ' if bases else
+           'proved originals of mod-replaced functions (not counted above; for native overrides once the mod lets go): ') +
+          '%d functions, %d instructions (of %d replaced, %d converted)' % (len(proved), ins(proved), len(tier), len(converted)))
+    print('  originals: partial %d (%d instructions), too few tests %d, never ran %d, DIFFERENT %d (%d instructions), not counted %d' % (
+        len(partial), ins(partial), len(too_few), len(never), len(differing), ins([n for n, _ in differing]), len(not_counted)))
+    for n, s in differing:
+        print('  original DIFFERENT: %s %d of %d: %s' % (n, s['different'], s['checked'], s['first']))
+    if verbose:
+        for label, names in (('proved', proved), ('partial', partial), ('too few', too_few), ('never ran', never)):
+            for n in names:
+                s = seen[n]
+                print('  original %s: %s %d instructions, %d of %d reached, %d plain random%s' % (
+                    label, n, cands[n]['size'], s['reached'], s['total'], s['plain_random'],
+                    ' (also hooked: %s)' % ','.join(cands[n]['also_hooked']) if cands[n].get('also_hooked') else ''))
+        for n, why in sorted(not_counted.items()):
+            print('  original not counted: %s -- %s' % (n, why))
+        for n, v in sorted(cands.items()):
+            if 'why' in v:
+                print('  original not converted: %s (%s instructions): %s' % (n, v['size'], v['why']))
+    return proved
+
+
+def origtier_release(trial=None):
+    """lift.py origtier-release [--trial <folder>] (origuse 2026-11-29): src/game/lifted_origtier.inc from the originals tier's
+    proofs only -- see native_overrides.py. Each function native_overrides.json takes from the tier (an override with "tier":
+    "original", a name in "release_originals") goes in only when ALL of these hold, and the run stops with the reasons otherwise:
+      - its original meets the bar in fuzz/report_orig.txt (score_originals: no difference, every instruction reached or shown
+        dead, 200,000 plain random tests, the strict read-set checker and rule B -- LIFT_CHECK_READS is on for this);
+      - where native_overrides.json "bases" lists it: its transformed text is in candidates_bases.json (proof 1, identical
+        machine code) and meets the same bar in fuzz/report_bases.txt (proof 2); that text is the one released;
+      - the mods as built neither replace nor hook it (patched_by_mod: the C, mod.S's edited copies, every .nrm);
+      - it is not converted in lifted.cpp or lifted_changed.inc already, has none of the port's additions, no hook calls, and
+        (an override) no named-field parameters.
+    The text is the tester's proved text, unchanged, in namespace game (an override's in game::orig), each with its way in,
+    as lift.py release writes a function. Its SHA-1 goes into known_origtier.txt: native_overrides.py apply builds on no other.
+    With nothing listed, the file says so and has no function, and apply adds nothing to lifted.cpp.
+    --trial <folder>: the same text into that folder, the mods' check skipped, nothing recorded -- for a compile test only."""
+    import contextlib, io, table_bases
+    os.environ['LIFT_CHECK_READS'] = '1'
+    overrides = native_overrides.load()
+    tier_overrides = {fn: e for fn, e in overrides.items() if e.get('tier') in ('original', 'native')}
+    whole = {fn for fn, e in tier_overrides.items() if e['tier'] == 'native'}     # (whole native overrides: entry only)
+    raw_whole = {fn for fn, e in tier_overrides.items() if e['tier'] == 'native' and e.get('raw')}
+    wanted = sorted(set(tier_overrides) | set(native_overrides.release_originals()))
+    cands = json.load(open(CANDIDATES_ORIG)) if os.path.exists(CANDIDATES_ORIG) else {}
+    based = json.load(open(CANDIDATES_BASES)) if os.path.exists(CANDIDATES_BASES) else {}
+    listed_bases = table_bases.by_function(table_bases.load())
+    with contextlib.redirect_stdout(io.StringIO()):
+        proved = set(score_originals(None, verbose=False, released=True) or [])
+        proved_bases = set(score_originals(None, verbose=False, bases=True, released=True) or [])
+    patched = patched_by_mod()
+    released_now = set()
+    for f in ('lifted.cpp', CHANGED_FILE):
+        path = os.path.join(GAME, f)
+        if os.path.exists(path):
+            released_now |= set(re.findall(r'^extern "C" (?:__attribute__\(\(noinline\)\) )?void (\w+)\(uint8_t\* rdram, recomp_context\* ctx\) \{',
+                                           open(path, encoding='utf8').read(), re.M))
+    refused, texts = [], {}
+    for fn in wanted:
+        v = cands.get(fn)
+        if fn in raw_whole:
+            why = None
+        else:
+            why = ('not in the originals tier (candidates_orig.json)' if not v or not v.get('original') else
+                   'its original is not converted (%s)' % v.get('why') if 'cpp' not in v else
+                   'its original is not proved (fuzz/report_orig.txt)' if fn not in proved and fn not in whole else None)
+        if not why and fn in listed_bases and fn not in whole:
+            v = based.get(fn)
+            why = ('listed in "bases", and its transformed text failed proof 1 (not in candidates_bases.json)' if not v else
+                   'listed in "bases", and its transformed text is not proved (fuzz/report_bases.txt)' if fn not in proved_bases else None)
+        if not why and fn in patched and trial is None:
+            why = 'the mods as built %s it' % ('replace' if fn in REPLACED_BY_MOD else 'hook')
+        if not why and fn in released_now:
+            why = 'converted in lifted.cpp already'
+        if not why and fn not in raw_whole and (v.get('port') or v.get('hooks') or v.get('modrep') or v.get('native')):
+            why = "it has the port's additions, hook calls or a mod copy's tables"
+        if not why and fn in tier_overrides and fn not in raw_whole:
+            try:
+                native_overrides.signature(v['cpp'], fn)
+            except SystemExit as e:
+                why = str(e)
+        if why:
+            refused.append('%s: %s' % (fn, why))
+        else:
+            texts[fn] = v or {}
+    if refused:
+        raise SystemExit('lift.py origtier-release: refused --\n  ' + '\n  '.join(refused))
+    out = ['// lifted_origtier.inc: the originals tier -- the game\'s own functions the mod replaced and has let go, converted and',
+           '// proved apart from lifted.cpp (tools/lift/lift.py LIFT_ORIGINALS; tables through a base: tools/lift/table_bases.py,',
+           '// LIFT_BASES). WRITTEN BY tools/lift/lift.py origtier-release from those proofs only: never edit it (native_overrides.py',
+           '// apply refuses any text but the one recorded in tools/lift/known_origtier.txt). lifted.cpp includes it after',
+           '// lifted_changed.inc, so the compiler sees one translation unit.']
+    if not texts:
+        out += ['//', '// (none: no function is released from the originals tier)', '']
+    else:
+        out += ['// %d functions.' % len(texts), '']
+        if any(fn in listed_bases for fn in texts):
+            out += ['#include "%s"   // (the table bases: tools/lift/table_bases.py)' % table_bases.HEADER,
+                    'LiftBases lift_bases;   // (each at its default, the game\'s own table, until the exe moves it)', '']
+        if tier_overrides:
+            out += ['#include "lifted_overrides.h"   // (native overrides: tools/lift/native_overrides.json)', '']
+        out += callee_declarations(sorted({c for v in texts.values() for c in v.get('callees', [])})) + ['']
+        out += ['namespace game {', '']
+        for fn, v in sorted(texts.items()):
+            if fn in whole:
+                e = tier_overrides[fn]
+                if fn in raw_whole:
+                    ret, params = 'void', 'recomp_context* ctx'
+                else:
+                    ret, params = native_overrides.signature(v['cpp'], fn)
+                    if e.get('ctx') and 'recomp_context*' not in params:
+                        params = 'recomp_context* ctx' + (', ' + params if params.strip() else '')
+                out += ['// %s: the mod replaced it; taken over WHOLE by native::%s (%s/%s: our own copy of its converted text, '
+                        'changed) -- %s. Proved play-identical by lockstep parity in the game, not by the tester.' % (
+                            fn, e['native'], native_overrides.NATIVE_DIR, e['file'], e['reason']),
+                        '// whole native override: %s %s(%s);' % (ret, fn, params), '']
+            else:
+                note = '%s: the game\'s original, which the mod replaced and has let go (the originals tier). %s%s.' % (
+                    fn, evidence_note(0, read_reports([FUZZ_REPORT_ORIG])[fn]['plain_random']),
+                    '; its tables through lift_bases (%s), the transformed text proved too' % ', '.join(sorted(v['bases']))
+                    if v.get('bases') else '')
+                if fn in tier_overrides:
+                    e = tier_overrides[fn]
+                    out += ['// ' + note, native_overrides.comment_line(fn, e), native_overrides.OPEN, v['cpp'], native_overrides.CLOSE, '']
+                else:
+                    out += ['// ' + note, v['cpp'], '']
+        out += ['}  // namespace game', '', native_overrides.WAY_IN.replace('still translated', 'still translated (the originals tier)'), '']
+        for fn, v in sorted(texts.items()):
+            if fn in raw_whole:
+                body = 'native::%s(ctx);   // (whole native override: no converted original)' % tier_overrides[fn]['native']
+            else:
+                v_adapt = dict(v, ctx=True) if (fn in whole and tier_overrides[fn].get('ctx')) else v
+                body = adapter_body(fn, v_adapt)
+                if fn in tier_overrides:
+                    body = body.replace('game::%s(' % fn, 'native::%s(' % tier_overrides[fn]['native'], 1) + (
+                        '   // (whole native override: no converted original)' if fn in whole else native_overrides.ENTRY % fn)
+            out += ['extern "C" void %s(uint8_t* rdram, recomp_context* ctx) {' % fn, '    lift_set_rdram(rdram);', '    ' + body, '}', '']
+    text = '\n'.join(out)
+    folder = trial or GAME
+    os.makedirs(folder, exist_ok=True)
+    open(os.path.join(folder, native_overrides.ORIG_FILE), 'w', newline='\n', encoding='utf8').write(text)
+    if any(fn in listed_bases for fn in texts):
+        open(os.path.join(folder, table_bases.HEADER), 'w', newline='\n').write(table_bases.header_text(table_bases.load()))
+    if trial is None:
+        h = native_overrides.origtier_hash(text)
+        if h not in native_overrides.known_origtier():
+            import datetime
+            with open(native_overrides.KNOWN_ORIG, 'a', newline='\n', encoding='utf8') as f:
+                if f.tell() == 0:
+                    f.write('# lifted_origtier.inc texts lift.py origtier-release wrote (SHA-1): native_overrides.py apply builds on no other.\n')
+                f.write('%s  lift.py origtier-release %s (%d functions)\n' % (h, datetime.date.today().isoformat(), len(texts)))
+    for fn in sorted(texts):
+        print('released from the originals tier: %s%s%s' % (fn, ' -> native::%s' % tier_overrides[fn]['native'] if fn in tier_overrides else '',
+                                                             ' (bases %s)' % ', '.join(sorted(texts[fn]['bases'])) if texts[fn].get('bases') else ''))
+    print('%s: %d functions%s' % (os.path.join(folder, native_overrides.ORIG_FILE), len(texts), ' (trial: nothing recorded)' if trial else ''))
 
 
 def partial_names():
@@ -7901,6 +8201,17 @@ def too_few_names():
 def main():
     global FUZZ_REPORT      # (prove sets its own report)
     what = sys.argv[1]
+    if ORIGINALS and what not in ('candidates', 'fuzz', 'too-few', 'reach', 'score', 'prove'):
+        # (The originals tier writes nothing into the game's source: see ORIGINALS.)
+        raise SystemExit('lift.py: LIFT_ORIGINALS=1 takes candidates, fuzz, too-few, reach, score and prove only, not %s' % what)
+    if what == 'origtier-release':
+        if ORIGINALS or BASES:
+            raise SystemExit('lift.py origtier-release: without LIFT_ORIGINALS / LIFT_BASES (it reads both tiers\' files itself)')
+        origtier_release(sys.argv[3] if len(sys.argv) > 3 and sys.argv[2] == '--trial' else None)
+        return
+    if BASES and what not in ('fuzz', 'too-few', 'reach', 'score'):
+        # (Nor the table bases' proof run, whose candidates table_bases.py makes: see BASES.)
+        raise SystemExit('lift.py: LIFT_BASES=1 takes fuzz, too-few, reach and score only, not %s' % what)
     if what == 'reach':
         reach_pass(int(sys.argv[2]) if len(sys.argv) > 2 else 6, int(sys.argv[3]) if len(sys.argv) > 3 else 40000)
         return

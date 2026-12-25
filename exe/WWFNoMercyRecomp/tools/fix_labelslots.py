@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Post-process RecompiledFuncs: put every label back before its own instruction (agent "labels", 2026-11-13).
+"""Post-process RecompiledFuncs: put every label back before its own instruction (work item "labels", 2026-11-13).
 
 THE BUG CLASS: N64Recomp's second pass (src/recompilation.cpp) writes the function's labels from a sorted set with
     if (cur_label != branch_labels.end() && vram >= *cur_label) { emit_label(*cur_label); ++cur_label; }

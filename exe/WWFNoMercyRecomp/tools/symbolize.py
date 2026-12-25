@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Symbolize crash-backtrace RVAs against build-msvc/NoMercyRecompiled.map.
+"""Symbolize crash-backtrace RVAs against build-msvc/UltimateNoMercy.map.
 
 Usage:
     python tools/symbolize.py 0x7DF80 0x7DC74 ...       # module-relative RVAs
@@ -7,7 +7,7 @@ Usage:
 
 MSVC map: symbol lines are `SSSS:OFFSET  name  ADDRESS  [f] [i] obj`; ADDRESS is
 based at the preferred load address 0x140000000. Crash frames print
-`NoMercyRecompiled.exe +0xRVA` (module-relative), so match on
+`UltimateNoMercy.exe +0xRVA` (module-relative), so match on
 0x140000000 + RVA, nearest symbol <= address (the WT loop's documented method).
 """
 import re
@@ -15,12 +15,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MAP = ROOT / "build-msvc" / "NoMercyRecompiled.map"
+MAP = ROOT / "build-msvc" / "UltimateNoMercy.map"
 BASE = 0x140000000
 
 SYM_RE = re.compile(
     r"^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{16})\s", re.IGNORECASE)
-FRAME_RE = re.compile(r"NoMercyRecompiled\.exe\s+\+0x([0-9A-Fa-f]+)")
+FRAME_RE = re.compile(r"UltimateNoMercy\.exe\s+\+0x([0-9A-Fa-f]+)")
 
 
 def load_map():

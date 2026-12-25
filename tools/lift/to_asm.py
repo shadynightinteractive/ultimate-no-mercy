@@ -202,7 +202,7 @@ MORE = '  # (lift: and the line above)'
 
 
 def find_slot_tables(f):
-    """(2026-11-12, agent "refused") The jumps through a table whose slot address the compiler kept in the frame -- a switch
+    """(2026-11-12, work item "refused") The jumps through a table whose slot address the compiler kept in the frame -- a switch
     in a loop, the table's slot worked out once before it and the index kept too (func_8012069C):
 
         lui $v1, 0x8015; addiu $v1, $v1, 0xC90; sll $v0, $t1, 2; addu $v0, $v0, $v1;   (once, before the loop)
@@ -336,7 +336,7 @@ def find_slot_tables(f):
                 break
         if b is None or not dead_after(jr, {t, 'at'}):
             continue
-        # (2026-11-12, agent "refused2") The index the jump goes by is the one the translator switches on: jr_addend, taken at
+        # (2026-11-12, work item "refused2") The index the jump goes by is the one the translator switches on: jr_addend, taken at
         # the addu -- the sll's $i', scaled -- not the one reloaded from the frame before the bounds check. The two differ only
         # where something wrote that frame slot in between, which the game doesn't do but the tester's stand-ins may (a buffer
         # the function hands a callee near it): refused's version switched on the reloaded one and was DIFFERENT in 6 of
@@ -434,7 +434,7 @@ def to_asm(f, overlay_names=False):
     #  Given here in find_tables' form: the table, and the two instructions that get its name.)
     for jr, (address, lui, addiu, _, _) in find_kept_tables(f).items():
         tables.setdefault(jr, (address, lui, addiu))
-    # (2026-11-12, agent "refused": and the ones whose slot address is kept in the frame -- find_slot_tables -- with their two
+    # (2026-11-12, work item "refused": and the ones whose slot address is kept in the frame -- find_slot_tables -- with their two
     #  loads replaced by the lookup m2c knows. Given here with no instruction to name: the replacement names the table.)
     replaced = {}
     for jr, (address, lines_at) in find_slot_tables(f).items():
@@ -503,7 +503,7 @@ def main():
             'indirect_call': 'jalr' in kinds,
             'jump_table': any(mn == 'jr' and '$ra' not in ops for mn, ops in f['ins'].values()),
             # (Every jump through a table has its table written out.)
-            # (And find_slot_tables', 2026-11-12, agent "refused".)
+            # (And find_slot_tables', 2026-11-12, work item "refused".)
             'tables_found': all(a in find_tables(f) or a in find_kept_tables(f) or a in find_slot_tables(f)
                                 for a, (mn, ops) in f['ins'].items() if mn == 'jr' and '$ra' not in ops),
         }

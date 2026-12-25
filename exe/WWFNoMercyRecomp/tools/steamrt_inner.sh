@@ -56,7 +56,7 @@ fi
 cmake_ok() { have cmake && [ "$(printf '3.20\n%s\n' "$(cmake --version | head -1 | awk '{print $3}')" | sort -V | head -1)" = 3.20 ]; }
 if ! cmake_ok || ! have ninja; then pip3 install -q cmake ninja; export PATH=/usr/local/bin:$PATH; fi
 for t in clang clang++ cmake ninja git; do have $t || { echo "steamrt_inner: $t is missing"; exit 1; }; done
-# SDL2 [smallfix 2026-11-13, the user's choice]: by default the Steam Runtime's own (build_steamrt.sh says why): the program is built against
+# SDL2 [smallfix 2026-11-13, a project decision]: by default the Steam Runtime's own (build_steamrt.sh says why): the program is built against
 # the SDK's SDL2 development files -- the same SDL2 the runtime's Platform carries -- and lib/ holds no SDL2, so on the Deck the runtime's
 # libSDL2-2.0.so.0 is the one loaded. (SDL2_DIR is given outright, so a build folder configured the old way, with /opt/sdl2, can't keep it.)
 # BUNDLE_SDL=1: the old way, SDL2 2.30.3 from source, shipped in lib/ (a root whose own SDL2 is older than the 2.26 the port needs).

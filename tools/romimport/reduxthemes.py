@@ -1,5 +1,5 @@
 """reduxthemes.py (reduxthemes, 2026-11-18): Revenge Redux's entrance themes put into the wrestler folders when the player adds
-the Redux patch -- under the user's rules (2026-11-18), the Python reference for the first-launch builder (Phase 3):
+the Redux patch -- under the project's rules (2026-11-18), the Python reference for the first-launch builder (Phase 3):
 
   * built once per new input: what was done is recorded in <content>\\firstrun.json under "redux_themes" (the Redux ROM's
     SHA-1, the state, the theme files written and their SHA-256); a later run with the same input does nothing and writes

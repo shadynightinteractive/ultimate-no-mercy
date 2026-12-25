@@ -4,19 +4,40 @@
   "registers": [
    "s1"
   ],
-  "why": "The game's memory allocator (best fit over the free list at 0x800435F0). In the loop it sets a3 (the best block so far) and s1 (the block before it) together, at 0x8000088C and 0x80000890. On the way out, s1 is copied to s0 (0x800008B0) in the delay slot of `beq $v1, $zero` (0x800008AC, v1 = a3), and s0 is only used when that branch isn't taken, that is when a3 was set, and so s1 with it. When no block was found, s0 is restored from the stack unused. The random-input tester can't show this: random memory turns the free list into loops."
+  "why": "The game's memory allocator (best fit over the free list at 0x800435F0). In the loop it sets a3 (the best block so far) and s1 (the block before it) together, at 0x8000088C and 0x80000890. On the way out, s1 is copied to s0 (0x800008B0) in the delay slot of `beq $v1, $zero` (0x800008AC, v1 = a3), and s0 is only used when that branch isn't taken, that is when a3 was set, and so s1 with it. When no block was found, s0 is restored from the stack unused. The random-input tester can't show this: random memory turns the free list into loops.",
+  "reviewed": {
+   "s1": {
+    "argument": "Verified from MIPS disassembly (auditfix, 2026-12-03). Entry saves s1 at 0x800007F4 (sw $s1, 0x14($sp)) and restores it at 0x8000092C (lw $s1, 0x14($sp)). Before the search loop, a3 is zeroed at 0x8000085C (addu $a3, $zero, $zero). The only write to a3 in the function is at 0x8000088C (addu $a3, $v1, $zero), immediately followed without any branch by 0x80000890 (addu $s1, $s0, $zero). The only read of s1 is at 0x800008B0 (addu $s0, $s1, $zero) in the delay slot of 0x800008AC (beq $v1, $zero, L_80000920), where v1 was just copied from a3 at 0x800008A8. If v1 == 0 (a3 never updated), control branches to L_80000920 which immediately returns v1 and restores s0 from 0x10($sp) at 0x80000930 without reading s0. If v1 != 0, 0x8000088C and 0x80000890 necessarily executed, so s1 holds a value written in this function. No path lets entry s1 affect any observable output.",
+    "condition": "none",
+    "what_it_does": "Best-fit heap allocator over the circular free list headed at *(0x800435F0)."
+   }
+  }
  },
  "func_8002985C": {
   "registers": [
    "s1"
   ],
-  "why": "The sound system's voice allocator: a free voice of the 0x13C-byte ones at 0x8008D290, or else the lowest-priority one. a2 starts one above the new sound's priority (s2) and drops to a voice's priority only together with s1 becoming that voice. s1 is used only if a2 ends up below s2, which needs that to have happened. The one exception is s2 = 0x7FFFFFFF, where s2 + 1 wraps: a sound priority of that size isn't plausible, and the original would then use whatever s1 held as a voice pointer."
+  "why": "The sound system's voice allocator: a free voice of the 0x13C-byte ones at 0x8008D290, or else the lowest-priority one. a2 starts one above the new sound's priority (s2) and drops to a voice's priority only together with s1 becoming that voice. s1 is used only if a2 ends up below s2, which needs that to have happened. The one exception is s2 = 0x7FFFFFFF, where s2 + 1 wraps: a sound priority of that size isn't plausible, and the original would then use whatever s1 held as a voice pointer.",
+  "reviewed": {
+   "s1": {
+    "argument": "Verified from MIPS disassembly (auditfix, 2026-12-03). Entry saves s1 at 0x80029894 (sw $s1, 0x14($sp)) and restores it at 0x800299F4. At 0x800298C8 (delay slot of 0x800298C4), a2 = s2 + 1 (addiu $a2, $s2, 1). Inside the voice scan loop (L_800298D8..0x80029970), a2 is written only at 0x80029954 (addu $a2, $v1, $zero), immediately followed without branch by 0x80029958 (addu $s1, $s0, $zero). After the loop, 0x80029974 tests slt $v0, $a2, $s2 and 0x80029978 branches to L_800299D8 (return 0) unless a2 < s2 (signed). The only reads of s1 are in 0x80029984..0x800299D4 after that branch falls through. Whenever s2 != 0x7FFFFFFF, s2 + 1 > s2 (signed), so a2 < s2 can only hold if 0x80029954..0x80029958 ran and defined s1. Only s2 == 0x7FFFFFFF wraps a2 to 0x80000000 < s2 without setting s1; sound priorities in the game are small integers from soundbank tables (0..127), never INT32_MAX.",
+    "condition": "s2 (requested sound priority, 5th argument or table word +0x1C when -1) == 0x7FFFFFFF (INT32_MAX). Never passed by the game.",
+    "what_it_does": "Allocates a free sound voice (0x13C bytes each) or steals the lowest-priority active voice below the requested priority."
+   }
+  }
  },
  "func_8012C474": {
   "registers": [
    "s2"
   ],
-  "why": "s2 is set to the wrestler slot (0x358 bytes each at 0x8016F7E0) when an element's slot number is below 0x64, and only used later in the same loop pass under the same test of the same element. The calls between the two tests aren't given a pointer to the element list (a local array), so the number can't change between them."
+  "why": "s2 is set to the wrestler slot (0x358 bytes each at 0x8016F7E0) when an element's slot number is below 0x64, and only used later in the same loop pass under the same test of the same element. The calls between the two tests aren't given a pointer to the element list (a local array), so the number can't change between them.",
+  "reviewed": {
+   "s2": {
+    "argument": "Verified from MIPS disassembly (auditfix, 2026-12-03). Entry saves s2 at 0x8012C4B0 (sw $s2, 0x1F8($sp)) and restores it at 0x8012C860. In the loop L_8012C508..0x8012C7B4, 0x8012C538 loads v1 = *(s32*)s0 and 0x8012C544 tests slti $v0, $v1, 0x64; whenever v1 < 0x64, 0x8012C550..0x8012C574 computes s2 = 0x8017FEF0 + v1 * 0x358 (wrestler record pointer) before any read of s2. The only read of s2 outside the v1 < 0x64 block is at 0x8012C704 (lbu $v0, 0xE9($s2)), guarded immediately above by 0x8012C6F4..0x8012C6FC (lw $v0, 0($s0); slti $v0, $v0, 0x64; beq $v0, $zero, L_8012C71C). On every path from 0x8012C538 to 0x8012C6F4, the only callees are 0x80130170(s2), 0x8012E294 (angle_difference), and 0x8012E0DC (int_abs), none of which receive or mutate s0. Thus *(s32*)s0 < 0x64 at 0x8012C6F4 implies it was < 0x64 at 0x8012C538 in the same iteration, so s2 was always written at 0x8012C574 before 0x8012C704.",
+    "condition": "none",
+    "what_it_does": "Resolves wrestler collision pushes against the active collision-entry list (filled by 0x800EBD2C) and moves the wrestler (and partner if held)."
+   }
+  }
  },
  "func_8013C5B0": {
   "registers": [

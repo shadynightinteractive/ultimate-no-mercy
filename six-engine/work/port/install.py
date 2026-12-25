@@ -11,7 +11,7 @@ own count. WORK_DIR holds what's built on the way (the blob, the ROM, the transl
   4. into the game: exe RecompiledFuncs (the old kept in RecompiledFuncs.before_regen), src/main/six_blob.h,
      src/main/six_rompatch.h, the port ROM in six-engine/NoMercySix (the mod's build makes its patched copies from
      it), and the address files the mod and the exe read (gen_arcade_six.py: mod/src/six_addrs.h,
-     src/main/six_layout.h; mod/gen/mkannsave.py: mod/src/ann_slot.h).
+     src/main/six_layout.h; mod/gen/mkannsave.py: src/main/native/ann_slot.h).
 
 At 6 this reproduces the files as they were (checked 2026-11-05: same translated code, ROM, blob and headers), so it is
 also how to go back.
@@ -71,7 +71,7 @@ def check_lifted(env):
     n = rows.pop()
     old = {int(m.group(1), 16): int(m.group(2), 16)
            for m in re.finditer(r'SIX_([0-9A-F]{8}) = (0x[0-9A-Fa-f]+)u', open(layout_h).read())}
-    # (and the mod's converted functions, in src/game/mod_converted.cpp since 2026-11-13, agent "preserve": they read the game's
+    # (and the mod's converted functions, in src/game/mod_converted.cpp since 2026-11-13, work item "preserve": they read the game's
     #  arrays too. Two fixes found on the way, 2026-11-13: the pattern ended in a backspace character where \b, a word's end,
     #  was meant -- no constant is followed by one, so this found nothing and passed every layout; and the files are read as
     #  UTF-8, as lift.py writes them -- the names' abouts quote the game's Japanese text, which the default code page stops on.)

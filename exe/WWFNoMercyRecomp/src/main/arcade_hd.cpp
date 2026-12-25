@@ -26,10 +26,14 @@ struct Mem {
     uint8_t u8(uint32_t a) const { return *at(a ^ 3u); }
 };
 
+// Inverts the 3x3 rotation part of a 4x4 matrix. A zero determinant is
+// treated as 1, so a degenerate matrix gives numbers instead of a division by
+// zero.
 inline void inv3(const float* m, float* o) {
     const float a = m[0], b = m[1], c = m[2], d = m[4], e = m[5], f = m[6], g = m[8], h = m[9], i = m[10];
     const float A = e * i - f * h, B = f * g - d * i, C = d * h - e * g;
     float det = a * A + b * B + c * C;
+    // A matrix that can't be inverted: don't divide by zero.
     if (det == 0.0f) det = 1.0f;
     const float q = 1.0f / det;
     o[0] = A * q; o[1] = (c * h - b * i) * q; o[2] = (b * f - c * e) * q;
@@ -37,6 +41,8 @@ inline void inv3(const float* m, float* o) {
     o[6] = C * q; o[7] = (b * g - a * h) * q; o[8] = (a * e - b * d) * q;
 }
 
+// Converts a coordinate to the sub-unit 16-bit form the vertex buffer holds:
+// scaled, rounded to nearest and clamped.
 inline int16_t fix16(float v) {
     v *= SUB;
     if (v >= 32767.0f) return 32767;
@@ -71,7 +77,7 @@ void hd_blend(uint8_t* rdram, recomp_context* ctx) {
                 const float w = wt[j];
                 if (w < 0.001f) continue;
                 int b = static_cast<int>((bb >> (24 - 8 * j)) & 0xFFu);
-                if (b < 1 || b >= 20) b = k;
+                if (b < 1 || b >= BONE_N) b = k;
                 const float* q = M + b * 16;
                 wx += w * (px * q[0] + py * q[4] + pz * q[8] + q[12]);
                 wy += w * (px * q[1] + py * q[5] + pz * q[9] + q[13]);
@@ -111,6 +117,10 @@ void hd_hand(uint8_t* rdram, recomp_context* ctx) {
 // recomp_arcade_hd_time(what): a stopwatch on the mod's own stretches, for QA (game_stderr.txt, every 240 frames). 0 / 1 the whole of hd_frame, 2 / 3 the blended points
 int64_t tm_start[2], tm_sum[2], tm_max[2], tm_freq;
 int tm_frames;
+// Mod export, timing: bit 0 of the argument says start or stop and bit 1
+// which of two timers. Stopping adds the elapsed time to that timer's sum and
+// keeps its worst case; every 240 frames the averages and worst cases are
+// logged and the counters cleared.
 void hd_time(uint8_t* rdram, recomp_context* ctx) {
     const int what = _arg<0, int>(rdram, ctx);
     const int64_t now = int64_t(arcade::platform::ticks());
@@ -120,6 +130,8 @@ void hd_time(uint8_t* rdram, recomp_context* ctx) {
     const int64_t d = now - tm_start[w];
     tm_sum[w] += d;
     if (d > tm_max[w]) tm_max[w] = d;
+    // Every 240 frames: log the averages and the worst cases, then start the
+    // sums again.
     if (w == 0 && ++tm_frames >= 240) {
         const double us = 1e6 / static_cast<double>(tm_freq);
         fprintf(stderr, "[hd] of %d frames: hd_frame average %.0f us, worst %.0f; its blended points average %.0f us, worst %.0f\n", tm_frames,
@@ -131,6 +143,68 @@ void hd_time(uint8_t* rdram, recomp_context* ctx) {
 
 } // namespace
 
+// Blends the high-detail model's skin for a wrestler: for each bone with
+// vertices to place, transforms them by that bone's matrix (or any active helper
+// bone 20..27 bit in valid_bones_mask) and writes the result to the vertex buffer.
+uint32_t arcade_hd_blend_native(uint8_t* rdram, const uint32_t* bones_28x6, uint32_t table, uint32_t vtx,
+                                const float* mats_28x16, uint32_t valid_bones_mask) {
+    const Mem m{ rdram };
+    uint32_t total = 0;
+    for (int k = 1; k < 20; k++) {
+        const uint32_t* row = bones_28x6 + k * 6;
+        if (!row[1]) continue;
+        const uint32_t n = row[5];
+        if (!n) continue;
+        const float* Mk = mats_28x16 + k * 16;
+        float I[9];
+        inv3(Mk, I);
+        const uint32_t* e = reinterpret_cast<const uint32_t*>(m.at(table + row[4]));
+        const uint32_t vb = vtx + row[2];
+        for (uint32_t i = 0; i < n; i++, e += 7) {
+            const float px = reinterpret_cast<const float*>(e)[1], py = reinterpret_cast<const float*>(e)[2], pz = reinterpret_cast<const float*>(e)[3];
+            const uint32_t bb = e[4];
+            const float w0 = reinterpret_cast<const float*>(e)[5], w1 = reinterpret_cast<const float*>(e)[6];
+            const float wt[3] = { w0, w1, 1.0f - w0 - w1 };
+            float wx = 0.0f, wy = 0.0f, wz = 0.0f;
+            for (int j = 0; j < 3; j++) {
+                const float w = wt[j];
+                if (w < 0.001f) continue;
+                int b = static_cast<int>((bb >> (24 - 8 * j)) & 0xFFu);
+                if (b < 1 || b >= BONE_N || ((valid_bones_mask >> b) & 1u) == 0u) b = k;
+                const float* q = mats_28x16 + b * 16;
+                wx += w * (px * q[0] + py * q[4] + pz * q[8] + q[12]);
+                wy += w * (px * q[1] + py * q[5] + pz * q[9] + q[13]);
+                wz += w * (px * q[2] + py * q[6] + pz * q[10] + q[14]);
+            }
+            wx -= Mk[12]; wy -= Mk[13]; wz -= Mk[14];
+            const uint32_t v = vb + e[0] * 16u;
+            m.w16(v, fix16(wx * I[0] + wy * I[3] + wz * I[6]));
+            m.w16(v + 2u, fix16(wx * I[1] + wy * I[4] + wz * I[7]));
+            m.w16(v + 4u, fix16(wx * I[2] + wy * I[5] + wz * I[8]));
+        }
+        total += n;
+    }
+    return total;
+}
+
+// Poses the high-detail hands: applies each entry's finger shape (one of
+// five; an out-of-range number counts as the first) to its vertices.
+void arcade_hd_hand_native(uint8_t* rdram, uint32_t e, uint32_t n, uint32_t vb, uint32_t tb, const int16_t* shape5) {
+    const Mem m{ rdram };
+    for (uint32_t i = 0; i < n; i++, e += 20u) {
+        const uint32_t idx = m.u32(e);
+        const uint32_t f = m.u8(e + 16u);
+        int amt = shape5[f < 5u ? f : 0u];
+        const uint32_t d = amt >= 0 ? e + 4u : e + 10u;
+        if (amt < 0) amt = -amt;
+        const uint32_t v = vb + idx * 16u, t = tb + idx * 16u;
+        for (uint32_t c = 0; c < 3u; c++) {
+            m.w16(v + c * 2u, static_cast<int16_t>(m.s16(t + c * 2u) + ((m.s16(d + c * 2u) * amt) >> 8)));
+        }
+    }
+}
+
+// Registers this file's functions under the names the mod imports them by.
 void arcade_hd_register_exports() {
     recomp::overlays::register_base_export("recomp_arcade_hd_blend", hd_blend);
     recomp::overlays::register_base_export("recomp_arcade_hd_hand", hd_hand);

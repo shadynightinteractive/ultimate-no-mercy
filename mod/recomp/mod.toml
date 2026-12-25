@@ -1,6 +1,6 @@
 [manifest]
 id = "nomercy_arcade"
-version = "0.87.0"
+version = "0.88.0"
 display_name = "Ultimate No Mercy"
 short_description = "Coin-op mode: credits, attract demos, continues; 1 player = Story Mode, 2 players = Versus."
 description = """
@@ -13,7 +13,7 @@ with all its match options). Only players who paid have working controllers; pla
 can join any time with a coin and Start. Lose a match and you get CONTINUE? 10..0: a coin and Start carry on \
 right where you left off. If nobody continues, it's GAME OVER and back to the title.
 
-The stage walk gets a low camera looking up at the wrestler. Knocked-down wrestlers get up \
+Knocked-down wrestlers get up \
 without the slow hurt get-ups, and matches run 15% faster than the original (Arcade speed, below). \
 Big Show is back on the roster, in Chris Benoit's box, with Funaki, Gangrel, Mosh, Thrasher, Droz, Mideon, the Mean Street Posse, the 1999 Undertaker, Raven, William Regal, Tiger Ali Singh, Jeff Jarrett and The Blue Meanie (WrestleMania 2000's), and Bret Hart, Jim Neidhart, Hollywood Hogan, Kevin Nash, Scott Hall, Randy Savage and Mr. Perfect (WCW/nWo Revenge's: on a REVENGE page of their own), and The Giant (WCW/nWo Revenge's: in Big Show's box, the Type arrows go on past Big Show's costumes to his), and Sting, Lex Luger, Goldberg, Rick Steiner, Scott Steiner, Booker T, Stevie Ray, Rey Mysterio, Roddy Piper and Eric Bischoff (WCW/nWo Revenge's, ports4: on the REVENGE pages).
 
@@ -193,20 +193,6 @@ type = "Bool"
 default = false
 
 [[manifest.config_options]]
-id = "stage_cam_arcade"
-name = "Low entrance camera (Arcade)"
-description = "Arcade mode: a low camera looking up at the wrestler on his stage walk."
-type = "Bool"
-default = true
-
-[[manifest.config_options]]
-id = "stage_cam_regular"
-name = "Low entrance camera (Regular)"
-description = "Regular mode: a low camera looking up at the wrestler on his stage walk (not in the attract's demos). Off: the game's own cameras."
-type = "Bool"
-default = false
-
-[[manifest.config_options]]
 id = "coin_sound"
 name = "Coin sound"
 description = "The sound a coin makes: one of the game's own (1-4), or none."
@@ -304,7 +290,7 @@ default = 0
 [[manifest.config_options]]
 id = "survivor_pick_b"
 name = "Survivor Series: team 2 picked"
-description = "How team 2's men past its first two are chosen: 0 at random (wrestlers only, never the same person as anyone in the match), 1 the player picks them on the Superstar Select after team 1's (survivor round 6, 2026-11-27: the user, \"allow user to select random for only opponent CPU team\")."
+description = "How team 2's men past its first two are chosen: 0 at random (wrestlers only, never the same person as anyone in the match), 1 the player picks them on the Superstar Select after team 1's (survivor round 6, 2026-11-27)."
 type = "Number"
 min = 0
 max = 1
@@ -384,6 +370,13 @@ name = "Royal Rumble: starts with four"
 description = "A Royal Rumble from the game's own menus starts with four in the ring. Off: two at the bell (one on one, as the real one), the rest on the clock."
 type = "Bool"
 default = false
+
+[[manifest.config_options]]
+id = "full_entrances"
+name = "Full Entrances"
+description = "Play full continuous match entrances from the stage curtain down the ramp and into the ring, with signature turnbuckle/apron/in-ring taunts, lighting, and tag team entrances. Off: stock No Mercy short stage entrances."
+type = "Bool"
+default = true
 
 [[manifest.config_options]]
 id = "titantron"
@@ -491,6 +484,20 @@ name = "No women / announcers in the Rumble"
 description = "The single-player Royal Rumble's field leaves out the women (Chyna excepted), Jim Ross and Earl Hebner."
 type = "Bool"
 default = true
+
+[[manifest.config_options]]
+id = "rumble_entrant_cam"
+name = "Rumble: entrant camera"
+description = "Royal Rumble: off (ZOOM), the game's own -- each entrant's walk to the ring takes the camera and holds play until he is in. On (MATCH VIEW): the camera stays on the match, which takes him in as he comes, and play goes on during his walk."
+type = "Bool"
+default = false
+
+[[manifest.config_options]]
+id = "rumble_ring_cam"
+name = "Rumble: ring camera"
+description = "Royal Rumble: off (ALL MEN), the game's own -- the camera keeps every man in the match in view. On (FOLLOW PLAYERS): with a player's man in the match it frames the players' men and the men they fight; with none, every man."
+type = "Bool"
+default = false
 
 [[manifest.config_options]]
 id = "rumble_one_each"
@@ -1037,7 +1044,7 @@ default = 0
 [[manifest.config_options]]
 id = "qa_sv_size"
 name = "QA: the Survivor Series page's size"
-description = "For testing only (survivor round 6): the Regular driver sets the Survivor Series MATCH page's Teams to this many a side (0: as it is) (src/logic.c)."
+description = "For testing only (survivor): the Regular driver sets the Survivor Series MATCH page's Teams to this many a side (0: as it is) (src/logic.c)."
 type = "Number"
 min = 0
 max = 8
@@ -1046,9 +1053,42 @@ precision = 0
 default = 0
 
 [[manifest.config_options]]
+id = "qa_m7_walk"
+name = "QA: a MATCH page worked by presses"
+description = "For testing only (svladder): 1, the Regular driver works the Survivor Series / Lumberjack MATCH page by presses only, the cursor never written (src/logic.c)."
+type = "Number"
+min = 0
+max = 1
+step = 1
+precision = 0
+default = 0
+
+[[manifest.config_options]]
+id = "qa_m7_key"
+name = "QA: the press that leaves a MATCH page"
+description = "For testing only (svladder): the drivers' press that leaves a MATCH page -- 0 A, 1 R, 2 L, 3 Start (src/logic.c)."
+type = "Number"
+min = 0
+max = 3
+step = 1
+precision = 0
+default = 0
+
+[[manifest.config_options]]
+id = "qa_m7_row"
+name = "QA: the row a MATCH page is left from"
+description = "For testing only (svladder): the Regular page's row the leaving press is made on; Arcade: 3, the Ladder Match row (src/logic.c)."
+type = "Number"
+min = 0
+max = 15
+step = 1
+precision = 0
+default = 0
+
+[[manifest.config_options]]
 id = "qa_sv_mask"
 name = "QA: the Survivor Series page's Select teams"
-description = "For testing only (survivor round 6): 4 + the teams the Regular driver makes Select on the Survivor Series MATCH page (bit 0 team 1, bit 1 team 2); 0 leaves them (src/logic.c)."
+description = "For testing only (survivor): 4 + the teams the Regular driver makes Select on the Survivor Series MATCH page (bit 0 team 1, bit 1 team 2); 0 leaves them (src/logic.c)."
 type = "Number"
 min = 0
 max = 7
@@ -1059,7 +1099,7 @@ default = 0
 [[manifest.config_options]]
 id = "qa_tl_state"
 name = "QA: the target lists' measure"
-description = "For testing only (survivor round 7): set, state.csv lj_q / lj_r carry the strikes' and grabs' target lists' measure in any match: the lists built, the teammates a team match takes off them, the strike lists holding the striker's partner (src/logic.c qa_state, teams.c teams_target_list)."
+description = "For testing only (survivor): set, state.csv lj_q / lj_r carry the strikes' and grabs' target lists' measure in any match: the lists built, the teammates a team match takes off them, the strike lists holding the striker's partner (src/logic.c qa_state, teams.c teams_target_list)."
 type = "Number"
 min = 0
 max = 1
@@ -1213,7 +1253,7 @@ default = 0
 [[manifest.config_options]]
 id = "qa_lj_set"
 name = "QA: the lumberjacks set"
-description = "For testing only (ljtwitch): 1 -- a QA Lumberjack match takes the twelve lumberjacks of the user's 2026-11-23 match (Savage, D-Lo Brown, La Parka, Brickowski, Taka Michinoku, British Bulldog, Shane McMahon, Han Zo Mon, Raven, Sting, X-Pac, Dean Malenko -- mostly imported men) instead of a draw (src/lumberjack.c)."
+description = "For testing only (ljtwitch): 1 -- a QA Lumberjack match takes the twelve lumberjacks of a 2026-11-23 play-test match (Savage, D-Lo Brown, La Parka, Brickowski, Taka Michinoku, British Bulldog, Shane McMahon, Han Zo Mon, Raven, Sting, X-Pac, Dean Malenko -- mostly imported men) instead of a draw (src/lumberjack.c)."
 type = "Number"
 min = 0
 max = 1
@@ -1283,6 +1323,28 @@ description = "For testing only (guestref): player 1's controller is pressed as 
 type = "Number"
 min = 0
 max = 2
+step = 1
+precision = 0
+default = 0
+
+[[manifest.config_options]]
+id = "qa_gr_taunt"
+name = "QA: player 1 taunts"
+description = "For testing only (revreview): with qa_gr_p1, player 1 also taunts every so many seconds of the match clock where he is free to (the N64 stick flicked up, down, right, left in turn); 0: never."
+type = "Number"
+min = 0
+max = 120
+step = 1
+precision = 0
+default = 0
+
+[[manifest.config_options]]
+id = "qa_animcols"
+name = "QA: animation files with a plain force"
+description = "For testing only (revreview): with a scenario's force and no qa_fsub, state.csv's bs_tries / bs_grabs still give the animation file each of the first two slots plays."
+type = "Number"
+min = 0
+max = 1
 step = 1
 precision = 0
 default = 0
@@ -1420,6 +1482,17 @@ precision = 0
 default = 0
 
 [[manifest.config_options]]
+id = "qa_of_wx"
+name = "QA: the same fight outside, at the west barricade"
+description = "For testing only (wwe13scale): with qa_outfight, every period the west spot by the barricade alone -- slot qa_of_b at x minus this, slot qa_of_a 55 nearer the ring, facing each other; 0 off (src/logic.c qa_outfight_step)."
+type = "Number"
+min = 0
+max = 4000
+step = 1
+precision = 0
+default = 0
+
+[[manifest.config_options]]
 id = "qa_watch1"
 name = "QA: watched word 1"
 description = "For testing only: a RAM offset (address - 0x80000000) whose writes the QA write-watch logs (0: none)."
@@ -1444,10 +1517,10 @@ default = 0
 [[manifest.config_options]]
 id = "qa_table"
 name = "QA: run at the announce table"
-description = "For testing only (QA singles match): every 10 s the CPU's first Superstar is put beside the announce table and runs at it (C-up, the d-pad toward it) -- at the announcers' depth, then at the table's front, from either side. 2: the same with the table's collision as it was before the fix (to see the bug); 3: its side walls solid as well."
+description = "For testing only (QA singles match): every 10 s the CPU's first Superstar is put beside the announce table and runs at it (C-up, the d-pad toward it) -- at the announcers' depth, then at the table's front, from either side. 2: the same with the table's collision as it was before the fix (to see the bug); 3: its side walls solid as well. 4: the table broken the game's own way -- both men put up on its top every so often, the CPU grapples and does his move until it breaks."
 type = "Number"
 min = 0
-max = 3
+max = 4
 step = 1
 precision = 0
 default = 0

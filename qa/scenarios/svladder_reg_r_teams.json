@@ -1,0 +1,43 @@
+{
+  "about": "svladder 2026-11-28 (a player's report: picking Survivor Series played a Ladder Match; the PLAYER page changed with the Teams row): Regular, the Survivor Series MATCH page worked as a player works it (qa_m7_walk: presses only), Teams RIGHT to 5 on 5, then R -- the tab to PLAYER -- with the cursor on the Teams row (qa_m7_key 1, qa_m7_row 1). On 0.87.0 the game confirms the Teams row itself: its label is Ladder Match's 0x8525, so the set-up bits are a Ladder single (0x41) and the Survivor Series is not asked for. The REPRO: these expectations describe the bug.",
+  "match": "arcade",
+  "wrestlers": [
+    "STEVE AUSTIN",
+    "THE ROCK",
+    "TRIPLE H",
+    "UNDERTAKER"
+  ],
+  "matches": 0,
+  "seconds": 300,
+  "speed": 6,
+  "shots": 6.0,
+  "options": {
+    "game_mode": "Regular",
+    "settings_version": 5,
+    "qa_modes": 1,
+    "qa_reg": 13,
+    "qa_sv_menu": 1,
+    "qa_sv_size": 5,
+    "qa_m7_walk": 1,
+    "qa_m7_key": 1,
+    "qa_m7_row": 1
+  },
+  "shot_when": "($c.mode -eq 0 -and $c.screen -in 2,6,7,21) -or ($c.mode -eq -2 -and $c.match_frames -ne 65535)",
+  "expect": [
+    {
+      "name": "the walk: DOWN from Tag Match landed on Teams, Teams set to 5 by RIGHT, the press made on the Teams row (row 1)",
+      "when": "any",
+      "check": "((m7_walk >> 4) & 0xF) == 1 and ((m7_walk >> 8) & 0xF) == 1 and ((lj_n >> 24) & 0xF) == 5"
+    },
+    {
+      "name": "REPRO: R on the Teams row left the MATCH page for PLAYER (screen 6) as a LADDER SINGLE (set-up bits 0x41), the cursor's row 1, the Survivor Series not asked for",
+      "when": "any",
+      "check": "(mt_conf & 0xFFFF) == 0x41 and ((mt_conf >> 16) & 0xFF) == 6 and ((mt_conf >> 24) & 1) == 0 and ((mt_conf >> 28) & 0xF) == 1"
+    },
+    {
+      "name": "the match that followed started (the Ladder match)",
+      "when": "any",
+      "check": "mode == -2 and match_frames != 0xFFFF and match_frames > 30"
+    }
+  ]
+}

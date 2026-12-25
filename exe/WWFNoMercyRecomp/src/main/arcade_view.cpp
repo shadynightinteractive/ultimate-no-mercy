@@ -6,6 +6,7 @@
 // WCW_NATIVE_INTERP=0: only the game's own frames (to compare). WCW_NATIVE_VSYNC=0: no waiting for the screen (to measure).
 // As it stands, unset or WCW_NATIVE_VIEW=3: the N64 renderer isn't started at all: this is the renderer the game has (arcade_view_make_renderer), drawing straight into the game's window.
 // (no2k15, 2026-11-23: WCW_NATIVE_PAK / native_view.pak, the WWE 2K15 test slots' HD pictures, are gone with them.) WCW_NATIVE_SHOTS=folder: a picture every few seconds. Written to no game state.
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -13,11 +14,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
+#include <fstream>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #define XXH_INLINE_ALL
@@ -27,17 +32,51 @@
 #include "ultramodern/renderer_context.hpp"
 #include "librecomp/helpers.hpp"
 #include "librecomp/overlays.hpp"
+#include "native/nm_render_scene.h"
+#include "native/nm_show_opening.h"
+#include "crowd_brawl_layout.h"
+#include "stock_crowd_layout.h"
 
 extern "C" bool wcw_rt_camera_proj(float* out);     // (raytracing.cpp: the projection, latched as the game builds its camera)
 
 #include <filesystem>
 std::vector<std::filesystem::path> arcade_wrestlers_hd_pictures();     // (arcade_wrestlers.cpp)
+std::filesystem::path arcade_arenas_picture(int& which);      // ([wwe13 2026-11-28] arcade_arenas.cpp: the folder arena in play's pieces file)
+bool arcade_arenas_stock_shell_active();                      // (arcade_arenas.cpp: neutral WWE '13 stadium shell active for stock No Mercy ring arena)
+int arcade_arenas_stock_shell_venue();                        // (arcade_arenas.cpp: active stock venue 0..9 when stock_shell is active, else -1)
+bool arcade_arenas_classic_wwe13_active();                    // (arcade_arenas.cpp: classic No Mercy N64 floor, barricade, 2D crowd & stands inside WWE '13 arena)
+bool arcade_arenas_outdoor_active();                          // (arcade_arenas.cpp: outdoor venue without indoor upper deck)
+std::filesystem::path arcade_arenas_stands();                 // ([wwe13crowd step 4] arcade_arenas.cpp: its stands file)
+std::filesystem::path arcade_arenas_signs();                  // ([wwe13crowd step 12] arcade_arenas.cpp: its signs file)
+#include "wwe13/wwe13_stands.h"
+#include "wwe13/wwe13_wrestler.h"
+#include "akicrowd/aki_crowd_gen.h"
+#include "arcade_host.h"
+std::shared_ptr<const aki_crowd::Pool> arcade_aki_crowd_pool(const std::array<aki_crowd::Skeleton, aki_crowd::GROUPS>& skeletons, std::string& why);
 bool arcade_texpacks_apply(uint64_t name, uint32_t& w, uint32_t& h, std::vector<uint8_t>& rgba);    // (arcade_texpacks.cpp)
+#include "arcade_enhanced_sprites.h"
 #include "arcade_platform.h"
-#include "arcade_view_shared.h"     // (the frame's types and what the reader shares with the picture's backend)
+#include "arcade_host.h"
+#include "arcade_view_shared.h"
+#include "arcade_hd_overlay.h"
+#include "career_font_atlas.h"
+#include "career_ui_canvas.h"
+#include "lodepng/lodepng.h"     // (the frame's types and what the reader shares with the picture's backend)
+bool arcade_arenas_lighting_in_play(int builtin_arena_id, arcade_view::ArenaLighting& out);  // (arcade_arenas.cpp)
+void arcade_arenas_stage_movies(std::filesystem::path& wall, std::filesystem::path& banner); // (arcade_arenas.cpp)
+bool arcade_wrestlers_material_for_id(int roster_id, arcade_view::WrestlerMaterial& out);    // (arcade_wrestlers.cpp)
+bool arcade_wrestlers_portrait_ci4(const std::string& sid, uint8_t out_2080[2080]);          // (arcade_wrestlers.cpp)
+size_t arcade_rom_read_file_host(uint16_t file_id, uint8_t* dst, size_t cap);                // (native_files.cpp)
+bool arcade_rom_font_data(std::vector<uint8_t>& out_glyphs_4477, std::string& out_char_order); // (native_files.cpp)
 #include "arcade_view_gpu.h"
 #include "arcade_media.h"     // (2026-11-10: a folder wrestler's Titantron video from a common-format file: the picture due now)
+#include "arcade_rice_hires.h" // (scoped per-wrestler and per-arena Rice/GlideN64 hi-res texture replacement)
+int arcade_arenas_in_play_index(); // (arcade_arenas.cpp)
 #include "nm_replay.h"        // [replay 2026-11-14] nm_headless
+#include "native/nm_host_bridge.h"
+#include "native/native_targeting.h"
+#include "native/native_hiac.h"
+#include "native/native_tron.h"
 
 extern uint64_t total_vis;      // (ultramodern events.cpp: the game's retraces, 60 a second of its clock) [visual 2026-11-19]
 
@@ -45,11 +84,30 @@ namespace arcade_view {
 
 
 static bool on_, checked_; int mode_;
+std::atomic<void*> target_hwnd{ nullptr };
 // the operator menu's PICTURE page (logic.c): as it's set, all the time
 std::atomic<uint32_t> screen_hz{ 60 };      // the screen's rate: looked up now and then on the picture's thread (the mode lookup's a slow call, sharing Windows's window locks)
-std::atomic<int> pic_window{ 0 }, pic_shape{ 0 }, pic_smooth{ 1 }, pic_limit{ 0 }, pic_crt{ 0 }, pic_hdr{ 0 };
+static int parse_graphics_mode_str(const char* s) {
+    if (!s || !s[0]) return -1;
+    if (std::strcmp(s, "enhanced") == 0 || std::strcmp(s, "ENHANCED") == 0 ||
+        std::strcmp(s, "aaa") == 0 || std::strcmp(s, "AAA") == 0 ||
+        std::strcmp(s, "ultra") == 0 || std::strcmp(s, "ULTRA") == 0 ||
+        std::strcmp(s, "1") == 0 || std::strcmp(s, "2") == 0) return 1;
+    if (std::strcmp(s, "classic") == 0 || std::strcmp(s, "CLASSIC") == 0 || std::strcmp(s, "0") == 0) return 0;
+    return std::atoi(s) >= 1 ? 1 : 0;
+}
+static int initial_graphics_mode() {
+    if (const char* env_g = std::getenv("WCW_NATIVE_GRAPHICS"); env_g && env_g[0]) {
+        return parse_graphics_mode_str(env_g);
+    }
+    if (const char* env_m = std::getenv("NM_RENDER_MODE"); env_m && env_m[0]) {
+        return parse_graphics_mode_str(env_m);
+    }
+    return 0;
+}
+std::atomic<int> pic_window{ 0 }, pic_shape{ 0 }, pic_smooth{ 1 }, pic_limit{ 0 }, pic_crt{ 0 }, pic_hdr{ 0 }, pic_graphics{ initial_graphics_mode() };
 extern const float SHAPES[6]; const float SHAPES[6] = { 4.0f / 3.0f, 16.0f / 9.0f, 16.0f / 10.0f, 21.0f / 9.0f, 3.0f / 4.0f, 9.0f / 16.0f };
-static uint64_t frame_no_; static std::vector<uint64_t> last_use_; static std::vector<int> dead_;
+static std::vector<uint64_t> last_use_; static std::vector<uint64_t> tex_bytes_; static std::vector<int> dead_; static std::vector<int> w13_dead_next_;
 std::mutex mtx_;
 static Frame building_; Frame ready_; bool have_ready_;
 static std::thread thread_;
@@ -58,9 +116,45 @@ static std::thread thread_;
 // (HD_MEN: arcade_view_shared.h)
 static u32 hd_pack_[HD_MEN];
 static const int HD_TEX_W = 64, HD_TEX_H = 32;
+static std::atomic<bool> smooth_normals_on_{ true };
+static std::atomic<bool> atmosphere_on_{ true };
+static std::atomic<bool> hd_sprites_on_{ env_int("WCW_HD_SPRITES", 1) != 0 };
+static std::atomic<bool> texpack_flush_pending_{ false };
+static uint64_t frame_no_;
 static std::unordered_map<uint64_t, int> tex_ids_; static int next_tex_ = HD_MEN * 6;     // (0 .. HD_MEN x 6 - 1: the full-detail men's pictures, their folders' pictures.pak)
+static std::deque<std::pair<uint64_t, int>> free_tex_pending_;
+static std::vector<int> free_tex_;
+static std::unordered_set<int> free_tex_set_;
+static constexpr uint64_t TEX_ID_REUSE_DELAY = 120u;     // (~4 s cooldown so D3D12/Vulkan finish retiring dead IDs before reuse)
+static uint64_t estimate_tex_bytes(u32 w, u32 h, bool mips) {
+    const uint64_t base = uint64_t(w) * uint64_t(h) * 4ull;
+    return mips ? (base + base / 3ull) : base;
+}
+static void retire_tex_ids(const std::vector<int>& ids) {
+    for (int id : ids) {
+        if (id >= 0 && size_t(id) < tex_bytes_.size()) tex_bytes_[size_t(id)] = 0;
+        if (id >= HD_MEN * 6 && free_tex_set_.insert(id).second) {
+            free_tex_pending_.push_back({ frame_no_ + TEX_ID_REUSE_DELAY, id });
+        }
+    }
+}
+static int alloc_tex_id() {
+    while (!free_tex_pending_.empty() && free_tex_pending_.front().first <= frame_no_) {
+        free_tex_.push_back(free_tex_pending_.front().second);
+        free_tex_pending_.pop_front();
+    }
+    if (!free_tex_.empty()) {
+        const int id = free_tex_.back();
+        free_tex_.pop_back();
+        free_tex_set_.erase(id);
+        return id;
+    }
+    return next_tex_++;
+}
 static std::vector<NewTex> fresh_tex_;
 
+// Whether the native renderer is in use. It always is now; the first call
+// sets the mode.
 static bool enabled_() {
     if (!checked_) { checked_ = true; mode_ = 3; on_ = true; }
     return on_;
@@ -68,14 +162,16 @@ static bool enabled_() {
 
 struct Mem {
     uint8_t* rdram;
-    uint8_t* at(u32 a) const { return rdram + (a - 0x80000000u); }
+    uint8_t* at(u32 a) const { return rdram + (a - nm::host::mem_addr::rdram_base); }
     u32 u32_(u32 a) const { return *reinterpret_cast<u32*>(at(a)); }
     float f32(u32 a) const { return *reinterpret_cast<float*>(at(a)); }
     int16_t s16(u32 a) const { return *reinterpret_cast<int16_t*>(at(a ^ 2u)); }
     uint16_t u16(u32 a) const { return *reinterpret_cast<uint16_t*>(at(a ^ 2u)); }
     u8 u8_(u32 a) const { return *at(a ^ 3u); }
 };
-static u32 kseg(u32 a) { return (a & 0x1FFFFFFFu) | 0x80000000u; }
+// An address as the game's ordinary (KSEG0) address, whichever segment form
+// it came in.
+static u32 kseg(u32 a) { return (a & 0x1FFFFFFFu) | nm::host::mem_addr::rdram_base; }
 
 // an N64 fixed-point matrix (item + 0x38 + slot * 64): the frame's world x view x projection: points are row vectors
 static void fixed_matrix(const Mem& m, u32 a, float* o) {
@@ -85,6 +181,8 @@ static void fixed_matrix(const Mem& m, u32 a, float* o) {
         o[i * 2 + 1] = int32_t((hi << 16) | (lo & 0xFFFFu)) / 65536.0f;
     }
 }
+// Inverts a 4x4 matrix by Gauss-Jordan elimination with partial pivoting.
+// Returns false if the matrix can't be inverted.
 static bool inverse4(const float* m, float* o) {
     float a[4][8];
     for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) { a[r][c] = m[r * 4 + c]; a[r][c + 4] = r == c; }
@@ -112,13 +210,14 @@ struct St {
     u32 other_l = 0; bool persp = false; uint64_t mhash = 0;   // (the render mode; the matrix in force a perspective one, and its contents' hash: depth_mode)
     bool see_cam = false;                                 // [selbg 2026-11-20] (the matrix in force is the camera's projection after a plain move: see_pull may move its see-through draws)
     bool state_new = true;                                // (a command's changed how things are drawn since the last triangle: else that one's draw goes on, nothing worked out again)
-    u32 block = 0; bool by_plane = false;                 // (2026-11-15: the list's blocks so far -- a new one at each worked-out draw -- and whether this one's triangles take their layer from their plane: depth_mode)
+    u32 block = 0; bool by_plane = false; bool is_ring_rope = false; bool is_menu_row = false; // (2026-11-15: the list's blocks so far -- a new one at each worked-out draw -- and whether this one's triangles take their layer from their plane: depth_mode)
     float mv[10][16], proj[16]; int mv_n = 0;
     float vp_s[2] = { 240, 180 }, vp_t[2] = { 240, 180 };
     u32 pic = 0, zimg = 0, pic_w = 480; int pic_h = 360; int target = 0; float sci[4] = { 0, 0, 480, 360 };
     u32 fill = 0; float e1s = 0, e1t = 0, f1s = 0, f1t = 0;
 };
 
+// A 16-bit RGBA5551 colour as 8 bits a channel.
 static inline u32 rgba5551(u32 v) { const u32 r = ((v >> 11) & 31) * 255 / 31, g = ((v >> 6) & 31) * 255 / 31, b = ((v >> 1) & 31) * 255 / 31; return r | g << 8 | b << 16 | ((v & 1) ? 255u : 0u) << 24; }
 
 // ---- a native Titantron video (2026-11-10) -------------------------------------------------------------------------------
@@ -129,12 +228,12 @@ static inline u32 rgba5551(u32 v) { const u32 r = ((v >> 11) & 31) * 255 / 31, g
 // screen are exactly the game's.
 // Which half of the frame a rectangle's texture is: 0 the top, 1 the bottom; -1: not the video frame.
 static int native_video_half(u32 tex_img) {
-    static const u32 TEXELS[2] = { 0x806E8100u + 16u + 512u, 0x806EA000u + 16u + 512u };     // (TRON_FRAME, TRON_FRAME_B: header, palette, then 64 x 64)
+    static const u32 TEXELS[2] = { nm::host::view_addr::tron_frame + 16u + 512u, nm::host::view_addr::tron_frame_b + 16u + 512u };     // (TRON_FRAME, TRON_FRAME_B: header, palette, then 64 x 64)
     for (u32 frame : TEXELS) { if (tex_img == frame) return 0; if (tex_img == frame + 2048u) return 1; }
     return -1;
 }
 // How a native video lies on the screen: THE ONE PLACE that decides it. It fills the screen's part and is cropped evenly
-// at the middle, never stretched and never with bars (the user, 2026-11-10: as the stock Titantrons fill the screen; a
+// at the middle, never stretched and never with bars (decided 2026-11-10: as the stock Titantrons fill the screen; a
 // 16:9 file loses about a tenth of its height). A fit / fill choice, if one is wanted later, goes here.
 // shape: the part's width over its height; video: the picture's. -> the part of the picture shown, 0..1: u0, v0, u1, v1.
 static void native_video_crop(float shape, float video, float* uv) {
@@ -143,13 +242,82 @@ static void native_video_crop(float shape, float video, float* uv) {
     if (video < shape) { const float keep = video / shape; uv[1] = 0.5f - 0.5f * keep; uv[3] = 0.5f + 0.5f * keep; }      // (taller than the screen: top and bottom go)
     else { const float keep = shape / video; uv[0] = 0.5f - 0.5f * keep; uv[2] = 0.5f + 0.5f * keep; }                     // (wider: the sides go)
 }
+// [wwe13crowd step 13] The Titantron's video as the video pass drew it into the Titantron's picture (tron.c video_pass: its frame's
+// two halves, the rectangles native_video_half knows), in the frame being read and in the last whole frame: whether it was a native
+// video (the exe's decoded picture) and the game's own video frame it drew (the TEX in memory: 16-byte header, 256 RGBA16 colours,
+// 64 x 64 CI8). A WWE '13 arena's movie screens show that video (w13_piece): so they show it exactly while the Titantron's own
+// feature shows the entrant's video -- its options, its entrant, its music, its no-video rule are the feature's.
+struct TronVideo { uint64_t frame = ~0ull; bool native = false; u32 game_frame = 0; };
+static TronVideo tron_video_cur_, tron_video_;
+static uint64_t tron_live_cur_ = ~0ull, tron_live_ = ~0ull;
+static float stock_overhead_rig_alpha_ = 1.0f;
+static bool stock_overhead_rig_blocked_ = false;
+static float w13_min_overhead_alpha_ = 1.0f;
+// Notes that the Titantron's video was drawn this frame, whether it is a
+// native video or the game's own, and which of the game's video frames it
+// was.
+static void tron_video_seen(u32 tex_img, int half, bool native) {
+    if (tron_video_cur_.frame != frame_no_) { tron_video_cur_ = TronVideo{}; tron_video_cur_.frame = frame_no_; }
+    tron_video_cur_.native = native;
+    tron_video_cur_.game_frame = tex_img - 16u - 512u - u32(half) * 2048u;
+}
+
+// The renderer's texture for the game's current tile, uploaded if it hasn't
+// been seen before. Special negative results stand for the Titantron's own
+// pictures and for "nothing to draw" (no image, an impossible size, an
+// address outside memory). A wrestler's full-detail picture is recognised by
+// its address. A picture's identity includes all of its texels, since an
+// animated one changes in place.
+// Resolves the active wrestler roster ID and costume index (0..3, or -1 if unknown) for a model slot
+// across ALL screens (Superstar Select, VS Screen, CAW, Entrances, and Matches), or 0 if empty.
+static int active_wrestler_for_slot(const Mem& m, u32 wslot, int& out_costume) {
+    out_costume = -1;
+    if (wslot >= SIX_SLOTS) return 0;
+    // model_slot_superstars (0x804DC500) & model_slot_costumes (0x804DC540) are the authoritative 1-to-1
+    // owners of model_slot_bones[wslot] written by maf_load_model_slot on Select, VS, CAW, Entrance, and Match.
+    constexpr u32 kModelSlotSuperstars = 0x804DC500u;
+    constexpr u32 kModelSlotCostumes   = 0x804DC540u;
+    const u32 mcos_addr = kModelSlotCostumes + wslot;
+    if (mcos_addr < nm::host::mem_addr::readable_end) {
+        const s8 c = static_cast<s8>(m.u8_(mcos_addr));
+        if (c >= 0 && c < 4) out_costume = int(c);
+    }
+    const u32 msid_addr = kModelSlotSuperstars + wslot * 2u;
+    if (msid_addr + 2u < nm::host::mem_addr::readable_end) {
+        const s16 raw = static_cast<s16>(m.u16(msid_addr));
+        if (raw > 0) return int(raw & 0x0FFFu);
+    }
+    const u32 rid_addr = SIX_8016B920 + wslot * 2u;
+    if (rid_addr + 2u < nm::host::mem_addr::readable_end) {
+        const s16 raw = static_cast<s16>(m.u16(rid_addr));
+        if (raw > 0) return int(raw & 0x0FFFu);
+    }
+    return 0;
+}
+
+static int active_wrestler_id_for_slot(const Mem& m, u32 wslot) {
+    int unused_costume = -1;
+    return active_wrestler_for_slot(m, wslot, unused_costume);
+}
+
+// Resolves the active wrestler roster ID and costume for the current draw state's bone node, or 0 if not a wrestler bone.
+static int active_wrestler_for_state(const Mem& m, const St& s, int& out_costume) {
+    out_costume = -1;
+    const u32 key_lo = static_cast<u32>(s.key & 0xFFFFFFFFu);
+    const u32 node = (key_lo >= nm::host::mem_addr::rdram_min && key_lo + 4u < nm::host::mem_addr::readable_end) ? m.u32_(key_lo + 4u) : 0u;
+    const u32 bone_addr = (node >= SIX_80091CC0 && node < SIX_80091CC0 + SIX_SLOTS * 0x1810u) ? node
+                        : (key_lo >= SIX_80091CC0 && key_lo < SIX_80091CC0 + SIX_SLOTS * 0x1810u) ? key_lo : 0u;
+    if (bone_addr == 0u) return 0;
+    const u32 wslot = (bone_addr - SIX_80091CC0) / 0x1810u;
+    return active_wrestler_for_slot(m, wslot, out_costume);
+}
 
 static int texture_of(const Mem& m, const St& s) {
     const Tile& t = s.tiles[s.tile];
     const u32 img = s.tex_img;
     if (!img) return -2;
-    if (img == 0x806C0000u) return -1;                       // (the Titantron's picture: the target of its own)
-    if (img == 0x806C4000u) return -3;                       // (the same picture cut to a sign's own shape: tron.c mask_compose: its target too)
+    if (img == nm::host::view_addr::tron_picture) return -1;                       // (the Titantron's picture: the target of its own)
+    if (img == nm::host::view_addr::tron_masked_picture) return -3;                       // (the same picture cut to a sign's own shape: tron.c mask_compose: its target too)
     for (int man = 0; man < HD_MEN; man++) {
         if (hd_pack_[man] && img >= hd_pack_[man] && img < hd_pack_[man] + 6u * HD_TEX_W * HD_TEX_H * 2u) return man * 6 + int((img - hd_pack_[man]) / (HD_TEX_W * HD_TEX_H * 2u));
     }
@@ -162,11 +330,20 @@ static int texture_of(const Mem& m, const St& s) {
     else lb = t.line ? t.line * 8u : std::max<u32>(1u, (s.tex_imgw * bpp) / 8u);
     const u32 base = img + s.tex_oy * lb + (s.tex_ox * (4u << s.tex_siz)) / 8u;
     const u32 bytes = lb * h;
-    if (base + bytes >= 0xA0000000u || base < 0x80000000u) return -2;
+    if (base + bytes >= nm::host::mem_addr::readable_end || base < nm::host::mem_addr::rdram_base) return -2;
     const u32 img_ = base;
+    // Scoped per-wrestler / per-costume / per-arena Rice hi-res isolation (zero overhead when neither has hires/).
+    int wr_costume = -1;
+    const int wr_id = active_wrestler_for_state(m, s, wr_costume);
+    const bool wr_hires = (wr_id > 0) && arcade_rice::wrestler_has_hires(wr_id);
+    const int ar_idx = (!wr_hires && wr_id <= 0 && s.persp) ? arcade_arenas_in_play_index() : -1;
+    const bool ar_hires = (ar_idx >= 0) && arcade_rice::arena_has_hires(ar_idx);
     // (what it is: all of its texels, every time: an animated picture changes in place)
     const u32 tt_ = (s.other_h >> 14) & 3u;
-    const uint64_t key[3] = { uint64_t(img_) | uint64_t(lb) << 32, uint64_t(t.fmt | t.siz << 4 | w << 8 | h << 20), uint64_t(tt_) | uint64_t(t.pal) << 8 };
+    const uint64_t wr_cos_bits = (wr_costume >= 0 && wr_costume < 4) ? (uint64_t(wr_costume + 1) << 20) : 0ull;
+    const uint64_t scope_tag = wr_hires ? (0x100000000ull | wr_cos_bits | uint64_t(uint32_t(wr_id)))
+                             : ar_hires ? (0x200000000ull | uint64_t(uint32_t(ar_idx))) : 0ull;
+    const uint64_t key[4] = { uint64_t(img_) | uint64_t(lb) << 32, uint64_t(t.fmt | t.siz << 4 | w << 8 | h << 20), uint64_t(tt_) | uint64_t(t.pal) << 8, scope_tag };
     uint64_t hsh = XXH3_64bits(key, sizeof key);
     // (the palette on, in the other modes, and it's what the texels mean, whatever the tile's format says: 4 and 8 bits are indices: the THQ's logo is "IA8". Its entries RGBA 5551, or, the other setting, intensity and alpha)
     const u32 tt = (s.other_h >> 14) & 3u;
@@ -179,10 +356,11 @@ static int texture_of(const Mem& m, const St& s) {
     }
     auto it = tex_ids_.find(hsh);
     if (it != tex_ids_.end()) { if (size_t(it->second) < last_use_.size()) last_use_[it->second] = frame_no_; return it->second; }
-    NewTex n; n.id = next_tex_++;
+    NewTex n; n.id = alloc_tex_id();
     if (last_use_.size() <= size_t(n.id)) last_use_.resize(size_t(n.id) + 256, 0);
     last_use_[n.id] = frame_no_; n.w = w; n.h = h; n.rgba.resize(size_t(w) * h * 4);
     u32* out = reinterpret_cast<u32*>(n.rgba.data());
+    u32 max_ci = 0u;
     for (int y = 0; y < h; y++) {
         const u32 row = img_ + y * lb;
         for (int x = 0; x < w; x++) {
@@ -191,7 +369,9 @@ static int texture_of(const Mem& m, const St& s) {
             else if (t.siz == 1) v = m.u8_(row + x);
             else if (t.siz == 2) v = m.u16(row + x * 2);
             if (paletted) {
-                const u32 e = pal_mem_[(pal_at + (t.siz == 2u ? v >> 8 : v)) & 255u];      // (16 bits: the texel's first byte, as the hardware reads it)
+                const u32 ci = (t.siz == 2u ? v >> 8 : v) & 255u;
+                if (ci > max_ci) max_ci = ci;
+                const u32 e = pal_mem_[(pal_at + ci) & 255u];      // (16 bits: the texel's first byte, as the hardware reads it)
                 c = tt == 3u ? ((e >> 8) | (e >> 8) << 8 | (e >> 8) << 16 | (e & 255u) << 24) : rgba5551(e);
             }
             else if (t.fmt == 2) c = v | v << 8 | v << 16 | 255u << 24;
@@ -205,10 +385,250 @@ static int texture_of(const Mem& m, const St& s) {
             out[y * w + x] = c;
         }
     }
-    // A texture pack can replace it: arcade_texpacks.cpp. Its name is from its pixels and size alone, not where it's kept.
-    {
+    bool replaced = false;
+    if (wr_hires || ar_hires) {
+        const u32 rice_fmt = paletted ? 2u : t.fmt;
+        const u32 tex_crc = arcade_rice::calc_tex_crc([&](u32 o) { return m.u8_(img_ + o); }, u32(w), u32(h), t.siz, lb);
+        const u32 pal_crc = paletted ? arcade_rice::calc_pal_crc(pal_mem_, pal_at, max_ci + 1u) : 0u;
+        const u32 pal_crc_full = paletted ? arcade_rice::calc_pal_crc(pal_mem_, pal_at, pal_n) : 0u;
+        static const bool rice_trace = (std::getenv("WCW_RICE_TRACE") != nullptr);
+        if (wr_hires) {
+            replaced = arcade_rice::wrestler_apply_hires(wr_id, wr_costume, tex_crc, rice_fmt, t.siz, pal_crc, pal_crc_full, n.w, n.h, n.rgba);
+            if (rice_trace) {
+                std::fprintf(stderr, "[rice_trace] wr=0x%04X c=%d tex=%08X fmt=%u siz=%u pal=%08X pal_full=%08X %dx%d max_ci=%u -> %s\n",
+                    wr_id, wr_costume, tex_crc, rice_fmt, t.siz, pal_crc, pal_crc_full, w, h, max_ci, replaced ? "HIT" : "MISS");
+            }
+        } else if (ar_hires) {
+            replaced = arcade_rice::arena_apply_hires(ar_idx, tex_crc, rice_fmt, t.siz, pal_crc, pal_crc_full, n.w, n.h, n.rgba);
+            if (rice_trace) {
+                std::fprintf(stderr, "[rice_trace] ar=%d tex=%08X fmt=%u siz=%u pal=%08X pal_full=%08X %dx%d max_ci=%u -> %s\n",
+                    ar_idx, tex_crc, rice_fmt, t.siz, pal_crc, pal_crc_full, w, h, max_ci, replaced ? "HIT" : "MISS");
+            }
+        }
+        // Jabo Direct3D8 1.7 MD5 lookup (only computed when this wrestler/arena actually has Jabo MD5 PNGs).
+        const bool try_jabo = !replaced && ((wr_hires && arcade_rice::wrestler_has_jabo(wr_id)) ||
+                                            (ar_hires && arcade_rice::arena_has_jabo(ar_idx)));
+        if (try_jabo) {
+            auto apply_j = [&](const arcade_rice::JaboMd5& md5) -> bool {
+                return wr_hires ? arcade_rice::wrestler_apply_jabo(wr_id, wr_costume, md5, n.w, n.h, n.rgba)
+                                : arcade_rice::arena_apply_jabo(ar_idx, md5, n.w, n.h, n.rgba);
+            };
+            const size_t npx = size_t(w) * size_t(h);
+            arcade_rice::JaboMd5 jm{};
+            if ((paletted && tt == 2u) || (!paletted && t.fmt == 0 && t.siz == 2)) {
+                // D3DFMT_A1R5G5B5 little-endian: exact Jabo 1.7 surface layout for CI4/CI8 (RGBA5551 TLUT) & RGBA16.
+                std::vector<uint16_t> buf16(npx);
+                for (int y = 0; y < h; ++y) {
+                    const u32 row = img_ + y * lb;
+                    uint16_t* dst = buf16.data() + size_t(y) * size_t(w);
+                    for (int x = 0; x < w; ++x) {
+                        u32 e = 0;
+                        if (paletted) {
+                            u32 v = 0;
+                            if (t.siz == 0) { const u32 b = m.u8_(row + x / 2); v = (x & 1) ? (b & 15) : (b >> 4); }
+                            else if (t.siz == 1) v = m.u8_(row + x);
+                            else v = m.u16(row + x * 2) >> 8;
+                            e = pal_mem_[(pal_at + (v & 255u)) & 255u];
+                        } else {
+                            e = m.u16(row + x * 2);
+                        }
+                        dst[x] = static_cast<uint16_t>(((e & 1u) << 15) | ((e >> 1) & 0x7FFFu));
+                    }
+                }
+                jm = arcade_rice::calc_jabo_md5(buf16.data(), buf16.size() * 2u);
+                replaced = apply_j(jm);
+            } else {
+                // Non-1555 formats (IA4/IA8/IA16/I4/I8/RGBA32/CI+IA16): try D3DFMT_A4R4G4B4 LE then D3DFMT_A8R8G8B8 (BGRA).
+                std::vector<uint16_t> buf4444(npx);
+                for (size_t i = 0; i < npx; ++i) {
+                    const u32 px = out[i];
+                    const u32 r4 = (px >> 4) & 0xFu, g4 = (px >> 12) & 0xFu, b4 = (px >> 20) & 0xFu, a4 = (px >> 28) & 0xFu;
+                    buf4444[i] = static_cast<uint16_t>((a4 << 12) | (r4 << 8) | (g4 << 4) | b4);
+                }
+                jm = arcade_rice::calc_jabo_md5(buf4444.data(), buf4444.size() * 2u);
+                replaced = apply_j(jm);
+                if (!replaced) {
+                    std::vector<uint8_t> bgra(npx * 4u);
+                    for (size_t i = 0; i < npx; ++i) {
+                        const u32 px = out[i];
+                        bgra[i * 4 + 0] = static_cast<uint8_t>((px >> 16) & 0xFFu);
+                        bgra[i * 4 + 1] = static_cast<uint8_t>((px >> 8) & 0xFFu);
+                        bgra[i * 4 + 2] = static_cast<uint8_t>(px & 0xFFu);
+                        bgra[i * 4 + 3] = static_cast<uint8_t>((px >> 24) & 0xFFu);
+                    }
+                    jm = arcade_rice::calc_jabo_md5(bgra.data(), bgra.size());
+                    replaced = apply_j(jm);
+                }
+            }
+            if (rice_trace) {
+                std::fprintf(stderr, "[jabo_trace] %s=%d c=%d md5=%016llX%016llX fmt=%u siz=%u tt=%u %dx%d -> %s\n",
+                    wr_hires ? "wr" : "ar", wr_hires ? wr_id : ar_idx, wr_costume,
+                    (unsigned long long)jm.hi, (unsigned long long)jm.lo, t.fmt, t.siz, tt, w, h,
+                    replaced ? "HIT" : "MISS");
+            }
+        }
+    }
+    // A global texture pack can replace it if no scoped wrestler/arena hires matched: arcade_texpacks.cpp.
+    bool enhanced_replaced = false;
+    if (!replaced) {
         const uint64_t size_seed = uint64_t(w) << 32 | uint32_t(h);
-        arcade_texpacks_apply(XXH3_64bits_withSeed(n.rgba.data(), n.rgba.size(), size_seed), n.w, n.h, n.rgba);
+        const uint64_t tex_hash = XXH3_64bits_withSeed(n.rgba.data(), n.rgba.size(), size_seed);
+        const bool texpack_hit = arcade_texpacks_apply(tex_hash, n.w, n.h, n.rgba);
+        int enh_path = 0;
+        if (!texpack_hit && pic_graphics.load(std::memory_order_relaxed) != 0 &&
+            hd_sprites_on_.load(std::memory_order_relaxed)) {
+            // Path 1: Whole TEX\0 lookup + exact 4x sub-tile crop (handles 0xF4 overlapping tiles like 66x50 with ZERO seams!).
+            if (paletted && tt == 2u && arcade_enhanced_sprites::ready()) {
+                const u32 try_pal_n = (t.siz == 0u) ? 16u : ((t.siz == 1u) ? 256u : 0u);
+                const u32 hdr_back = 16u + try_pal_n * 2u;
+                if (try_pal_n > 0u && s.tex_img >= nm::host::mem_addr::rdram_base + hdr_back) {
+                    const u32 hdr = s.tex_img - hdr_back;
+                    if (m.u32_(hdr) == 0x54455800u) {
+                        const u32 fw = m.u16(hdr + 4u);
+                        const u32 fh = m.u16(hdr + 6u);
+                        const u8 fbpp = m.u8_(hdr + 8u);
+                        const u8 ffmt = m.u8_(hdr + 9u);
+                        const u32 fpal = m.u16(hdr + 10u);
+                        const u32 ox_mul = (fbpp == 4u && s.tex_siz == 1u) ? 2u : 1u;
+                        const u32 ox = s.tex_by_tile ? (s.tex_ox * ox_mul) : 0u;
+                        const u32 oy = s.tex_by_tile ? s.tex_oy : 0u;
+                        const u32 imgw_px = s.tex_imgw * ox_mul;
+                        const bool dims_ok = (fw > 0u && fh > 0u && fw <= 512u && fh <= 512u &&
+                                              fbpp == (t.siz == 0u ? 4u : 8u) && ffmt == 2u && fpal == try_pal_n &&
+                                              ox + u32(w) <= fw && oy + u32(h) <= fh &&
+                                              (!s.tex_by_tile || imgw_px == fw));
+                        const u32 pix_bytes = (fw * fh * fbpp) / 8u;
+                        if (dims_ok && s.tex_img + pix_bytes < nm::host::mem_addr::readable_end) {
+                            // Ensure runtime TLUT matches the TEX\0 file's embedded palette (so palette-flashing
+                            // sprites like SPECIAL!/DANGER fall through to Path 3 and keep their live flash colors!).
+                            bool pal_match = true;
+                            for (u32 pi = 0u; pi < try_pal_n; ++pi) {
+                                if (pal_mem_[(pal_at + pi) & 255u] != m.u16(hdr + 16u + pi * 2u)) {
+                                    pal_match = false;
+                                    break;
+                                }
+                            }
+                            if (pal_match) {
+                                // Fast per-RDRAM-address cache of whole TEX\0 RGBA hash so multi-tile 320x240
+                                // menus only decode/hash the whole image ONCE across all 20 tiles.
+                                struct WholeKey { u32 hdr; u32 fw_fh; uint64_t sig; uint64_t whole_hash; };
+                                static WholeKey s_wcache[8] = {};
+                                static size_t s_wcache_pos = 0;
+                                const uint64_t rsig = XXH3_64bits_withSeed(m.at(hdr & ~3u), std::min<size_t>(hdr_back + pix_bytes, 256u) & ~3u,
+                                                                           (uint64_t(fw) << 32) | fh);
+                                uint64_t whole_hash = 0;
+                                bool cached = false;
+                                for (const auto& ck : s_wcache) {
+                                    if (ck.hdr == hdr && ck.fw_fh == ((fw << 16) | fh) && ck.sig == rsig) {
+                                        whole_hash = ck.whole_hash;
+                                        cached = true;
+                                        break;
+                                    }
+                                }
+                                if (!cached) {
+                                    std::vector<u8> full_rgba(size_t(fw) * size_t(fh) * 4u);
+                                    u32* fout = reinterpret_cast<u32*>(full_rgba.data());
+                                    u32 fpal_rgba[256] = {};
+                                    for (u32 pi = 0u; pi < try_pal_n; ++pi) fpal_rgba[pi] = rgba5551(m.u16(hdr + 16u + pi * 2u));
+                                    const size_t fnpix = size_t(fw) * size_t(fh);
+                                    if (fbpp == 4u) {
+                                        for (size_t i = 0; i < fnpix; ++i) {
+                                            const u8 b = m.u8_(s.tex_img + u32(i >> 1));
+                                            fout[i] = fpal_rgba[(i & 1u) ? (b & 15u) : (b >> 4)];
+                                        }
+                                    } else {
+                                        for (size_t i = 0; i < fnpix; ++i) {
+                                            fout[i] = fpal_rgba[m.u8_(s.tex_img + u32(i))];
+                                        }
+                                    }
+                                    whole_hash = arcade_enhanced_sprites::hash_rgba(full_rgba.data(), full_rgba.size(), fw, fh);
+                                    s_wcache[s_wcache_pos++ & 7u] = { hdr, (fw << 16) | fh, rsig, whole_hash };
+                                }
+                                enhanced_replaced = arcade_enhanced_sprites::lookup_whole_and_crop(
+                                    whole_hash, fw, fh, ox, oy, u32(w), u32(h), n.w, n.h, n.rgba);
+                                if (enhanced_replaced) enh_path = 1;
+                            }
+                        }
+                    }
+                }
+            }
+            // Path 2: Exact single-tile lookup in pre-built pack (covers copied/relocated TEX\0 portraits & 16x16 glyphs).
+            if (!enhanced_replaced && arcade_enhanced_sprites::ready()) {
+                enhanced_replaced = arcade_enhanced_sprites::lookup_tile(tex_hash, n.w, n.h, n.rgba);
+                if (enhanced_replaced) enh_path = 2;
+            }
+            // Path 3: Fast native 4x xBR for dynamic 2D HUD text (wrestler nameplates, custom CAW names, palette-flashing sprites).
+            if (!enhanced_replaced && !s.persp) {
+                enhanced_replaced = arcade_enhanced_sprites::upscale_dynamic_2d(n.w, n.h, n.rgba);
+                if (enhanced_replaced) enh_path = 3;
+            }
+            static const bool enh_trace = env_int("WCW_ENH_SPRITE_TRACE", 0) != 0;
+            if (enh_trace && (!s.persp || enh_path != 0)) {
+                static int trace_n = 0;
+                if (trace_n < 160) {
+                    const u32 try_pal_n = (t.siz == 0u) ? 16u : ((t.siz == 1u) ? 256u : 0u);
+                    const u32 hdr_back = 16u + try_pal_n * 2u;
+                    const u32 tag = (try_pal_n > 0u && s.tex_img >= nm::host::mem_addr::rdram_base + hdr_back) ? m.u32_(s.tex_img - hdr_back) : 0u;
+                    std::fprintf(stderr, "[enh_trace] path=%d %dx%d->%dx%d persp=%d fmt=%u siz=%u tsiz=%u tt=%u bytile=%d imgw=%u ox=%u oy=%u img=%08X tag=%08X\n",
+                        enh_path, w, h, n.w, n.h, s.persp ? 1 : 0, t.fmt, t.siz, s.tex_siz, tt,
+                        s.tex_by_tile ? 1 : 0, s.tex_imgw, s.tex_ox, s.tex_oy, s.tex_img, tag);
+                    trace_n++;
+                }
+            }
+        }
+        // Bleed opaque neighbor RGB into transparent (a == 0) texels on N64 cutout textures (e.g. 0x153D/0x1F01
+        // female long hair top row) so anisotropic filtering never pulls white/grey transparent texels across seams.
+        const size_t npix = size_t(n.w) * size_t(n.h);
+        if (!enhanced_replaced && n.w > 1 && n.h > 1 && n.rgba.size() >= npix * 4u) {
+            bool has_zero = false, has_opaq = false;
+            for (size_t i = 0; i < npix; ++i) {
+                const u8 a = n.rgba[i * 4u + 3u];
+                if (a == 0u) has_zero = true; else if (a >= 16u) has_opaq = true;
+                if (has_zero && has_opaq) break;
+            }
+            if (has_zero && has_opaq) {
+                // Two-pass opaque-neighbor RGB bleed into transparent (a == 0) texels so bilinear /
+                // anisotropic filtering never pulls black/uninitialized RGB across alpha-cutout weapon
+                // or hair silhouettes.
+                std::vector<u8> filled(npix, 0u);
+                for (size_t i = 0; i < npix; ++i) {
+                    if (n.rgba[i * 4u + 3u] >= 16u) filled[i] = 1u;
+                }
+                for (int pass = 0; pass < 2; ++pass) {
+                    std::vector<u8> tmp = n.rgba;
+                    std::vector<u8> next_filled = filled;
+                    bool any_new = false;
+                    for (u32 y = 0; y < n.h; ++y) {
+                        for (u32 x = 0; x < n.w; ++x) {
+                            const size_t idx = size_t(y) * n.w + x;
+                            if (filled[idx]) continue;
+                            u32 sr = 0, sg = 0, sb = 0, cnt = 0;
+                            const u32 y0 = y ? y - 1 : 0, y1 = (y + 1 < n.h) ? y + 1 : n.h - 1;
+                            const u32 x0 = x ? x - 1 : 0, x1 = (x + 1 < n.w) ? x + 1 : n.w - 1;
+                            for (u32 ny = y0; ny <= y1; ++ny) {
+                                for (u32 nx = x0; nx <= x1; ++nx) {
+                                    const size_t nidx = size_t(ny) * n.w + nx;
+                                    if (filled[nidx]) {
+                                        const size_t no = nidx * 4u;
+                                        sr += n.rgba[no]; sg += n.rgba[no + 1u]; sb += n.rgba[no + 2u];
+                                        cnt++;
+                                    }
+                                }
+                            }
+                            if (cnt > 0u) {
+                                const size_t o = idx * 4u;
+                                tmp[o] = u8(sr / cnt); tmp[o + 1u] = u8(sg / cnt); tmp[o + 2u] = u8(sb / cnt);
+                                next_filled[idx] = 1u;
+                                any_new = true;
+                            }
+                        }
+                    }
+                    n.rgba.swap(tmp);
+                    filled.swap(next_filled);
+                    if (!any_new) break;
+                }
+            }
+        }
     }
     tex_ids_[hsh] = n.id;
     const int id = n.id;
@@ -218,6 +638,8 @@ static int texture_of(const Mem& m, const St& s) {
 
 // ---- taking matrices apart, and putting them back ------------------------------------------------------------------
 static float det3(const double a[3][3]) { return float(a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])); }
+// The rotation of a 3x3 matrix as a quaternion (x, y, z, w), choosing the
+// numerically safest of the four formulas.
 static void quat_of(const double r[3][3], float* q) {
     const double tr = r[0][0] + r[1][1] + r[2][2];
     double w, x, y, z;
@@ -256,6 +678,9 @@ static bool take_apart(const float* m, Dec& d) {
     d.t[0] = m[12]; d.t[1] = m[13]; d.t[2] = m[14];
     return true;
 }
+// Blends two decomposed matrices at fraction k into one: the rotations by
+// spherical interpolation along the shorter way (nearly equal ones linearly),
+// the rest in proportion.
 void put_together(const Dec& a, const Dec& b, float k, float* o) {
     float dot = a.q[0] * b.q[0] + a.q[1] * b.q[1] + a.q[2] * b.q[2] + a.q[3] * b.q[3];
     const float sg = dot < 0 ? -1.0f : 1.0f; dot *= sg;
@@ -274,7 +699,7 @@ void put_together(const Dec& a, const Dec& b, float k, float* o) {
 struct PrevXf { Dec d; float mvp[16]; bool ok; };
 struct Load { u32 start, count; };
 static std::unordered_map<uint64_t, PrevXf> xf_prev_, xf_cur_;
-// ---- depth for the world (2026-11-09, the user's issue 9: on stages some objects showed in front of what they're behind) -----------
+// ---- depth for the world (2026-11-09, play-test issue 9: on stages some objects showed in front of what they're behind) -----------
 // No Mercy has no depth buffer: it sorts each frame's items far to near by their centres (mod tron.c, func_80002400) and draws them
 // so, and two items that overlap in depth come out in the wrong order. Here the 3D world (a perspective matrix, drawn into the frame
 // or the Titantron's picture, not a rectangle) is drawn with depth: solid things test and write it, see-through ones (the render mode
@@ -284,7 +709,7 @@ static std::unordered_map<uint64_t, PrevXf> xf_prev_, xf_cur_;
 // King) is as before. WCW_NATIVE_DEPTH=0: the game's order only, as before this.
 int world_depth_on() { static const int v = getenv("WCW_NATIVE_DEPTH") && getenv("WCW_NATIVE_DEPTH")[0] ? atoi(getenv("WCW_NATIVE_DEPTH")) : 1; return v; }
 static std::unordered_map<uint64_t, int> layer_of_;     // (this frame: how many solid draws each matrix -- by its contents -- has had)
-// ---- layers by plane (2026-11-15, the user's playtest: "the Nitro logo on the background banners flickers") -----------------------
+// ---- layers by plane (2026-11-15, a playtest: the Nitro logo on the background banners flickered) -----------------------
 // The later layer used to be counted per matrix, at most 2: the third and every later solid draw of one matrix all sat on layer 2.
 // Everything an arena draws in world space shares one matrix (the stage set, the ring, the floor, the crowd), so past its first two
 // draws nothing in an arena was a later layer of anything: Nitro's red logos and the steel plates they're on (one plane, z 2216, gen/
@@ -297,8 +722,9 @@ static std::unordered_map<uint64_t, int> layer_of_;     // (this frame: how many
 static int planes_on() { static const int v = env_int("WCW_NATIVE_PLANES", 1); return v; }
 // [visual 2026-11-19] the three playtest fixes' switches (arcade_view_shared.h): 1 the fix, 0 the old way, to compare
 int tron_keep_on() { static const int v = env_int("WCW_NATIVE_TRON_KEEP", 1); return v; }
+// Whether frame pacing is on (WCW_NATIVE_PACE, on by default). Read once.
 int pace_on() { static const int v = env_int("WCW_NATIVE_PACE", 1); return v; }
-// (see_pull: the user's playtest, "the wrestlers' shadows sometimes vanish for a moment and come back". No Mercy draws without a depth
+// (see_pull: a playtest, the wrestlers' shadows sometimes vanished for a moment and came back. No Mercy draws without a depth
 //  buffer, a shadow after the floor it lies on; here see-through things test the world's depth (depth_mode), and a shadow lies on the
 //  mat, or a little under its surface: with a camera looking down steeply the depth bias of its layer (48 steps and 3 x the slope)
 //  didn't clear that, and the whole shadow failed the test -- 1.7% of a match's pictures, for an update or three at a time. A
@@ -309,7 +735,7 @@ int pace_on() { static const int v = env_int("WCW_NATIVE_PACE", 1); return v; }
 //  on). WCW_NATIVE_SEE_PULL=<units>, 0 the old way.)
 static float see_pull() { static const float v = float(env_int("WCW_NATIVE_SEE_PULL", 8)); return v; }
 static float see_p14_, see_w_; static bool see_ok_;     // (the frame's projection: its z term, its w per unit of distance -- for see_pull)
-// [selbg 2026-11-20] (the user, 2026-11-20: "on the Superstar Select the background is missing, only black". The select's backdrop, its
+// [selbg 2026-11-20] (a play-test report, 2026-11-20: on the Superstar Select the background was missing, only black. The select's backdrop, its
 //  title, the name bar and the big portrait are see-through perspective draws lying just beyond the camera's near plane (16 units):
 //  pulled 8 units toward the eye they went in front of it and were clipped away -- black. The shaders now never pull a point past the
 //  near plane (it keeps a tenth of its way in front of it; arcade_view_d3d12.cpp HLSL, shaders\arcade_view_scene.vk.hlsl); a shadow
@@ -319,6 +745,9 @@ static float see_p14_, see_w_; static bool see_ok_;     // (the frame's projecti
 //  the [view] depth line: measured, none of the select's, the menus' or a match's see-through draws was another projection.)
 static float see_ip_[16];                               // (the inverse of that projection)
 std::atomic<uint64_t> see_pulled_{ 0 }, see_kept_{ 0 };    // (see-through world draws pulled / not pulled, another projection: for the log)
+// Whether a matrix differs from the camera's only by a plain 3D transform,
+// that is, whether what it draws is part of the 3D scene and not a screen
+// overlay.
 static bool in_camera_projection(const float* mvp) {
     float a[16];
     for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) { double v = 0; for (int k = 0; k < 4; k++) v += double(mvp[r * 4 + k]) * see_ip_[k * 4 + c]; a[r * 4 + c] = float(v); }
@@ -343,7 +772,7 @@ static bool plane_key(const V& a, const V& b, const V& c, uint64_t mhash, uint64
     key = XXH3_64bits_withSeed(q, sizeof q, mhash);
     return true;
 }
-// ---- edges held on flat pictures (2026-11-15, the user's playtest: "grid-like lines on the select-screen backgrounds") ---------------
+// ---- edges held on flat pictures (2026-11-15, a playtest: grid-like lines on the select-screen backgrounds) ---------------
 // A picture too big for the texture memory is drawn as a grid of pieces, a tile each (the Superstar Select's backdrop: 64 x 30), most
 // with the tile's repeat on. Drawn filtered at more than the game's 320 x 240, a piece's outer pixels sample half a texel past its
 // tile's edge, and with the repeat on that is the tile's far side: every seam came out a line, half of the tile's other edge (QA
@@ -355,7 +784,9 @@ static bool plane_key(const V& a, const V& b, const V& c, uint64_t mhash, uint64
 // pieces, each 0..1 of a seamless picture, want it). The span is in the shader's own terms: s x uv.xy + uv.zw, 0..1 the tile.
 struct UvSpan { float u0, u1, v0, v1, half_u, half_v; bool flat; };
 static std::vector<UvSpan> spans_;     // (one for each draw of the frame being built, building_.draws, in step)
+// Starts the record of texture coordinates for the newest draw.
 static void span_new(Frame& f, const UvSpan& sp) { spans_.resize(f.draws.size() - 1); spans_.push_back(sp); }
+// Widens a draw's recorded range of texture coordinates by one point's.
 static void span_add(const Frame& f, const Draw& d, float s_, float t_) {
     const size_t i = size_t(&d - f.draws.data());
     if (i >= spans_.size()) return;
@@ -363,7 +794,11 @@ static void span_add(const Frame& f, const Draw& d, float s_, float t_) {
     const float u = s_ * d.cb.uv[0] + d.cb.uv[2], v = t_ * d.cb.uv[1] + d.cb.uv[3];
     sp.u0 = std::min(sp.u0, u); sp.u1 = std::max(sp.u1, u); sp.v0 = std::min(sp.v0, v); sp.v1 = std::max(sp.v1, v);
 }
+// Marks a draw as 3D, so its edges are left as the game set them.
 static void span_3d(const Frame& f, const Draw& d) { const size_t i = size_t(&d - f.draws.data()); if (i < spans_.size()) spans_[i].flat = false; }
+// For each flat picture whose texture coordinates stay inside the picture
+// (within half a texel), clamps the texture at its edges, so filtering can't
+// bring in the far edge. Then clears the records.
 static void hold_edges(Frame& f) {
     for (size_t i = 0; i < f.draws.size() && i < spans_.size(); i++) {
         Draw& d = f.draws[i]; const UvSpan& sp = spans_[i];
@@ -380,11 +815,15 @@ static float inv_vp_[2][16]; static bool inv_ok_[2], cams_ready_;
 static float snap_c_[16], snap_p_[16]; static bool snap_ok_;      // (the camera, as the graphics thread takes the frame)
 static u32 tron_vp_, tron_items_;
 static Dec prev_v_; static float prev_p_[16], prev_eye_[3], prev_dir_[3], prev_step_[3], prev_turn_; static bool prev_cam_, have_step_;
+static float w13s_eye_[3]; static bool w13s_eye_ok_;     // ([wwe13crowd step 4] the camera's place, for the stands' facing)
 std::atomic<uint64_t> cuts_{ 0 }, xf_world_{ 0 }, xf_direct_{ 0 }, xf_matched_{ 0 }, cam_lost_{ 0 };
 std::atomic<float> worst_key_{ 0 }, worst_move_{ 0 }, worst_turn_{ 0 };
 // A cut is a break in the camera's motion, not speed: it can move fast and smoothly (easing to a new place: 177, 158, 139, 124 an update). How far it landed from where its last step would have put it. (The game's own shot changes are spread through several camera routines, func_800E28C0, 800E30D8, 800E38A4, 800E4B60 in the match alone, and aren't decoded yet: when they are, that's the signal to use. A wrong call here costs one stepped update, or one blended picture across two shots.)
 static constexpr float CUT_MOVE = 100.0f, CUT_TURN = 20.0f, CUT_MOVE_ALONE = 300.0f, CUT_TURN_ALONE = 30.0f;
 
+// Works out the frame's cameras once per frame from the game's memory: view
+// and projection, their inverses, and what is needed to blend the camera
+// between game updates. After a cut there is no earlier step to blend from.
 static void frame_cams(const Mem& m, Frame& f) {
     if (cams_ready_) return;
     cams_ready_ = true;
@@ -422,7 +861,7 @@ static void frame_cams(const Mem& m, Frame& f) {
         }
     }
     if (!got_view) { prev_cam_ = false; have_step_ = false; if (c0.valid) cam_lost_++; }
-    else prev_cam_ = true;
+    else { prev_cam_ = true; std::memcpy(w13s_eye_, prev_eye_, 12); w13s_eye_ok_ = true; }
     // [visual 2026-11-19] (the projection, for see_pull: a plain perspective one -- the eye at clip (0, 0, z term, 0), w the distance x a scale)
     see_ok_ = snap_ok_ && std::fabs(snap_p_[12]) < 1e-4f && std::fabs(snap_p_[13]) < 1e-4f && std::fabs(snap_p_[15]) < 1e-4f && snap_p_[11] < 0.0f
               && snap_p_[14] < 0.0f;     // [selbg 2026-11-20] (the eye's z term below 0: the shaders' near-plane limit takes it so)
@@ -454,11 +893,13 @@ static void set_xf(Frame& f, St& s, const float* mvp, uint64_t key) {
             float w[16]; mul4(mvp, inv_vp_[t], w);
             cur.ok = take_apart(w, cur.d);
             x.why = cur.ok ? 0 : affine(w) ? 2 : 1;
-            if (cur.ok && pv != xf_prev_.end() && !std::memcmp(pv->second.mvp, mvp, 64)) x.why = 3;
-            if (cur.ok && !(pv != xf_prev_.end() && !std::memcmp(pv->second.mvp, mvp, 64))) {       // (unchanged on the screen: left as it is: the HUD's items)
+            if (cur.ok && pv != xf_prev_.end() && !std::memcmp(pv->second.mvp, mvp, 64)) {
+                x.why = 3;
+                x.kind = 2; x.a = cur.d; x.b = cur.d;
+            } else if (cur.ok) {       // (moving on the screen: blended between updates)
                 x.kind = 1; x.b = cur.d; x.a = cur.d;
                 if (pv != xf_prev_.end() && pv->second.ok && pv->second.d.sign == cur.d.sign) { x.a = pv->second.d; xf_matched_++; }
-                // (2026-11-13, agent "perf": the matrix put back together and compared only for the [view] line's "worst
+                // (2026-11-13, work item "perf": the matrix put back together and compared only for the [view] line's "worst
                 //  matrix put back" -- a check, not part of the picture -- one update in 32, not every matrix of every update:
                 //  it was a part of the capture's time on the game's thread)
                 if ((frame_no_ & 31u) == 0) {
@@ -466,14 +907,32 @@ static void set_xf(Frame& f, St& s, const float* mvp, uint64_t key) {
                     float er = 0, sz = 1e-3f; for (int i = 0; i < 16; i++) { er = std::max(er, std::fabs(e[i] - mvp[i])); sz = std::max(sz, std::fabs(mvp[i])); }
                     if (er / sz > worst_key_) worst_key_ = er / sz;
                 }
+            } else if (affine(w)) {
+                // Non-decomposable affine world transform (e.g. flat/sheared prop): preserve true world matrix
+                // so Enhanced lighting & shadows never snap to has_w = 0.
+                x.kind = 3;
+                std::memcpy(x.direct_w, w, 64);
             }
         }
         if (x.kind == 1) xf_world_++; else xf_direct_++;
         xf_cur_[key] = cur;
-    } else xf_direct_++;
+    } else {
+        if (s.persp && s.target <= 1 && inv_ok_[s.target] && pic_graphics.load(std::memory_order_relaxed) != 0) {
+            float w[16]; mul4(mvp, inv_vp_[s.target], w);
+            Dec d{};
+            if (take_apart(w, d)) { x.kind = 2; x.a = d; x.b = d; }
+            else if (affine(w)) { x.kind = 3; std::memcpy(x.direct_w, w, 64); }
+        }
+        xf_direct_++;
+    }
     s.xf = u32(f.xf.size()); s.key = key; s.load_ord = 0;
     f.xf.push_back(x);
 }
+// Loads vertices from game memory into the frame's vertex list in the current
+// matrix and state, as the N64's vertex command does.
+static native::TargetingRenderState g_tgt_state_{};
+static uint8_t* last_rdram_ = nullptr;
+
 static void load_verts(const Mem& m, Frame& f, St& s, u32 a, u32 first, u32 cnt) {
     const size_t base = f.v.size();
     f.v.resize(base + cnt);
@@ -489,6 +948,23 @@ static void load_verts(const Mem& m, Frame& f, St& s, u32 a, u32 first, u32 cnt)
     if (!s.key && s.target == 0 && s.persp) { f.loads_plain++; f.verts_plain += cnt; }     // [visual 2026-11-19] (the trace)
     const size_t ps = pos_cur_.size();
     if (s.key) pos_cur_.resize(ps + size_t(cnt) * 3);
+    // Subtle player-color shade when a Hold-Focus circular aim pad hovers under this wrestler slot.
+    float tint_r = 0.0f, tint_g = 0.0f, tint_b = 0.0f, tint_s = 0.0f;
+    if (s.target == 0 && s.persp && g_tgt_state_.match_active) {
+        const u32 key_lo = static_cast<u32>(s.key & 0xFFFFFFFFu);
+        const u32 node = (key_lo >= nm::host::mem_addr::rdram_min && key_lo + 4u < nm::host::mem_addr::readable_end) ? m.u32_(key_lo + 4u) : 0u;
+        const u32 bone_addr = (node >= SIX_80091CC0 && node < SIX_80091CC0 + SIX_SLOTS * 0x1810u) ? node
+                            : (key_lo >= SIX_80091CC0 && key_lo < SIX_80091CC0 + SIX_SLOTS * 0x1810u) ? key_lo : 0u;
+        if (bone_addr != 0u) {
+            const u32 wslot = (bone_addr - SIX_80091CC0) / 0x1810u;
+            if (wslot < static_cast<u32>(native::kTargetingMaxSlots) && g_tgt_state_.slot_tint[wslot].strength > 0.005f) {
+                tint_r = g_tgt_state_.slot_tint[wslot].r;
+                tint_g = g_tgt_state_.slot_tint[wslot].g;
+                tint_b = g_tgt_state_.slot_tint[wslot].b;
+                tint_s = g_tgt_state_.slot_tint[wslot].strength;
+            }
+        }
+    }
     for (u32 i = 0; i < cnt; i++) {
         const u32 p = a + i * 16u;
         const u32 w0 = m.u32_(p), w1 = m.u32_(p + 4u), w2 = m.u32_(p + 8u), w3 = m.u32_(p + 12u);
@@ -497,32 +973,53 @@ static void load_verts(const Mem& m, Frame& f, St& s, u32 a, u32 first, u32 cnt)
         if (pp) { v.px = pp[i * 3]; v.py = pp[i * 3 + 1]; v.pz = pp[i * 3 + 2]; } else { v.px = v.x; v.py = v.y; v.pz = v.z; }
         if (s.key) { pos_cur_[ps + i * 3] = v.x; pos_cur_[ps + i * 3 + 1] = v.y; pos_cur_[ps + i * 3 + 2] = v.z; }
         v.s = int16_t(w2 >> 16) / 32.0f; v.t = int16_t(w2 & 0xFFFFu) / 32.0f;
-        v.r = u8(w3 >> 24); v.g = u8(w3 >> 16); v.b = u8(w3 >> 8); v.a = u8(w3); v.xf = s.xf;
+        u8 vr = u8(w3 >> 24), vg = u8(w3 >> 16), vb = u8(w3 >> 8);
+        if (tint_s > 0.005f) {
+            const float inv = 1.0f - tint_s;
+            vr = u8(std::min(255.0f, float(vr) * inv + (tint_r * 255.0f + 16.0f) * tint_s));
+            vg = u8(std::min(255.0f, float(vg) * inv + (tint_g * 255.0f + 16.0f) * tint_s));
+            vb = u8(std::min(255.0f, float(vb) * inv + (tint_b * 255.0f + 16.0f) * tint_s));
+        }
+        v.r = vr; v.g = vg; v.b = vb; v.a = u8(w3); v.xf = s.xf;
         if (first + i < 128u) s.slot_v[first + i] = int(base + i);
     }
 }
+// The current scissor rectangle as fractions of the target's size.
 static void scissor_of(const St& s, float* o) {
     const float W = float(s.pic_w), H = float(s.pic_h);
     o[0] = s.sci[0] / W; o[1] = s.sci[1] / H; o[2] = s.sci[2] / W; o[3] = s.sci[3] / H;
 }
+// The size of the picture being drawn into.
 static void target_size(const St& s, float& W, float& H) { W = float(s.pic_w); H = float(s.pic_h); }
 // How a draw uses depth: low bits 0 not at all, 1 tests and writes, 3 tests only; bits 2-3 how far toward the camera (a later layer of
 // one matrix; see-through things the furthest). clip: the alpha under which its pixels are dropped (a cut-out's see-through texels
 // mustn't write depth: they'd hide what's behind them).
-static u8 depth_mode(St& s, bool screen_space, float& clip) {
+static u8 depth_mode(const Mem& m, St& s, bool screen_space, float& clip) {
     clip = 0.0f;
     s.by_plane = false;
     if (screen_space || s.target > 1) return 0;
-    if ((s.geom & 1u) != 0) return 1;                            // (the game's own depth, G_ZBUFFER: as it always was)
-    if (!world_depth_on() || !s.persp) return 0;                 // (2D -- the HUD, the menus: the game's order)
     const u32 L = s.other_l, cycle = (s.other_h >> 20) & 3u;
+    if (cycle < 2u && ((L & 0x3000u) == 0x3000u || (L & 3u) == 1u)) clip = 0.5f;  // (coverage x alpha with alpha as coverage, or alpha compare: cutout)
+    if ((s.geom & 1u) != 0) return 1;                            // (the game's own depth, G_ZBUFFER: as it always was, keeping cutout clip!)
+    if (!world_depth_on() || !s.persp || s.is_menu_row) return 0; // (2D & N64 menu rows: true painter's order, zero Z-pop / see_pull)
     if (cycle >= 2u) return 0;                                   // (copy and fill: rectangles' ways)
     // (the blender's last cycle -- 1-cycle mode cycle 1's, 2-cycle mode cycle 2's: M the colour in memory and B 1 - alpha or the memory's
     //  alpha, blending forced on: it shows what's behind it. ZMODE_XLU and ZMODE_DEC say so too.)
     const u32 M = (L >> (cycle == 1u ? 20 : 22)) & 3u, B = (L >> (cycle == 1u ? 16 : 18)) & 3u, zm = (L >> 10) & 3u;
     const bool see_through = ((L & 0x4000u) != 0 && M == 1u && B <= 1u) || zm >= 2u;
-    if ((L & 0x3000u) == 0x3000u || (L & 3u) == 1u) clip = 0.5f;  // (coverage x alpha with alpha as coverage, or the alpha compare: a cut-out)
     if (see_through) return u8(3 | 3 << 2);
+    // N64 arena crowd tiers (arena_screen_bone_0..7: 0x80077FAC..0x800784D4):
+    // Always test and write real 3D hardware depth at layer 0 (with clip = 0.5f on alpha cutouts) and
+    // skip per-plane decal bias so farther crowd tiers (e.g., Revenge Tier 2 drawn after Tier 3) can
+    // never overwrite or pull in front of closer crowd tiers from any camera angle.
+    {
+        const u32 key_lo = static_cast<u32>(s.key & 0xFFFFFFFFu);
+        const u32 node = (key_lo >= nm::host::mem_addr::rdram_min && key_lo + 4u < nm::host::mem_addr::readable_end) ? m.u32_(key_lo + 4u) : 0u;
+        if (node == 0x80077FACu || node == 0x80078088u ||
+            node == 0x80078240u || node == 0x8007831Cu || node == 0x800783F8u || node == 0x800784D4u) {
+            return u8(1);
+        }
+    }
     int& n = layer_of_[s.mhash];
     const int later = std::min(n, 2);
     n++;
@@ -549,13 +1046,39 @@ static u8 plane_layer(const Frame& f, const St& s, int x, int y, int z) {
     if (it->second.block != s.block) { it->second.layer = u8(std::min(it->second.layer + 1, 2)); it->second.block = s.block; }
     return it->second.layer;
 }
+static bool comb_uses_tex(const int comb[16], u32 cycle) {
+    if (cycle >= 2u) return true; // COPY mode always samples texture
+    for (int n = 0; n < 2; ++n) {
+        const int o = n * 8;
+        if (comb[o + 0] == 1 || comb[o + 0] == 2) return true; // A: TEXEL0 / TEXEL1
+        if (comb[o + 1] == 1 || comb[o + 1] == 2) return true; // B: TEXEL0 / TEXEL1
+        if (comb[o + 2] == 1 || comb[o + 2] == 2 || comb[o + 2] == 8 || comb[o + 2] == 9) return true; // C: TEX0/1 or alpha
+        if (comb[o + 3] == 1 || comb[o + 3] == 2) return true; // D: TEXEL0 / TEXEL1
+        if (comb[o + 4] == 1 || comb[o + 4] == 2) return true; // Aa
+        if (comb[o + 5] == 1 || comb[o + 5] == 2) return true; // Ab
+        if (comb[o + 6] == 1 || comb[o + 6] == 2) return true; // Ac
+        if (comb[o + 7] == 1 || comb[o + 7] == 2) return true; // Ad
+    }
+    return false;
+}
+// The draw that the next triangles belong to: the current one when nothing
+// about the way of drawing has changed, otherwise a new one made from the
+// state (texture, depth mode, culling, clamping, target). See the note inside
+// on face culling.
 static Draw& current_draw(const Mem& m, Frame& f, St& s, bool screen_space, bool point, int tex_override = -100) {
     if (!s.state_new && !screen_space && !f.draws.empty()) return f.draws.back();
     s.state_new = screen_space;       // (after a rectangle, a triangle's draw is worked out again)
     s.block = ++block_seq_;           // (a new block of the frame's lists: planes_ counts layers by these)
     const Tile& t = s.tiles[s.tile];
-    const int tex = tex_override != -100 ? tex_override : texture_of(m, s);
     DrawCB cb{};
+    std::memcpy(cb.prim, s.prim, 16); std::memcpy(cb.env, s.env, 16); std::memcpy(cb.comb, s.comb, sizeof cb.comb);
+    const u32 cycle = (s.other_h >> 20) & 3u;
+    if (cycle >= 2u) { static const int TEX_ONLY[16] = { 8, 8, 16, 1, 7, 7, 7, 1, 8, 8, 16, 1, 7, 7, 7, 1 }; std::memcpy(cb.comb, TEX_ONLY, sizeof cb.comb); }   // (copy mode: the picture itself)
+    if (tex_override == -2) { static const int SHADE_ONLY[16] = { 8, 8, 16, 4, 7, 7, 7, 4, 8, 8, 16, 4, 7, 7, 7, 4 }; std::memcpy(cb.comb, SHADE_ONLY, sizeof cb.comb); }   // (fill rects; untextured 3D binds white so cycle-2 screen-tint combiners stay intact)
+    // Untextured 3D draws (e.g. ring ropes) never emit G_SETTIMG, so calling texture_of() would inherit
+    // whatever stale s.tex_img a preceding draw left (including TRON_IMG == -1, causing emissive/screen flashes!).
+    const int tex = (tex_override != -100) ? tex_override
+                  : (!comb_uses_tex(cb.comb, cycle) ? -2 : texture_of(m, s));
     const float ss = t.shifts < 11 ? 1.0f / (1 << t.shifts) : float(1 << (16 - t.shifts));
     const float st = t.shiftt < 11 ? 1.0f / (1 << t.shiftt) : float(1 << (16 - t.shiftt));
     const float scs = screen_space ? 1.0f : s.sc, sct = screen_space ? 1.0f : s.tc;
@@ -564,10 +1087,6 @@ static Draw& current_draw(const Mem& m, Frame& f, St& s, bool screen_space, bool
     float W, H; target_size(s, W, H);
     if (screen_space) { cb.vp[0] = 1; cb.vp[1] = 1; cb.vp[2] = 0; cb.vp[3] = 0; }      // (the rectangles' points are already in the target's terms)
     else { cb.vp[0] = s.vp_s[0] * 2.0f / W; cb.vp[1] = s.vp_s[1] * 2.0f / H; cb.vp[2] = s.vp_t[0] * 2.0f / W - 1.0f; cb.vp[3] = 1.0f - s.vp_t[1] * 2.0f / H; }
-    std::memcpy(cb.prim, s.prim, 16); std::memcpy(cb.env, s.env, 16); std::memcpy(cb.comb, s.comb, sizeof cb.comb);
-    const u32 cycle = (s.other_h >> 20) & 3u;
-    if (cycle >= 2u) { static const int TEX_ONLY[16] = { 8, 8, 16, 1, 7, 7, 7, 1, 8, 8, 16, 1, 7, 7, 7, 1 }; std::memcpy(cb.comb, TEX_ONLY, sizeof cb.comb); }   // (copy mode: the picture itself)
-    if (tex == -2) { static const int SHADE_ONLY[16] = { 8, 8, 16, 4, 7, 7, 7, 4, 8, 8, 16, 4, 7, 7, 7, 4 }; std::memcpy(cb.comb, SHADE_ONLY, sizeof cb.comb); }   // (no picture: its colour)
     // (the face culled, as the geometry mode says: G_CULL_BACK 0x400 -> 1, G_CULL_FRONT 0x200 -> 2; both: tri draws nothing.
     //  rumblemenu 2026-11-25: G_CULL_FRONT was read as no culling. The menus' big number is a flip card, drawn twice -- its
     //  front, and its back with the picture upside down -- after the list 0x8014FCD0, which sets G_CULL_FRONT so the N64
@@ -575,9 +1094,9 @@ static Draw& current_draw(const Mem& m, Frame& f, St& s, bool screen_space, bool
     //  values upside down (6 as an 'e', 2 like a 5).)
     const u8 cull = screen_space ? u8(0) : (s.geom & 0x0400u) ? u8(1) : (s.geom & 0x0200u) ? u8(2) : u8(0);
     float clip = 0.0f;
-    const u8 zmode = depth_mode(s, screen_space, clip);
+    const u8 zmode = depth_mode(m, s, screen_space, clip);
     cb.zx[0] = clip;
-    if ((zmode & 3u) == 3u && s.target == 0 && see_ok_ && see_pull() > 0.0f) {     // [visual 2026-11-19] (see_pull)
+    if ((zmode & 3u) == 3u && (zmode >> 2) == 3u && s.target == 0 && see_ok_ && see_pull() > 0.0f) {     // [visual 2026-11-19] (see_pull)
         if (s.see_cam) { cb.zx[1] = see_pull(); cb.zx[2] = see_p14_; cb.zx[3] = see_w_; see_pulled_++; }
         else see_kept_++;                                                               // [selbg 2026-11-20] (another projection: not moved)
     }
@@ -585,15 +1104,108 @@ static Draw& current_draw(const Mem& m, Frame& f, St& s, bool screen_space, bool
     if (((s.other_h >> 12) & 3u) == 0u) point = true;     // (the other modes' filter: 0 is the nearest texel)
     float sc[4]; scissor_of(s, sc);
     const u8 tg = u8(s.target);
+    // Classify draw material for Enhanced mode (0=UI/2D, 1=Wrestler, 2=Arena/Ring, 3=Emissive/Screen, 4=Metallic, 5=Shadow).
+    s.is_ring_rope = false;
+    if (screen_space || !s.persp || s.is_menu_row || tg > 1u) {
+        cb.mat[0] = 0.0f; cb.mat[1] = 1.0f; cb.mat[2] = 0.0f; cb.mat[3] = 0.0f;
+    } else if (tex == -1 || tex == -3 || tex == -4) {
+        cb.mat[0] = 3.0f; cb.mat[1] = 0.4f; cb.mat[2] = 0.0f; cb.mat[3] = 1.38f;
+    } else {
+        const u32 key_lo = static_cast<u32>(s.key & 0xFFFFFFFFu);
+        const u32 node = (key_lo >= nm::host::mem_addr::rdram_min && key_lo + 4u < nm::host::mem_addr::readable_end) ? m.u32_(key_lo + 4u) : 0u;
+        const bool is_ring_rope = (node >= 0x80084000u && node < 0x80084000u + 4u * 0xDCu);
+        const bool is_belt = (node >= SIX_80088278 && node < SIX_80088278 + SIX_SLOTS * 0xDCu);
+        const u32 bone_addr = (node >= SIX_80091CC0 && node < SIX_80091CC0 + SIX_SLOTS * 0x1810u) ? node
+                            : (key_lo >= SIX_80091CC0 && key_lo < SIX_80091CC0 + SIX_SLOTS * 0x1810u) ? key_lo : 0u;
+        s.is_ring_rope = is_ring_rope;
+        if (is_ring_rope) {
+            // Ring ropes: smooth continuous satin tape finish across all 6 segments (zero cross-ribbon facet cutoffs).
+            cb.mat[0] = 2.0f; cb.mat[1] = 0.62f; cb.mat[2] = 0.04f; cb.mat[3] = 0.0f;
+        } else if (is_belt && smooth_normals_on_.load(std::memory_order_relaxed)) {
+            // Championship belt: dedicated metallic gold/silver material (kind 4).
+            cb.mat[0] = 4.0f; cb.mat[1] = 0.24f; cb.mat[2] = 0.88f; cb.mat[3] = 0.65f;
+        } else if (is_belt) {
+            cb.mat[0] = 1.0f; cb.mat[1] = 0.72f; cb.mat[2] = 0.0f; cb.mat[3] = 0.45f;
+        } else if (bone_addr != 0u) {
+            // Classic N64 wrestler bone: segment-aware matte materials (strictly zero plastic hair/cloth sheen).
+            const u32 rel = bone_addr - SIX_80091CC0;
+            const u32 wslot = rel / 0x1810u;
+            const u32 bone = (rel % 0x1810u) / 0xDCu;
+            bool is_hair_bone = (bone == 5u || bone == 21u);
+            if (!is_hair_bone && bone >= 25u && bone <= 27u && bone_addr + 4u < nm::host::mem_addr::readable_end) {
+                const u32 parent = m.u32_(bone_addr);
+                if (parent >= SIX_80091CC0 + wslot * 0x1810u && parent < SIX_80091CC0 + (wslot + 1u) * 0x1810u) {
+                    const u32 pbone = ((parent - SIX_80091CC0) % 0x1810u) / 0xDCu;
+                    if (pbone == 5u || pbone == 20u || pbone == 21u) is_hair_bone = true;
+                }
+            }
+            const bool is_skin_bone = (bone == 20u || bone == 4u || bone == 9u || bone == 10u ||
+                                       bone == 11u || bone == 12u || bone == 16u || bone == 17u ||
+                                       bone == 18u || bone == 19u);
+            const bool is_boot_bone = (bone == 8u || bone == 15u);
+            cb.mat[0] = 1.0f;
+            if (is_hair_bone) {
+                cb.mat[1] = 0.92f; cb.mat[2] = 0.0f; cb.mat[3] = 0.05f;
+            } else if (is_skin_bone) {
+                cb.mat[1] = 0.72f; cb.mat[2] = 0.0f; cb.mat[3] = 0.52f;
+            } else if (is_boot_bone) {
+                cb.mat[1] = 0.64f; cb.mat[2] = 0.0f; cb.mat[3] = 0.35f;
+            } else {
+                cb.mat[1] = 0.85f; cb.mat[2] = 0.0f; cb.mat[3] = 0.28f;
+            }
+            if (!is_hair_bone && pic_graphics.load(std::memory_order_relaxed) != 0) {
+                const int wid = active_wrestler_id_for_slot(m, wslot);
+                if (wid > 0) {
+                    WrestlerMaterial wm{};
+                    if (arcade_wrestlers_material_for_id(wid, wm)) {
+                        cb.mat[1] = std::max(wm.roughness, 0.55f);
+                        cb.mat[2] = 0.0f;
+                        cb.mat[3] = std::clamp(wm.rim, 0.0f, 0.75f);
+                    }
+                }
+            }
+        } else {
+            cb.mat[0] = 2.0f; cb.mat[1] = 0.74f; cb.mat[2] = 0.12f; cb.mat[3] = 0.0f;
+        }
+    }
+    // Camera-dependent fade for stock N64 overhead light rig & flare bones when obstructing action (QA6 Item 5)
+    bool stock_rig_faded_draw = false;
+    u8 eff_zmode = zmode;
+    if (!screen_space && s.persp && !s.is_menu_row && tg == 0u && stock_overhead_rig_alpha_ < 0.98f) {
+        const u32 key_lo2 = static_cast<u32>(s.key & 0xFFFFFFFFu);
+        const u32 node2 = (key_lo2 >= nm::host::mem_addr::rdram_min && key_lo2 + 4u < nm::host::mem_addr::readable_end) ? m.u32_(key_lo2 + 4u) : 0u;
+        if (node2 == nm::host::scene_addr::arena_screen_bone_2) {
+            stock_rig_faded_draw = true;
+            eff_zmode = 3u;
+            cb.zx[0] = 0.02f;
+            cb.prim[3] *= stock_overhead_rig_alpha_;
+            // Cycle-1 RGB pass-through + COMBINED_A * PRIM_A (works identically in D3D12 & Vulkan)
+            cb.comb[8]  = 8; cb.comb[9]  = 8; cb.comb[10] = 16; cb.comb[11] = 0;
+            cb.comb[12] = 0; cb.comb[13] = 7; cb.comb[14] = 3;  cb.comb[15] = 7;
+        } else if (node2 >= nm::host::scene_addr::arena_light_flare_bones &&
+                   node2 < nm::host::scene_addr::arena_light_flare_bones + 12u * 0xDCu) {
+            cb.prim[3] *= stock_overhead_rig_alpha_;
+        }
+    }
+    const u32 b_P = (s.other_l >> (cycle == 1u ? 28 : 30)) & 3u;
+    const u32 b_M = (s.other_l >> (cycle == 1u ? 20 : 22)) & 3u;
+    const u32 b_B = (s.other_l >> (cycle == 1u ? 16 : 18)) & 3u;
+    const u8 is_add = (cycle < 2u && (s.other_l & 0x4000u) != 0u && b_P == 0u && b_M == 1u && b_B == 2u) ? u8(1) : u8(0);
     if (!f.draws.empty()) {
         Draw& d = f.draws.back();
-        if (d.tex == tex && d.zmode == zmode && d.cull == cull && d.point == point && d.cms == cms && d.cmt == cmt && d.target == tg && !std::memcmp(d.sc, sc, sizeof sc) && !std::memcmp(&d.cb, &cb, sizeof cb)) return d;
+        if (d.tex == tex && d.zmode == eff_zmode && d.cull == cull && d.point == point && d.cms == cms && d.cmt == cmt && d.add == is_add && d.target == tg && !std::memcmp(d.sc, sc, sizeof sc) && !std::memcmp(&d.cb, &cb, sizeof cb)) return d;
     }
-    Draw d; d.tex = tex; d.start = u32(f.idx.size()); d.count = 0; d.zmode = zmode; d.rm_l = s.other_l; d.rm_h = s.other_h; d.geom = s.geom; d.cull = cull; d.point = point; d.cms = cms; d.cmt = cmt; d.target = tg; std::memcpy(d.sc, sc, sizeof sc); d.cb = cb;
+    Draw d; d.tex = tex; d.start = u32(f.idx.size()); d.count = 0; d.zmode = eff_zmode; d.rm_l = s.other_l; d.rm_h = s.other_h; d.geom = s.geom; d.cull = cull; d.point = point; d.cms = cms; d.cmt = cmt; d.add = is_add; d.target = tg; std::memcpy(d.sc, sc, sizeof sc); d.cb = cb;
+    (void)stock_rig_faded_draw;
+    if (d.cb.mat[0] >= 1.0f && trace_shadow(d)) {
+        d.cb.mat[0] = 5.0f; d.cb.mat[1] = 1.0f; d.cb.mat[2] = 0.0f; d.cb.mat[3] = 0.0f;
+    }
     f.draws.push_back(d);
     span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.5f / float(std::max(t.w, 1)), 0.5f / float(std::max(t.h, 1)), true });   // (2026-11-15: hold_edges)
     return f.draws.back();
 }
+// Adds one triangle from three vertex slots, unless a slot is empty or the
+// geometry mode culls both faces (the N64 then draws nothing).
 static void tri(const Mem& m, Frame& f, St& s, u32 a, u32 b, u32 c) {
     if (s.target > 2) return;
     a /= 2; b /= 2; c /= 2;
@@ -606,8 +1218,35 @@ static void tri(const Mem& m, Frame& f, St& s, u32 a, u32 b, u32 c) {
     Draw& d = *dp;
     for (int k : { x, y, z }) span_add(f, d, f.v[size_t(k)].s, f.v[size_t(k)].t);
     if (s.persp && (f.v[size_t(x)].xf | f.v[size_t(y)].xf | f.v[size_t(z)].xf) != 0u) span_3d(f, d);   // (a 3D triangle: not one put on the screen by G_MODIFYVTX)
+    if (s.target == 1 && s.persp) tron_live_cur_ = frame_no_;
     f.idx.push_back(u32(x)); f.idx.push_back(u32(y)); f.idx.push_back(u32(z));
     d.count += 3;
+    // Accumulate smooth area-weighted vertex normals for N64 3D meshes (wrestlers, arena, belts) in Enhanced mode.
+    if (s.target == 0 && s.persp &&
+        ((d.cb.mat[0] >= 0.5f && d.cb.mat[0] <= 2.5f) || (d.cb.mat[0] >= 3.5f && d.cb.mat[0] <= 4.5f)) &&
+        pic_graphics.load(std::memory_order_relaxed) != 0) {
+        V& vx = f.v[size_t(x)]; V& vy = f.v[size_t(y)]; V& vz = f.v[size_t(z)];
+        if (s.is_ring_rope) {
+            // No Mercy's ring ropes are 2 intersecting double-sided cross-ribbons whose 4-corner
+            // vertex colors already carry cylindrical top/side/bottom shading. Use a continuous
+            // upward stadium normal in rope bone space so all 6 segments & both cross-ribbons
+            // light evenly from corner to corner without flat-ribbon or segment cutoffs.
+            vx.nx = 0.0f; vx.ny = 1.0f; vx.nz = 0.0f;
+            vy.nx = 0.0f; vy.ny = 1.0f; vy.nz = 0.0f;
+            vz.nx = 0.0f; vz.ny = 1.0f; vz.nz = 0.0f;
+        } else {
+            const float e1x = vy.x - vx.x, e1y = vy.y - vx.y, e1z = vy.z - vx.z;
+            const float e2x = vz.x - vx.x, e2y = vz.y - vx.y, e2z = vz.z - vx.z;
+            float fnx = e1y * e2z - e1z * e2y;
+            float fny = e1z * e2x - e1x * e2z;
+            float fnz = e1x * e2y - e1y * e2x;
+            // CW front-facing draws (cull == 2) have inverted cross-product sign; flip so normals point outward.
+            if (d.cull == 2u) { fnx = -fnx; fny = -fny; fnz = -fnz; }
+            vx.nx += fnx; vx.ny += fny; vx.nz += fnz;
+            vy.nx += fnx; vy.ny += fny; vy.nz += fnz;
+            vz.nx += fnx; vz.ny += fny; vz.nz += fnz;
+        }
+    }
 }
 // a rectangle, in the target's pixels
 static void rect(const Mem& m, Frame& f, St& s, float x0, float y0, float x1, float y1, float s0, float t0, float s1, float t1, u8 r, u8 g, u8 b, u8 a, int tex_override, bool point) {
@@ -643,13 +1282,20 @@ static u32 main_pic_;      // (a frame's picture: the first it draws into. Anyth
 // nothing to blend from were 16% before the first replay, 28% after it, 31% after the second; in vis_replay_pause 20% and 23%
 // by turns as replays and pauses came; with the slot, 0.0%). -1: the list has no scene of the game's (the list's index, as before).
 static int scene_slot_ = -1;
+// Notes which of the two scene slots the matrices now being written are for.
 void note_scene_slot(int32_t slot) { scene_slot_ = (slot & 1) ? 1 : 0; }
 // Turns an address in a display list into one in game memory. On the N64 the top byte picks one of 16 segments and the
 // low 24 bits are the offset, which only ever reached 16 MB. A list can now hold a physical address beyond that (the
 // game heap's second region, from 0x90000000, is physical 0x10000000). No segment number is 0x10 or more, so a top byte
 // that size can only be a whole address. Cutting it to a segment and an offset would read the wrong memory.
-static u32 seg_addr(const St& s, u32 a) { if (a >= 0x80000000u) return a; if ((a >> 24) >= 0x10u) return kseg(a); const u32 sg = (a >> 24) & 15u; return kseg((a & 0x00FFFFFFu) + (sg ? s.seg[sg] : (a & 0x0F000000u))); }
-static bool readable(u32 a) { return a >= 0x80000400u && a < 0xA0000000u; }
+static u32 seg_addr(const St& s, u32 a) { if (a >= nm::host::mem_addr::rdram_base) return a; if ((a >> 24) >= 0x10u) return kseg(a); const u32 sg = (a >> 24) & 15u; return kseg((a & 0x00FFFFFFu) + (sg ? s.seg[sg] : (a & 0x0F000000u))); }
+// Whether an address is inside the game's readable memory.
+static bool readable(u32 a) { return a >= nm::host::mem_addr::rdram_min && a < nm::host::mem_addr::readable_end; }
+namespace { void w13_piece(const Mem& m, Frame& f, St& s, u32 piece); void w13_ann_chair(const Mem& m, Frame& f, St& s); void w13_wrestler(const Mem& m, Frame& f, St& s, u32 payload); void hd_overlay_draw(Frame& f, St& s, u32 slot); constexpr u32 G_EX_ARENA_PIECE = 0x64000100u, G_EX_ANN_CHAIR = 0x64000101u; }   // (below: an arena's own pieces, WWE '13 announce chairs, WWE '13 wrestlers, Phase 1 HD 2D overlays)
+// Walks one of the game's display lists, command by command, turning it into
+// the frame's draws: vertices, triangles, textured rectangles, matrices,
+// state changes, and calls into other lists (depth is the nesting level).
+// Stops at the end command, at "stop", or at an unreadable address.
 static void walk(const Mem& m, Frame& f, St& s, u32 dl, u32 stop, int depth) {
     u32 a = seg_addr(s, dl);
     for (int guard = 0; guard < 200000; guard++) {
@@ -699,9 +1345,15 @@ static void walk(const Mem& m, Frame& f, St& s, u32 dl, u32 stop, int depth) {
             tri(m, f, s, (w1 >> 16) & 0xFFu, (w1 >> 8) & 0xFFu, w1 & 0xFFu);
             break;
         case 0x64:
+            if (w0 == G_EX_ARENA_PIECE) { w13_piece(m, f, s, w1); break; }     // (wwe13 2026-11-29: one of the arena's own pieces, at its node)
+            if (w0 == G_EX_ANN_CHAIR) { w13_ann_chair(m, f, s); break; }       // (WWE '13 announce swivel chair model at the chair bone)
+            if (w0 == wwe13_wrestler::G_EX_WWE13_WRESTLER) { w13_wrestler(m, f, s, w1); break; }  // (WWE '13 native skinned 3D wrestler)
+            if (w0 == arcade_hd::G_EX_HD_OVERLAY) { hd_overlay_draw(f, s, w1); break; }           // ([Phase 1] native full-color RGBA8 2D overlay)
             if (w0 == 0x64000034u && s.target <= 1) {           // (RT64's G_EX_DRAWBATCH: a full-detail man's bone and picture: the points and indices as they are)
                 const u32 da = kseg(w1);
+                if (!readable(da) || !readable(da + 12u)) break;
                 const u32 va = kseg(m.u32_(da)), vn = m.u32_(da + 4u), ia = kseg(m.u32_(da + 8u)), tn = m.u32_(da + 12u);
+                if (!readable(va) || !readable(ia)) break;
                 const size_t base = f.v.size();
                 load_verts(m, f, s, va, 200u, vn);              // (slots past 127: none of the batch's)
                 Draw& d = current_draw(m, f, s, false, false);
@@ -710,6 +1362,23 @@ static void walk(const Mem& m, Frame& f, St& s, u32 dl, u32 stop, int depth) {
                 const u32* src = reinterpret_cast<const u32*>(m.at(ia));
                 for (size_t i = 0; i < size_t(tn) * 3; i++) f.idx[i0 + i] = u32(base) + src[i];
                 d.count += tn * 3;
+                if (s.target == 0 && s.persp && pic_graphics.load(std::memory_order_relaxed) != 0 &&
+                    ((d.cb.mat[0] >= 0.5f && d.cb.mat[0] <= 2.5f) || (d.cb.mat[0] >= 3.5f && d.cb.mat[0] <= 4.5f))) {
+                    for (size_t t = 0; t < size_t(tn); ++t) {
+                        const u32 ix0 = f.idx[i0 + t * 3 + 0], ix1 = f.idx[i0 + t * 3 + 1], ix2 = f.idx[i0 + t * 3 + 2];
+                        if (ix0 >= f.v.size() || ix1 >= f.v.size() || ix2 >= f.v.size()) continue;
+                        V& vx = f.v[ix0]; V& vy = f.v[ix1]; V& vz = f.v[ix2];
+                        const float e1x = vy.x - vx.x, e1y = vy.y - vx.y, e1z = vy.z - vx.z;
+                        const float e2x = vz.x - vx.x, e2y = vz.y - vx.y, e2z = vz.z - vx.z;
+                        float fnx = e1y * e2z - e1z * e2y;
+                        float fny = e1z * e2x - e1x * e2z;
+                        float fnz = e1x * e2y - e1y * e2x;
+                        if (d.cull == 2u) { fnx = -fnx; fny = -fny; fnz = -fnz; }
+                        vx.nx += fnx; vx.ny += fny; vx.nz += fnz;
+                        vy.nx += fnx; vy.ny += fny; vy.nz += fnz;
+                        vz.nx += fnx; vz.ny += fny; vz.nz += fnz;
+                    }
+                }
             }
             break;
         case 0xDC: {
@@ -718,9 +1387,25 @@ static void walk(const Mem& m, Frame& f, St& s, u32 dl, u32 stop, int depth) {
             if (idx == 0x0Eu) {                                 // (a forced matrix: world x view x projection. Whose: the Titantron's list says, by its table; the scene's are the item's own: + 0x38 + slot * 64)
                 fixed_matrix(m, src, s.mtx);
                 uint64_t who;
-                if (s.target == 1 && tron_items_ && src >= 0x80680000u && src < 0x806A0000u) who = m.u32_(tron_items_ + (src - 0x80680000u) / 64u * 4u);
-                else who = src - 0x38u - u32(scene_slot_ >= 0 ? scene_slot_ : std::max<int>(0, m.s16(0x80043610u))) * 64u;
-                set_xf(f, s, s.mtx, who | uint64_t(s.target + 1) << 32);
+                if (s.target == 1 && tron_items_ && src >= nm::host::view_addr::tron_matrix_ring_start && src < nm::host::view_addr::tron_matrix_ring_end) who = m.u32_(tron_items_ + (src - nm::host::view_addr::tron_matrix_ring_start) / 64u * 4u);
+                else who = src - 0x38u - u32(scene_slot_ >= 0 ? scene_slot_ : std::max<int>(0, nm::host::colour_tint_frame(m.rdram))) * 64u;
+                // Detect N64 menu row DrawObjects (from row_object_pool, 96 x 0x128 bytes):
+                // Menu rows recycle pool slots across pages and rely on painter's order + native easing,
+                // so skip cross-page Smooth Motion interpolation (key=0) and keep true painter's order.
+                bool menu_row = false;
+                if (s.target == 0 && nm::host::front_end_mode() == 0 && nm::host::menu_screen() != 42) {
+                    const u32 key_lo = u32(who & 0xFFFFFFFFu);
+                    if (readable(nm::host::view_addr::row_object_pool) && readable(key_lo + 4u)) {
+                        const u32 pool_base = m.u32_(nm::host::view_addr::row_object_pool);
+                        const u32 node = m.u32_(key_lo + 4u);
+                        if (pool_base >= nm::host::mem_addr::rdram_min &&
+                            node >= pool_base && node < pool_base + 96u * 0x128u) {
+                            menu_row = true;
+                        }
+                    }
+                }
+                s.is_menu_row = menu_row;
+                set_xf(f, s, s.mtx, menu_row ? 0ull : (who | uint64_t(s.target + 1) << 32));
             }
             else if (idx == 0x08u) {                            // (the viewport: in quarter pixels)
                 s.vp_s[0] = m.s16(src) / 4.0f; s.vp_s[1] = m.s16(src + 2u) / 4.0f;
@@ -763,7 +1448,14 @@ static void walk(const Mem& m, Frame& f, St& s, u32 dl, u32 stop, int depth) {
         case 0xF0: {                                            // (a palette loaded: from the image, into palette memory where the tile's place says)
             const Tile& t = s.tiles[(w1 >> 24) & 7u];
             const u32 sl = (w0 >> 14) & 0x3FFu, sh = (w1 >> 14) & 0x3FFu;
-            if (t.tmem >= 256u && sh >= sl) { const u32 at = t.tmem - 256u; for (u32 i = 0; i <= sh - sl && at + i < 256u; i++) pal_mem_[at + i] = m.u16(s.img + (sl + i) * 2u); }
+            if (t.tmem >= 256u && sh >= sl && readable(s.img)) {
+                const u32 at = t.tmem - 256u;
+                for (u32 i = 0; i <= sh - sl && at + i < 256u; i++) {
+                    const u32 pa = s.img + (sl + i) * 2u;
+                    if (!readable(pa)) break;
+                    pal_mem_[at + i] = m.u16(pa);
+                }
+            }
             break; }
         case 0xF3: s.tex_img = s.img; s.tex_imgw = s.img_w; s.tex_ox = 0; s.tex_oy = 0; s.tex_siz = s.img_siz; s.tex_by_tile = false; break;
         case 0xF4: s.tex_img = s.img; s.tex_imgw = s.img_w; s.tex_ox = ((w0 >> 12) & 0xFFFu) >> 2; s.tex_oy = (w0 & 0xFFFu) >> 2; s.tex_siz = s.img_siz; s.tex_by_tile = true; break;
@@ -788,8 +1480,8 @@ static void walk(const Mem& m, Frame& f, St& s, u32 dl, u32 stop, int depth) {
         case 0xFF: {                                            // (the picture being drawn into)
             const u32 pic = seg_addr(s, w1), w = (w0 & 0xFFFu) + 1u;
             s.pic = pic; s.pic_w = w;
-            if (!main_pic_ && pic != 0x806C0000u && pic != 0x806C4000u) main_pic_ = pic;
-            s.target = pic == 0x806C0000u ? 1 : pic == 0x806C4000u ? 2 : pic == main_pic_ ? 0 : 3;       // (3: anything else: the z buffer's clear and such: not a picture to show)
+            if (!main_pic_ && pic != nm::host::view_addr::tron_picture && pic != nm::host::view_addr::tron_masked_picture) main_pic_ = pic;
+            s.target = pic == nm::host::view_addr::tron_picture ? 1 : pic == nm::host::view_addr::tron_masked_picture ? 2 : pic == main_pic_ ? 0 : 3;       // (3: anything else: the z buffer's clear and such: not a picture to show)
             if (s.target == 3 && pic != s.zimg) { static std::unordered_map<u32, int> seen; if (!seen.count(pic) && seen.size() < 64) { seen[pic] = 1; fprintf(stderr, "[view] the game draws into a picture this doesn't show: %08X, %u wide (the frame's %08X, the z buffer %08X)\n", pic, w, main_pic_, s.zimg); fflush(stderr); } }
             break; }
         case 0xED: {
@@ -805,6 +1497,7 @@ static void walk(const Mem& m, Frame& f, St& s, u32 dl, u32 stop, int depth) {
             rect(m, f, s, x0, y0, x1, y1, 0, 0, 0, 0, u8(c), u8(c >> 8), u8(c >> 16), 255, -2, false);
             break; }
         case 0xE4: case 0xE5: {                                 // (a rectangle with a picture: its next two commands say how)
+            if (!readable(a + 4u) || !readable(a + 12u)) return;
             const u32 w2 = m.u32_(a + 4u), w3 = m.u32_(a + 12u);
             a += 16u;
             const u32 cycle = (s.other_h >> 20) & 3u;
@@ -820,11 +1513,15 @@ static void walk(const Mem& m, Frame& f, St& s, u32 dl, u32 stop, int depth) {
             //  half of the decoded picture. The rectangle is half the screen's part, so the part is twice as high; the
             //  Titantron's picture is 2 : 1 in square pixels, 64 x 32 here. Texture coordinates are in the tile's texels.)
             const int half = s.target == 1 ? native_video_half(s.tex_img) : -1;
+            if (half >= 0) tron_video_seen(s.tex_img, half, arcade_media_video_on());     // [wwe13crowd step 13] (the movie screens')
             if (half >= 0 && arcade_media_video_on()) {
                 const Tile& t = s.tiles[s.tile];
                 const std::shared_ptr<const arcade_media::Picture> pic = arcade_media_video_picture();
+                const bool w13_split = pic && pic->width == 224 && pic->height == 192;
+                const float eff_aspect = w13_split ? (224.0f / 132.0f) : (pic && pic->height ? float(pic->width) / float(pic->height) : 0.0f);
                 float uv[4];
-                native_video_crop((x1 - x0) / std::max(0.01f, 2.0f * (y1 - y0)), pic && pic->height ? float(pic->width) / float(pic->height) : 0.0f, uv);
+                native_video_crop((x1 - x0) / std::max(0.01f, 2.0f * (y1 - y0)), eff_aspect, uv);
+                if (w13_split) { uv[1] *= 0.6875f; uv[3] *= 0.6875f; }
                 const float tw = float(std::max(t.w, 1)), th = float(std::max(t.h, 1));
                 const auto across = [&](float s_) { return tw * (uv[0] + (s_ / tw) * (uv[2] - uv[0])); };
                 const auto down = [&](float t_) { return th * (uv[1] + ((t_ / th + float(half)) * 0.5f) * (uv[3] - uv[1])); };
@@ -839,6 +1536,8 @@ static void walk(const Mem& m, Frame& f, St& s, u32 dl, u32 stop, int depth) {
     }
 }
 
+// Reads a whole frame's display list from head to end into f, starting from a
+// clean state, with the cameras worked out first.
 static void read_list(const Mem& m, Frame& f, u32 head, u32 end) {
     if (f.xf.empty()) { Xf id{}; for (int i = 0; i < 16; i++) id.direct[i] = (i % 5 == 0); f.xf.push_back(id); }       // (matrix 0, the plain one)
     frame_cams(m, f);
@@ -848,6 +1547,53 @@ static void read_list(const Mem& m, Frame& f, u32 head, u32 end) {
     for (int i = 0; i < 16; i++) s.mtx[i] = (i % 5 == 0);
     std::memcpy(s.proj, s.mtx, 64); std::memcpy(s.mv[0], s.mtx, 64);
     walk(m, f, s, head, end, 0);
+    // Optional per-wrestler full-screen pre-entrance video (<wrestler>/pre_entrance.mp4).
+    if (arcade_media_pre_entrance_active()) {
+        s.target = 0;
+        float W = 320.0f, H = 240.0f;
+        target_size(s, W, H);
+        // Solid black full-screen backdrop so letterbox/pillarbox bars are clean.
+        {
+            Draw d{};
+            d.start = u32(f.idx.size()); d.count = 6; d.tex = -2;
+            d.zmode = 0; d.cull = 0; d.point = false; d.target = 0; d.cms = 2; d.cmt = 2;
+            d.sc[0] = 0.0f; d.sc[1] = 0.0f; d.sc[2] = 1.0f; d.sc[3] = 1.0f;
+            static const int SHADE_ONLY[16] = { 8, 8, 16, 4, 7, 7, 7, 4, 8, 8, 16, 4, 7, 7, 7, 4 };
+            std::memcpy(d.cb.comb, SHADE_ONLY, sizeof d.cb.comb);
+            d.cb.uv[0] = 1.0f; d.cb.uv[1] = 1.0f;
+            d.cb.mat[1] = 1.0f;
+            const u32 base = u32(f.v.size());
+            f.v.push_back({ -1.0f,  1.0f, 0, -1.0f,  1.0f, 0, 0, 0, 0, 0, 0, 255, 0 });
+            f.v.push_back({  1.0f,  1.0f, 0,  1.0f,  1.0f, 0, 1, 0, 0, 0, 0, 255, 0 });
+            f.v.push_back({  1.0f, -1.0f, 0,  1.0f, -1.0f, 0, 1, 1, 0, 0, 0, 255, 0 });
+            f.v.push_back({ -1.0f, -1.0f, 0, -1.0f, -1.0f, 0, 0, 1, 0, 0, 0, 255, 0 });
+            for (u32 i : { 0u, 1u, 2u, 0u, 2u, 3u }) f.idx.push_back(base + i);
+            f.draws.push_back(d);
+        }
+        if (arcade_media_video_on()) {
+            const auto pic = arcade_media_video_picture();
+            const float va = (pic && pic->height > 0) ? (float(pic->width) / float(pic->height)) : (4.0f / 3.0f);
+            const float ta = (W > 0.0f && H > 0.0f) ? (W / H) : (4.0f / 3.0f);
+            float sx = 1.0f, sy = 1.0f;
+            if (va > ta) sy = ta / va;
+            else if (va < ta) sx = va / ta;
+            Draw d{};
+            d.start = u32(f.idx.size()); d.count = 6; d.tex = -4;
+            d.zmode = 0; d.cull = 0; d.point = false; d.target = 0; d.cms = 2; d.cmt = 2;
+            d.sc[0] = 0.0f; d.sc[1] = 0.0f; d.sc[2] = 1.0f; d.sc[3] = 1.0f;
+            static const int TEX_ONLY[16] = { 8, 8, 16, 1, 7, 7, 7, 1, 8, 8, 16, 1, 7, 7, 7, 1 };
+            std::memcpy(d.cb.comb, TEX_ONLY, sizeof d.cb.comb);
+            d.cb.uv[0] = 1.0f; d.cb.uv[1] = 1.0f;
+            d.cb.mat[1] = 1.0f;
+            const u32 base = u32(f.v.size());
+            f.v.push_back({ -sx,  sy, 0, -sx,  sy, 0, 0.0f, 0.0f, 255, 255, 255, 255, 0 });
+            f.v.push_back({  sx,  sy, 0,  sx,  sy, 0, 1.0f, 0.0f, 255, 255, 255, 255, 0 });
+            f.v.push_back({  sx, -sy, 0,  sx, -sy, 0, 1.0f, 1.0f, 255, 255, 255, 255, 0 });
+            f.v.push_back({ -sx, -sy, 0, -sx, -sy, 0, 0.0f, 1.0f, 255, 255, 255, 255, 0 });
+            for (u32 i : { 0u, 1u, 2u, 0u, 2u, 3u }) f.idx.push_back(base + i);
+            f.draws.push_back(d);
+        }
+    }
 }
 // [qa12x 2026-11-17] The tests' "draw only what's captured" (WCW_QA_DRAW_EVERY, arcade_view_shared.h). The frames between two
 // shots are not read at all: their lists are left in the game's memory as they are -- this reader only ever reads them (mode 3,
@@ -856,7 +1602,10 @@ static void read_list(const Mem& m, Frame& f, u32 head, u32 end) {
 // (wcw_viswaps_total, 30 a second of its clock), so in lockstep the same frames are drawn in every run, at any speed.
 }   // namespace arcade_view
 extern std::atomic_int wcw_viswaps_total;      // (ultramodern events.cpp: the game's pictures since it started)
+extern uint8_t* g_ww_rdram;                    // (main.cpp: the game's memory -- qa_shot_screen_wanted)
 namespace arcade_view {
+// For test runs (WCW_QA_DRAW_EVERY): draw only one frame in every so many.
+// Zero or unset draws them all.
 double qa_draw_every() {
     static const double v = [] { const char* e = getenv("WCW_QA_DRAW_EVERY"); const double d = e ? atof(e) : 0.0; return d > 0.0 ? d : 0.0; }();
     return v;
@@ -869,7 +1618,9 @@ FILE* trace_out() {
         return o; }();
     return f;
 }
+// A tick count as milliseconds for the trace, or 0 for "never".
 double trace_ms(uint64_t t) { return t ? clock_ms(t) : 0.0; }
+// A tick count as milliseconds since the first call.
 double clock_ms(uint64_t t) { static const uint64_t t0 = arcade::platform::ticks(); static const double f = double(arcade::platform::ticks_per_second()); return double(int64_t(t - t0)) * 1000.0 / f; }
 // [visual 2026-11-19] when the game's retrace vi came, on clock_ms's clock: the game's clock (ultramodern timer.cpp: 46,875,000 ticks a
 // second of its own, faster in the tests' fast-forward) counts a retrace each 1/60 s of it
@@ -879,13 +1630,20 @@ static double retrace_ms(uint64_t vi, uint64_t now_ticks) {
 }
 // Smooth Motion's clock (arcade_view_shared.h)
 static constexpr uint64_t PACE_GAP = 8;     // (more retraces than this between two updates: a pause -- a load, a menu -- not motion: no blend)
-static constexpr double PACE_HOLD = 150.0;  // (ms an update in hand may wait past its hand-over: a normal one waits under a refresh and a few ms)
+static constexpr double PACE_HOLD = 120.0;  // (ms an update in hand may wait past its hand-over: tighter ceiling avoids long stalls)
+// Whether the next game update should be taken now. It is taken at once when
+// there is none in hand, when it isn't the direct successor of the current
+// one, or when it has waited too long; otherwise when the paced clock has
+// reached the current update's time.
 bool Pace::due(const Frame& cur, bool have, const Frame& next, double now) const {
     if (!have || lag < 0.0) return true;
     if (next.vi_prev != cur.vi || next.vi <= next.vi_prev || next.vi - next.vi_prev > PACE_GAP) return true;     // (not the next one in line: no waiting)
     if (now - clock_ms(next.t_hand) > PACE_HOLD) return true;     // (never kept waiting long: whatever the clock says, the picture can't stand still on it)
     return now - lag >= cur.w_vi;
 }
+// Records that an update was taken and adjusts the lag between the game's
+// clock and the screen's. At the start, or after a pause, the update is shown
+// from now. See the notes inside.
 void Pace::took(const Frame& f, double refresh_ms, double now) {
     // (what this update needed: from the moment its blend begins -- its last update's retrace -- to its hand-over, and a picture to be found in)
     // (the start, or after a pause -- a menu, a load: its last update long gone -- this one shown as it is from now, its own retrace the
@@ -894,8 +1652,11 @@ void Pace::took(const Frame& f, double refresh_ms, double now) {
     if (lag < 0.0 || f.vi <= f.vi_prev || f.vi - f.vi_prev > PACE_GAP) { lag = std::max(now - f.w_vi, 0.0); shown = f.w_vi; return; }
     const double need = clock_ms(f.t_hand) - f.w_vi_prev + refresh_ms + 2.0;
     if (need > lag || need < lag - 50.0) lag = need;  // (a late one: the lag grows at once -- the picture holds rather than jump; or far more lag than needed: back at once)
-    else lag -= std::min(lag - need, 0.05);           // (then comes back slowly: 1.5 ms a second, the game's motion 0.15% quicker meanwhile)
+    else lag -= std::min(lag - need, 0.25);           // (smooth low-latency recovery: 7.5 ms/s, restoring minimal pacing lag in ~2s without visual hitch)
 }
+// How far between the previous update and this one the picture should be
+// drawn now (0..1), by the paced clock. It never runs backwards, and is 1
+// when there is no usable previous update.
 float Pace::k(const Frame& f, double now) {
     const double m = std::max(now - lag, shown);
     shown = m;
@@ -903,12 +1664,52 @@ float Pace::k(const Frame& f, double now) {
     const double k = (m - f.w_vi_prev) / (f.w_vi - f.w_vi_prev);
     return float(k < 0.0 ? 0.0 : k > 1.0 ? 1.0 : k);
 }
+// Whether matrices are traced (WCW_VIEW_TRACE_XF).
 bool trace_xf() { static const bool v = env_int("WCW_VIEW_TRACE_XF", 0) != 0; return v; }
+// Picks about a quarter of the keys, by hash, for tracing.
 int trace_class(uint64_t key) { return key && ((u32(key) >> 3) * 0x9E3779B1u >> 30) == 0u ? 1 : 0; }
 // (the shadows' parts, found in a match's dump -- WCW_VIEW_TRACE_XF=2 -- by their draws: depth tested, not written (see-through), the
 //  colour the game gives them, 8 / 255 grey at 176 / 255: prim 0.031, 0.69)
 bool trace_shadow(const Draw& d) { return d.target == 0 && (d.zmode & 3u) == 3u && d.cb.prim[0] < 0.1f && d.cb.prim[1] < 0.1f && d.cb.prim[2] < 0.1f && d.cb.prim[3] > 0.5f && d.cb.prim[3] < 0.85f; }
+// Whether a traced screenshot is wanted now; counts down
+// WCW_VIEW_TRACE_SHOTS.
 bool trace_shot_wanted() { static int left = env_int("WCW_VIEW_TRACE_SHOTS", 0); if (!trace_out() || left <= 0) return false; left--; return true; }
+// [menus 2026-11-29] a test's shots kept only while the game is in its menus (mode 0) on one of the screens WCW_QA_SHOT_SCREENS lists
+// (comma-separated screen numbers): the stock pages' frame-by-frame pictures, compared before and after a page of ours, without a
+// whole run's worth of them. Unset: every shot, as before. (Read from the game's memory as it is: a test's aid, written to nothing.)
+bool qa_shot_screen_wanted() {
+    static const std::string list = [] { const char* e = getenv("WCW_QA_SHOT_SCREENS"); return std::string(e ? e : ""); }();
+    if (list.empty()) return true;
+    if (!g_ww_rdram) return false;
+    const int32_t mode = nm::host::front_end_mode();
+    const int16_t screen = nm::host::menu_screen();
+    if (mode != 0) return false;
+    size_t at = 0;
+    while (at < list.size()) {
+        const size_t comma = list.find(',', at);
+        if (atoi(list.substr(at, comma == std::string::npos ? std::string::npos : comma - at).c_str()) == screen) return true;
+        if (comma == std::string::npos) break;
+        at = comma + 1;
+    }
+    return false;
+}
+
+static std::mutex g_req_shot_mtx;
+static std::string g_req_shot_path;
+static std::atomic<bool> g_req_shot_busy{ false };
+
+std::string take_requested_shot() {
+    std::lock_guard<std::mutex> lk(g_req_shot_mtx);
+    std::string out;
+    if (!g_req_shot_path.empty()) {
+        out = std::move(g_req_shot_path);
+        g_req_shot_path.clear();
+    }
+    return out;
+}
+void finish_requested_shot() {
+    g_req_shot_busy.store(false, std::memory_order_release);
+}
 static bool skip_frame_ = false;      // (this frame isn't one to draw: its lists aren't read)
 static int frame_swaps_ = -1;         // (the game's pictures when the frame being read was begun)
 static long long last_step_ = -1;
@@ -925,29 +1726,5936 @@ static bool qa_frame_wanted() {
 
 // the frame's whole list, from its start to where the game's about to end it (func_80002DE4)
 std::atomic<uint64_t> read_ns_{ 0 }, read_n_{ 0 };
+
+// ---- an arena's own pieces (wwe13, 2026-11-29) ---------------------------------------------------------------------------------
+// A folder arena with its own set and crowd (arena.json "picture": its pieces file, "W13A" -- src/main/wwe13/wwe13_arena.cpp makes
+// it at the first start from the player's own WWE '13 disc) has them built by the game's own builders as the arena's own nodes
+// (native/native_arena_build.cpp): a node's list is G_EX_ARENA_PIECE, piece n. Here, where the game's list calls that node's list
+// -- after the node's own matrix, in the scene the game is drawing -- that piece's triangles go into the frame with that matrix:
+// depth tested and written like the scene's own solid draws, each picture times its points' colours, cut-outs dropped below alpha
+// 0.3. The lights' glows (draw flags 1) are added and the shadows and sheets (flags 2) blended over, depth tested only, after the
+// list's other draws (a see-through draw comes after what it lies over). An arena's pictures are made once and kept (not in
+// tex_ids_, so never let go), whichever arena plays after it.
+// The file: "W13A", u32 version (1 to 5), u32 textures, points, indices, draws; the textures (u32 w, h, then RGBA8); the points
+// (float x, y, z in the world, float s, t, u8 r, g, b, a, and from version 3 float nx, ny, nz its normal); the indices (u32);
+// the draws (u32 texture, first index, index count, flags, and from version 2 the piece it belongs to -- version 1's are all the
+// set's -- and from version 5 its ambient register, 0x00RRGGBB); versions 3 and 4 the arena's light set: u32 n, n x (float r, g, b,
+// then the direction to the light), float r, g, b the ambient; version 5 the stage's lights: u32 n, n x (u32 colour register
+// 0x00RRGGBB, float x, y, z its place in the camera's space, WWE '13's units), float No Mercy's world units to one of WWE '13's.
+// The material (version 3): WWE '13's arena materials are one TEV stage, colour = texture x the lit colour, alpha = the texture's
+// (every material of Raw '98 and WrestleMania XV; tools/wwe13). The lit colour is GX's colour channel, worked out per point as GX
+// does: the point's colour (times its material's, in the file) x clamp(ambient + the sum over the lights of max(0, N . L) x the
+// light's colour), at the channel's scale of 2 (the Wii's lit colour is a half-scale one). The lights are static, so each point's
+// lit colour is worked out once, as the file is read. Versions 1 and 2 (no normals): the point's colour x 2, as made.
+// Version 4 (wwe13 2026-11-29): a draw's flags are its part's own, from the stage's part 50001 (wwe13_arena.cpp part_flags):
+// 1 added, 2 blended, 4 no depth write, 8 lit, 16 / 32 / 64 the part's visibility rules (in a match only by the move camera,
+// left out in heavy match types, in a match only: carried, not honoured yet), 128 blended before the shadows. Only a lit draw's
+// points take the light set (versions 3 and 4: part 60100's set, a stand-in), every other point its colour x 2. A blended draw writes
+// depth unless its part has "z".
+// Version 5 (wwe13crowd, the stage's own light, 2026-12-01; wwe13_arena.cpp light_rules, docs/WWE13.md "The stage's light, as WWE
+// '13 sets it"): every point is lit as WWE '13 lights a stage model in a match -- traced in its GX state for each stage draw: GX's
+// colour channel lit, the point's own colour (the file's, as the mesh has it) the material, the draw's own ambient register, three
+// lights at fixed places in the camera's space (so they turn with the camera), diffuse clamped, no attenuation; one TEV stage,
+// the picture x that colour, alpha the picture's. Worked out per point at each update with the node's own matrix, as GX does it
+// (Dolphin's integer channel: the ambient plus each light's round(max(0, N . L) x its colour), clamped to 0..255; the colour x
+// (lit + lit >> 7) >> 8). The draws' flags as version 4. The pictures have no smaller versions (GX's max LOD 0: bilinear, no mips).
+// [wwe13crowd step 13] Version 5's Titantron screens (wwe13_arena.h): a draw flagged 512 is a movie screen (texture 0xFFFFFFFF: no
+// picture of the file's, its uvs 0..1 across the screen) and 1024 a screen's still picture -- w13_piece below.
+namespace {
+// ---- the arena's stands: WWE '13's bowl crowd (wwe13crowd step 4, 2026-11-30) -------------------------------------------------
+// A folder arena with "stands" (src/main/wwe13/wwe13_stands.cpp: made at the first start from the player's own disc) has WWE
+// '13's crowd in its stands, run as WWE '13's CStageAudienceManager runs it and drawn as it draws it:
+//   - built when the game builds the arena's crowd (native/native_arena_build.cpp: arcade_view_stands_built), updated at every
+//     frame the game begins (its 30 updates a second);
+//   - its 18 pictures (80105DAC) made every frame the crowd is drawn: each of the six audience bodies, posed this update, drawn
+//     with each of its three pictures (a / b / c) by WWE '13's own crowd camera into a 64 x 128 cell of the stands' target --
+//     target 3, the backends' render-to-texture, six cells across, three down -- depth tested, its picture's alpha kept;
+//   - its cards (801047CC / 80104304) drawn where the game's list draws the arena's crowd piece, with that node's matrix: each
+//     seat a 120 x 240 card standing on its place, turned to its facing (80104C60 turns six groups a frame toward the
+//     camera), its group's cell of the target (texture -5), unlit -- its shade x the stage's light tint (wwe13_stands.cpp
+//     read_light), doubled -- depth tested and written, the
+//     picture's alpha cut at half (806F6648 / 672C: 0x80).
+// The widescreen rule: on a picture wider than 4 : 3 the crowd camera is WWE '13's widescreen one (806F8DF8 / 806F8F0C).
+// [wwe13crowd step 5] Its reactions: No Mercy's own match events in through the game's own functions (native/native_crowd.cpp
+// -> arcade_view_cheer); with QA's
+// WCW_QA_STATE the start, every call and every motion set go to the log as "[crowd] ..." (tools/wwe13/cheer.py --log).
+constexpr u32 wwe13_arena_piece_crowd = 1;      // (wwe13_arena::PIECE_CROWD)
+constexpr int W13S_CX = 6, W13S_CY = 8;          // (the fallback billboard target's cells: 6 x 8 of 128 x 256 = 48 AKI bowl cells; top 3 rows used for WWE '13 fallback)
+wwe13_stands::Stands w13s_;
+std::filesystem::path w13s_path_;
+bool w13s_stock_shell_ = false;
+int w13s_stock_venue_ = -1;
+std::array<int, wwe13_stands::TARGETS> w13s_tex_{};
+bool w13s_tex_live_ = false;
+uint64_t w13s_frame_ = ~0ull;                    // (the frame the stands' pictures were drawn for)
+// ---- [akicrowd] 96 ROM-built WWF No Mercy AKI archetypes (48 ringside + 48 bowl, each with upper-deck 3D LOD), GPU-instanced ----
+static_assert(aki_crowd::GROUPS == wwe13_stands::BODIES);
+std::atomic<int> ringside_style_{ []() { const char* e = std::getenv("WCW_RINGSIDE_CROWD"); return (e && e[0]) ? (std::atoi(e) != 0 ? 1 : 0) : 1; }() };
+// Stands crowd rendering mode: 0 = Billboards (128x256 cards), 1 = Lower 3D + Upper Billboards, 2 = Full 3D (Lower Full + Upper 3D LOD).
+std::atomic<int> stands_crowd_mode_{ []() { const char* e = std::getenv("WCW_STANDS_CROWD"); return (e && e[0]) ? std::clamp(std::atoi(e), 0, 2) : 2; }() };
+constexpr int AKIC_SUB_PHASES = 2; // 2 opposite half-cycle sub-phases per archetype so identical fans NEVER move in lockstep
+std::shared_ptr<const aki_crowd::Pool> akic_pool_;
+uint64_t akic_skel_hash_ = 0;
+bool akic_failed_ = false;
+std::array<int, aki_crowd::ARCHETYPES> akic_tex_{};
+std::array<std::vector<aki_crowd::Vec3>, aki_crowd::ARCHETYPES * AKIC_SUB_PHASES> akic_posed_;
+std::array<std::vector<aki_crowd::Vec3>, aki_crowd::ARCHETYPES * AKIC_SUB_PHASES> akic_posed_prev_;
+std::array<std::vector<aki_crowd::Vec3>, aki_crowd::ARCHETYPES * AKIC_SUB_PHASES> akic_sign_posed_;
+std::array<std::vector<aki_crowd::Vec3>, aki_crowd::ARCHETYPES * AKIC_SUB_PHASES> akic_sign_posed_prev_;
+std::array<float, aki_crowd::ARCHETYPES * AKIC_SUB_PHASES> akic_sign_pose_dy_{};
+std::array<float, aki_crowd::ARCHETYPES * AKIC_SUB_PHASES> akic_sign_pose_dy_prev_{};
+std::array<std::vector<aki_crowd::Vec3>, aki_crowd::BOWL_ARCHETYPES * AKIC_SUB_PHASES> akic_lod_posed_;
+std::array<std::vector<aki_crowd::Vec3>, aki_crowd::BOWL_ARCHETYPES * AKIC_SUB_PHASES> akic_lod_posed_prev_;
+int akic_stand_hold_frames_ = 0;
+uint64_t akic_frame_ = ~0ull;
+uint64_t akic_match_seq_ = 0;
+struct AkicSeatLook {
+    uint8_t var = 0;            // 0..7 variant within group
+    uint8_t sub_phase = 0;      // 0..1 opposite motion sub-phase (breaks look-alike lockstep)
+    uint8_t tier = 0;           // 0 = lower full 3D, 1 = upper LOD (stands)
+    uint8_t sign_slot = 0xFF;   // 0..15 sign slot if holding a sign in stands (0xFF = none)
+    uint8_t recolor = 0;        // 0 or 255 (enable per-seat shader recolor)
+    float sy = 1.0f;            // height jitter anchored at soles
+    float sxz = 1.0f;           // subtle build/width jitter
+    float yaw = 0.0f;           // ring-facing yaw (stands)
+    u32 shirt_rgba = 0xFFFFFFFFu;
+    u32 hair_rgba  = 0xFFFFFFFFu;
+    u32 pants_rgba = 0xFFFFFFFFu;
+};
+std::array<std::vector<uint8_t>, aki_crowd::GROUPS> akic_seat_var_;
+std::array<std::vector<float>, aki_crowd::GROUPS> akic_seat_sy_;
+std::array<std::vector<float>, aki_crowd::GROUPS> akic_seat_sxz_;
+std::array<std::vector<AkicSeatLook>, aki_crowd::GROUPS> akic_ring_look_;
+std::array<std::vector<float>, aki_crowd::GROUPS> akic_seat_base_yaw_;
+std::array<std::vector<float>, aki_crowd::GROUPS> akic_seat_yaw_;
+std::array<std::vector<uint8_t>, wwe13_stands::TARGETS> akic_bowl_var_;
+std::array<std::vector<AkicSeatLook>, wwe13_stands::TARGETS> akic_dense_look_;
+std::array<std::vector<float>, wwe13_stands::TARGETS> akic_dense_yaw_;
+inline int akic_variant_phase(int g, int pic, int sub_phase = 0) {
+    const int v = (pic >= aki_crowd::RINGSIDE_VARIANTS) ? (pic - aki_crowd::RINGSIDE_VARIANTS) : pic;
+    return (g + v + (sub_phase & 1) * (wwe13_stands::MOTION_PHASES / 2)) % wwe13_stands::MOTION_PHASES;
+}
+inline u32 akic_pack_rgba(u8 r, u8 g, u8 b, u8 a) {
+    return u32(r) | (u32(g) << 8) | (u32(b) << 16) | (u32(a) << 24);
+}
+inline u8 akic_region_u8(uint8_t reg) {
+    return reg == 0 ? 255u : reg == 1 ? 170u : reg == 2 ? 85u : 0u;
+}
+struct CrowdFocus {
+    bool has_ring = false;
+    float ring_x = 0.0f, ring_z = 0.0f;     // render-space centroid of wrestlers in/near ring
+    bool has_stage = false;
+    float stage_x = 0.0f, stage_z = 0.0f;   // render-space centroid of wrestlers on ramp/stage (or entrant)
+    bool is_entrance = false;
+};
+std::mutex crowd_focus_mu_;
+CrowdFocus crowd_focus_;
+uint64_t crowd_focus_frame_ = ~0ull;
+// Active competitor render-world positions (up to 8 fighters incl. run-ins) used to suppress
+// obstructing audience signs and fade overhead arena lighting rigs when between camera and action.
+float crowd_fighters_xyz_[24]{};
+int crowd_fighters_n_ = 0;
+float crowd_fighters_snap_xyz_[24]{};
+int crowd_fighters_snap_n_ = 0;
+// ---- [Phase 1] Native Full-Color RGBA8 2D Overlay Ring & LRU GPU Texture Cache ----
+constexpr size_t HD_OV_RING_N = 256u;
+constexpr size_t HD_OV_CACHE_MAX = 48u;
+constexpr uint64_t HD_OV_CACHE_BYTES_MAX = 128ull << 20;
+std::mutex hd_ov_mu_;
+std::array<arcade_hd::OverlayCmd, HD_OV_RING_N> hd_ov_ring_{};
+std::atomic<uint32_t> hd_ov_seq_{ 0u };
+struct HdOvTexEntry {
+    int tex_id = 0;
+    uint32_t w = 0, h = 0;
+    uint64_t bytes = 0;
+    uint64_t last_frame = 0;
+};
+std::unordered_map<std::string, HdOvTexEntry> hd_ov_cache_;
+uint64_t hd_ov_cache_bytes_ = 0;
+
+int hd_ov_resolve_tex(const std::filesystem::path& path, uint32_t& out_w, uint32_t& out_h) {
+    if (path.empty()) return 0;
+    const std::string key = path.string();
+    auto it = hd_ov_cache_.find(key);
+    if (it != hd_ov_cache_.end()) {
+        it->second.last_frame = frame_no_;
+        out_w = it->second.w;
+        out_h = it->second.h;
+        return it->second.tex_id;
+    }
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    if (!in) return 0;
+    const std::streampos sz = in.tellg();
+    if (sz <= 0 || sz > 32 * 1024 * 1024) return 0;
+    std::vector<unsigned char> png(static_cast<size_t>(sz));
+    in.seekg(0, std::ios::beg);
+    if (!in.read(reinterpret_cast<char*>(png.data()), sz)) return 0;
+    std::vector<unsigned char> rgba;
+    unsigned w = 0, h = 0;
+    if (lodepng::decode(rgba, w, h, png) != 0 || w == 0 || h == 0) return 0;
+    const uint64_t new_bytes = estimate_tex_bytes(w, h, true);
+    while (!hd_ov_cache_.empty() &&
+           (hd_ov_cache_.size() >= HD_OV_CACHE_MAX || hd_ov_cache_bytes_ + new_bytes > HD_OV_CACHE_BYTES_MAX)) {
+        auto victim = hd_ov_cache_.begin();
+        for (auto jt = hd_ov_cache_.begin(); jt != hd_ov_cache_.end(); ++jt) {
+            if (jt->second.last_frame < victim->second.last_frame) victim = jt;
+        }
+        if (victim->second.tex_id > 0) w13_dead_next_.push_back(victim->second.tex_id);
+        hd_ov_cache_bytes_ = (hd_ov_cache_bytes_ >= victim->second.bytes) ? (hd_ov_cache_bytes_ - victim->second.bytes) : 0;
+        hd_ov_cache_.erase(victim);
+    }
+    NewTex nt;
+    nt.id = alloc_tex_id();
+    nt.w = w;
+    nt.h = h;
+    nt.rgba = std::move(rgba);
+    nt.mips = true;
+    const int tid = nt.id;
+    fresh_tex_.push_back(std::move(nt));
+    hd_ov_cache_[key] = HdOvTexEntry{ tid, w, h, new_bytes, frame_no_ };
+    hd_ov_cache_bytes_ += new_bytes;
+    out_w = w;
+    out_h = h;
+    return tid;
+}
+
+void hd_overlay_draw(Frame& f, St& s, u32 slot) {
+    s.state_new = true;
+    if (s.target != 0) return;
+    arcade_hd::OverlayCmd cmd;
+    {
+        std::lock_guard<std::mutex> lk(hd_ov_mu_);
+        cmd = hd_ov_ring_[slot % HD_OV_RING_N];
+    }
+    if (cmd.alpha <= 0.005f || cmd.path.empty()) return;
+    uint32_t tw = 0, th = 0;
+    const int tid = hd_ov_resolve_tex(cmd.path, tw, th);
+    if (tid <= 0 || tw == 0 || th == 0) return;
+
+    float nx0, ny0, nx1, ny1;
+    float u0 = cmd.u0, v0 = cmd.v0, u1 = cmd.u1, v1 = cmd.v1;
+    DrawCB cb{};
+    static const int TEX_PRIM[16] = { 1, 8, 3, 7,  1, 7, 3, 7,  1, 8, 3, 7,  1, 7, 3, 7 };
+    std::memcpy(cb.comb, TEX_PRIM, sizeof cb.comb);
+    cb.uv[0] = 1.0f; cb.uv[1] = 1.0f; cb.uv[2] = 0.0f; cb.uv[3] = 0.0f;
+    const float rgb = std::clamp(cmd.rgb, 0.0f, 1.0f);
+    cb.prim[0] = rgb; cb.prim[1] = rgb; cb.prim[2] = rgb; cb.prim[3] = std::clamp(cmd.alpha, 0.0f, 1.0f);
+    cb.env[0] = cb.env[1] = cb.env[2] = cb.env[3] = 1.0f;
+    cb.mat[0] = 0.0f; cb.mat[1] = 1.0f; cb.mat[2] = 0.0f; cb.mat[3] = 0.0f;
+    const bool use_mtx = (cmd.flags & arcade_hd::USE_RSP_MTX) != 0u;
+    if (cmd.flags & arcade_hd::FULL_VIEWPORT) {
+        const float shape = SHAPES[pic_shape.load()];
+        const float xs = std::min(1.0f, (4.0f / 3.0f) / shape);
+        const float ys = std::min(1.0f, shape / (4.0f / 3.0f));
+        cb.vp[0] = 1.0f / xs; cb.vp[1] = 1.0f / ys; cb.vp[2] = 0.0f; cb.vp[3] = 0.0f;
+        nx0 = -1.0f; nx1 = 1.0f; ny0 = 1.0f; ny1 = -1.0f;
+        if (cmd.flags & arcade_hd::COVER_CROP) {
+            const float tex_ar = float(tw) / float(th);
+            if (shape > tex_ar + 0.001f) {
+                const float keep = tex_ar / shape;
+                const float pad = 0.5f * (1.0f - keep);
+                v0 = pad; v1 = 1.0f - pad;
+            } else if (tex_ar > shape + 0.001f) {
+                const float keep = shape / tex_ar;
+                const float pad = 0.5f * (1.0f - keep);
+                u0 = pad; u1 = 1.0f - pad;
+            }
+        }
+    } else if (use_mtx) {
+        float W, H; target_size(s, W, H);
+        cb.vp[0] = s.vp_s[0] * 2.0f / W;
+        cb.vp[1] = s.vp_s[1] * 2.0f / H;
+        cb.vp[2] = s.vp_t[0] * 2.0f / W - 1.0f;
+        cb.vp[3] = 1.0f - s.vp_t[1] * 2.0f / H;
+        nx0 = cmd.x0; nx1 = cmd.x1; ny0 = cmd.y0; ny1 = cmd.y1;
+    } else {
+        float W, H; target_size(s, W, H);
+        cb.vp[0] = 1.0f; cb.vp[1] = 1.0f; cb.vp[2] = 0.0f; cb.vp[3] = 0.0f;
+        nx0 = cmd.x0 * 2.0f / W - 1.0f;
+        nx1 = cmd.x1 * 2.0f / W - 1.0f;
+        ny0 = 1.0f - cmd.y0 * 2.0f / H;
+        ny1 = 1.0f - cmd.y1 * 2.0f / H;
+    }
+
+    Draw d{};
+    d.tex = tid;
+    d.start = u32(f.idx.size());
+    d.count = 6u;
+    d.zmode = 0;
+    d.cull = 0;
+    d.add = 0;
+    d.point = false;
+    d.cms = 2;
+    d.cmt = 2;
+    d.target = 0;
+    if (use_mtx) scissor_of(s, d.sc);
+    else { d.sc[0] = 0.0f; d.sc[1] = 0.0f; d.sc[2] = 1.0f; d.sc[3] = 1.0f; }
+    d.cb = cb;
+
+    const u32 base = u32(f.v.size());
+    auto push_v = [&](float x, float y, float u, float v) {
+        V vt{};
+        vt.x = vt.px = x; vt.y = vt.py = y; vt.z = vt.pz = 0.0f;
+        vt.s = u; vt.t = v;
+        vt.r = vt.g = vt.b = vt.a = 255;
+        vt.xf = use_mtx ? s.xf : 0u;
+        f.v.push_back(vt);
+    };
+    push_v(nx0, ny0, u0, v0);
+    push_v(nx1, ny0, u1, v0);
+    push_v(nx1, ny1, u1, v1);
+    push_v(nx0, ny1, u0, v1);
+    for (u32 q : { 0u, 1u, 2u, 0u, 2u, 3u }) f.idx.push_back(base + q);
+    f.draws.push_back(d);
+    s.state_new = true;
+    span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+}
+
+// ---- Career Mode / Authentic No Mercy UI Renderer (D3D12 + Vulkan backend-agnostic) ----
+static int career_font_tex_ = 0;
+
+// Real WWF No Mercy N64 ROM Proportional Menu Font (file 0x4477, 110 glyphs x 0x45 bytes, 22px tall)
+struct NmFontGlyph {
+    uint16_t x = 0, y = 0;
+    uint8_t w = 0, h = 0;
+    uint8_t adv = 6;
+};
+static bool nm_font_ready_ = false;
+static int nm_font_fill_tex_ = 0;
+static int nm_font_out_tex_ = 0;
+static constexpr int kNmFontAtlasW = 512;
+static constexpr int kNmFontAtlasH = 256;
+static constexpr float kNmFontBaseH = 22.0f;
+static NmFontGlyph nm_font_glyphs_[128]{};
+
+static bool nm_ensure_font_tex() {
+    if (nm_font_ready_) return nm_font_fill_tex_ > 0;
+    std::vector<uint8_t> raw;
+    std::string order;
+    if (!arcade_rom_font_data(raw, order)) return false;
+
+    const size_t n_glyphs = raw.size() / 0x45u;
+    std::vector<uint8_t> fill_rgba(size_t(kNmFontAtlasW) * size_t(kNmFontAtlasH) * 4u, 0u);
+    std::vector<uint8_t> out_rgba(size_t(kNmFontAtlasW) * size_t(kNmFontAtlasH) * 4u, 0u);
+
+    auto char_index = [&](unsigned char ch) -> int {
+        for (size_t i = 0; i < order.size(); i++) {
+            if (static_cast<unsigned char>(order[i]) == ch) return int(i);
+        }
+        return -1;
+    };
+
+    constexpr int kCellW = 30;
+    constexpr int kCellH = 26;
+    int cx = 2, cy = 2;
+
+    for (int ch = 32; ch <= 126; ch++) {
+        NmFontGlyph g{};
+        if (ch == ' ') {
+            g.adv = 7;
+            nm_font_glyphs_[ch] = g;
+            continue;
+        }
+        int idx = char_index(static_cast<unsigned char>(ch));
+        if (idx < 0 && ch >= 'a' && ch <= 'z') idx = char_index(static_cast<unsigned char>(ch - 32));
+        if (idx < 0 || size_t(idx) >= n_glyphs) {
+            g.adv = 6;
+            nm_font_glyphs_[ch] = g;
+            continue;
+        }
+        const uint8_t* gp = raw.data() + size_t(idx) * 0x45u;
+        const int start_x = int(gp[0]);
+        const int end_x = int(gp[1]);
+        if (end_x < start_x || start_x < 0 || end_x > 24) {
+            g.adv = 6;
+            nm_font_glyphs_[ch] = g;
+            continue;
+        }
+        const int gw = end_x - start_x;
+        const int gh = 22;
+        if (cx + kCellW >= kNmFontAtlasW) {
+            cx = 2;
+            cy += kCellH;
+        }
+        if (cy + kCellH >= kNmFontAtlasH) break;
+
+        uint8_t ink[24][26]{};
+        for (int gy = 1; gy < 0x17; ++gy) {
+            const uint8_t* rp = gp + size_t(gy) * 3u;
+            uint32_t bits = (uint32_t(rp[0]) << 16) | (uint32_t(rp[1]) << 8) | uint32_t(rp[2]);
+            bits <<= (start_x & 31);
+            for (int dx = 0; dx < gw; ++dx) {
+                if ((bits & 0x800000u) == 0u) {
+                    ink[gy][dx + 1] = 1u;
+                }
+                bits <<= 1;
+            }
+        }
+        // Write white ink pixels and 1px black outline pixels into separate atlas layers so fill can be tinted freely.
+        const int dst_w = gw + 2;
+        const int dst_h = gh + 2;
+        for (int py = 0; py < dst_h; ++py) {
+            for (int px = 0; px < dst_w; ++px) {
+                const bool is_ink = (ink[py][px] != 0u);
+                bool is_out = false;
+                if (!is_ink) {
+                    for (int dy = -1; dy <= 1 && !is_out; ++dy) {
+                        for (int dx = -1; dx <= 1; ++dx) {
+                            const int yy = py + dy, xx = px + dx;
+                            if (yy >= 0 && yy < 24 && xx >= 0 && xx < 26 && ink[yy][xx] != 0u) {
+                                is_out = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                const size_t off = (size_t(cy + py) * size_t(kNmFontAtlasW) + size_t(cx + px)) * 4u;
+                if (is_ink) {
+                    fill_rgba[off + 0] = 255u;
+                    fill_rgba[off + 1] = 255u;
+                    fill_rgba[off + 2] = 255u;
+                    fill_rgba[off + 3] = 255u;
+                } else if (is_out) {
+                    out_rgba[off + 0] = 0u;
+                    out_rgba[off + 1] = 0u;
+                    out_rgba[off + 2] = 0u;
+                    out_rgba[off + 3] = 255u;
+                }
+            }
+        }
+        g.x = static_cast<uint16_t>(cx);
+        g.y = static_cast<uint16_t>(cy);
+        g.w = static_cast<uint8_t>(dst_w);
+        g.h = static_cast<uint8_t>(dst_h);
+        g.adv = static_cast<uint8_t>(gw + 1);
+        nm_font_glyphs_[ch] = g;
+        cx += kCellW;
+    }
+
+    NewTex nf;
+    nf.id = alloc_tex_id();
+    nf.w = kNmFontAtlasW;
+    nf.h = kNmFontAtlasH;
+    nf.rgba = std::move(fill_rgba);
+    nf.mips = true;
+    nm_font_fill_tex_ = nf.id;
+    fresh_tex_.push_back(std::move(nf));
+
+    NewTex no;
+    no.id = alloc_tex_id();
+    no.w = kNmFontAtlasW;
+    no.h = kNmFontAtlasH;
+    no.rgba = std::move(out_rgba);
+    no.mips = true;
+    nm_font_out_tex_ = no.id;
+    fresh_tex_.push_back(std::move(no));
+
+    nm_font_ready_ = true;
+    return true;
+}
+
+static float nm_measure_text(const std::string& s, float size_px) {
+    // Condensed slightly (0.86x width) to match No Mercy's authentic 320x240 stretched menu typography.
+    const float sc = (size_px / kNmFontBaseH) * 0.88f;
+    float w = 0.0f;
+    for (unsigned char ch : s) {
+        if (ch < 32u || ch > 126u) ch = '?';
+        w += float(nm_font_glyphs_[ch].adv) * sc;
+    }
+    return w;
+}
+
+// Decode CI4 (32B RGBA5551 palette + w*h/2 bytes) -> RGBA8 GPU texture.
+static int upload_ci4_rgba(const uint8_t* pal32, const uint8_t* ci4, int w, int h) {
+    uint8_t pal[16][4]{};
+    for (int i = 0; i < 16; i++) {
+        const uint16_t c = static_cast<uint16_t>((uint16_t(pal32[i * 2]) << 8) | pal32[i * 2 + 1]);
+        pal[i][0] = static_cast<uint8_t>(((c >> 11) & 31u) * 255u / 31u);
+        pal[i][1] = static_cast<uint8_t>(((c >> 6)  & 31u) * 255u / 31u);
+        pal[i][2] = static_cast<uint8_t>(((c >> 1)  & 31u) * 255u / 31u);
+        pal[i][3] = (c & 1u) ? 255u : 0u;
+    }
+    std::vector<uint8_t> rgba(size_t(w) * size_t(h) * 4u, 0u);
+    const int n_px = w * h;
+    for (int p = 0; p < n_px; p += 2) {
+        const uint8_t b = ci4[p >> 1];
+        const int i0 = (b >> 4) & 0xF;
+        const int i1 = b & 0xF;
+        std::memcpy(&rgba[size_t(p) * 4u], pal[i0], 4u);
+        std::memcpy(&rgba[size_t(p + 1) * 4u], pal[i1], 4u);
+    }
+    NewTex nt;
+    nt.id = alloc_tex_id();
+    nt.w = w;
+    nt.h = h;
+    nt.rgba = std::move(rgba);
+    nt.mips = true;
+    const int tid = nt.id;
+    fresh_tex_.push_back(std::move(nt));
+    return tid;
+}
+
+struct NmTexCacheEntry { int tid = -1; uint64_t last_frame = 0; };
+static constexpr size_t NM_PORTRAIT_CACHE_MAX = 128u;
+static constexpr size_t NM_ROM_TEX_CACHE_MAX = 128u;
+static std::unordered_map<std::string, NmTexCacheEntry> nm_portrait_tex_cache_;
+static std::unordered_map<uint16_t, NmTexCacheEntry> nm_rom_tex_cache_;
+
+static int nm_resolve_portrait_tex(const std::string& sid) {
+    auto it = nm_portrait_tex_cache_.find(sid);
+    if (it != nm_portrait_tex_cache_.end()) {
+        it->second.last_frame = frame_no_;
+        return it->second.tid;
+    }
+    uint8_t buf[2080]{};
+    int tid = -1;
+    if (arcade_wrestlers_portrait_ci4(sid, buf)) {
+        tid = upload_ci4_rgba(buf, buf + 32u, 64, 64);
+    }
+    if (nm_portrait_tex_cache_.size() >= NM_PORTRAIT_CACHE_MAX) {
+        auto victim = nm_portrait_tex_cache_.begin();
+        for (auto jt = nm_portrait_tex_cache_.begin(); jt != nm_portrait_tex_cache_.end(); ++jt) {
+            if (jt->second.last_frame < victim->second.last_frame) victim = jt;
+        }
+        if (victim->second.tid > 0) w13_dead_next_.push_back(victim->second.tid);
+        nm_portrait_tex_cache_.erase(victim);
+    }
+    nm_portrait_tex_cache_[sid] = NmTexCacheEntry{ tid, frame_no_ };
+    return tid;
+}
+
+static int nm_resolve_rom_tex(uint16_t file_id) {
+    auto it = nm_rom_tex_cache_.find(file_id);
+    if (it != nm_rom_tex_cache_.end()) {
+        it->second.last_frame = frame_no_;
+        return it->second.tid;
+    }
+    uint8_t buf[4096]{};
+    int tid = -1;
+    const size_t n = arcade_rom_read_file_host(file_id, buf, sizeof(buf));
+    if (n >= 48u && buf[0] == 'T' && buf[1] == 'E' && buf[2] == 'X' && buf[3] == 0) {
+        const int w = (int(buf[4]) << 8) | int(buf[5]);
+        const int h = (int(buf[6]) << 8) | int(buf[7]);
+        const uint8_t bpp = buf[8];
+        if (bpp == 4u && w > 0 && h > 0 && size_t(48 + (w * h) / 2) <= n) {
+            tid = upload_ci4_rgba(buf + 16u, buf + 48u, w, h);
+        }
+    }
+    if (nm_rom_tex_cache_.size() >= NM_ROM_TEX_CACHE_MAX) {
+        auto victim = nm_rom_tex_cache_.begin();
+        for (auto jt = nm_rom_tex_cache_.begin(); jt != nm_rom_tex_cache_.end(); ++jt) {
+            if (jt->second.last_frame < victim->second.last_frame) victim = jt;
+        }
+        if (victim->second.tid > 0) w13_dead_next_.push_back(victim->second.tid);
+        nm_rom_tex_cache_.erase(victim);
+    }
+    nm_rom_tex_cache_[file_id] = NmTexCacheEntry{ tid, frame_no_ };
+    return tid;
+}
+
+static int career_ensure_font_tex() {
+    if (career_font_tex_ > 0) return career_font_tex_;
+    std::vector<uint8_t> rgba(size_t(career_font::kAtlasW) * size_t(career_font::kAtlasH) * 4u, 0u);
+    size_t px = 0;
+    const size_t total = size_t(career_font::kAtlasW) * size_t(career_font::kAtlasH);
+    for (uint32_t i = 0; i + 1u < career_font::kAtlasRleSize && px < total; i += 2u) {
+        const uint8_t cnt = career_font::kAtlasRle[i];
+        const uint8_t val = career_font::kAtlasRle[i + 1u];
+        for (uint8_t k = 0; k < cnt && px < total; ++k, ++px) {
+            rgba[px * 4u + 0u] = 255u;
+            rgba[px * 4u + 1u] = 255u;
+            rgba[px * 4u + 2u] = 255u;
+            rgba[px * 4u + 3u] = val;
+        }
+    }
+    NewTex nt;
+    nt.id = alloc_tex_id();
+    nt.w = career_font::kAtlasW;
+    nt.h = career_font::kAtlasH;
+    nt.rgba = std::move(rgba);
+    nt.mips = true;
+    career_font_tex_ = nt.id;
+    fresh_tex_.push_back(std::move(nt));
+    return career_font_tex_;
+}
+
+static float career_measure_text(const std::string& s, float size_px) {
+    const float sc = size_px / career_font::kFontPx;
+    float w = 0.0f;
+    for (unsigned char ch : s) {
+        if (ch < 32u || ch > 126u) ch = '?';
+        w += career_font::kGlyphs[ch - 32u].adv * sc;
+    }
+    return w;
+}
+
+static void career_ui_render(Frame& f) {
+    static career_ui::Canvas canvas;
+    canvas.clear();
+    career_ui::career_ui_collect(canvas);
+    career_ui::groups_ui_collect(canvas);
+    if (canvas.cmds.empty()) return;
+
+    const float shape = SHAPES[pic_shape.load()];
+    const float xs = std::min(1.0f, (4.0f / 3.0f) / shape);
+    const float ys = std::min(1.0f, shape / (4.0f / 3.0f));
+    const float vp_x = 1.0f / xs;
+    const float vp_y = 1.0f / ys;
+    constexpr float kCanvasAR = career_ui::kCanvasW / career_ui::kCanvasH;
+    const float cw = (shape >= kCanvasAR) ? (kCanvasAR / shape) : 1.0f;
+    const float ch = (shape >= kCanvasAR) ? 1.0f : (shape / kCanvasAR);
+
+    auto to_nx = [&](float x) { return (x / (career_ui::kCanvasW * 0.5f) - 1.0f) * cw; };
+    auto to_ny = [&](float y) { return (1.0f - y / (career_ui::kCanvasH * 0.5f)) * ch; };
+
+    static const int SHADE_ONLY[16] = { 8, 8, 8, 4, 7, 7, 7, 4, 8, 8, 8, 4, 7, 7, 7, 4 };
+    static const int TEX_SHADE[16]  = { 1, 8, 4, 7, 1, 7, 4, 7, 1, 8, 4, 7, 1, 7, 4, 7 };
+    static const int TEX_PRIM[16]   = { 1, 8, 3, 7, 1, 7, 3, 7, 1, 8, 3, 7, 1, 7, 3, 7 };
+
+    auto make_draw = [&](int tex_id, const int comb[16], float alpha_prim) {
+        Draw d{};
+        d.tex = tex_id;
+        d.start = u32(f.idx.size());
+        d.count = 0u;
+        d.zmode = 0;
+        d.cull = 0;
+        d.add = 0;
+        d.point = false;
+        d.cms = 2;
+        d.cmt = 2;
+        d.target = 0;
+        d.sc[0] = 0.0f; d.sc[1] = 0.0f; d.sc[2] = 1.0f; d.sc[3] = 1.0f;
+        std::memcpy(d.cb.comb, comb, sizeof d.cb.comb);
+        d.cb.uv[0] = 1.0f; d.cb.uv[1] = 1.0f; d.cb.uv[2] = 0.0f; d.cb.uv[3] = 0.0f;
+        d.cb.vp[0] = vp_x; d.cb.vp[1] = vp_y; d.cb.vp[2] = 0.0f; d.cb.vp[3] = 0.0f;
+        d.cb.prim[0] = 1.0f; d.cb.prim[1] = 1.0f; d.cb.prim[2] = 1.0f; d.cb.prim[3] = alpha_prim;
+        d.cb.env[0] = d.cb.env[1] = d.cb.env[2] = d.cb.env[3] = 1.0f;
+        d.cb.mat[0] = 0.0f; d.cb.mat[1] = 1.0f; d.cb.mat[2] = 0.0f; d.cb.mat[3] = 0.0f;
+        return d;
+    };
+
+    auto push_quad = [&](float nx0, float ny0, float nx1, float ny1,
+                         float u0, float v0, float u1, float v1,
+                         uint32_t col_t, uint32_t col_b, float skew_nx = 0.0f) {
+        const u32 base = u32(f.v.size());
+        auto pv = [&](float x, float y, float u, float v, uint32_t col) {
+            V vt{};
+            vt.x = vt.px = x; vt.y = vt.py = y; vt.z = vt.pz = 0.0f;
+            vt.s = u; vt.t = v;
+            vt.r = u8((col >> 24) & 0xFFu);
+            vt.g = u8((col >> 16) & 0xFFu);
+            vt.b = u8((col >> 8) & 0xFFu);
+            vt.a = u8(col & 0xFFu);
+            vt.xf = 0u;
+            f.v.push_back(vt);
+        };
+        pv(nx0 + skew_nx, ny0, u0, v0, col_t);
+        pv(nx1 + skew_nx, ny0, u1, v0, col_t);
+        pv(nx1, ny1, u1, v1, col_b);
+        pv(nx0, ny1, u0, v1, col_b);
+        for (u32 q : { 0u, 1u, 2u, 0u, 2u, 3u }) f.idx.push_back(base + q);
+    };
+
+    const float skew_scale_nx = cw / (career_ui::kCanvasW * 0.5f);
+
+    for (const auto& cmd : canvas.cmds) {
+        if (cmd.kind == career_ui::Cmd::RECT) {
+            if (cmd.w <= 0.0f || cmd.h <= 0.0f) continue;
+            const bool can_batch = !f.draws.empty() && f.draws.back().tex == -2 && f.draws.back().zmode == 0
+                && f.draws.back().cb.mat[0] == 0.0f && f.draws.back().cb.vp[0] == vp_x;
+            if (!can_batch) {
+                f.draws.push_back(make_draw(-2, SHADE_ONLY, 1.0f));
+                span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+            }
+            const float nx0 = cmd.full_viewport ? -1.0f : to_nx(cmd.x);
+            const float ny0 = cmd.full_viewport ?  1.0f : to_ny(cmd.y);
+            const float nx1 = cmd.full_viewport ?  1.0f : to_nx(cmd.x + cmd.w);
+            const float ny1 = cmd.full_viewport ? -1.0f : to_ny(cmd.y + cmd.h);
+            push_quad(nx0, ny0, nx1, ny1, 0.0f, 0.0f, 1.0f, 1.0f, cmd.col_top, cmd.col_bot, cmd.skew_x * skew_scale_nx);
+            f.draws.back().count += 6u;
+        } else if (cmd.kind == career_ui::Cmd::PORTRAIT) {
+            const int tid = nm_resolve_portrait_tex(cmd.text);
+            if (tid <= 0) continue;
+            const float alpha = float(cmd.col_top & 0xFFu) / 255.0f;
+            if (alpha <= 0.005f) continue;
+            Draw d = make_draw(tid, TEX_PRIM, alpha);
+            push_quad(to_nx(cmd.x), to_ny(cmd.y), to_nx(cmd.x + cmd.w), to_ny(cmd.y + cmd.h),
+                      0.0f, 0.0f, 1.0f, 1.0f, 0xFFFFFFFFu, 0xFFFFFFFFu);
+            d.count = 6u;
+            f.draws.push_back(d);
+            span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+        } else if (cmd.kind == career_ui::Cmd::ROM_TEX) {
+            const int tid = nm_resolve_rom_tex(cmd.rom_file_id);
+            if (tid <= 0) continue;
+            const float alpha = float(cmd.col_top & 0xFFu) / 255.0f;
+            if (alpha <= 0.005f) continue;
+            Draw d = make_draw(tid, TEX_PRIM, alpha);
+            push_quad(to_nx(cmd.x), to_ny(cmd.y), to_nx(cmd.x + cmd.w), to_ny(cmd.y + cmd.h),
+                      0.0f, 0.0f, 1.0f, 1.0f, 0xFFFFFFFFu, 0xFFFFFFFFu);
+            d.count = 6u;
+            f.draws.push_back(d);
+            span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+        } else if (cmd.kind == career_ui::Cmd::IMAGE) {
+            uint32_t tw = 0, th = 0;
+            const int tid = hd_ov_resolve_tex(cmd.image_path, tw, th);
+            if (tid <= 0 || tw == 0 || th == 0) continue;
+            const float alpha = float(cmd.col_top & 0xFFu) / 255.0f;
+            if (alpha <= 0.005f) continue;
+            float u0 = 0.0f, v0 = 0.0f, u1 = 1.0f, v1 = 1.0f;
+            const float target_ar = cmd.full_viewport ? shape : (cmd.h > 0.0f ? (cmd.w / cmd.h) : 1.0f);
+            if (cmd.cover_crop && target_ar > 0.01f) {
+                const float tex_ar = float(tw) / float(th);
+                if (target_ar > tex_ar + 0.001f) {
+                    const float pad = 0.5f * (1.0f - tex_ar / target_ar);
+                    v0 = pad; v1 = 1.0f - pad;
+                } else if (tex_ar > target_ar + 0.001f) {
+                    const float pad = 0.5f * (1.0f - target_ar / tex_ar);
+                    u0 = pad; u1 = 1.0f - pad;
+                }
+            }
+            Draw d = make_draw(tid, TEX_PRIM, alpha);
+            const float nx0 = cmd.full_viewport ? -1.0f : to_nx(cmd.x);
+            const float ny0 = cmd.full_viewport ?  1.0f : to_ny(cmd.y);
+            const float nx1 = cmd.full_viewport ?  1.0f : to_nx(cmd.x + cmd.w);
+            const float ny1 = cmd.full_viewport ? -1.0f : to_ny(cmd.y + cmd.h);
+            push_quad(nx0, ny0, nx1, ny1, u0, v0, u1, v1, 0xFFFFFFFFu, 0xFFFFFFFFu);
+            d.count = 6u;
+            f.draws.push_back(d);
+            span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+        } else if (cmd.kind == career_ui::Cmd::TEXT && cmd.use_nm_font && nm_ensure_font_tex()) {
+            const float sc_y = cmd.size_px / kNmFontBaseH;
+            const float sc_x = sc_y * 0.88f;
+            std::string txt = cmd.text;
+            if (cmd.max_w > 0.0f) {
+                while (txt.size() > 3 && nm_measure_text(txt, cmd.size_px) > cmd.max_w) {
+                    txt.pop_back();
+                }
+                if (txt.size() < cmd.text.size() && txt.size() >= 3) {
+                    txt[txt.size() - 3] = '.'; txt[txt.size() - 2] = '.'; txt[txt.size() - 1] = '.';
+                }
+            }
+            const float tw_px = nm_measure_text(txt, cmd.size_px);
+            float base_x = cmd.x;
+            if (cmd.align == 1) base_x -= tw_px * 0.5f;
+            else if (cmd.align == 2) base_x -= tw_px;
+            const float sk_nx = cmd.skew_x * skew_scale_nx;
+            const uint32_t out_col = 0xFFFFFF00u | (cmd.col_top & 0xFFu); // outline tex already has RGB=0, A=255
+            auto emit_layer = [&](int tex_id, uint32_t col) {
+                const bool can_batch = !f.draws.empty() && f.draws.back().tex == tex_id && f.draws.back().zmode == 0
+                    && f.draws.back().cb.mat[0] == 0.0f && f.draws.back().cb.vp[0] == vp_x;
+                if (!can_batch) {
+                    f.draws.push_back(make_draw(tex_id, TEX_SHADE, 1.0f));
+                    span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+                }
+                float pen_x = base_x;
+                for (unsigned char ch : txt) {
+                    if (ch < 32u || ch > 126u) ch = '?';
+                    const auto& g = nm_font_glyphs_[ch];
+                    if (g.w > 0 && g.h > 0) {
+                        const float gx0 = pen_x - sc_x;
+                        const float gy0 = cmd.y - sc_y;
+                        const float gx1 = gx0 + float(g.w) * sc_x;
+                        const float gy1 = gy0 + float(g.h) * sc_y;
+                        const float u0 = float(g.x) / float(kNmFontAtlasW);
+                        const float v0 = float(g.y) / float(kNmFontAtlasH);
+                        const float u1 = float(g.x + g.w) / float(kNmFontAtlasW);
+                        const float v1 = float(g.y + g.h) / float(kNmFontAtlasH);
+                        push_quad(to_nx(gx0), to_ny(gy0), to_nx(gx1), to_ny(gy1), u0, v0, u1, v1, col, col, sk_nx);
+                        f.draws.back().count += 6u;
+                    }
+                    pen_x += float(g.adv) * sc_x;
+                }
+            };
+            emit_layer(nm_font_out_tex_, out_col);
+            emit_layer(nm_font_fill_tex_, cmd.col_top);
+        } else if (cmd.kind == career_ui::Cmd::TEXT) {
+            const int ftid = career_ensure_font_tex();
+            const bool can_batch = !f.draws.empty() && f.draws.back().tex == ftid && f.draws.back().zmode == 0
+                && f.draws.back().cb.mat[0] == 0.0f && f.draws.back().cb.vp[0] == vp_x;
+            if (!can_batch) {
+                f.draws.push_back(make_draw(ftid, TEX_SHADE, 1.0f));
+                span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+            }
+            const float sc = cmd.size_px / career_font::kFontPx;
+            std::string txt = cmd.text;
+            if (cmd.max_w > 0.0f) {
+                while (txt.size() > 3 && career_measure_text(txt, cmd.size_px) > cmd.max_w) {
+                    txt.pop_back();
+                }
+                if (txt.size() < cmd.text.size() && txt.size() >= 3) {
+                    txt[txt.size() - 3] = '.'; txt[txt.size() - 2] = '.'; txt[txt.size() - 1] = '.';
+                }
+            }
+            const float tw_px = career_measure_text(txt, cmd.size_px);
+            float base_x = cmd.x;
+            if (cmd.align == 1) base_x -= tw_px * 0.5f;
+            else if (cmd.align == 2) base_x -= tw_px;
+            const uint32_t shadow_col = 0x00000000u | static_cast<uint32_t>((cmd.col_top & 0xFFu) * 3u / 4u);
+            const int passes = cmd.shadow ? 2 : 1;
+            for (int pass = 0; pass < passes; ++pass) {
+                const bool is_sh = (passes == 2 && pass == 0);
+                const float off = is_sh ? std::max(1.5f, cmd.size_px * 0.07f) : 0.0f;
+                const uint32_t col = is_sh ? shadow_col : cmd.col_top;
+                float pen_x = base_x + off;
+                const float pen_y = cmd.y + off;
+                for (unsigned char ch : txt) {
+                    if (ch < 32u || ch > 126u) ch = '?';
+                    const auto& g = career_font::kGlyphs[ch - 32u];
+                    if (g.w > 0 && g.h > 0) {
+                        const float gx0 = pen_x + float(g.ox) * sc;
+                        const float gy0 = pen_y + float(g.oy) * sc;
+                        const float gx1 = gx0 + float(g.w) * sc;
+                        const float gy1 = gy0 + float(g.h) * sc;
+                        const float u0 = float(g.x) / float(career_font::kAtlasW);
+                        const float v0 = float(g.y) / float(career_font::kAtlasH);
+                        const float u1 = float(g.x + g.w) / float(career_font::kAtlasW);
+                        const float v1 = float(g.y + g.h) / float(career_font::kAtlasH);
+                        push_quad(to_nx(gx0), to_ny(gy0), to_nx(gx1), to_ny(gy1), u0, v0, u1, v1, col, col);
+                        f.draws.back().count += 6u;
+                    }
+                    pen_x += g.adv * sc;
+                }
+            }
+        }
+    }
+}
+
+void set_crowd_focus(bool has_ring, float ring_x, float ring_z, bool has_stage, float stage_x, float stage_z, bool is_entrance) {
+    std::lock_guard<std::mutex> lk(crowd_focus_mu_);
+    crowd_focus_.has_ring = has_ring;
+    crowd_focus_.ring_x = ring_x;
+    crowd_focus_.ring_z = ring_z;
+    crowd_focus_.has_stage = has_stage;
+    crowd_focus_.stage_x = stage_x;
+    crowd_focus_.stage_z = stage_z;
+    crowd_focus_.is_entrance = is_entrance;
+}
+void set_crowd_fighters(const float* xyz, int count) {
+    std::lock_guard<std::mutex> lk(crowd_focus_mu_);
+    const int n = std::clamp(count, 0, 8);
+    crowd_fighters_n_ = n;
+    if (n > 0 && xyz) {
+        std::memcpy(crowd_fighters_xyz_, xyz, size_t(n * 3) * sizeof(float));
+    }
+}
+void push_crowd_recoil(float /*nm_gx*/, float /*nm_gz*/, float /*dir_gx*/, float /*dir_gz*/, float /*strength*/) {
+    // Audience recoil disabled; wrestlers still stumble cleanly on crowd impact.
+}
+
+uint64_t akic_hash_skeletons(const std::array<aki_crowd::Skeleton, aki_crowd::GROUPS>& sk) {
+    uint64_t h = 0xCBF29CE484222325ull;
+    auto mix = [&](const void* p, size_t n) {
+        const uint8_t* b = static_cast<const uint8_t*>(p);
+        for (size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 0x100000001B3ull; }
+    };
+    for (const auto& s : sk) {
+        const uint32_t nb = static_cast<uint32_t>(s.bones.size());
+        mix(&nb, sizeof nb); mix(&s.foot_y, sizeof s.foot_y); mix(&s.head_y, sizeof s.head_y);
+        for (const auto& b : s.bones) {
+            mix(b.name.data(), b.name.size());
+            mix(&b.parent, sizeof b.parent);
+            mix(b.bind.data(), sizeof b.bind);
+        }
+    }
+    return h;
+}
+
+void akic_randomize_seats() {
+    const auto& ring = w13s_.ringside();
+    uint64_t seed = static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+    seed ^= (++akic_match_seq_) * 0x9E3779B97F4A7C15ull;
+    auto rng_next = [&]() -> uint64_t {
+        uint64_t z = (seed += 0x9E3779B97F4A7C15ull);
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+        return z ^ (z >> 31);
+    };
+    auto rng_f = [&]() -> float { return float(rng_next() >> 40) / float(1u << 24); };
+    // Curated realistic late-90s Attitude Era civilian attire / hair / pants palettes (zero neon/clown colors).
+    static const u8 kShirtPal[][3] = {
+        { 38, 40, 44 },   // charcoal
+        { 27, 28, 32 },   // jet black
+        { 218, 216, 210 },// off-white
+        { 136, 139, 144 },// heather grey
+        { 35, 51, 84 },   // navy
+        { 40, 84, 150 },  // royal blue
+        { 168, 36, 36 },  // crimson red
+        { 104, 34, 40 },  // deep maroon
+        { 38, 76, 52 },   // forest green
+        { 85, 94, 56 },   // olive drab
+        { 184, 88, 36 },  // burnt orange
+        { 196, 154, 46 }, // mustard gold
+        { 78, 110, 138 }, // steel blue
+        { 72, 56, 94 },   // slate purple
+        { 168, 149, 116 },// khaki tan
+        { 106, 150, 192 },// light denim blue
+        { 74, 52, 40 },   // dark brown
+        { 38, 100, 104 }, // dark teal
+        { 140, 52, 44 },  // brick red
+        { 207, 196, 174 },// cream
+        { 84, 34, 62 },   // plum burgundy
+        { 46, 62, 78 },   // midnight slate
+        { 152, 96, 54 },  // rust amber
+        { 64, 96, 72 },   // sage hunter green
+        { 118, 124, 134 },// pewter grey
+        { 58, 76, 118 },  // faded denim
+        { 176, 132, 92 }, // warm sand
+        { 92, 68, 56 },   // espresso brown
+    };
+    static const u8 kHairPal[][3] = {
+        { 30, 28, 30 },   // jet black
+        { 58, 41, 32 },   // dark brown
+        { 88, 59, 40 },   // chestnut
+        { 110, 78, 52 },  // medium brown
+        { 122, 60, 38 },  // auburn
+        { 168, 138, 88 }, // dirty blonde
+        { 204, 168, 104 },// blonde
+        { 126, 126, 130 },// salt & pepper
+    };
+    static const u8 kPantsPal[][3] = {
+        { 52, 78, 120 },  // classic blue jeans
+        { 35, 48, 74 },   // dark indigo denim
+        { 94, 120, 158 }, // stonewash denim
+        { 32, 34, 38 },   // black jeans
+        { 154, 138, 104 },// khaki chinos
+        { 70, 78, 56 },   // olive cargo
+        { 54, 56, 62 },   // charcoal slacks
+        { 82, 62, 48 },   // brown corduroy
+    };
+    constexpr size_t N_SHIRT = sizeof(kShirtPal) / sizeof(kShirtPal[0]);
+    constexpr size_t N_HAIR  = sizeof(kHairPal) / sizeof(kHairPal[0]);
+    constexpr size_t N_PANTS = sizeof(kPantsPal) / sizeof(kPantsPal[0]);
+    auto pick_look_colors = [&](AkicSeatLook& L, int avoid_shirt, int avoid_shirt2 = -1, bool force_recolor = false) -> int {
+        int si = int((rng_next() >> 32) % N_SHIRT);
+        for (int tries = 0; tries < 6 && (si == avoid_shirt || si == avoid_shirt2); ++tries) {
+            si = (si + 1 + int((rng_next() >> 36) % (N_SHIRT - 1))) % int(N_SHIRT);
+        }
+        const int hi = int((rng_next() >> 32) % N_HAIR);
+        const int pi = int((rng_next() >> 32) % N_PANTS);
+        L.recolor = (force_recolor || rng_f() < 0.88f) ? 255u : 0u;
+        L.shirt_rgba = akic_pack_rgba(kShirtPal[si][0], kShirtPal[si][1], kShirtPal[si][2], 255);
+        L.hair_rgba  = akic_pack_rgba(kHairPal[hi][0],  kHairPal[hi][1],  kHairPal[hi][2],  255);
+        L.pants_rgba = akic_pack_rgba(kPantsPal[pi][0], kPantsPal[pi][1], kPantsPal[pi][2], 255);
+        return si;
+    };
+
+    // Expanded match sign pool (Attitude Era arenas: 54+ Attitude Era signs; Modern WWE '13 arenas: 108+ all signs).
+    // Round-robin shuffled deck + per-sign proximity separation so the same sign never clusters nearby.
+    const int n_signs = std::clamp(w13s_.signs().expanded_count(), wwe13_signs::SLOTS, wwe13_signs::MAX_SLOTS);
+    std::vector<uint8_t> sign_deck;
+    sign_deck.reserve(size_t(n_signs));
+    for (int s = 0; s < n_signs; ++s) sign_deck.push_back(uint8_t(s));
+    for (size_t i = sign_deck.size(); i > 1; --i) std::swap(sign_deck[i - 1], sign_deck[size_t((rng_next() >> 32) % i)]);
+    size_t deck_cursor = 0;
+    std::array<std::vector<std::array<float, 2>>, wwe13_signs::MAX_SLOTS> used_by_slot{};
+    std::array<bool, wwe13_signs::SLOTS> kept_stock_slot{};
+    auto pick_unique_sign = [&](float x, float z) -> uint8_t {
+        constexpr float kSameSignMinSq = 540.0f * 540.0f;
+        uint8_t best = sign_deck[deck_cursor % sign_deck.size()];
+        float best_min_d2 = -1.0f;
+        for (size_t step = 0; step < sign_deck.size(); ++step) {
+            const uint8_t cand = sign_deck[(deck_cursor + step) % sign_deck.size()];
+            const auto& pts = used_by_slot[cand];
+            float min_d2 = 1e30f;
+            for (const auto& p : pts) {
+                const float dx = x - p[0], dz = z - p[1];
+                const float d2 = dx * dx + dz * dz;
+                if (d2 < min_d2) min_d2 = d2;
+            }
+            if (min_d2 >= kSameSignMinSq) {
+                deck_cursor = (deck_cursor + step + 1) % sign_deck.size();
+                used_by_slot[cand].push_back({ x, z });
+                return cand;
+            }
+            if (min_d2 > best_min_d2) {
+                best_min_d2 = min_d2;
+                best = cand;
+            }
+        }
+        deck_cursor = (deck_cursor + 1) % sign_deck.size();
+        used_by_slot[best].push_back({ x, z });
+        return best;
+    };
+    // Pre-collect all stock WWE '13 ringside sign positions across all 6 groups so extra ringside signs never overlap them.
+    std::vector<std::array<float, 2>> ring_sign_pos;
+    ring_sign_pos.reserve(128);
+    for (int g = 0; g < aki_crowd::GROUPS && g < int(ring.size()); ++g) {
+        const wwe13_ringside::Group& G = ring[size_t(g)];
+        for (size_t i = 0; i < G.members.size() && i < G.signs.size(); ++i) {
+            const auto& m = G.members[i];
+            if (G.signs[i] < wwe13_signs::SLOTS && m.y != wwe13_ringside::EMPTY_Y && !(m.word & 0x80000000u)) {
+                ring_sign_pos.push_back({ m.x, m.z });
+            }
+        }
+    }
+    for (int g = 0; g < aki_crowd::GROUPS && g < int(ring.size()); ++g) {
+        const wwe13_ringside::Group& G = ring[size_t(g)];
+        const size_t n = G.members.size();
+        auto& var = akic_seat_var_[size_t(g)];
+        auto& sy = akic_seat_sy_[size_t(g)];
+        auto& sxz = akic_seat_sxz_[size_t(g)];
+        auto& rlook = akic_ring_look_[size_t(g)];
+        var.resize(n);
+        sy.resize(n);
+        sxz.resize(n);
+        rlook.resize(n);
+        auto& byaw = akic_seat_base_yaw_[size_t(g)];
+        auto& cyaw = akic_seat_yaw_[size_t(g)];
+        byaw.resize(n);
+        cyaw.resize(n);
+        for (size_t i = 0; i < n; ++i) {
+            const u32 ang = (G.members[i].word >> 24) & 0x7Fu;
+            const float a = float(int8_t(uint8_t(ang)) << 9) * (6.2831853f / 65536.0f);
+            byaw[i] = a;
+            cyaw[i] = a;
+        }
+        // Balanced round-robin pool shuffled per match so all 8 ringside variants appear evenly in every group.
+        for (size_t i = 0; i < n; ++i) var[i] = uint8_t(i % size_t(aki_crowd::RINGSIDE_VARIANTS));
+        for (size_t i = n; i > 1; --i) std::swap(var[i - 1], var[size_t((rng_next() >> 32) % i)]);
+        // Anti-clumping pass: keep identical variants well separated (~260 W13 units) so look-alikes never cluster.
+        for (size_t i = 0; i < n; ++i) {
+            const auto& mi = G.members[i];
+            if (mi.y == wwe13_ringside::EMPTY_Y || (mi.word & 0x80000000u)) continue;
+            auto clashes = [&](size_t idx, uint8_t cand_v) {
+                const auto& m0 = G.members[idx];
+                for (size_t j = 0; j < idx; ++j) {
+                    if (var[j] != cand_v) continue;
+                    const auto& mj = G.members[j];
+                    if (mj.y == wwe13_ringside::EMPTY_Y || (mj.word & 0x80000000u)) continue;
+                    const float dx = m0.x - mj.x, dz = m0.z - mj.z;
+                    if (dx * dx + dz * dz < 260.0f * 260.0f) return true;
+                }
+                return false;
+            };
+            if (clashes(i, var[i])) {
+                for (size_t k = i + 1; k < n; ++k) {
+                    if (var[k] == var[i] || clashes(i, var[k])) continue;
+                    std::swap(var[i], var[k]);
+                    break;
+                }
+            }
+        }
+        // Subtle per-seat height & build jitter + recolor palettes + alternating sub-phases + restored Attitude Era sign density.
+        int prev_sh = -1;
+        std::array<int, aki_crowd::RINGSIDE_VARIANTS> var_seen{};
+        std::array<int, aki_crowd::RINGSIDE_VARIANTS> var_last_sh;
+        var_last_sh.fill(-1);
+        for (size_t i = 0; i < n; ++i) {
+            const wwe13_crowd::Member& m = G.members[i];
+            uint8_t slot_sign = 0xFFu;
+            const bool no_sign_here = (i < G.no_sign.size() && G.no_sign[i] != 0u);
+            if (!no_sign_here && i < G.signs.size() && G.signs[i] < wwe13_signs::SLOTS && m.y != wwe13_ringside::EMPTY_Y && !(m.word & 0x80000000u)) {
+                const uint8_t stock_sl = G.signs[i];
+                // Keep first occurrence of each stock slot (0..15) so wrestler-specific signs & entrance focus() swaps stay front-row;
+                // spread duplicate stock slots across the full era-appropriate pool (restored 100%).
+                if (!kept_stock_slot[stock_sl]) {
+                    kept_stock_slot[stock_sl] = true;
+                    slot_sign = stock_sl;
+                    used_by_slot[stock_sl].push_back({ m.x, m.z });
+                } else {
+                    slot_sign = pick_unique_sign(m.x, m.z);
+                }
+            } else if (!no_sign_here && m.y != wwe13_ringside::EMPTY_Y && !(m.word & 0x80000000u) && rng_f() < 0.11f) {
+                bool near_sign = false;
+                for (const auto& sp : ring_sign_pos) {
+                    const float dx = m.x - sp[0], dz = m.z - sp[1];
+                    if (dx * dx + dz * dz < 155.0f * 155.0f) { near_sign = true; break; }
+                }
+                if (!near_sign) {
+                    slot_sign = pick_unique_sign(m.x, m.z);
+                    ring_sign_pos.push_back({ m.x, m.z });
+                }
+            }
+            const bool holds_sign = (slot_sign < wwe13_signs::MAX_SLOTS);
+            if (holds_sign) {
+                sy[i] = 1.0f;
+                sxz[i] = 1.0f;
+            } else {
+                sy[i] = 0.94f + 0.11f * rng_f();      // 0.94 .. 1.05 height variation anchored at soles
+                sxz[i] = 0.93f + 0.14f * rng_f();     // 0.93 .. 1.07 subtle build variation
+            }
+            const uint8_t v = var[i];
+            const int occ = var_seen[v]++;
+            rlook[i].var = v;
+            rlook[i].sub_phase = uint8_t(occ & 1);    // alternate half-cycle sub-phases so identical archetypes never move in lockstep!
+            rlook[i].sign_slot = slot_sign;
+            rlook[i].sy = sy[i];
+            rlook[i].sxz = sxz[i];
+            // Force distinct shirt/pants/hair recolor on repeat occurrences of the same archetype to minimize look-alikes.
+            prev_sh = pick_look_colors(rlook[i], prev_sh, var_last_sh[v], occ > 0);
+            var_last_sh[v] = prev_sh;
+        }
+    }
+    // Randomize fallback billboard bowl seats (w13s_.groups()) across the 48 bowl AKI archetypes.
+    const auto& bgroups = w13s_.groups();
+    for (size_t og = 0; og < bgroups.size() && og < size_t(wwe13_stands::TARGETS); ++og) {
+        const size_t n = bgroups[og].size();
+        auto& bvar = akic_bowl_var_[og];
+        bvar.resize(n);
+        for (size_t i = 0; i < n; ++i) bvar[i] = uint8_t(i % size_t(aki_crowd::BOWL_VARIANTS));
+        for (size_t i = n; i > 1; --i) std::swap(bvar[i - 1], bvar[size_t((rng_next() >> 32) % i)]);
+    }
+    // Randomize dense 3D stands seats (w13s_.dense_groups()): Lower Full 3D vs Upper LOD split, anti-clumping, recolors, and stands signs!
+    const auto& dgroups = w13s_.dense_groups();
+    std::vector<float> scores;
+    scores.reserve(16000);
+    for (size_t og = 0; og < dgroups.size() && og < size_t(wwe13_stands::TARGETS); ++og) {
+        for (const auto& m : dgroups[og]) {
+            if (m.word & 0x80000000u) continue;
+            const float sc = std::sqrt(m.x * m.x + m.z * m.z) + std::max(0.0f, -m.y) * 0.75f;
+            scores.push_back(sc);
+        }
+    }
+    float lower_thresh = 1650.0f;
+    if (!scores.empty()) {
+        const size_t kTargetLower = std::min<size_t>(scores.size() - 1, 2600u);
+        std::nth_element(scores.begin(), scores.begin() + ptrdiff_t(kTargetLower), scores.end());
+        lower_thresh = std::clamp(scores[kTargetLower], 1100.0f, 2200.0f);
+    }
+    const float mid_sign_thresh = lower_thresh * 1.90f;
+    // Spatial hash grid (135-unit cells) so stands signs pack an authentic Attitude Era punch without clumping.
+    std::unordered_map<uint64_t, uint8_t> sign_cells;
+    sign_cells.reserve(1024);
+    auto cell_key = [](int cx, int cz) -> uint64_t {
+        return (uint64_t(uint32_t(cx)) << 32) | uint64_t(uint32_t(cz));
+    };
+    const bool hh_floor = w13s_.has_halftime_floor();
+    for (size_t og = 0; og < dgroups.size() && og < size_t(wwe13_stands::TARGETS); ++og) {
+        const auto& seats = dgroups[og];
+        const size_t n = seats.size();
+        auto& dl = akic_dense_look_[og];
+        dl.resize(n);
+        akic_dense_yaw_[og].clear();
+        int prev_var = -1, prev_sh = -1;
+        std::array<int, aki_crowd::BOWL_VARIANTS> dvar_seen{};
+        std::array<int, aki_crowd::BOWL_VARIANTS> dvar_last_sh;
+        dvar_last_sh.fill(-1);
+        for (size_t i = 0; i < n; ++i) {
+            const auto& m = seats[i];
+            AkicSeatLook& L = dl[i];
+            int v = int((rng_next() >> 32) % size_t(aki_crowd::BOWL_VARIANTS));
+            if (v == prev_var) v = (v + 1 + int((rng_next() >> 36) % (aki_crowd::BOWL_VARIANTS - 1))) % aki_crowd::BOWL_VARIANTS;
+            prev_var = v;
+            const int occ = dvar_seen[size_t(v)]++;
+            L.var = uint8_t(v);
+            L.sub_phase = uint8_t(occ & 1);
+            const bool is_hh_chair = hh_floor && (std::fabs(m.y) < 5.0f);
+            const float sc = std::sqrt(m.x * m.x + m.z * m.z) + std::max(0.0f, -m.y) * 0.75f;
+            L.tier = (is_hh_chair || sc <= lower_thresh) ? 0u : 1u;
+            if (is_hh_chair) {
+                // Exact Halftime Heat folding-chair alignment (zero random yaw drift so fan sits squarely in chair).
+                const u32 ang = (m.word >> 24) & 0x7Fu;
+                L.yaw = float(int8_t(uint8_t(ang)) << 9) * (6.2831853f / 65536.0f);
+            } else {
+                // Ring-facing yaw (WWE '13 forward -Z -> atan2(mx, mz)) + subtle natural casual angle jitter (±7 deg).
+                L.yaw = std::atan2(m.x, m.z) + (rng_f() - 0.5f) * 0.24f;
+            }
+            L.sign_slot = 0xFFu;
+            const float d_ks = float(w13s_.scale());
+            const bool stock_barricade_edge = w13s_stock_shell_ && is_hh_chair &&
+                ((m.z * d_ks >= 520.0f && std::fabs(m.x * d_ks) < 350.0f) ||
+                 (m.z * d_ks > stock_crowd::max_north_row_z(w13s_stock_venue_) - 55.0f));
+            if (!stock_barricade_edge && !(m.word & 0x80000000u) && sc <= mid_sign_thresh && rng_f() < 0.22f) {
+                const int cx = int(std::floor(m.x / 135.0f));
+                const int cz = int(std::floor(m.z / 135.0f));
+                bool busy = false;
+                for (int dx = -1; dx <= 1 && !busy; ++dx)
+                    for (int dz = -1; dz <= 1 && !busy; ++dz)
+                        if (sign_cells.count(cell_key(cx + dx, cz + dz))) busy = true;
+                if (!busy) {
+                    sign_cells[cell_key(cx, cz)] = 1;
+                    L.sign_slot = pick_unique_sign(m.x, m.z);
+                }
+            }
+            if (L.sign_slot < wwe13_signs::MAX_SLOTS) {
+                L.sy = 1.0f;
+                L.sxz = 1.0f;
+            } else {
+                L.sy = 0.93f + 0.14f * rng_f();
+                L.sxz = 0.92f + 0.16f * rng_f();
+            }
+            prev_sh = pick_look_colors(L, prev_sh, dvar_last_sh[size_t(v)], occ > 0);
+            dvar_last_sh[size_t(v)] = prev_sh;
+        }
+    }
+}
+void akic_retire() {
+    for (int id : akic_tex_) if (id > 0) w13_dead_next_.push_back(id);
+    akic_tex_.fill(0); akic_pool_.reset(); akic_skel_hash_ = 0; akic_failed_ = false; akic_frame_ = ~0ull;
+    for (int g = 0; g < aki_crowd::GROUPS; ++g) {
+        akic_seat_var_[size_t(g)].clear();
+        akic_seat_sy_[size_t(g)].clear();
+        akic_seat_sxz_[size_t(g)].clear();
+        akic_ring_look_[size_t(g)].clear();
+        akic_seat_base_yaw_[size_t(g)].clear();
+        akic_seat_yaw_[size_t(g)].clear();
+    }
+    for (size_t og = 0; og < size_t(wwe13_stands::TARGETS); ++og) {
+        akic_bowl_var_[og].clear();
+        akic_dense_look_[og].clear();
+        akic_dense_yaw_[og].clear();
+    }
+    for (auto& v : akic_posed_) v.clear();
+    for (auto& v : akic_posed_prev_) v.clear();
+    for (auto& v : akic_sign_posed_) v.clear();
+    for (auto& v : akic_sign_posed_prev_) v.clear();
+    akic_sign_pose_dy_.fill(0.0f);
+    akic_sign_pose_dy_prev_.fill(0.0f);
+    for (auto& v : akic_lod_posed_) v.clear();
+    for (auto& v : akic_lod_posed_prev_) v.clear();
+    akic_stand_hold_frames_ = 0;
+}
+bool akic_skeletons(std::array<aki_crowd::Skeleton, aki_crowd::GROUPS>& out, std::string& why) {
+    for (int g = 0; g < wwe13_stands::BODIES; g++) {
+        const auto& bones = w13s_.bones(g);
+        const std::vector<wwe13_motion::Mat> bind = w13s_.bind(g);
+        std::vector<aki_crowd::RigBone> rb;
+        for (size_t i = 0; i < bones.size() && i < bind.size(); i++) rb.push_back({ bones[i].name, bones[i].parent, { bind[i][12], bind[i][13], bind[i][14] } });
+        float foot = 0, head = 0;
+        w13s_.body_height(g, foot, head);
+        if (!aki_crowd::Skeleton::make(std::move(rb), foot, head, out[size_t(g)], why)) { why = "body " + std::to_string(g) + ": " + why; return false; }
+    }
+    return true;
+}
+// Loads (or reuses) the 30-fan AKI crowd pool synchronously during arena setup so the old
+// WWE '13 ringside crowd is never shown before switching to the AKI crowd.
+void akic_sync() {
+    if (ringside_style_.load(std::memory_order_relaxed) != 1 || !w13s_.ok()) return;
+    std::array<aki_crowd::Skeleton, aki_crowd::GROUPS> sk;
+    std::string why;
+    if (!akic_skeletons(sk, why)) {
+        if (!akic_failed_) {
+            fprintf(stderr, "[view] the AKI ringside fans: not made (%s): WWE '13's own stay\n", why.c_str()); fflush(stderr);
+            akic_failed_ = true;
+        }
+        return;
+    }
+    const uint64_t h = akic_hash_skeletons(sk);
+    if (akic_pool_ && akic_skel_hash_ == h) return;   // identical skeleton set: reuse pool & GPU atlases with 0 ms cost
+    if (akic_failed_ && akic_skel_hash_ == h) return;
+    for (int id : akic_tex_) if (id > 0) w13_dead_next_.push_back(id);
+    akic_tex_.fill(0); akic_pool_.reset(); akic_frame_ = ~0ull;
+    akic_skel_hash_ = h;
+    akic_failed_ = false;
+    std::shared_ptr<const aki_crowd::Pool> pool = arcade_aki_crowd_pool(sk, why);
+    if (!pool) {
+        akic_failed_ = true;
+        fprintf(stderr, "[view] the AKI ringside fans: not made (%s): WWE '13's own stay\n", why.c_str()); fflush(stderr);
+        return;
+    }
+    akic_pool_ = std::move(pool);
+    for (int a = 0; a < aki_crowd::ARCHETYPES; a++) {
+        NewTex n; n.id = alloc_tex_id(); n.w = n.h = aki_crowd::ATLAS; n.rgba = akic_pool_->fans[size_t(a)].atlas; n.mips = false;
+        akic_tex_[size_t(a)] = n.id; fresh_tex_.push_back(std::move(n));
+    }
+    fprintf(stderr, "[view] the AKI crowd: %d made ready (%d ringside + %d bowl)\n",
+            aki_crowd::ARCHETYPES, aki_crowd::RINGSIDE_ARCHETYPES, aki_crowd::BOWL_ARCHETYPES); fflush(stderr);
+}
+void akic_pose() {
+    if (akic_frame_ == frame_no_) return;
+    akic_frame_ = frame_no_;
+    // Ground-plant each skinned AKI fan mesh so shoe soles sit flush at Y = 0.0 (Y-down space: max(p[1]) == 0).
+    // Fixes per-body root offsets (+4..+9.1u underground sink on b0/1/3/4/5 and -14u float on b2) so shoes never bury or float.
+    auto ground_plant = [](std::vector<aki_crowd::Vec3>& pts) -> float {
+        if (pts.empty()) return 0.0f;
+        float max_y = -1e30f;
+        for (const auto& p : pts) if (p[1] > max_y) max_y = p[1];
+        const float dy = std::clamp(-max_y, -22.0f, 22.0f);
+        for (auto& p : pts) p[1] += dy;
+        return dy;
+    };
+    for (int g = 0; g < aki_crowd::GROUPS; g++) {
+        for (int pic = 0; pic < aki_crowd::VARIANTS; pic++) {
+            const size_t a = size_t(g * aki_crowd::VARIANTS + pic);
+            for (int sp = 0; sp < AKIC_SUB_PHASES; ++sp) {
+                const int ph = akic_variant_phase(g, pic, sp);
+                const std::vector<wwe13_motion::Mat>& ns_mats = w13s_.non_sign_skin_mats_phase(g, ph);
+                const std::vector<wwe13_motion::Mat>& sg_mats = w13s_.skin_mats_phase(g, ph);
+                if (ns_mats.empty() || sg_mats.empty()) continue;
+                const size_t slot = a * size_t(AKIC_SUB_PHASES) + size_t(sp);
+                // Non-sign fans (85-95% of crowd) play non-sign cheer/idle motions so empty hands never mimic holding a sign.
+                auto& cur = akic_posed_[slot];
+                auto& prv = akic_posed_prev_[slot];
+                prv.swap(cur);
+                aki_crowd::skin(akic_pool_->fan(g, pic).mesh, ns_mats.data(), ns_mats.size(), cur);
+                const float ns_dy = ground_plant(cur);
+                if (prv.size() != cur.size()) prv = cur;
+                // Sign-holding fans play the full sign-capable motion; record sole-grounding dy so held signs track hands 1:1.
+                auto& scur = akic_sign_posed_[slot];
+                auto& sprv = akic_sign_posed_prev_[slot];
+                const bool had_sign_prev = !scur.empty();
+                sprv.swap(scur);
+                aki_crowd::skin(akic_pool_->fan(g, pic).mesh, sg_mats.data(), sg_mats.size(), scur);
+                const float sg_dy = ground_plant(scur);
+                if (!had_sign_prev || sprv.size() != scur.size()) {
+                    sprv = scur;
+                    akic_sign_pose_dy_prev_[slot] = sg_dy;
+                } else {
+                    akic_sign_pose_dy_prev_[slot] = akic_sign_pose_dy_[slot];
+                }
+                akic_sign_pose_dy_[slot] = sg_dy;
+                if (pic >= aki_crowd::RINGSIDE_VARIANTS) {
+                    const size_t bi = size_t(g * aki_crowd::BOWL_VARIANTS + (pic - aki_crowd::RINGSIDE_VARIANTS)) * size_t(AKIC_SUB_PHASES) + size_t(sp);
+                    auto& lcur = akic_lod_posed_[bi];
+                    auto& lprv = akic_lod_posed_prev_[bi];
+                    lprv.swap(lcur);
+                    aki_crowd::skin(akic_pool_->fan(g, pic).lod_mesh, ns_mats.data(), ns_mats.size(), lcur);
+                    for (auto& p : lcur) p[1] += ns_dy;
+                    if (lprv.size() != lcur.size()) lprv = lcur;
+                }
+            }
+        }
+    }
+}
+// [wwe13crowd step 12] the crowd's signs: active signs file and its uploaded picture IDs
+std::filesystem::path w13g_path_;
+std::vector<int> w13g_tex_;
+void w13g_retire_tex() {
+    for (int id : w13g_tex_) if (id > 0) w13_dead_next_.push_back(id);
+    w13g_tex_.clear();
+    w13g_path_.clear();
+}
+void w13s_retire_tex() {
+    if (!w13s_tex_live_) return;
+    for (int id : w13s_tex_) if (id > 0) w13_dead_next_.push_back(id);
+    w13s_tex_.fill(0);
+    w13s_tex_live_ = false;
+}
+// Loads the crowd's signs for the arena in play; without them (or without
+// stands) the fans hold none. Previous sign textures are retired when switching.
+void w13g_sync() {
+    const std::filesystem::path p = ::arcade_arenas_signs();
+    std::string why;
+    if (p.empty() || !w13s_.ok()) {
+        w13g_retire_tex();
+        (void)w13s_.load_signs(std::filesystem::path(), why);
+        return;
+    }
+    const bool same_path = (p == w13g_path_ && !w13g_tex_.empty());
+    if (!w13s_.load_signs(p, why)) {
+        w13g_retire_tex();
+        fprintf(stderr, "[view] the crowd's signs: not read (%s): its fans hold none\n", why.c_str()); fflush(stderr);
+        return;
+    }
+    if (!same_path) {
+        w13g_retire_tex();
+        const wwe13_signs::Signs& g = w13s_.signs();
+        w13g_tex_.reserve(size_t(g.pictures()));
+        for (int i = 0; i < g.pictures(); i++) {
+            NewTex n; n.id = alloc_tex_id(); n.w = g.picture_w(i); n.h = g.picture_h(i); n.rgba = g.picture(i); n.mips = true;
+            w13g_tex_.push_back(n.id); fresh_tex_.push_back(std::move(n));
+        }
+        w13g_path_ = p;
+    }
+    fprintf(stderr, "[view] the crowd's signs: read (%s, %d pictures)\n", p.filename().string().c_str(), w13s_.signs().pictures()); fflush(stderr);
+}
+// Loads the stands of the arena in play when the arena has changed. With
+// none, the last ones and their GPU textures are let go; if they can't be read
+// the arena's stands stay empty.
+void w13s_sync() {
+    const std::filesystem::path p = ::arcade_arenas_stands();
+    const bool stock_shell = ::arcade_arenas_stock_shell_active();
+    const int stock_venue = stock_shell ? ::arcade_arenas_stock_shell_venue() : -1;
+    if (p == w13s_path_ && stock_shell == w13s_stock_shell_ && stock_venue == w13s_stock_venue_) return;
+    w13s_retire_tex();
+    w13s_path_ = p;
+    w13s_stock_shell_ = stock_shell;
+    w13s_stock_venue_ = stock_venue;
+    std::string why;
+    if (p.empty()) { akic_retire(); (void)w13s_.load(p, why, false, -1); w13g_sync(); return; }    // (no stands: the last ones let go)
+    if (!w13s_.load(p, why, stock_shell, stock_venue)) { akic_retire(); fprintf(stderr, "[view] the stands: not read (%s): the arena's stands stay empty\n", why.c_str()); fflush(stderr); w13g_sync(); return; }
+    w13g_sync();
+    for (int t = 0; t < wwe13_stands::TARGETS; t++) {
+        NewTex n; n.id = alloc_tex_id(); n.w = w13s_.picture_w(t); n.h = w13s_.picture_h(t); n.rgba = w13s_.picture(t); n.mips = false;   // (GX's max LOD 0)
+        w13s_tex_[size_t(t)] = n.id; fresh_tex_.push_back(std::move(n));
+    }
+    w13s_tex_live_ = true;
+    // Load/reuse the AKI ringside crowd synchronously right here before frame 0 renders so old WWE '13 fans never flash in.
+    akic_sync();
+    fprintf(stderr, "[view] the stands: read (%s)\n", p.filename().string().c_str()); fflush(stderr);
+}
+// The 18 pictures (80105DAC): body t / 3 with its picture t % 3, posed this update, through the crowd camera: the view at the
+// camera's place (80105C24: 0, -125, -600 from the body), the frustum 806F8F0C makes (near and far 80105BA4 / BB8).
+void w13s_targets(Frame& f) {
+    const bool wide = SHAPES[pic_shape.load()] > 4.0f / 3.0f + 0.001f;
+    const float top = w13s_.impostor_top(wide), right = w13s_.impostor_right(wide), n = w13s_.impostor_near(), fa = w13s_.impostor_far();
+    Xf x{}; x.kind = 0; x.target = 0;
+    std::memset(x.direct, 0, sizeof x.direct);
+    x.direct[0] = n / right; x.direct[5] = -n / top;       // (WWE '13's y points down: up the target)
+    x.direct[10] = (fa + n) / (fa - n); x.direct[11] = 1.0f; x.direct[14] = -2.0f * fa * n / (fa - n);
+    f.xf.push_back(x);
+    const u32 xi = u32(f.xf.size() - 1);
+    const std::array<float, 3> eye = w13s_.impostor_eye();
+    static const int TEX_SHADE[16] = { 1, 8, 4, 7, 1, 7, 4, 7, 1, 8, 4, 7, 1, 7, 4, 7 };
+    static const int TEX_SHADE_OPAQUE[16] = { 1, 8, 4, 7, 7, 7, 7, 6, 1, 8, 4, 7, 7, 7, 7, 6 };
+    akic_sync();
+    const bool want_aki = ringside_style_.load(std::memory_order_relaxed) == 1;
+    const bool aki_bowl = want_aki && akic_pool_ != nullptr && !w13s_.skin_mats(0).empty();
+    if (aki_bowl) {
+        akic_pose();
+        for (int g = 0; g < aki_crowd::GROUPS; ++g) {
+            for (int v = 0; v < aki_crowd::BOWL_VARIANTS; ++v) {
+                const int cx = g, cy = v;
+                const size_t a = size_t(g * aki_crowd::VARIANTS + aki_crowd::RINGSIDE_VARIANTS + v);
+                const aki_crowd::RigMesh& am = akic_pool_->fans[a].mesh;
+                const std::vector<aki_crowd::Vec3>& AP = akic_posed_[a * size_t(AKIC_SUB_PHASES)];
+                DrawCB cb{};
+                std::memcpy(cb.comb, TEX_SHADE_OPAQUE, sizeof cb.comb);
+                cb.uv[0] = 1; cb.uv[1] = 1; cb.uv[2] = 0; cb.uv[3] = 0;
+                cb.vp[0] = 1.0f / W13S_CX; cb.vp[1] = 1.0f / W13S_CY; cb.vp[2] = -1.0f + float(2 * cx + 1) / W13S_CX; cb.vp[3] = 1.0f - float(2 * cy + 1) / W13S_CY;
+                for (int k = 0; k < 4; k++) { cb.prim[k] = 1; cb.env[k] = 1; }
+                cb.zx[0] = 0.0f;
+                Draw d{}; d.tex = akic_tex_[a]; d.start = u32(f.idx.size()); d.zmode = 1; d.cull = 0; d.point = false; d.cms = d.cmt = 2; d.target = 3; d.cb = cb;
+                d.sc[0] = float(cx) / W13S_CX; d.sc[1] = float(cy) / W13S_CY; d.sc[2] = float(cx + 1) / W13S_CX; d.sc[3] = float(cy + 1) / W13S_CY;
+                const u32 base = u32(f.v.size());
+                for (size_t q = 0; q < AP.size(); ++q) {
+                    const aki_crowd::RigVertex& k = am.v[q];
+                    const aki_crowd::Vec3& p = AP[q];
+                    V vt{}; vt.x = vt.px = p[0] - eye[0]; vt.y = vt.py = p[1] - eye[1]; vt.z = vt.pz = p[2] - eye[2];
+                    vt.s = k.u; vt.t = k.v;
+                    vt.r = vt.g = vt.b = k.shade; vt.a = 255; vt.xf = xi;
+                    f.v.push_back(vt);
+                }
+                for (u32 q : am.idx) f.idx.push_back(base + q);
+                d.count = u32(f.idx.size()) - d.start;
+                f.draws.push_back(d); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+                if (size_t(d.tex) < last_use_.size()) last_use_[d.tex] = frame_no_;
+            }
+        }
+        return;
+    }
+    for (int t = 0; t < wwe13_stands::TARGETS; t++) {
+        const int b = t / 3, cx = t % W13S_CX, cy = t / W13S_CX;
+        DrawCB cb{};
+        std::memcpy(cb.comb, TEX_SHADE, sizeof cb.comb);
+        cb.uv[0] = 1; cb.uv[1] = 1; cb.uv[2] = 0; cb.uv[3] = 0;
+        cb.vp[0] = 1.0f / W13S_CX; cb.vp[1] = 1.0f / W13S_CY; cb.vp[2] = -1.0f + float(2 * cx + 1) / W13S_CX; cb.vp[3] = 1.0f - float(2 * cy + 1) / W13S_CY;
+        for (int k = 0; k < 4; k++) { cb.prim[k] = 1; cb.env[k] = 1; }
+        cb.zx[0] = 0.5f;
+        Draw d{}; d.tex = w13s_tex_[size_t(t)]; d.start = u32(f.idx.size()); d.zmode = 1; d.cull = 0; d.point = false; d.cms = d.cmt = 0; d.target = 3; d.cb = cb;
+        d.sc[0] = float(cx) / W13S_CX; d.sc[1] = float(cy) / W13S_CY; d.sc[2] = float(cx + 1) / W13S_CX; d.sc[3] = float(cy + 1) / W13S_CY;
+        const auto& P = w13s_.posed(b);
+        for (const auto& tri : w13s_.triangles(b))
+            for (int c = 0; c < 3; c++) {
+                const auto& p = P[size_t(tri.v[c])];
+                V v{}; v.x = v.px = p[0] - eye[0]; v.y = v.py = p[1] - eye[1]; v.z = v.pz = p[2] - eye[2];
+                v.s = tri.s[c]; v.t = tri.t[c]; v.r = v.g = v.b = v.a = 255; v.xf = xi;
+                f.idx.push_back(u32(f.v.size())); f.v.push_back(v);
+            }
+        d.count = u32(f.idx.size()) - d.start;
+        f.draws.push_back(d); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+        if (size_t(d.tex) < last_use_.size()) last_use_[d.tex] = frame_no_;
+    }
+}
+// The ringside fans (801051A0 -> 80104950; wwe13_stands ringside(), wwe13_ringside.h), with the crowd piece's node as the cards:
+// groups 0-5, body g's people -- the first third of the group in its picture a, the next b, the last c (80104C40: aud3d_NN a / b /
+// c, the stands' own pictures) -- each the whole body as it is posed this update (every seat of a body moves as one, as in WWE
+// '13), at its place turned about y by its facing (the word's top seven bits, 806CD47C's turn: x' = x c + z s, z' = -x s + z c),
+// in No Mercy's world as the arena's pieces (a half turn about z, the scale); unlit: its colour each channel's shade byte x the
+// stage's light tint >> 8, doubled (Stands::ringside_colour), times the picture; depth tested and written; the picture's alpha
+// kept from 1 up (806F672C(1) with 806F6648(5), GX's greater-or-equal; the native view's own floor of 0.02 below it).
+namespace {
+float ent_light_[3] = { 1.0f, 1.0f, 1.0f };
+// A colour channel scaled by a factor, rounded and clamped to 0..255.
+inline u8 tint_u8(u8 c, float k) { return u8(std::clamp(int(float(c) * k + 0.5f), 0, 255)); }
+// Precomputed cos/sin table for quantized crowd seat/fan facings (top byte of word, << 9 in 65536ths).
+struct W13TrigLut {
+    float c[256], s[256];
+    W13TrigLut() {
+        for (int i = 0; i < 256; i++) {
+            const float a = float(int8_t(uint8_t(i)) << 9) * (6.2831853f / 65536.0f);
+            c[i] = std::cos(a);
+            s[i] = std::sin(a);
+        }
+    }
+};
+inline const W13TrigLut& w13s_trig_lut() {
+    static const W13TrigLut lut;
+    return lut;
+}
+}  // namespace
+
+void w13g_held(Frame& f, St& s, const DrawCB& cb, const float sc[4]);     // ([wwe13crowd step 12] below: the signs they hold)
+// Smooth forward clearance offset so floor fans sit squarely on folding chair pans (+22 W13)
+// and stand cleanly in front of pans (+42 W13) with zero leg/chair clipping, while elevated bowl
+// fans also clear stadium risers and seat backs cleanly.
+inline void akic_seat_clearance(float mx, float my, float mz, float base_yaw, float sit_w, bool hh_floor, float& ox, float& oz) {
+    ox = mx; oz = mz;
+    const float fx = -std::sin(base_yaw), fz = -std::cos(base_yaw);
+    if (hh_floor && std::fabs(my) < 5.0f) {
+        const float fwd = 22.0f * sit_w + 42.0f * (1.0f - sit_w);
+        ox += fx * fwd;
+        oz += fz * fwd;
+    } else if (std::fabs(my) >= 5.0f) {
+        const float fwd = 10.0f * sit_w + 16.0f * (1.0f - sit_w);
+        ox += fx * fwd;
+        oz += fz * fwd;
+    }
+}
+// Audience recoil disabled (kept as inline no-op for clean call sites).
+inline void akic_apply_crowd_recoil(float /*my*/, float /*k_s*/, float& /*ox*/, float& /*oy*/, float& /*oz*/) {}
+
+// Returns true when a spectator at render-world (rx, ry, rz) sits directly between the live camera eye
+// and any active wrestler, so that spectator keeps their sign down instead of blocking the camera view.
+inline bool akic_sign_blocks_camera(float rx, float ry, float rz) {
+    if (!w13s_eye_ok_ || crowd_fighters_snap_n_ <= 0) return false;
+    const float ex = w13s_eye_[0], ey = w13s_eye_[1], ez = w13s_eye_[2];
+    const float sy = ry + 92.0f; // approximate raised sign center height above fan soles
+    for (int i = 0; i < crowd_fighters_snap_n_; ++i) {
+        const float tx = crowd_fighters_snap_xyz_[i * 3 + 0];
+        const float ty = crowd_fighters_snap_xyz_[i * 3 + 1] + 55.0f; // wrestler torso center
+        const float tz = crowd_fighters_snap_xyz_[i * 3 + 2];
+        const float dx = tx - ex, dy = ty - ey, dz = tz - ez;
+        const float len2 = dx * dx + dy * dy + dz * dz;
+        if (len2 < 400.0f) continue;
+        const float vx = rx - ex, vy = sy - ey, vz = rz - ez;
+        const float t = (vx * dx + vy * dy + vz * dz) / len2;
+        if (t <= 0.04f || t >= 0.96f) continue;
+        const float px = ex + t * dx;
+        const float py = ey + t * dy;
+        const float pz = ez + t * dz;
+        const float hdx = rx - px, hdz = rz - pz;
+        // Tightened to actual sign width so hard-cam rows don't pop/cull signs outside true wrestler occlusion.
+        const float max_r = 95.0f + 40.0f * (1.0f - t);
+        if (hdx * hdx + hdz * hdz < max_r * max_r && std::fabs(sy - py) < 110.0f) {
+            return true;
+        }
+    }
+    return false;
+}
+// Updates smooth per-seat ringside, floor, and lower-bowl fan yaws to follow live match & entrance action
+// (ramp-side fans always track ramp action; ringside & bowl fans split 50/50 when action is in both places,
+// and turn 100% toward the ramp/stage when all wrestlers leave the ring).
+void w13s_update_ringside_facing() {
+    if (crowd_focus_frame_ == frame_no_) return;
+    crowd_focus_frame_ = frame_no_;
+    const auto& ring = w13s_.ringside();
+    const auto& dgroups = w13s_.dense_groups();
+    const float k_s = float(w13s_.scale());
+    if (k_s <= 1e-4f || (ring.empty() && dgroups.empty())) return;
+    CrowdFocus cf;
+    {
+        std::lock_guard<std::mutex> lk(crowd_focus_mu_);
+        cf = crowd_focus_;
+        crowd_fighters_snap_n_ = crowd_fighters_n_;
+        if (crowd_fighters_snap_n_ > 0) {
+            std::memcpy(crowd_fighters_snap_xyz_, crowd_fighters_xyz_, size_t(crowd_fighters_snap_n_ * 3) * sizeof(float));
+        }
+    }
+    // Stand seated fans during entrances or when action actually heads past the north guardrail onto
+    // the ramp/stage (z >= 600) or into the crowd, with 15-frame hysteresis before sitting back down
+    // so wrestlers bouncing near the guardrail boundary don't flicker signs/stances.
+    const bool raw_action_stand = cf.has_stage && (cf.is_entrance || cf.stage_z >= 600.0f || std::fabs(cf.stage_x) >= 635.0f || cf.stage_z <= -865.0f);
+    if (raw_action_stand) {
+        akic_stand_hold_frames_ = 15;
+    } else if (akic_stand_hold_frames_ > 0) {
+        akic_stand_hold_frames_--;
+    }
+    w13s_.set_action_standing(raw_action_stand || akic_stand_hold_frames_ > 0, cf.is_entrance);
+    // Ensure yaw arrays are sized even when WWE '13 fallback crowd is active.
+    for (int g = 0; g < aki_crowd::GROUPS && g < int(ring.size()); ++g) {
+        const auto& G = ring[size_t(g)];
+        if (akic_seat_base_yaw_[size_t(g)].size() != G.members.size()) {
+            const size_t n = G.members.size();
+            akic_seat_base_yaw_[size_t(g)].resize(n);
+            akic_seat_yaw_[size_t(g)].resize(n);
+            for (size_t i = 0; i < n; ++i) {
+                const u32 ang = (G.members[i].word >> 24) & 0x7Fu;
+                const float a = float(int8_t(uint8_t(ang)) << 9) * (6.2831853f / 65536.0f);
+                akic_seat_base_yaw_[size_t(g)][i] = a;
+                akic_seat_yaw_[size_t(g)][i] = a;
+            }
+        }
+    }
+    constexpr float PI = 3.14159265f, TWO_PI = 6.2831853f;
+    auto wrap_pi = [](float a) -> float {
+        a = std::fmod(a + PI, TWO_PI);
+        if (a < 0.0f) a += TWO_PI;
+        return a - PI;
+    };
+    const float ring_tx = (-cf.ring_x / k_s) * 0.65f, ring_tz = (cf.ring_z / k_s) * 0.65f;
+    const float stage_tx = -cf.stage_x / k_s, stage_tz = cf.stage_z / k_s;
+    static double last_facing_ms = 0.0;
+    const double now_facing_ms = clock_ms(arcade::platform::ticks());
+    const float speed_mul = float(std::max<uint32_t>(1u, ultramodern::get_speed_multiplier()));
+    float dt = (last_facing_ms > 0.0) ? float((now_facing_ms - last_facing_ms) * 0.001) : (1.0f / 30.0f);
+    last_facing_ms = now_facing_ms;
+    dt = std::clamp(dt * speed_mul, 1.0f / 240.0f, 0.10f);
+
+    auto step_seat_yaw = [&](float mx, float mz, float base_yaw, float& cur_yaw, bool is_sitting, uint32_t seed) {
+        float desired = base_yaw;
+        bool have_target = false;
+        bool watching_stage = false;
+        float tx = 0.0f, tz = 0.0f;
+        if (cf.is_entrance && cf.has_stage) {
+            tx = stage_tx; tz = stage_tz; have_target = true; watching_stage = true;
+        } else if (cf.has_ring && cf.has_stage) {
+            // Fans right beside the ramp OR surrounding an in-crowd brawl always watch the nearby wrestler;
+            // farther ringside & bowl fans split 50/50 between ring action and ramp/crowd action.
+            const float sdx = stage_tx - mx, sdz = stage_tz - mz;
+            const bool near_brawl = (sdx * sdx + sdz * sdz) < (780.0f * 780.0f);
+            const bool ws = (mz > 600.0f || near_brawl) ? true : ((seed & 1u) != 0u);
+            tx = ws ? stage_tx : ring_tx;
+            tz = ws ? stage_tz : ring_tz;
+            have_target = true; watching_stage = ws;
+        } else if (cf.has_stage) {
+            tx = stage_tx; tz = stage_tz; have_target = true; watching_stage = true;
+        } else if (cf.has_ring) {
+            tx = ring_tx; tz = ring_tz; have_target = true;
+        }
+        if (have_target) {
+            const float dx = tx - mx, dz = tz - mz;
+            if (dx * dx + dz * dz > 16.0f) desired = std::atan2(-dx, -dz);
+        }
+        // Seated fans turn up to ±50 deg for ramp/stage (±20 deg for ring);
+        // standing fans turn up to ±150 deg so they follow wrestlers all the way up the ramp and onto the stage.
+        const float max_arc = is_sitting ? (watching_stage ? 0.88f : 0.35f) : (watching_stage ? 2.62f : 0.62f);
+        const float off = std::clamp(wrap_pi(desired - base_yaw), -max_arc, max_arc);
+        desired = base_yaw + off;
+        const float diff = wrap_pi(desired - cur_yaw);
+        const float hash01 = float(seed & 31u) / 31.0f;
+        const float max_step = (3.0f + 1.5f * hash01) * dt;
+        if (std::fabs(diff) <= max_step) cur_yaw = desired;
+        else cur_yaw += (diff > 0.0f ? max_step : -max_step);
+    };
+
+    for (int g = 0; g < aki_crowd::GROUPS && g < int(ring.size()); ++g) {
+        const auto& G = ring[size_t(g)];
+        const bool is_sitting = w13s_.sitting(g);
+        const auto& byaw = akic_seat_base_yaw_[size_t(g)];
+        auto& cyaw = akic_seat_yaw_[size_t(g)];
+        for (size_t i = 0; i < G.members.size() && i < cyaw.size(); ++i) {
+            const wwe13_crowd::Member& m = G.members[i];
+            if (m.y == wwe13_ringside::EMPTY_Y || (m.word & 0x80000000u)) continue;
+            step_seat_yaw(m.x, m.z, byaw[i], cyaw[i], is_sitting, uint32_t(g) * 131u + uint32_t(i) * 17u);
+        }
+    }
+    // Also dynamically turn ALL floor rows (3..11 + ramp rows) and lower-bowl fans (tier 0) in dense_groups_.
+    for (size_t og = 0; og < dgroups.size() && og < size_t(wwe13_stands::TARGETS); ++og) {
+        const auto& seats = dgroups[og];
+        const auto& dl = akic_dense_look_[og];
+        if (dl.size() != seats.size()) continue;
+        auto& dyaw = akic_dense_yaw_[og];
+        if (dyaw.size() != seats.size()) {
+            dyaw.resize(seats.size());
+            for (size_t si = 0; si < seats.size(); ++si) dyaw[si] = dl[si].yaw;
+        }
+        const int b = int(og) / 3;
+        const bool is_sitting = w13s_.sitting(b);
+        for (size_t si = 0; si < seats.size(); ++si) {
+            if (dl[si].tier != 0) continue;
+            const wwe13_stands::Seat& m = seats[si];
+            if (m.word & 0x80000000u) continue;
+            step_seat_yaw(m.x, m.z, dl[si].yaw, dyaw[si], is_sitting, uint32_t(og) * 137u + uint32_t(si) * 19u);
+        }
+    }
+}
+// Renders fixed black steel WWF folding chairs on the arena floor under every populated ringside seat
+// (WWE '13 only modeled floor chairs in Halftime Heat while still playing seated animations in populated arenas).
+void w13s_ringside_chairs(Frame& f, St& s, const DrawCB& base_cb, const float sc[4]) {
+    const auto& ring = w13s_.ringside();
+    if (ring.empty()) return;
+    const float k_s = float(w13s_.scale());
+    static const int SHADE_ONLY[16] = { 8, 8, 8, 4, 7, 7, 7, 4, 8, 8, 8, 4, 7, 7, 7, 4 };
+    DrawCB cb = base_cb;
+    std::memcpy(cb.comb, SHADE_ONLY, sizeof cb.comb);
+    cb.uv[0] = 1; cb.uv[1] = 1; cb.uv[2] = 0; cb.uv[3] = 0;
+    cb.zx[0] = 0.0f;
+    Draw d{}; d.tex = 0; d.start = u32(f.idx.size()); d.zmode = 1; d.cull = 0; d.point = false; d.cms = d.cmt = 2;
+    d.target = u8(s.target); std::memcpy(d.sc, sc, sizeof d.sc); d.cb = cb; d.rm_l = s.other_l; d.rm_h = s.other_h; d.geom = s.geom;
+
+    // Emit an axis-aligned local box (WWE '13 Y-down, forward -Z) rotated by seat base yaw (c, sn).
+    auto add_box = [&](float mx, float my, float mz, float c, float sn,
+                       float x0, float x1, float y0, float y1, float z0, float z1,
+                       u8 tr, u8 tg, u8 tb, float top_k, float side_k) {
+        const float px[8] = { x0, x1, x1, x0, x0, x1, x1, x0 };
+        const float py[8] = { y0, y0, y0, y0, y1, y1, y1, y1 };
+        const float pz[8] = { z0, z0, z1, z1, z0, z0, z1, z1 };
+        const u8 r_top = u8(std::clamp(int(tr * top_k), 0, 255));
+        const u8 g_top = u8(std::clamp(int(tg * top_k), 0, 255));
+        const u8 b_top = u8(std::clamp(int(tb * top_k), 0, 255));
+        const u8 r_sid = u8(std::clamp(int(tr * side_k), 0, 255));
+        const u8 g_sid = u8(std::clamp(int(tg * side_k), 0, 255));
+        const u8 b_sid = u8(std::clamp(int(tb * side_k), 0, 255));
+        const u32 base = u32(f.v.size());
+        for (int k = 0; k < 8; ++k) {
+            const float X = px[k] * c + pz[k] * sn + mx;
+            const float Y = py[k] + my;
+            const float Z = -px[k] * sn + pz[k] * c + mz;
+            V v{}; v.x = v.px = -X * k_s; v.y = v.py = -Y * k_s; v.z = v.pz = Z * k_s;
+            v.s = 0.5f; v.t = 0.5f;
+            const bool is_top = (k < 4); // y0 is higher in Y-down space
+            v.r = is_top ? r_top : r_sid;
+            v.g = is_top ? g_top : g_sid;
+            v.b = is_top ? b_top : b_sid;
+            v.a = 255; v.xf = s.xf;
+            f.v.push_back(v);
+        }
+        static const u32 idx_box[36] = {
+            0,1,2, 0,2,3,  // top (y0)
+            4,6,5, 4,7,6,  // bottom (y1)
+            0,4,5, 0,5,1,  // front (z0)
+            2,6,7, 2,7,3,  // back (z1)
+            0,3,7, 0,7,4,  // left (x0)
+            1,5,6, 1,6,2   // right (x1)
+        };
+        for (u32 q : idx_box) f.idx.push_back(base + q);
+    };
+
+    auto emit_chair = [&](float mx, float my, float mz, float a, uint32_t word) {
+        const float c = std::cos(a), sn = std::sin(a);
+        const std::array<uint8_t, 3> col = w13s_.ringside_colour(word);
+        const u8 tr = tint_u8(col[0], ent_light_[0]), tg = tint_u8(col[1], ent_light_[1]), tb = tint_u8(col[2], ent_light_[2]);
+        // Seat cushion/pan (matte black padded steel at y = -45..-41, placed cleanly under seated hips & behind standing legs)
+        add_box(mx, my, mz, c, sn, -21.0f, 21.0f, -45.0f, -41.0f, 0.0f, 32.0f, tr, tg, tb, 0.24f, 0.14f);
+        // Backrest panel (black curved/flat steel backrest at y = -88..-59, z = +31..+36)
+        add_box(mx, my, mz, c, sn, -21.0f, 21.0f, -88.0f, -59.0f, 31.0f, 36.0f, tr, tg, tb, 0.26f, 0.16f);
+        // 4 dark gunmetal tubular folding legs + rear support posts up to backrest
+        add_box(mx, my, mz, c, sn, -20.5f, -17.5f, -44.0f, 0.0f, 2.0f, 5.0f, tr, tg, tb, 0.30f, 0.20f);
+        add_box(mx, my, mz, c, sn,  17.5f,  20.5f, -44.0f, 0.0f, 2.0f, 5.0f, tr, tg, tb, 0.30f, 0.20f);
+        add_box(mx, my, mz, c, sn, -20.5f, -17.5f, -88.0f, 0.0f, 31.0f, 34.5f, tr, tg, tb, 0.30f, 0.20f);
+        add_box(mx, my, mz, c, sn,  17.5f,  20.5f, -88.0f, 0.0f, 31.0f, 34.5f, tr, tg, tb, 0.30f, 0.20f);
+        // Lower side cross-brace for authentic folding chair silhouette
+        add_box(mx, my, mz, c, sn, -18.0f, 18.0f, -20.0f, -17.0f, 31.0f, 34.0f, tr, tg, tb, 0.26f, 0.18f);
+    };
+
+    if (w13s_.has_halftime_floor()) {
+        // Halftime Heat's real curved textured folding-chair geometry (draw[30..34]) is already injected into w13_active_;
+        // skip procedural box chairs so RAW '98 shows the authentic Halftime Heat seating directly.
+        return;
+    } else {
+        for (int g = 0; g < wwe13_ringside::DRAWN && g < int(ring.size()) && g < wwe13_stands::BODIES; ++g) {
+            const wwe13_ringside::Group& G = ring[size_t(g)];
+            if (G.n <= 0 || G.members.empty()) continue;
+            const size_t cap = std::min(G.members.size(), size_t(3 * G.n));
+            const auto& byaw = akic_seat_base_yaw_[size_t(g)];
+            for (size_t i = 0; i < cap; ++i) {
+                const wwe13_crowd::Member& m = G.members[i];
+                if (m.y == wwe13_ringside::EMPTY_Y || (m.word & 0x80000000u)) continue;
+                const float a = (i < byaw.size()) ? byaw[i] : float(int8_t(uint8_t((m.word >> 24) & 0x7Fu)) << 9) * (6.2831853f / 65536.0f);
+                emit_chair(m.x, m.y, m.z, a, m.word);
+            }
+        }
+    }
+    d.count = u32(f.idx.size()) - d.start;
+    if (!d.count) return;
+    f.draws.push_back(d); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+}
+// Emits one GPU-instanced 3D AKI archetype mesh draw (uploads the posed archetype ONCE, referencing f.crowd_insts[inst_start..inst_start+inst_count)).
+void akic_emit_instanced(Frame& f, St& s, const DrawCB& cb, const float sc[4], int tex_id,
+                         const aki_crowd::RigMesh& am, const std::vector<aki_crowd::Vec3>& AP,
+                         const std::vector<aki_crowd::Vec3>& AP_prev, u32 inst_start, u32 inst_count) {
+    if (!inst_count || AP.empty() || am.idx.empty()) return;
+    Draw d{};
+    d.tex = tex_id; d.start = u32(f.idx.size()); d.zmode = 1; d.cull = 0; d.point = false; d.cms = d.cmt = 2;
+    d.target = u8(s.target); std::memcpy(d.sc, sc, sizeof d.sc); d.cb = cb; d.rm_l = s.other_l; d.rm_h = s.other_h; d.geom = s.geom;
+    d.inst_start = inst_start; d.inst_count = inst_count;
+    const u32 base = u32(f.v.size());
+    const bool has_prev = (AP_prev.size() == AP.size());
+    for (size_t q = 0; q < AP.size(); ++q) {
+        const aki_crowd::RigVertex& k = am.v[q];
+        const aki_crowd::Vec3& p = AP[q];
+        const aki_crowd::Vec3& pp = has_prev ? AP_prev[q] : p;
+        V v{};
+        v.x = p[0]; v.y = p[1]; v.z = p[2];
+        v.px = pp[0]; v.py = pp[1]; v.pz = pp[2];
+        v.s = k.u; v.t = k.v;
+        v.r = v.g = v.b = k.shade;
+        v.a = akic_region_u8(k.region);
+        v.xf = s.xf;
+        f.v.push_back(v);
+    }
+    for (u32 q : am.idx) f.idx.push_back(base + q);
+    d.count = u32(f.idx.size()) - d.start;
+    if (!d.count) return;
+    f.draws.push_back(d); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+    if (size_t(d.tex) < last_use_.size()) last_use_[d.tex] = frame_no_;
+}
+
+// Adds the ringside crowd's draws to the frame.
+void w13s_ringside(Frame& f, St& s, const DrawCB& base_cb, const float sc[4]) {
+    akic_sync();
+    w13s_update_ringside_facing();
+    w13s_ringside_chairs(f, s, base_cb, sc);
+    const auto& ring = w13s_.ringside();
+    const float k_s = float(w13s_.scale());
+    DrawCB cb = base_cb;
+    cb.uv[0] = 1; cb.uv[1] = 1; cb.uv[2] = 0; cb.uv[3] = 0;
+    cb.zx[0] = 1.0f / 255.0f;
+    const bool want_aki = ringside_style_.load(std::memory_order_relaxed) == 1;
+    const bool aki = want_aki && akic_pool_ != nullptr && !w13s_.skin_mats(0).empty();
+    // Never flash WWE '13's old ringside crowd while AKI crowd mode is enabled (only fall back if ROM load failed).
+    if (want_aki && !aki && !akic_failed_) {
+        w13g_held(f, s, cb, sc);
+        return;
+    }
+    if (aki) {
+        akic_pose();
+        bool need_rand = false;
+        for (int g = 0; g < aki_crowd::GROUPS && g < int(ring.size()); ++g) {
+            if (akic_ring_look_[size_t(g)].size() != ring[size_t(g)].members.size()) { need_rand = true; break; }
+        }
+        if (need_rand) akic_randomize_seats();
+        const bool is_tron_cam = (s.target == 1);
+        const bool signs_ready = !w13g_tex_.empty() && w13s_.signs().chosen();
+        static thread_local std::vector<CrowdInst> ring_ns_insts;
+        static thread_local std::vector<CrowdInst> ring_sg_insts;
+        for (int g = 0; g < wwe13_ringside::DRAWN && g < int(ring.size()) && g < wwe13_stands::BODIES; g++) {
+            const wwe13_ringside::Group& G = ring[size_t(g)];
+            if (G.n <= 0 || G.members.empty()) continue;
+            const size_t cap = std::min(G.members.size(), size_t(3 * G.n));
+            const auto& rlook = akic_ring_look_[size_t(g)];
+            for (int pic = 0; pic < aki_crowd::RINGSIDE_VARIANTS; ++pic) {
+                const size_t a = size_t(g * aki_crowd::VARIANTS + pic);
+                const aki_crowd::RigMesh& am = akic_pool_->fans[a].mesh;
+                // Skinned vertices are already ground-planted at Y = 0.0, so height scaling anchors at foot_y = 0.0
+                // (passing bind-pose am.hi[1] ~ +90u pushed shorter fans underground and floated taller fans!).
+                const float foot_y = 0.0f;
+                const int sp_max = is_tron_cam ? 1 : AKIC_SUB_PHASES;
+                for (int sp = 0; sp < sp_max; ++sp) {
+                    ring_ns_insts.clear();
+                    ring_sg_insts.clear();
+                    const int ph = akic_variant_phase(g, pic, sp);
+                    const float sit_w = w13s_.sit_weight_phase(g, ph);
+                    const float sw = signs_ready ? w13s_.sign_weight_phase(g, ph) : 0.0f;
+                    const bool hh_floor = w13s_.has_halftime_floor();
+                    for (size_t i = 0; i < cap && i < rlook.size(); ++i) {
+                        if (rlook[i].var != uint8_t(pic)) continue;
+                        if (!is_tron_cam && rlook[i].sub_phase != uint8_t(sp)) continue;
+                        if (is_tron_cam && (i & 1u)) continue; // 512x256 Titantron camera: half-density ringside crowd saves 50% vertex & GPU cost
+                        const wwe13_crowd::Member& m = G.members[i];
+                        if (m.y == wwe13_ringside::EMPTY_Y || (m.word & 0x80000000u)) continue;
+                        const float base_yaw = (i < akic_seat_base_yaw_[size_t(g)].size()) ? akic_seat_base_yaw_[size_t(g)][i]
+                            : float(int8_t(uint8_t((m.word >> 24) & 0x7Fu)) << 9) * (6.2831853f / 65536.0f);
+                        const float yaw = (i < akic_seat_yaw_[size_t(g)].size()) ? akic_seat_yaw_[size_t(g)][i] : base_yaw;
+                        const std::array<uint8_t, 3> col = w13s_.ringside_colour(m.word);
+                        const u8 tr = tint_u8(col[0], ent_light_[0]), tg = tint_u8(col[1], ent_light_[1]), tb = tint_u8(col[2], ent_light_[2]);
+                        float px = m.x, py = m.y, pz = m.z;
+                        akic_seat_clearance(m.x, m.y, m.z, base_yaw, sit_w, hh_floor, px, pz);
+                        akic_apply_crowd_recoil(m.y, k_s, px, py, pz);
+                        CrowdInst ci{};
+                        ci.x = px; ci.y = py; ci.z = pz; ci.yaw = yaw;
+                        ci.sxz = rlook[i].sxz; ci.sy = rlook[i].sy; ci.foot_y = foot_y; ci.k_s = k_s;
+                        ci.tint_rgba = akic_pack_rgba(tr, tg, tb, rlook[i].recolor);
+                        ci.shirt_rgba = rlook[i].shirt_rgba;
+                        ci.hair_rgba = rlook[i].hair_rgba;
+                        ci.pants_rgba = rlook[i].pants_rgba;
+                        const bool active_sign = (sw > 0.02f && rlook[i].sign_slot < wwe13_signs::MAX_SLOTS &&
+                                                  !akic_sign_blocks_camera(-m.x * k_s, -m.y * k_s, m.z * k_s));
+                        if (active_sign) ring_sg_insts.push_back(ci);
+                        else ring_ns_insts.push_back(ci);
+                    }
+                    const size_t pslot = a * size_t(AKIC_SUB_PHASES) + size_t(sp);
+                    if (!ring_ns_insts.empty()) {
+                        const u32 inst_start = u32(f.crowd_insts.size());
+                        f.crowd_insts.insert(f.crowd_insts.end(), ring_ns_insts.begin(), ring_ns_insts.end());
+                        akic_emit_instanced(f, s, cb, sc, akic_tex_[a], am, akic_posed_[pslot], akic_posed_prev_[pslot], inst_start, u32(ring_ns_insts.size()));
+                    }
+                    if (!ring_sg_insts.empty()) {
+                        const u32 inst_start = u32(f.crowd_insts.size());
+                        f.crowd_insts.insert(f.crowd_insts.end(), ring_sg_insts.begin(), ring_sg_insts.end());
+                        akic_emit_instanced(f, s, cb, sc, akic_tex_[a], am, akic_sign_posed_[pslot], akic_sign_posed_prev_[pslot], inst_start, u32(ring_sg_insts.size()));
+                    }
+                }
+            }
+        }
+        w13g_held(f, s, cb, sc);
+        return;
+    }
+    size_t add_v = 0, add_i = 0;
+    for (int g = 0; g < wwe13_ringside::DRAWN && g < int(ring.size()) && g < wwe13_stands::BODIES; g++) {
+        const wwe13_ringside::Group& G = ring[size_t(g)];
+        if (G.n <= 0 || G.members.empty()) continue;
+        const size_t cap = std::min(G.members.size(), size_t(3 * G.n));
+        add_v += cap * w13s_.corners(g).size();
+        add_i += cap * w13s_.corner_tris(g).size();
+    }
+    f.v.reserve(f.v.size() + add_v);
+    f.idx.reserve(f.idx.size() + add_i);
+    for (int g = 0; g < wwe13_ringside::DRAWN && g < int(ring.size()) && g < wwe13_stands::BODIES; g++) {
+        const wwe13_ringside::Group& G = ring[size_t(g)];
+        if (G.n <= 0 || G.members.empty()) continue;
+        const auto& P = w13s_.posed(g);
+        const auto& C = w13s_.corners(g);
+        const auto& T = w13s_.corner_tris(g);
+        for (int pic = 0; pic < 3; pic++) {
+            const size_t a = size_t(g * 3 + pic);
+            Draw d{}; d.tex = w13s_tex_[a]; d.start = u32(f.idx.size()); d.zmode = 1; d.cull = 0; d.point = false; d.cms = d.cmt = 0;
+            d.target = u8(s.target); std::memcpy(d.sc, sc, sizeof d.sc); d.cb = cb; d.rm_l = s.other_l; d.rm_h = s.other_h; d.geom = s.geom;
+            for (size_t i = size_t(pic * G.n); i < size_t((pic + 1) * G.n) && i < G.members.size(); i++) {
+                const wwe13_crowd::Member& m = G.members[i];
+                if (m.y == wwe13_ringside::EMPTY_Y || (m.word & 0x80000000u)) continue;
+                const float yaw = (i < akic_seat_yaw_[size_t(g)].size()) ? akic_seat_yaw_[size_t(g)][i]
+                    : float(int8_t(uint8_t((m.word >> 24) & 0x7Fu)) << 9) * (6.2831853f / 65536.0f);
+                const float c = std::cos(yaw), sn = std::sin(yaw);
+                const std::array<uint8_t, 3> col = w13s_.ringside_colour(m.word);
+                const u8 tr = tint_u8(col[0], ent_light_[0]), tg = tint_u8(col[1], ent_light_[1]), tb = tint_u8(col[2], ent_light_[2]);
+                const u32 base = u32(f.v.size());
+                for (const wwe13_stands::Stands::Corner& k : C) {
+                    const auto& p = P[size_t(k.v)];
+                    const float X = p[0] * c + p[2] * sn + m.x, Y = p[1] + m.y, Z = -p[0] * sn + p[2] * c + m.z;
+                    V v{}; v.x = v.px = -X * k_s; v.y = v.py = -Y * k_s; v.z = v.pz = Z * k_s;
+                    v.s = k.s; v.t = k.t;
+                    v.r = tr; v.g = tg; v.b = tb;
+                    v.a = 255; v.xf = s.xf;
+                    f.v.push_back(v);
+                }
+                for (u32 q : T) f.idx.push_back(base + q);
+            }
+            d.count = u32(f.idx.size()) - d.start;
+            if (!d.count) continue;
+            f.draws.push_back(d); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+            if (size_t(d.tex) < last_use_.size()) last_use_[d.tex] = frame_no_;
+        }
+    }
+    w13g_held(f, s, cb, sc);
+}
+// [wwe13crowd step 12] The crowd's signs held up (801051A0 -> 80102BD4; wwe13_signs.h): in each group whose body plays a cheering
+// motion this update (Stands::holding), every fan holding a sign slot (the seat file's "(bNN)") holds the slot's sign shown: the
+// sign board's points in the hand's bone as posed this update, placed with the fan (wwe13_signs::held_point), in No Mercy's world
+// as the fans' points (the half turn about z, the scale); unlit, its colour from the fan's shade (Stands::sign_colour) times the
+// picture; both faces, depth tested and written, the picture's alpha kept from 1 up -- the ringside fans' state. One draw a
+// picture.
+void w13g_held(Frame& f, St& s, const DrawCB& cb, const float sc[4]) {
+    if (w13g_tex_.empty()) return;
+    const wwe13_signs::Signs& g = w13s_.signs();
+    if (!g.chosen()) return;
+    const auto& ring = w13s_.ringside();
+    const auto& B = g.board();
+    const float k_s = float(w13s_.scale());
+    const size_t n_pics = w13g_tex_.size();
+    const bool use_phases = (ringside_style_.load(std::memory_order_relaxed) == 1) && akic_pool_ != nullptr;
+    struct HeldRec { const wwe13_crowd::Member* m; int grp; int ph; size_t seat_idx; size_t pslot; float weight; };
+    static thread_local std::vector<std::vector<HeldRec>> by_pic;
+    if (by_pic.size() < n_pics) by_pic.resize(n_pics);
+    for (size_t p = 0; p < n_pics; p++) by_pic[p].clear();
+    size_t total_fans = 0;
+    for (int grp = 0; grp < wwe13_ringside::DRAWN && grp < int(ring.size()) && grp < wwe13_stands::BODIES; grp++) {
+        if (!use_phases && w13s_.sign_weight_phase(grp, 0) <= 0.02f) continue;
+        const wwe13_ringside::Group& G = ring[size_t(grp)];
+        const auto& rlook = akic_ring_look_[size_t(grp)];
+        for (size_t i = 0; i < G.members.size(); i++) {
+            const wwe13_crowd::Member& m = G.members[i];
+            const int slot = (use_phases && i < rlook.size()) ? int(rlook[i].sign_slot)
+                : (i < G.signs.size() ? int(G.signs[i]) : 0xFF);
+            if (slot >= wwe13_signs::MAX_SLOTS || m.y == wwe13_ringside::EMPTY_Y || (m.word & 0x80000000u)) continue;     // (0xFF none)
+            const int ph = (use_phases && i < rlook.size()) ? akic_variant_phase(grp, rlook[i].var, rlook[i].sub_phase) : 0;
+            const size_t pslot = (use_phases && i < rlook.size())
+                ? (size_t(grp * aki_crowd::VARIANTS + rlook[i].var) * size_t(AKIC_SUB_PHASES) + size_t(rlook[i].sub_phase & 1))
+                : 0u;
+            const float sw = w13s_.sign_weight_phase(grp, ph);
+            if (sw <= 0.02f) continue;
+            // Keep signs down whenever this fan sits between the live camera and active wrestlers.
+            if (akic_sign_blocks_camera(-m.x * k_s, -m.y * k_s, m.z * k_s)) continue;
+            const int pic = g.picture_of(g.shown_expanded(slot));
+            if (pic < 0 || size_t(pic) >= n_pics) continue;
+            by_pic[size_t(pic)].push_back({ &m, grp, ph, i, pslot, sw });
+            total_fans++;
+        }
+    }
+    if (!total_fans) return;
+    const size_t add_verts = total_fans * B.tris.size() * 3u;
+    f.v.reserve(f.v.size() + add_verts);
+    f.idx.reserve(f.idx.size() + add_verts);
+    for (size_t pic = 0; pic < n_pics; pic++) {
+        const auto& fans = by_pic[pic];
+        if (fans.empty()) continue;
+        Draw d{}; d.tex = w13g_tex_[pic]; d.start = u32(f.idx.size()); d.zmode = 1; d.cull = 0; d.point = false; d.cms = d.cmt = 2;
+        d.target = u8(s.target); std::memcpy(d.sc, sc, sizeof d.sc); d.cb = cb; d.rm_l = s.other_l; d.rm_h = s.other_h; d.geom = s.geom;
+        for (const HeldRec& rec : fans) {
+            const wwe13_crowd::Member& m = *rec.m;
+            const std::array<uint8_t, 3> col = w13s_.sign_colour(m.word);
+            const u8 tr = tint_u8(col[0], ent_light_[0]), tg = tint_u8(col[1], ent_light_[1]), tb = tint_u8(col[2], ent_light_[2]);
+            const auto& hand = use_phases ? w13s_.hand_phase(rec.grp, rec.ph) : w13s_.hand(rec.grp);
+            const auto& phand = use_phases ? w13s_.hand_prev_phase(rec.grp, rec.ph) : w13s_.hand(rec.grp);
+            const float pose_dy = (use_phases && rec.pslot < akic_sign_pose_dy_.size()) ? akic_sign_pose_dy_[rec.pslot] : 0.0f;
+            const float ppose_dy = (use_phases && rec.pslot < akic_sign_pose_dy_prev_.size()) ? akic_sign_pose_dy_prev_[rec.pslot] : pose_dy;
+            const float base_yaw = (rec.seat_idx < akic_seat_base_yaw_[size_t(rec.grp)].size()) ? akic_seat_base_yaw_[size_t(rec.grp)][rec.seat_idx]
+                : float(int8_t(uint8_t((m.word >> 24) & 0x7Fu)) << 9) * (6.2831853f / 65536.0f);
+            const float yaw = (rec.seat_idx < akic_seat_yaw_[size_t(rec.grp)].size()) ? akic_seat_yaw_[size_t(rec.grp)][rec.seat_idx] : base_yaw;
+            float smx = m.x, smy = m.y, smz = m.z;
+            akic_seat_clearance(m.x, m.y, m.z, base_yaw, w13s_.sit_weight_phase(rec.grp, rec.ph), w13s_.has_halftime_floor(), smx, smz);
+            akic_apply_crowd_recoil(m.y, k_s, smx, smy, smz);
+            const float cy = std::cos(yaw), sy = std::sin(yaw);
+            const float ease = rec.weight * rec.weight * (3.0f - 2.0f * rec.weight);
+            const float tuck_y = (1.0f - ease) * 34.0f;  // Y-down space: lowers smoothly toward chest/lap at full 1:1 scale
+            for (const auto& t : B.tris)
+                for (int c = 0; c < 3; c++) {
+                    const auto& bp = B.points[size_t(t.v[c])];
+                    const float lx = bp[0], ly = bp[1], lz = bp[2];
+                    const float q0 = lx * hand[0] + ly * hand[4] + lz * hand[8] + hand[12];
+                    const float q1 = lx * hand[1] + ly * hand[5] + lz * hand[9] + hand[13] + pose_dy + tuck_y;
+                    const float q2 = lx * hand[2] + ly * hand[6] + lz * hand[10] + hand[14];
+                    const float pq0 = lx * phand[0] + ly * phand[4] + lz * phand[8] + phand[12];
+                    const float pq1 = lx * phand[1] + ly * phand[5] + lz * phand[9] + phand[13] + ppose_dy + tuck_y;
+                    const float pq2 = lx * phand[2] + ly * phand[6] + lz * phand[10] + phand[14];
+                    const float qx = q0 * cy + q2 * sy + smx, qy = q1 + smy, qz = -q0 * sy + q2 * cy + smz;
+                    const float pqx = pq0 * cy + pq2 * sy + smx, pqy = pq1 + smy, pqz = -pq0 * sy + pq2 * cy + smz;
+                    V v{};
+                    v.x = -qx * k_s; v.y = -qy * k_s; v.z = qz * k_s;
+                    v.px = -pqx * k_s; v.py = -pqy * k_s; v.pz = pqz * k_s;
+                    v.s = t.s[c]; v.t = t.t[c];
+                    v.r = tr; v.g = tg; v.b = tb;
+                    v.a = 255; v.xf = s.xf;
+                    f.idx.push_back(u32(f.v.size())); f.v.push_back(v);
+                }
+        }
+        d.count = u32(f.idx.size()) - d.start;
+        if (!d.count) continue;
+        f.draws.push_back(d); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+        if (size_t(d.tex) < last_use_.size()) last_use_[d.tex] = frame_no_;
+    }
+}
+// Crowd signs scattered across the lower & mid stands, raised in sync with each cheering seat's desynced motion phase.
+void w13g_stands_held(Frame& f, St& s, const DrawCB& cb, const float sc[4], int stands_mode) {
+    if (w13g_tex_.empty() || stands_mode < 1) return;
+    const wwe13_signs::Signs& g = w13s_.signs();
+    if (!g.chosen()) return;
+    const auto& dgroups = w13s_.dense_groups();
+    const auto& B = g.board();
+    const float k_s = float(w13s_.scale());
+    const size_t n_pics = w13g_tex_.size();
+    struct StandsSignRec { const wwe13_stands::Seat* m; int body; int ph; size_t pslot; float base_yaw; float yaw; float weight; };
+    static thread_local std::vector<std::vector<StandsSignRec>> by_pic;
+    if (by_pic.size() < n_pics) by_pic.resize(n_pics);
+    for (size_t p = 0; p < n_pics; p++) by_pic[p].clear();
+    size_t total_signs = 0;
+    for (size_t og = 0; og < dgroups.size() && og < size_t(wwe13_stands::TARGETS); ++og) {
+        const int body = int(og) / 3;
+        const auto& seats = dgroups[og];
+        const auto& dl = akic_dense_look_[og];
+        const auto& dyaw = akic_dense_yaw_[og];
+        for (size_t si = 0; si < seats.size() && si < dl.size(); ++si) {
+            const AkicSeatLook& L = dl[si];
+            if (L.sign_slot >= wwe13_signs::MAX_SLOTS) continue;
+            if (stands_mode == 1 && L.tier != 0) continue;
+            const wwe13_stands::Seat& m = seats[si];
+            if (m.word & 0x80000000u) continue;
+            const int ph = akic_variant_phase(body, aki_crowd::RINGSIDE_VARIANTS + L.var, L.sub_phase);
+            const size_t pslot = size_t(body * aki_crowd::VARIANTS + aki_crowd::RINGSIDE_VARIANTS + L.var) * size_t(AKIC_SUB_PHASES) + size_t(L.sub_phase & 1);
+            const float sw = w13s_.sign_weight_phase(body, ph);
+            if (sw <= 0.02f) continue;
+            // Keep signs down whenever this spectator sits between the live camera and active wrestlers.
+            if (akic_sign_blocks_camera(-m.x * k_s, -m.y * k_s, m.z * k_s)) continue;
+            const int pic = g.picture_of(g.shown_expanded(L.sign_slot));
+            if (pic < 0 || size_t(pic) >= n_pics) continue;
+            const float cur_yaw = (L.tier == 0 && si < dyaw.size()) ? dyaw[si] : L.yaw;
+            by_pic[size_t(pic)].push_back({ &m, body, ph, pslot, L.yaw, cur_yaw, sw });
+            total_signs++;
+        }
+    }
+    if (!total_signs) return;
+    const size_t add_verts = total_signs * B.tris.size() * 3u;
+    f.v.reserve(f.v.size() + add_verts);
+    f.idx.reserve(f.idx.size() + add_verts);
+    for (size_t pic = 0; pic < n_pics; pic++) {
+        const auto& fans = by_pic[pic];
+        if (fans.empty()) continue;
+        Draw d{}; d.tex = w13g_tex_[pic]; d.start = u32(f.idx.size()); d.zmode = 1; d.cull = 0; d.point = false; d.cms = d.cmt = 2;
+        d.target = u8(s.target); std::memcpy(d.sc, sc, sizeof d.sc); d.cb = cb; d.rm_l = s.other_l; d.rm_h = s.other_h; d.geom = s.geom;
+        for (const StandsSignRec& rec : fans) {
+            const wwe13_stands::Seat& m = *rec.m;
+            const std::array<uint8_t, 3> col = w13s_.card_colour(m.word);
+            const u8 tr = tint_u8(col[0], ent_light_[0]), tg = tint_u8(col[1], ent_light_[1]), tb = tint_u8(col[2], ent_light_[2]);
+            const auto& hand = w13s_.hand_phase(rec.body, rec.ph);
+            const auto& phand = w13s_.hand_prev_phase(rec.body, rec.ph);
+            const float pose_dy = (rec.pslot < akic_sign_pose_dy_.size()) ? akic_sign_pose_dy_[rec.pslot] : 0.0f;
+            const float ppose_dy = (rec.pslot < akic_sign_pose_dy_prev_.size()) ? akic_sign_pose_dy_prev_[rec.pslot] : pose_dy;
+            float smx = m.x, smy = m.y, smz = m.z;
+            akic_seat_clearance(m.x, m.y, m.z, rec.base_yaw, w13s_.sit_weight_phase(rec.body, rec.ph), w13s_.has_halftime_floor(), smx, smz);
+            akic_apply_crowd_recoil(m.y, k_s, smx, smy, smz);
+            const float cy = std::cos(rec.yaw), sy = std::sin(rec.yaw);
+            const float ease = rec.weight * rec.weight * (3.0f - 2.0f * rec.weight);
+            const float tuck_y = (1.0f - ease) * 34.0f;
+            for (const auto& t : B.tris)
+                for (int c = 0; c < 3; c++) {
+                    const auto& bp = B.points[size_t(t.v[c])];
+                    const float lx = bp[0], ly = bp[1], lz = bp[2];
+                    const float q0 = lx * hand[0] + ly * hand[4] + lz * hand[8] + hand[12];
+                    const float q1 = lx * hand[1] + ly * hand[5] + lz * hand[9] + hand[13] + pose_dy + tuck_y;
+                    const float q2 = lx * hand[2] + ly * hand[6] + lz * hand[10] + hand[14];
+                    const float pq0 = lx * phand[0] + ly * phand[4] + lz * phand[8] + phand[12];
+                    const float pq1 = lx * phand[1] + ly * phand[5] + lz * phand[9] + phand[13] + ppose_dy + tuck_y;
+                    const float pq2 = lx * phand[2] + ly * phand[6] + lz * phand[10] + phand[14];
+                    const float qx = q0 * cy + q2 * sy + smx, qy = q1 + smy, qz = -q0 * sy + q2 * cy + smz;
+                    const float pqx = pq0 * cy + pq2 * sy + smx, pqy = pq1 + smy, pqz = -pq0 * sy + pq2 * cy + smz;
+                    V v{};
+                    v.x = -qx * k_s; v.y = -qy * k_s; v.z = qz * k_s;
+                    v.px = -pqx * k_s; v.py = -pqy * k_s; v.pz = pqz * k_s;
+                    v.s = t.s[c]; v.t = t.t[c];
+                    v.r = tr; v.g = tg; v.b = tb;
+                    v.a = 255; v.xf = s.xf;
+                    f.idx.push_back(u32(f.v.size())); f.v.push_back(v);
+                }
+        }
+        d.count = u32(f.idx.size()) - d.start;
+        if (!d.count) continue;
+        f.draws.push_back(d); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+        if (size_t(d.tex) < last_use_.size()) last_use_[d.tex] = frame_no_;
+    }
+}
+// Draws the stands (3D GPU-instanced Lower Full + Upper LOD, Lower 3D + Upper Billboards, or Billboards) and ringside crowd.
+void w13s_draw(Frame& f, St& s) {
+    if (!w13s_.live() || !w13s_tex_live_) return;
+    akic_sync();
+    const bool want_aki = ringside_style_.load(std::memory_order_relaxed) == 1;
+    const bool aki_bowl = want_aki && akic_pool_ != nullptr && !w13s_.skin_mats(0).empty();
+    const int stands_mode = aki_bowl ? stands_crowd_mode_.load(std::memory_order_relaxed) : 0;
+    const bool outdoor = ::arcade_arenas_outdoor_active();
+    if (w13s_frame_ != frame_no_) {
+        w13s_frame_ = frame_no_;
+        if (w13s_eye_ok_) w13s_.face(w13s_eye_);
+        if (aki_bowl) akic_pose();
+        // Skip the offscreen billboard target completely in FULL 3D mode (saves GPU!).
+        if (!aki_bowl || stands_mode < 2) w13s_targets(f);
+    }
+    static const int TEX_SHADE[16] = { 1, 8, 4, 7, 1, 7, 4, 7, 1, 8, 4, 7, 1, 7, 4, 7 };
+    DrawCB cb{};
+    std::memcpy(cb.comb, TEX_SHADE, sizeof cb.comb);
+    float W, H; target_size(s, W, H);
+    cb.vp[0] = s.vp_s[0] * 2.0f / W; cb.vp[1] = s.vp_s[1] * 2.0f / H; cb.vp[2] = s.vp_t[0] * 2.0f / W - 1.0f; cb.vp[3] = 1.0f - s.vp_t[1] * 2.0f / H;
+    for (int k = 0; k < 4; k++) { cb.prim[k] = 1; cb.env[k] = 1; }
+    cb.zx[0] = 128.0f / 255.0f;
+    cb.mat[0] = 2.0f; cb.mat[1] = 0.95f; cb.mat[2] = 0.0f; cb.mat[3] = 0.0f;
+    float sc[4]; scissor_of(s, sc);
+    const float k_s = float(w13s_.scale());
+    const auto& groups = w13s_.groups();
+    const auto& dgroups = w13s_.dense_groups();
+    if (aki_bowl) {
+        bool need_rand = false;
+        for (size_t og = 0; og < groups.size() && og < size_t(wwe13_stands::TARGETS); ++og) {
+            if (akic_bowl_var_[og].size() != groups[og].size()) { need_rand = true; break; }
+        }
+        for (size_t og = 0; og < dgroups.size() && og < size_t(wwe13_stands::TARGETS); ++og) {
+            if (akic_dense_look_[og].size() != dgroups[og].size()) { need_rand = true; break; }
+        }
+        if (need_rand) akic_randomize_seats();
+        w13s_update_ringside_facing();
+        if (stands_mode >= 1 && !dgroups.empty()) {
+            // True 3D GPU-instanced stands: Lower Stands (tier 0) with full-detail AKI fans;
+            // Upper Deck (tier 1) with 3D LOD AKI fans in FULL 3D mode (or crisp 128x256 billboards in LOWER 3D mode).
+            DrawCB cb3d = cb;
+            cb3d.uv[0] = 1; cb3d.uv[1] = 1; cb3d.uv[2] = 0; cb3d.uv[3] = 0;
+            cb3d.zx[0] = 1.0f / 255.0f;
+            const bool is_tron_cam = (s.target == 1);
+            const bool hh_floor = w13s_.has_halftime_floor();
+            const bool signs_ready = !w13g_tex_.empty() && w13s_.signs().chosen();
+            // Bucket instances by (body 0..5, variant 0..7, sub_phase 0..1, mesh_tier 0=full non-sign / 1=lod / 2=full sign-holding) in one linear pass!
+            struct Bucket { std::vector<CrowdInst> insts; };
+            static thread_local std::array<Bucket, aki_crowd::BOWL_ARCHETYPES * AKIC_SUB_PHASES * 3> buckets;
+            for (auto& bk : buckets) bk.insts.clear();
+            for (size_t og = 0; og < dgroups.size() && og < size_t(wwe13_stands::TARGETS); ++og) {
+                const int b = int(og) / 3;
+                const auto& seats = dgroups[og];
+                const auto& dl = akic_dense_look_[og];
+                const auto& dyaw = akic_dense_yaw_[og];
+                for (size_t si = 0; si < seats.size() && si < dl.size(); ++si) {
+                    const AkicSeatLook& L = dl[si];
+                    if ((stands_mode == 1 || outdoor || is_tron_cam) && L.tier != 0) continue;   // upper deck uses billboards in LOWER 3D, skipped on outdoor arenas & 512x256 Titantron camera
+                    if (is_tron_cam && (si % 3u) != 0u) continue; // 512x256 Titantron screen: 1/3rd LOD bowl density saves ~80% tron GPU/PCIe cost
+                    const wwe13_stands::Seat& m = seats[si];
+                    if (m.word & 0x80000000u) continue;
+                    const bool use_lod = (L.tier != 0) || is_tron_cam;
+                    const std::array<uint8_t, 3> col = w13s_.card_colour(m.word);
+                    const u8 tr = tint_u8(col[0], ent_light_[0]), tg = tint_u8(col[1], ent_light_[1]), tb = tint_u8(col[2], ent_light_[2]);
+                    const int eff_sp = is_tron_cam ? 0 : (L.sub_phase & 1);
+                    const int ph = akic_variant_phase(b, aki_crowd::RINGSIDE_VARIANTS + L.var, eff_sp);
+                    float px = m.x, py = m.y, pz = m.z;
+                    akic_seat_clearance(m.x, m.y, m.z, L.yaw, w13s_.sit_weight_phase(b, ph), hh_floor, px, pz);
+                    akic_apply_crowd_recoil(m.y, k_s, px, py, pz);
+                    const float yaw = (L.tier == 0 && si < dyaw.size()) ? dyaw[si] : L.yaw;
+                    CrowdInst ci{};
+                    ci.x = px; ci.y = py; ci.z = pz; ci.yaw = yaw;
+                    ci.sxz = L.sxz; ci.sy = L.sy; ci.foot_y = 0.0f; ci.k_s = k_s;
+                    ci.tint_rgba = akic_pack_rgba(tr, tg, tb, L.recolor);
+                    ci.shirt_rgba = L.shirt_rgba;
+                    ci.hair_rgba = L.hair_rgba;
+                    ci.pants_rgba = L.pants_rgba;
+                    const bool active_sign = (!use_lod && signs_ready && L.sign_slot < wwe13_signs::MAX_SLOTS &&
+                                              w13s_.sign_weight_phase(b, ph) > 0.02f &&
+                                              !akic_sign_blocks_camera(-m.x * k_s, -m.y * k_s, m.z * k_s));
+                    const size_t tier_k = use_lod ? 1u : (active_sign ? 2u : 0u);
+                    const size_t bi = (size_t(b * aki_crowd::BOWL_VARIANTS + L.var) * size_t(AKIC_SUB_PHASES) + size_t(eff_sp)) * 3u + tier_k;
+                    buckets[bi].insts.push_back(ci);
+                }
+            }
+            size_t total_inst = 0;
+            for (const auto& bk : buckets) total_inst += bk.insts.size();
+            f.crowd_insts.reserve(f.crowd_insts.size() + total_inst + 512u);
+            for (int b = 0; b < aki_crowd::GROUPS; ++b) {
+                for (int v = 0; v < aki_crowd::BOWL_VARIANTS; ++v) {
+                    const size_t a = size_t(b * aki_crowd::VARIANTS + aki_crowd::RINGSIDE_VARIANTS + v);
+                    const size_t lod_base = size_t(b * aki_crowd::BOWL_VARIANTS + v);
+                    for (int sp = 0; sp < AKIC_SUB_PHASES; ++sp) {
+                        const size_t pslot = a * size_t(AKIC_SUB_PHASES) + size_t(sp);
+                        const size_t lod_i = lod_base * size_t(AKIC_SUB_PHASES) + size_t(sp);
+                        for (int tier = 0; tier < 3; ++tier) {
+                            const auto& bi = buckets[lod_i * 3u + size_t(tier)].insts;
+                            if (bi.empty()) continue;
+                            const u32 inst_start = u32(f.crowd_insts.size());
+                            f.crowd_insts.insert(f.crowd_insts.end(), bi.begin(), bi.end());
+                            if (tier == 0) {
+                                akic_emit_instanced(f, s, cb3d, sc, akic_tex_[a], akic_pool_->fans[a].mesh,
+                                                    akic_posed_[pslot], akic_posed_prev_[pslot], inst_start, u32(bi.size()));
+                            } else if (tier == 1) {
+                                akic_emit_instanced(f, s, cb3d, sc, akic_tex_[a], akic_pool_->fans[a].lod_mesh,
+                                                    akic_lod_posed_[lod_i], akic_lod_posed_prev_[lod_i], inst_start, u32(bi.size()));
+                            } else {
+                                akic_emit_instanced(f, s, cb3d, sc, akic_tex_[a], akic_pool_->fans[a].mesh,
+                                                    akic_sign_posed_[pslot], akic_sign_posed_prev_[pslot], inst_start, u32(bi.size()));
+                            }
+                        }
+                    }
+                }
+            }
+            // Stands crowd signs (lower & mid stands)!
+            w13g_stands_held(f, s, cb3d, sc, stands_mode);
+        }
+        // Fallback billboards: ALL seats when stands_mode == 0 (BILLBOARDS), or Upper Deck only when stands_mode == 1 (LOWER 3D).
+        if (stands_mode < 2) {
+            float cx[4], cy[4], cs[4], ct[4];
+            for (int k = 0; k < 4; k++) w13s_.card(k, cx[k], cy[k], cs[k], ct[k]);
+            const W13TrigLut& trig = w13s_trig_lut();
+            const auto& card_groups = (stands_mode == 1 && !dgroups.empty()) ? dgroups : groups;
+            size_t max_seats = 0;
+            for (size_t g = 0; g < card_groups.size() && g < size_t(wwe13_stands::TARGETS); g++) max_seats += card_groups[g].size();
+            f.v.reserve(f.v.size() + max_seats * 4u);
+            f.idx.reserve(f.idx.size() + max_seats * 6u);
+            for (int b = 0; b < aki_crowd::GROUPS; ++b) {
+                for (int v = 0; v < aki_crowd::BOWL_VARIANTS; ++v) {
+                    const int gx = b, gy = v;
+                    Draw d{}; d.tex = -5; d.start = u32(f.idx.size()); d.zmode = 1; d.cull = 0; d.point = false; d.cms = d.cmt = 2;
+                    d.target = u8(s.target); std::memcpy(d.sc, sc, sizeof sc); d.cb = cb; d.rm_l = s.other_l; d.rm_h = s.other_h; d.geom = s.geom;
+                    d.cb.uv[0] = 1.0f / W13S_CX; d.cb.uv[1] = 1.0f / W13S_CY; d.cb.uv[2] = float(gx) / W13S_CX; d.cb.uv[3] = float(gy) / W13S_CY;
+                    for (int sub = 0; sub < 3; ++sub) {
+                        const size_t og = size_t(b * 3 + sub);
+                        if (og >= card_groups.size()) continue;
+                        const auto& seats = card_groups[og];
+                        for (size_t si = 0; si < seats.size(); ++si) {
+                            if (stands_mode == 1) {
+                                if (si >= akic_dense_look_[og].size() || akic_dense_look_[og][si].tier == 0 || akic_dense_look_[og][si].var != uint8_t(v)) continue;
+                            } else {
+                                if (si >= akic_bowl_var_[og].size() || akic_bowl_var_[og][si] != uint8_t(v)) continue;
+                            }
+                            const wwe13_stands::Seat& m = seats[si];
+                            if (m.word & 0x80000000u) continue;
+                            if (outdoor && (stands_mode == 1 || -m.y * k_s > 900.0f)) continue;
+                            const u32 ang = (m.word >> 24) & 0xFFu;
+                            const float c = trig.c[ang], sn = trig.s[ang];
+                            const std::array<uint8_t, 3> col = w13s_.card_colour(m.word);
+                            const u8 tr = tint_u8(col[0], ent_light_[0]), tg = tint_u8(col[1], ent_light_[1]), tb = tint_u8(col[2], ent_light_[2]);
+                            const u32 base = u32(f.v.size());
+                            for (int k = 0; k < 4; k++) {
+                                const float X = cx[k] * c + m.x, Y = cy[k] + m.y, Z = -cx[k] * sn + m.z;
+                                V vt{}; vt.x = vt.px = -X * k_s; vt.y = vt.py = -Y * k_s; vt.z = vt.pz = Z * k_s;
+                                vt.s = cs[k]; vt.t = ct[k];
+                                vt.r = tr; vt.g = tg; vt.b = tb;
+                                vt.a = 255; vt.xf = s.xf;
+                                f.v.push_back(vt);
+                            }
+                            for (u32 q : { 0u, 1u, 2u, 2u, 1u, 3u }) f.idx.push_back(base + q);
+                        }
+                    }
+                    d.count = u32(f.idx.size()) - d.start;
+                    if (!d.count) continue;
+                    f.draws.push_back(d); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+                }
+            }
+        }
+    } else if (!want_aki || akic_failed_) {
+    float cx[4], cy[4], cs[4], ct[4];
+    for (int k = 0; k < 4; k++) w13s_.card(k, cx[k], cy[k], cs[k], ct[k]);
+    const W13TrigLut& trig = w13s_trig_lut();
+    size_t max_seats = 0;
+    for (size_t g = 0; g < groups.size() && g < size_t(wwe13_stands::TARGETS); g++) max_seats += groups[g].size();
+    f.v.reserve(f.v.size() + max_seats * 4u);
+    f.idx.reserve(f.idx.size() + max_seats * 6u);
+    for (size_t g = 0; g < groups.size() && g < size_t(wwe13_stands::TARGETS); g++) {
+        const int gx = int(g) % W13S_CX, gy = int(g) / W13S_CX;
+        Draw d{}; d.tex = -5; d.start = u32(f.idx.size()); d.zmode = 1; d.cull = 0; d.point = false; d.cms = d.cmt = 2;
+        d.target = u8(s.target); std::memcpy(d.sc, sc, sizeof sc); d.cb = cb; d.rm_l = s.other_l; d.rm_h = s.other_h; d.geom = s.geom;
+        d.cb.uv[0] = 1.0f / W13S_CX; d.cb.uv[1] = 1.0f / W13S_CY; d.cb.uv[2] = float(gx) / W13S_CX; d.cb.uv[3] = float(gy) / W13S_CY;
+        for (const wwe13_stands::Seat& m : groups[g]) {
+            if (m.word & 0x80000000u) continue;
+            if (outdoor && -m.y * k_s > 900.0f) continue;
+            const u32 ang = (m.word >> 24) & 0xFFu;
+            const float c = trig.c[ang], sn = trig.s[ang];
+            const std::array<uint8_t, 3> col = w13s_.card_colour(m.word);
+            const u8 tr = tint_u8(col[0], ent_light_[0]), tg = tint_u8(col[1], ent_light_[1]), tb = tint_u8(col[2], ent_light_[2]);
+            const u32 base = u32(f.v.size());
+            for (int k = 0; k < 4; k++) {
+                const float X = cx[k] * c + m.x, Y = cy[k] + m.y, Z = -cx[k] * sn + m.z;     // (806CD47C's turn about y, row vectors)
+                V v{}; v.x = v.px = -X * k_s; v.y = v.py = -Y * k_s; v.z = v.pz = Z * k_s;
+                v.s = cs[k]; v.t = ct[k];
+                v.r = tr; v.g = tg; v.b = tb;
+                v.a = 255; v.xf = s.xf;
+                f.v.push_back(v);
+            }
+            for (u32 q : { 0u, 1u, 2u, 2u, 1u, 3u }) f.idx.push_back(base + q);     // (the strip of four)
+        }
+        d.count = u32(f.idx.size()) - d.start;
+        if (!d.count) continue;
+        f.draws.push_back(d); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+    }
+    }
+    w13s_ringside(f, s, cb, sc);
+}
+// One update of the stands per game frame (loading them first if the arena
+// changed).
+void w13s_tick() {
+    w13s_sync();
+    akic_sync();
+    if (w13s_.live()) w13s_.update();
+}
+void w13s_fit_active_mesh();
+// Tells the stands that the arena has been built. On a test run their trace
+// lines go to the log.
+void w13s_built() {
+    w13s_sync();
+    if (!w13s_.ok()) return;
+    if (getenv("WCW_QA_STATE") && !w13s_.trace) w13s_.trace = [](const std::string& line) { fprintf(stderr, "[crowd] %s\n", line.c_str()); };
+    w13s_.built();
+    w13s_fit_active_mesh();
+    akic_randomize_seats();
+    set_crowd_focus(false, 0.0f, 0.0f, false, 0.0f, 0.0f, false);
+    uint32_t j = 0, r = 0; wwe13_stands::Stands::counters(j, r);
+    size_t seats = 0; for (const auto& g : w13s_.groups()) seats += g.size();
+    fprintf(stderr, "[view] the stands: built, %zu seats in %zu groups; the running counters now %u (jitter) and %u; the bodies' motions %s\n",
+            seats, w13s_.groups().size(), j, r, w13s_.state().c_str());
+    fflush(stderr);
+}
+// [wwe13crowd step 13] the Titantron's screens (wwe13_arena.h): a draw of a movie screen (no picture of the file's: texture
+// SCREEN_PICTURE, kept here as W13_SCREEN_TEX) and a screen's still picture (a match-only part on a movie screen's place)
+constexpr u32 W13_MOVIE_SCREEN = 512u, W13_SCREEN_STILL = 1024u, W13_CULL_BACK = 2048u, W13_SCREEN_PICTURE = 0xFFFFFFFFu;
+constexpr u32 W13_CROWD_FRAME_A = 4096u, W13_CROWD_FRAME_B = 8192u, W13_CMS_SHIFT = 14u, W13_CMT_SHIFT = 16u;
+constexpr u32 W13_SCREEN_ROLE_SHIFT = 18u, W13_ROLE_TITANTRON = 0u, W13_ROLE_WALL_WRESTLER = 1u, W13_ROLE_MINI_WRESTLER = 2u, W13_ROLE_MINI_ARENA = 3u, W13_ROLE_BANNER = 4u, W13_ROLE_WALL_ARENA = 5u, W13_ROLE_TITANTRON_SPLIT = 6u;
+constexpr u32 W13_OVERHEAD_RIG = 1u << 21; // hanging overhead lighting rigs/trusses/roof structures culled only during show-intro cinematics
+constexpr int W13_SCREEN_TEX = -200;
+struct W13Arena {
+    bool ok = false; u32 version = 0; std::vector<V> v; std::vector<u32> idx;
+    struct D {
+        int tex; u32 first, count, flags, piece, amb; float shape = 0;
+        float bbox[6] = { 0, 0, 0, 0, 0, 0 };
+        mutable float fade_alpha = 1.0f;
+        mutable bool fade_blocked = false;
+    };
+    std::vector<D> draws;   // (shape: a movie screen's width over height)
+    // (version 5: each point's normal; the stage's lights -- colour register and place in the camera's space, WWE '13's units --
+    //  and No Mercy's world units to WWE '13's one)
+    std::vector<std::array<float, 3>> nrm; struct L { int c[3]; float p[3]; }; std::vector<L> lights; float units = 1.0f;
+    std::vector<int> tex_ids;
+};
+W13Arena w13_active_;
+std::filesystem::path w13_path_;
+bool w13_stock_shell_ = false;
+int w13_stock_venue_ = -1;
+bool w13_classic_shell_ = false;
+const W13Arena* w13_ = nullptr;                          // (the arena in play's)
+int w13_which_ = -99;                                    // (-99 uninitialized, -1 none, -2 enhanced stock shell, >=0 folder arena)
+std::vector<Draw> w13_late_;                              // (the see-through draws of the pieces in the list being read: after its other draws)
+void w13s_fit_active_mesh() {
+    if (!w13s_.live() || !w13_active_.ok || w13_classic_shell_) return;
+    const double k_s = w13s_.scale();
+    if (k_s <= 1e-4) return;
+    const float inv_s = float(1.0 / k_s);
+    std::vector<wwe13_stands::MeshTri> tris;
+    tris.reserve(16384);
+    for (const W13Arena::D& d : w13_active_.draws) {
+        if (d.piece != 0u) continue;
+        if (d.flags & (W13_MOVIE_SCREEN | W13_SCREEN_STILL)) continue;
+        if (d.count < 3u || size_t(d.first) + d.count > w13_active_.idx.size()) continue;
+        for (u32 k = 0; k + 2u < d.count; k += 3u) {
+            const V& v0 = w13_active_.v[w13_active_.idx[d.first + k]];
+            const V& v1 = w13_active_.v[w13_active_.idx[d.first + k + 1u]];
+            const V& v2 = w13_active_.v[w13_active_.idx[d.first + k + 2u]];
+            wwe13_stands::MeshTri mt{};
+            mt.p[0][0] = -v0.x * inv_s; mt.p[0][1] = v0.y * inv_s; mt.p[0][2] = v0.z * inv_s;
+            mt.p[1][0] = -v1.x * inv_s; mt.p[1][1] = v1.y * inv_s; mt.p[1][2] = v1.z * inv_s;
+            mt.p[2][0] = -v2.x * inv_s; mt.p[2][1] = v2.y * inv_s; mt.p[2][2] = v2.z * inv_s;
+            tris.push_back(mt);
+        }
+    }
+    if (!tris.empty()) {
+        w13s_.fit_to_arena_mesh(tris);
+    }
+}
+void w13_retire_active() {
+    for (int id : w13_active_.tex_ids) if (id > 0) w13_dead_next_.push_back(id);
+    w13_active_ = W13Arena{};
+    w13_path_.clear();
+    w13_stock_shell_ = false;
+    w13_stock_venue_ = -1;
+    w13_classic_shell_ = false;
+    w13_ = nullptr;
+}
+// Loads a WWE '13 arena's pieces file (W13A): header, textures, lights and
+// draws, in the version the file says it is. When stock_shell is true, keeps
+// only the neutral stadium bowl, floor, rounded barricade, lighting rig, chairs,
+// and lower-bowl divider (omitting the WWE '13 stage/ramp/titantron & arena banners
+// so WWF No Mercy's own stock stage & ring render seamlessly inside the stadium).
+// When classic_shell is true, keeps only the WWE '13 ring pieces (piece >= 2) and
+// WWE '13 stage/ramp/Titantron (min_z >= 880 or movie screens), omitting the WWE '13
+// bowl, floor, rounded barricade, chairs & overhead rig so WWF No Mercy's classic N64
+// floor, square barricade, 2D crowd & tiered stands surround the WWE '13 ring & stage.
+void w13_load(const std::filesystem::path& p, W13Arena& a, bool stock_shell = false, bool classic_shell = false, int stock_venue = -1) {
+    a = W13Arena{};
+    FILE* fp = _wfopen(p.c_str(), L"rb");
+    if (!fp) { fprintf(stderr, "[view] the arena's pieces: can't open its file\n"); return; }
+    auto rd = [&](void* q, size_t n) { return fread(q, 1, n, fp) == n; };
+    char magic[4]; u32 h[5];
+    bool ok = rd(magic, 4) && !std::memcmp(magic, "W13A", 4) && rd(h, sizeof h) && h[0] >= 1 && h[0] <= 5;
+    const u32 version = ok ? h[0] : 0;
+    std::vector<int> ids;
+    std::vector<NewTex> pics;
+    for (u32 i = 0; ok && i < h[1]; i++) {
+        u32 wh[2];
+        if (!rd(wh, 8) || wh[0] == 0 || wh[1] == 0 || wh[0] > 1024 || wh[1] > 1024) { ok = false; break; }
+        NewTex n; n.id = 0; n.w = wh[0]; n.h = wh[1]; n.rgba.resize(size_t(wh[0]) * wh[1] * 4); n.mips = true;
+        if (!rd(n.rgba.data(), n.rgba.size())) { ok = false; break; }
+        pics.push_back(std::move(n));
+    }
+    struct RawV2 { float x, y, z, s, t; u8 c[4]; };
+    struct RawV3 { float x, y, z, s, t; u8 c[4]; float nx, ny, nz; };
+    static_assert(sizeof(RawV2) == 24 && sizeof(RawV3) == 36);
+    std::vector<std::array<float, 3>> nrm;
+    if (ok && h[2] > 0) {
+        const size_t stride = (version >= 3) ? sizeof(RawV3) : sizeof(RawV2);
+        std::error_code fsz_ec;
+        const uintmax_t fsz = std::filesystem::file_size(p, fsz_ec);
+        if (!fsz_ec && uint64_t(h[2]) > uint64_t(fsz) / stride) {
+            ok = false;
+        } else if (version >= 3) {
+            std::vector<RawV3> raw(h[2]);
+            if (!rd(raw.data(), raw.size() * sizeof(RawV3))) {
+                ok = false;
+            } else {
+                a.v.resize(h[2]);
+                nrm.resize(h[2]);
+                for (u32 i = 0; i < h[2]; i++) {
+                    const RawV3& q = raw[i];
+                    V& v = a.v[i];
+                    v.x = v.px = q.x; v.y = v.py = q.y; v.z = v.pz = q.z;
+                    v.s = q.s; v.t = q.t;
+                    v.r = q.c[0]; v.g = q.c[1]; v.b = q.c[2]; v.a = q.c[3];
+                    nrm[i] = { q.nx, q.ny, q.nz };
+                }
+            }
+        } else {
+            std::vector<RawV2> raw(h[2]);
+            if (!rd(raw.data(), raw.size() * sizeof(RawV2))) {
+                ok = false;
+            } else {
+                a.v.resize(h[2]);
+                for (u32 i = 0; i < h[2]; i++) {
+                    const RawV2& q = raw[i];
+                    V& v = a.v[i];
+                    v.x = v.px = q.x; v.y = v.py = q.y; v.z = v.pz = q.z;
+                    v.s = q.s; v.t = q.t;
+                    v.r = q.c[0]; v.g = q.c[1]; v.b = q.c[2]; v.a = q.c[3];
+                }
+            }
+        }
+    }
+    a.idx.resize(ok ? h[3] : 0);
+    ok = ok && rd(a.idx.data(), size_t(h[3]) * 4);
+    for (u32 i = 0; ok && i < h[4]; i++) {
+        u32 d[6] = { 0, 0, 0, 0, 0, 0 };
+        if (!rd(d, version >= 5 ? 24 : version >= 2 ? 20 : 16) || (d[0] >= pics.size() && !(version >= 5 && d[0] == W13_SCREEN_PICTURE && (d[3] & W13_MOVIE_SCREEN)))
+            || size_t(d[1]) + d[2] > a.idx.size()) { ok = false; break; }
+        a.draws.push_back({ d[0] == W13_SCREEN_PICTURE ? W13_SCREEN_TEX : int(d[0]), d[1], d[2], d[3], d[4], d[5] });
+    }
+    struct Light { float c[3], d[3]; };
+    std::vector<Light> lights;
+    float amb[3] = { 1, 1, 1 };
+    if (ok && version >= 5) {
+        u32 n = 0;
+        ok = rd(&n, 4) && n <= 8;
+        for (u32 i = 0; ok && i < n; i++) {
+            u32 c = 0; W13Arena::L L{};
+            ok = rd(&c, 4) && rd(L.p, 12);
+            for (int k = 0; k < 3; k++) L.c[k] = int((c >> (16 - 8 * k)) & 0xFFu);
+            a.lights.push_back(L);
+        }
+        ok = ok && rd(&a.units, 4);
+        if (ok) a.nrm = std::move(nrm);
+    } else if (ok && version >= 3) {
+        u32 n = 0;
+        ok = rd(&n, 4) && n <= 8;
+        for (u32 i = 0; ok && i < n; i++) { Light L; ok = rd(L.c, 12) && rd(L.d, 12); lights.push_back(L); }
+        ok = ok && rd(amb, 12);
+    }
+    fclose(fp);
+    for (u32 i : a.idx) if (i >= a.v.size()) ok = false;
+    if (ok && stock_shell) {
+        // Full 3D Crowd on Stock No Mercy Arenas: keep ONLY the outer WWE '13 stadium bowl, stands,
+        // concourse, and overhead truss strictly outside stock No Mercy's protected ringside perimeter!
+        // Drop WWE '13 stage/ramp/titantron (zlo >= 880), movie screens, WWE '13 ring pieces (piece != 0),
+        // hanging RAW '98 banners, AND WWE '13's inner ringside floor, curved barricade, ringside mats, and
+        // timekeeper crate so stock No Mercy's exact ring, ringside floor, square barricade & ramp remain intact!
+        int stock_mat_tex = -1;
+        u32 stock_mat_flags = 0x800u;
+        u32 stock_mat_amb = 0x808080u;
+        std::vector<W13Arena::D> kept;
+        kept.reserve(a.draws.size());
+        const auto stock_sb = stock_crowd::stage_bounds_for_venue(stock_venue);
+        for (const auto& d : a.draws) {
+            if (d.piece != 0 || d.count == 0u) continue;
+            if (d.flags & W13_MOVIE_SCREEN) continue;
+            float xlo = 1e30f, xhi = -1e30f, ylo = 1e30f, yhi = -1e30f, zlo = 1e30f, zhi = -1e30f;
+            for (u32 k = 0; k < d.count; ++k) {
+                const V& q = a.v[a.idx[d.first + k]];
+                xlo = std::min(xlo, q.x); xhi = std::max(xhi, q.x);
+                ylo = std::min(ylo, q.y); yhi = std::max(yhi, q.y);
+                zlo = std::min(zlo, q.z); zhi = std::max(zhi, q.z);
+            }
+            if (zlo >= 880.0f) continue;
+            // Capture WWE '13's dark charcoal ringside mat texture (d[5]) before dropping inner ringside draws
+            // so the depressed sub-floor bridge & aisle runner use dark charcoal instead of bright grey concrete.
+            if (stock_mat_tex < 0 && d.tex >= 0 && ylo >= -2.0f && yhi <= 0.5f && (yhi - ylo) < 1.0f &&
+                xlo <= -600.0f && xhi >= 600.0f && zlo <= -600.0f && zhi >= 600.0f && zhi <= 660.0f) {
+                stock_mat_tex = d.tex;
+                stock_mat_flags = d.flags & ~W13_CULL_BACK;
+                stock_mat_amb = d.amb;
+            }
+            // Exclude WWE '13's inner ringside floor, mats, curved barricade + steel backing truss (d[3]/d[4],
+            // which span z=[-883.2, +912.0] along the ramp cheeks), and timekeeper crate so stock No Mercy's
+            // own ring, ringside floor, square guardrail & ramp remain completely clean with no second barricade.
+            const bool is_inner_ringside = (xlo >= -680.0f && xhi <= 680.0f && zlo >= -950.0f && zhi <= 960.0f && yhi < 180.0f);
+            if (is_inner_ringside) continue;
+            const bool is_overhead_banner = (xlo > -1200.0f && xhi < 1200.0f && zlo > -1200.0f && zhi < 1200.0f &&
+                                             ylo >= 700.0f && yhi <= 1120.0f && (d.flags & 0x810u) == 0x810u);
+            if (is_overhead_banner) continue;
+            // Preserve WWE '13's concrete crowd-floor texture (d[0], tex == 0) across the 3D crowd floor area at Y = -0.5
+            // (safely below stock No Mercy's Y = 0.0 ring, ringside mats, ramp, and stage) with seamless world-space tiling UVs
+            // and authentic concrete contrast instead of flat grey clamping. Darken ONLY directly beneath stock stage decks.
+            for (u32 k = 0; k + 2u < d.count; k += 3u) {
+                V& v0 = a.v[a.idx[d.first + k + 0u]];
+                V& v1 = a.v[a.idx[d.first + k + 1u]];
+                V& v2 = a.v[a.idx[d.first + k + 2u]];
+                if (v0.y <= 4.0f && v1.y <= 4.0f && v2.y <= 4.0f) {
+                    V* tri[3] = { &v0, &v1, &v2 };
+                    for (V* vp : tri) {
+                        vp->y = vp->py = (d.tex == 0) ? -0.5f : -4.0f;
+                        if (d.tex == 0) {
+                            vp->s = vp->x / 320.0f;
+                            vp->t = vp->z / 320.0f;
+                            if (vp->z >= stock_sb.front_z - 120.0f && std::fabs(vp->x) <= 1150.0f) {
+                                vp->r = static_cast<u8>(std::min<int>(vp->r, 32));
+                                vp->g = static_cast<u8>(std::min<int>(vp->g, 32));
+                                vp->b = static_cast<u8>(std::min<int>(vp->b, 34));
+                            } else {
+                                vp->r = static_cast<u8>(std::clamp(int(float(vp->r) * 0.86f), 48, 195));
+                                vp->g = static_cast<u8>(std::clamp(int(float(vp->g) * 0.86f), 48, 195));
+                                vp->b = static_cast<u8>(std::clamp(int(float(vp->b) * 0.86f), 50, 198));
+                            }
+                        } else if (std::fabs(vp->x) <= 2200.0f && vp->z >= -2600.0f && vp->z <= 4400.0f) {
+                            const int cap = (vp->z >= stock_sb.front_z - 140.0f && std::fabs(vp->x) <= 1850.0f) ? 32 : 42;
+                            vp->r = static_cast<u8>(std::min<int>(vp->r, cap));
+                            vp->g = static_cast<u8>(std::min<int>(vp->g, cap));
+                            vp->b = static_cast<u8>(std::min<int>(vp->b, cap + 2));
+                        }
+                    }
+                }
+            }
+            kept.push_back(d);
+        }
+        a.draws = std::move(kept);
+        // 1) Seamless WWE '13 concrete crowd-floor perimeter bridge (tex == 0, Y = -0.5) filling ONLY the crowd
+        //    floor strips outside stock No Mercy's ±525 square guardrail and ±225 entrance aisle so WWE '13 concrete
+        //    runs right up to the guardrail with zero seam while leaving Stock NM's ring, mats, ramp & stage untouched.
+        // 2) Dark charcoal safety sub-floor strictly inside Stock NM's own ringside & aisle footprint (at Y = -2.5).
+        if (!pics.empty()) {
+            const int bridge_tex = (stock_mat_tex >= 0) ? stock_mat_tex : 0;
+            const u32 bridge_flags = (stock_mat_tex >= 0) ? stock_mat_flags : 0x800u;
+            const u32 bridge_amb = (stock_mat_tex >= 0) ? stock_mat_amb : 0x808080u;
+            auto emit_world_uv_floor = [&](float x0, float x1, float z0, float z1, float y, u8 shade) {
+                const float xs[4] = { x0, x1, x1, x0 };
+                const float zs[4] = { z0, z0, z1, z1 };
+                const u32 base_v = u32(a.v.size());
+                for (int vi = 0; vi < 4; ++vi) {
+                    V nv{};
+                    nv.x = nv.px = xs[vi]; nv.y = nv.py = y; nv.z = nv.pz = zs[vi];
+                    nv.s = xs[vi] / 320.0f; nv.t = zs[vi] / 320.0f;
+                    nv.r = shade; nv.g = shade; nv.b = static_cast<u8>(std::min(255, int(shade) + 2)); nv.a = 255;
+                    a.v.push_back(nv);
+                    if (!a.nrm.empty()) a.nrm.push_back({ 0.0f, 1.0f, 0.0f });
+                }
+                for (u32 qi : { 0u, 1u, 2u, 0u, 2u, 3u }) a.idx.push_back(base_v + qi);
+            };
+            {
+                const u32 c0 = u32(a.idx.size());
+                // Outer crowd floor strips outside Stock NM's ±525 guardrail (left, right, south, north-left, north-right of aisle)
+                emit_world_uv_floor(-660.0f, -520.0f, -920.0f,  660.0f, -0.5f, 152u);
+                emit_world_uv_floor( 520.0f,  660.0f, -920.0f,  660.0f, -0.5f, 152u);
+                emit_world_uv_floor(-525.0f,  525.0f, -920.0f, -520.0f, -0.5f, 152u);
+                emit_world_uv_floor(-525.0f, -220.0f,  520.0f,  660.0f, -0.5f, 152u);
+                emit_world_uv_floor( 220.0f,  525.0f,  520.0f,  660.0f, -0.5f, 152u);
+                const u32 ccnt = u32(a.idx.size()) - c0;
+                a.draws.push_back({ 0, c0, ccnt, 0x800u, 0u, 0xA0A0A0u });
+            }
+            const u32 f0 = u32(a.idx.size());
+            auto emit_subfloor = [&](float x0, float x1, float z0, float z1, float y, float urep, float vrep, u8 shade) {
+                const float xs[4] = { x0, x1, x1, x0 };
+                const float zs[4] = { z0, z0, z1, z1 };
+                const float us[4] = { 0.0f, urep, urep, 0.0f };
+                const float vs[4] = { 0.0f, 0.0f, vrep, vrep };
+                const u32 base_v = u32(a.v.size());
+                for (int vi = 0; vi < 4; ++vi) {
+                    V nv{};
+                    nv.x = nv.px = xs[vi]; nv.y = nv.py = y; nv.z = nv.pz = zs[vi];
+                    nv.s = us[vi]; nv.t = vs[vi];
+                    nv.r = nv.g = nv.b = shade; nv.a = 255;
+                    a.v.push_back(nv);
+                    if (!a.nrm.empty()) a.nrm.push_back({ 0.0f, 1.0f, 0.0f });
+                }
+                for (u32 qi : { 0u, 1u, 2u, 0u, 2u, 3u }) a.idx.push_back(base_v + qi);
+            };
+            auto emit_wall = [&](float ax, float az, float bx, float bz, float y0, float y1, float urep, float vrep, u8 shade) {
+                const float xs[4] = { ax, bx, bx, ax };
+                const float zs[4] = { az, bz, bz, az };
+                const float ys[4] = { y0, y0, y1, y1 };
+                const float us[4] = { 0.0f, urep, urep, 0.0f };
+                const float vs[4] = { vrep, vrep, 0.0f, 0.0f };
+                const u32 base_v = u32(a.v.size());
+                for (int vi = 0; vi < 4; ++vi) {
+                    V nv{};
+                    nv.x = nv.px = xs[vi]; nv.y = nv.py = ys[vi]; nv.z = nv.pz = zs[vi];
+                    nv.s = us[vi]; nv.t = vs[vi];
+                    nv.r = nv.g = nv.b = shade; nv.a = 255;
+                    a.v.push_back(nv);
+                    if (!a.nrm.empty()) a.nrm.push_back({ 0.0f, 0.0f, -1.0f });
+                }
+                for (u32 qi : { 0u, 1u, 2u, 0u, 2u, 3u }) a.idx.push_back(base_v + qi);
+            };
+            // Ringside/aisle dark charcoal sub-floor strictly inside Stock NM's own footprint (under Y=0)
+            emit_subfloor(-525.0f, 525.0f, -525.0f, 525.0f, -2.5f, 4.0f, 4.0f, 50u);
+            emit_subfloor(-225.0f, 225.0f,  520.0f, std::min(stock_sb.front_z - 10.0f, 2280.0f), -2.5f, 2.0f, 5.0f, 44u);
+            // Stock RAW IS WAR (venue 0): stock N64 front stage curtain only spans |X| <= 540 while the stage deck
+            // extends across X = [-1040, +1060] at Y ~= 100. Enclose ONLY the open left/right under-stage wings
+            // and side returns strictly beneath the stage deck (Y <= 98) — NEVER place a backdrop wall in front
+            // of the WWF entrance portal (Z ~= 2898) or backstage curtains.
+            if (stock_venue == 0) {
+                emit_wall(  515.0f, 2292.0f,  1065.0f, 2292.0f, -6.0f,  98.0f, 3.0f, 1.0f, 56u);
+                emit_wall(-1045.0f, 2292.0f,  -515.0f, 2292.0f, -6.0f,  98.0f, 3.0f, 1.0f, 56u);
+                emit_wall( 1065.0f, 2292.0f,  1065.0f, 2860.0f, -6.0f,  98.0f, 3.0f, 1.0f, 48u);
+                emit_wall(-1045.0f, 2292.0f, -1045.0f, 2860.0f, -6.0f,  98.0f, 3.0f, 1.0f, 48u);
+            }
+            const u32 fcnt = u32(a.idx.size()) - f0;
+            a.draws.push_back({ bridge_tex, f0, fcnt, bridge_flags, 0u, bridge_amb });
+        }
+    } else if (ok && classic_shell) {
+        // Classic WWE '12/'13 mode: keep WWE '12/'13 ring art (piece >= 2) and stage/ramp/TitanTron
+        // screens, while stripping stadium bowl back-walls, 360-degree wraparound audience LED ribbons
+        // (W13_ROLE_BANNER), and ramp-side crowd seating/flooring so No Mercy's classic N64 shell
+        // (floor, square barricade, 2D crowd & stands) sits cleanly with zero overlap.
+        std::vector<W13Arena::D> kept;
+        kept.reserve(a.draws.size());
+        for (const auto& d : a.draws) {
+            if (d.count == 0u) continue;
+            if (d.piece >= 2u) { kept.push_back(d); continue; }
+            if (d.piece != 0u) continue;
+            float xlo = 1e30f, xhi = -1e30f, ylo = 1e30f, yhi = -1e30f, zlo = 1e30f, zhi = -1e30f;
+            float min_abs_x = 1e30f;
+            for (u32 k = 0; k < d.count; ++k) {
+                const V& q = a.v[a.idx[d.first + k]];
+                xlo = std::min(xlo, q.x); xhi = std::max(xhi, q.x);
+                ylo = std::min(ylo, q.y); yhi = std::max(yhi, q.y);
+                zlo = std::min(zlo, q.z); zhi = std::max(zhi, q.z);
+                min_abs_x = std::min(min_abs_x, std::fabs(q.x));
+            }
+            const float max_abs_x = std::max(std::fabs(xlo), std::fabs(xhi));
+            if (d.flags & W13_MOVIE_SCREEN) {
+                const u32 srole = (d.flags >> W13_SCREEN_ROLE_SHIFT) & 7u;
+                // Exclude 360-degree wraparound audience LED ribbons & wide bowl displays
+                if (srole == W13_ROLE_BANNER || zlo < 800.0f || max_abs_x > 2400.0f) continue;
+                kept.push_back(d);
+                continue;
+            }
+            // Drop WWE '12 far stadium upper-bowl back-walls behind the stage (Z > 4500)
+            if (zlo > 4500.0f) continue;
+            // Drop WWE '13/'12 ramp-side audience chairs, floor carpet & stage-front crowd barricades
+            // (low draws with an aisle cutout |X| >= 175 spanning outward past |X| > 600 in Z=[880, 2020])
+            if (yhi < 165.0f && zlo >= 880.0f && zhi <= 2020.0f && min_abs_x >= 175.0f && max_abs_x > 600.0f) continue;
+            if (zlo >= 880.0f) {
+                kept.push_back(d);
+            } else if (zhi >= 1100.0f && max_abs_x <= 320.0f) {
+                // Keep central aisle/ramp floor draws whose front edge dips slightly below Z=880
+                W13Arena::D sub = d;
+                sub.first = u32(a.idx.size());
+                for (u32 k = 0; k + 2u < d.count; k += 3u) {
+                    const u32 i0 = a.idx[d.first + k], i1 = a.idx[d.first + k + 1u], i2 = a.idx[d.first + k + 2u];
+                    const float tz = std::max({ a.v[i0].z, a.v[i1].z, a.v[i2].z });
+                    if (tz >= 880.0f) { a.idx.push_back(i0); a.idx.push_back(i1); a.idx.push_back(i2); }
+                }
+                sub.count = u32(a.idx.size()) - sub.first;
+                if (sub.count > 0u) kept.push_back(sub);
+            }
+        }
+        a.draws = std::move(kept);
+    }
+    // (the lit colour: see above. From version 4 only a lit draw's points (flags 8) take the light set; the others are unlit)
+    std::vector<uint8_t> unlit(a.v.size(), 0);
+    if (ok && version >= 4)
+        for (const auto& d : a.draws)
+            if (!(d.flags & 8u)) for (u32 k = 0; k < d.count; k++) unlit[a.idx[d.first + k]] = 1;
+    if (ok && version < 5) for (size_t i = 0; i < a.v.size(); i++) {
+        V& v = a.v[i];
+        float lit[3] = { 0.5f, 0.5f, 0.5f };
+        if (version >= 4 && unlit[i]) { lit[0] = lit[1] = lit[2] = 1.0f; v.a = 255; }
+        else if (version >= 3) {
+            const float* n = nrm[i].data();
+            for (int k = 0; k < 3; k++) lit[k] = amb[k];
+            for (const Light& L : lights) {
+                const float d = std::max(0.0f, n[0] * L.d[0] + n[1] * L.d[1] + n[2] * L.d[2]);
+                for (int k = 0; k < 3; k++) lit[k] += d * L.c[k];
+            }
+            for (float& l : lit) l = std::min(1.0f, l);
+            v.a = 255;                                           // (the alpha stage: the texture's alone)
+        }
+        u8* c[3] = { &v.r, &v.g, &v.b };
+        for (int k = 0; k < 3; k++) *c[k] = u8(std::min(255.0f, float(*c[k]) * lit[k] * 2.0f + 0.5f));
+    }
+    // Halftime Heat full seating rows for all populated WWE '13 arenas:
+    // Every WWE '13 arena shares the exact same stadium floor/lower-bowl footprint (|x| = 1579.5, mouth_z = 627).
+    // Inject ALL Halftime Heat seating geometry — both the full floor folding-chair rows (d[30..34]: seat pans,
+    // curved backrests & tubular frames on all 4 sides + ramp) AND the full tiered lower-bowl stadium seat rows
+    // (d[29]: 640 tris spanning Y=[6.6, 701.4]) — into every WWE '13 arena other than Halftime Heat itself.
+    if (ok && !classic_shell && version >= 5 &&
+        (p.parent_path().parent_path().filename() == "wwe13_arenas" ||
+         p.parent_path().parent_path().filename() == "wwe12_arenas") &&
+        p.parent_path().filename() != "halftime_heat_wwe13" &&
+        p.parent_path().filename() != "tribute_to_the_troops_wwe12") {
+        const std::filesystem::path hh_p = arcade::program_folder() / "content" / "wwe13_arenas" / "halftime_heat_wwe13" / "arena.w13";
+        FILE* hfp = _wfopen(hh_p.c_str(), L"rb");
+        if (hfp) {
+            auto hrd = [&](void* q, size_t n) { return fread(q, 1, n, hfp) == n; };
+            char hmagic[4]; u32 hh[5];
+            bool hok = hrd(hmagic, 4) && !std::memcmp(hmagic, "W13A", 4) && hrd(hh, sizeof hh) && hh[0] >= 3 && hh[0] <= 5;
+            std::vector<NewTex> hpics;
+            for (u32 ti = 0; hok && ti < hh[1]; ++ti) {
+                u32 wh[2];
+                if (!hrd(wh, 8) || wh[0] == 0 || wh[1] == 0 || wh[0] > 1024 || wh[1] > 1024) { hok = false; break; }
+                NewTex nt; nt.id = 0; nt.w = wh[0]; nt.h = wh[1]; nt.rgba.resize(size_t(wh[0]) * wh[1] * 4); nt.mips = true;
+                if (!hrd(nt.rgba.data(), nt.rgba.size())) { hok = false; break; }
+                hpics.push_back(std::move(nt));
+            }
+            std::vector<RawV3> hvraw(hok ? hh[2] : 0);
+            if (hok && !hvraw.empty()) hok = hrd(hvraw.data(), hvraw.size() * sizeof(RawV3));
+            std::vector<u32> hidx(hok ? hh[3] : 0);
+            if (hok && !hidx.empty()) hok = hrd(hidx.data(), hidx.size() * 4u);
+            std::vector<W13Arena::D> hdraws;
+            for (u32 di = 0; hok && di < hh[4]; ++di) {
+                u32 dd[6] = {};
+                const bool is_scr = (hh[0] >= 5 && dd[0] == W13_SCREEN_PICTURE);
+                if (!hrd(dd, hh[0] >= 5 ? 24 : 20) || (dd[0] >= hpics.size() && !(hh[0] >= 5 && dd[0] == W13_SCREEN_PICTURE && (dd[3] & W13_MOVIE_SCREEN))) || size_t(dd[1]) + dd[2] > hidx.size()) { hok = false; break; }
+                (void)is_scr;
+                hdraws.push_back({ dd[0] == W13_SCREEN_PICTURE ? W13_SCREEN_TEX : int(dd[0]), dd[1], dd[2], dd[3], dd[4], dd[5] });
+            }
+            fclose(hfp);
+            if (hok) {
+                std::unordered_map<int, int> htex_remap;
+                size_t injected_draws = 0, injected_tris = 0;
+                int stock_pan_tex = -1, stock_back_tex = -1;
+                u32 stock_pan_amb = 0x808080u, stock_back_amb = 0x808080u;
+                for (const auto& hd : hdraws) {
+                    if (hd.tex < 0 || hd.piece != 0 || hd.count < 90u) continue;
+                    float xlo = 1e30f, xhi = -1e30f, ylo = 1e30f, yhi = -1e30f, zhi = -1e30f;
+                    for (u32 k = 0; k < hd.count; ++k) {
+                        const RawV3& q = hvraw[hidx[hd.first + k]];
+                        xlo = std::min(xlo, q.x); xhi = std::max(xhi, q.x);
+                        ylo = std::min(ylo, q.y); yhi = std::max(yhi, q.y);
+                        zhi = std::max(zhi, q.z);
+                    }
+                    const bool is_pan = (ylo >= 37.5f && yhi <= 38.5f && xhi > 1200.0f && xlo > -1700.0f && xhi < 1700.0f);
+                    const bool is_back = (ylo >= -4.0f && ylo <= 2.0f && yhi >= 86.0f && yhi <= 92.0f && xlo > -1700.0f && xhi < 1700.0f && (xhi > 1400.0f || zhi < -1500.0f));
+                    const bool is_tiered = (hd.count >= 1800u && ylo >= 4.0f && ylo <= 20.0f && yhi >= 680.0f && yhi <= 720.0f && xlo <= -3500.0f && xhi >= 3500.0f);
+                    if (!is_pan && !is_back && !is_tiered) continue;
+                    const uint32_t src_tw = (size_t(hd.tex) < hpics.size()) ? hpics[size_t(hd.tex)].w : 0u;
+                    auto ensure_htex = [&](int src_t) -> int {
+                        auto it = htex_remap.find(src_t);
+                        if (it != htex_remap.end()) return it->second;
+                        const int dst = int(pics.size());
+                        pics.push_back(std::move(hpics[size_t(src_t)]));
+                        htex_remap[src_t] = dst;
+                        return dst;
+                    };
+                    if (stock_shell && (is_pan || is_back)) {
+                        // Capture Halftime Heat's 128x64 folding-chair textures; floor chair rows for Stock No Mercy
+                        // arenas are synthesized cleanly below from stock_crowd::build_rows(stock_venue).
+                        if (is_pan && stock_pan_tex < 0 && src_tw >= 128u) {
+                            stock_pan_tex = ensure_htex(hd.tex);
+                            stock_pan_amb = hd.amb;
+                        } else if (is_back && stock_back_tex < 0 && src_tw >= 128u) {
+                            stock_back_tex = ensure_htex(hd.tex);
+                            stock_back_amb = hd.amb;
+                        }
+                        continue;
+                    }
+                    const int dst_tex = ensure_htex(hd.tex);
+                    const u32 first_idx = u32(a.idx.size());
+                    for (u32 k = 0; k + 2u < hd.count; k += 3u) {
+                        const RawV3& q0 = hvraw[hidx[hd.first + k + 0u]];
+                        const RawV3& q1 = hvraw[hidx[hd.first + k + 1u]];
+                        const RawV3& q2 = hvraw[hidx[hd.first + k + 2u]];
+                        if (is_pan || is_back) {
+                            // Remove only the single outermost back floor row (Row 8, |x| >= 1406) so the
+                            // East/West concourse between floor seating and the lower-bowl half-wall is wide
+                            // and clip-free; Rows 1..7 remain completely intact right up against the barricade.
+                            const float cx = (q0.x + q1.x + q2.x) * (1.0f / 3.0f);
+                            const float cz = (q0.z + q1.z + q2.z) * (1.0f / 3.0f);
+                            if (std::fabs(cx) >= 1406.0f && cz >= -860.0f && cz <= 860.0f) continue;
+                        }
+                        const RawV3* qs[3] = { &q0, &q1, &q2 };
+                        // QA-18: Darken 3D floor folding chairs (only chair pan/back draws) to a rich dark
+                        // charcoal so they don't look washed-out under ringside lights.
+                        const float chair_darken = (is_pan || is_back) ? 0.45f : 1.0f;
+                        for (int ti = 0; ti < 3; ++ti) {
+                            const RawV3& q = *qs[ti];
+                            V nv{};
+                            nv.x = nv.px = q.x; nv.y = nv.py = q.y; nv.z = nv.pz = q.z;
+                            nv.s = q.s; nv.t = q.t;
+                            nv.r = static_cast<u8>(std::lround(q.c[0] * chair_darken));
+                            nv.g = static_cast<u8>(std::lround(q.c[1] * chair_darken));
+                            nv.b = static_cast<u8>(std::lround(q.c[2] * chair_darken));
+                            nv.a = q.c[3];
+                            const u32 vi = u32(a.v.size());
+                            a.v.push_back(nv);
+                            a.nrm.push_back({ q.nx, q.ny, q.nz });
+                            a.idx.push_back(vi);
+                        }
+                    }
+                    const u32 emitted_cnt = u32(a.idx.size()) - first_idx;
+                    if (emitted_cnt > 0u) {
+                        a.draws.push_back({ dst_tex, first_idx, emitted_cnt, hd.flags, hd.piece, hd.amb });
+                        injected_draws++;
+                        injected_tris += emitted_cnt / 3u;
+                    }
+                }
+                if (stock_shell && stock_pan_tex >= 0 && stock_back_tex >= 0) {
+                    const auto rows = stock_crowd::build_rows(stock_venue);
+                    // QA-18: Dark charcoal vertex shading for classic-arena 3D folding chairs
+                    // (front rows ~58, back rows ~36) instead of harsh full-white 255!
+                    auto push_v = [&](float x, float y, float z, float u, float v, float nx, float ny, float nz, u8 shade) -> u32 {
+                        V nv{};
+                        nv.x = nv.px = x; nv.y = nv.py = y; nv.z = nv.pz = z;
+                        nv.s = u; nv.t = v;
+                        nv.r = nv.g = nv.b = shade;
+                        nv.a = 255;
+                        const u32 vi = u32(a.v.size());
+                        a.v.push_back(nv);
+                        a.nrm.push_back({ nx, ny, nz });
+                        return vi;
+                    };
+                    auto push_quad = [&](u32 v0, u32 v1, u32 v2, u32 v3) {
+                        a.idx.push_back(v0); a.idx.push_back(v1); a.idx.push_back(v2);
+                        a.idx.push_back(v2); a.idx.push_back(v1); a.idx.push_back(v3);
+                    };
+                    // 1. Horizontal seat-pan strips (Y = 37.95 NM)
+                    const u32 pan_first = u32(a.idx.size());
+                    for (const auto& row : rows) {
+                        const float dx = row.bx - row.ax, dz = row.bz - row.az;
+                        const float len = std::sqrt(dx * dx + dz * dz);
+                        if (len < 10.0f) continue;
+                        const float du = len / stock_crowd::kChairStep;
+                        const u8 sh = row.is_front ? 56u : 36u;
+                        const u32 fa = push_v(row.ax + 28.26f * row.fx, 37.95f, row.az + 28.26f * row.fz, 0.0f, 0.98f, 0.0f, 1.0f, 0.0f, sh);
+                        const u32 fb = push_v(row.bx + 28.26f * row.fx, 37.95f, row.bz + 28.26f * row.fz, du,   0.98f, 0.0f, 1.0f, 0.0f, sh);
+                        const u32 ba = push_v(row.ax - 28.26f * row.fx, 37.95f, row.az - 28.26f * row.fz, 0.0f, 0.07f, 0.0f, 1.0f, 0.0f, sh);
+                        const u32 bb = push_v(row.bx - 28.26f * row.fx, 37.95f, row.bz - 28.26f * row.fz, du,   0.07f, 0.0f, 1.0f, 0.0f, sh);
+                        push_quad(fa, fb, ba, bb);
+                    }
+                    const u32 pan_cnt = u32(a.idx.size()) - pan_first;
+                    if (pan_cnt > 0u) {
+                        a.draws.push_back({ stock_pan_tex, pan_first, pan_cnt, 0x800u, 0u, stock_pan_amb });
+                        injected_draws++;
+                        injected_tris += pan_cnt / 3u;
+                    }
+                    // 2. Curved backrest & frame strips (Y = -2.42 .. 89.60 NM, double-sided for ramp & ring cameras)
+                    const u32 back_first = u32(a.idx.size());
+                    for (const auto& row : rows) {
+                        const float dx = row.bx - row.ax, dz = row.bz - row.az;
+                        const float len = std::sqrt(dx * dx + dz * dz);
+                        if (len < 10.0f) continue;
+                        const float du = len / stock_crowd::kChairStep;
+                        const u8 sh = row.is_front ? 54u : 34u;
+                        const float lnx = 0.87f * row.fx, lnz = 0.87f * row.fz;
+                        const u32 lba = push_v(row.ax + 12.11f * row.fx, -2.42f, row.az + 12.11f * row.fz, 0.0f, 1.00f, lnx, 0.49f, lnz, sh);
+                        const u32 lbb = push_v(row.bx + 12.11f * row.fx, -2.42f, row.bz + 12.11f * row.fz, du,   1.00f, lnx, 0.49f, lnz, sh);
+                        const u32 lma = push_v(row.ax - 13.73f * row.fx, 41.18f, row.az - 13.73f * row.fz, 0.0f, 0.55f, lnx, 0.49f, lnz, sh);
+                        const u32 lmb = push_v(row.bx - 13.73f * row.fx, 41.18f, row.bz - 13.73f * row.fz, du,   0.55f, lnx, 0.49f, lnz, sh);
+                        push_quad(lba, lbb, lma, lmb);
+                        const float unx = 0.91f * row.fx, unz = 0.91f * row.fz;
+                        const u32 uma = push_v(row.ax - 13.73f * row.fx, 41.18f, row.az - 13.73f * row.fz, 0.0f, 0.81f, unx, 0.42f, unz, sh);
+                        const u32 umb = push_v(row.bx - 13.73f * row.fx, 41.18f, row.bz - 13.73f * row.fz, du,   0.81f, unx, 0.42f, unz, sh);
+                        const u32 uta = push_v(row.ax - 36.34f * row.fx, 89.60f, row.az - 36.34f * row.fz, 0.0f, 0.00f, unx, 0.42f, unz, sh);
+                        const u32 utb = push_v(row.bx - 36.34f * row.fx, 89.60f, row.bz - 36.34f * row.fz, du,   0.00f, unx, 0.42f, unz, sh);
+                        push_quad(umb, utb, uma, uta);
+                    }
+                    const u32 back_cnt = u32(a.idx.size()) - back_first;
+                    if (back_cnt > 0u) {
+                        a.draws.push_back({ stock_back_tex, back_first, back_cnt, 0x800u, 0u, stock_back_amb });
+                        injected_draws++;
+                        injected_tris += back_cnt / 3u;
+                    }
+                }
+                fprintf(stderr, "[view] Halftime Heat full seating rows (floor + tiered bowl) injected into %s: %zu draws, %zu tris\n",
+                        p.parent_path().filename().string().c_str(), injected_draws, injected_tris);
+                fflush(stderr);
+            }
+        }
+    }
+    // QA-18: Also darken Halftime Heat's own native floor chair draws (pan & back) to match injected stadiums!
+    if (ok && p.parent_path().filename() == "halftime_heat_wwe13") {
+        std::vector<uint8_t> darkened(a.v.size(), 0u);
+        for (const auto& d : a.draws) {
+            if (d.tex < 0 || d.piece != 0 || d.count < 90u) continue;
+            float xlo = 1e30f, xhi = -1e30f, ylo = 1e30f, yhi = -1e30f, zhi = -1e30f;
+            for (u32 k = 0; k < d.count; ++k) {
+                const V& q = a.v[a.idx[d.first + k]];
+                xlo = std::min(xlo, q.x); xhi = std::max(xhi, q.x);
+                ylo = std::min(ylo, q.y); yhi = std::max(yhi, q.y);
+                zhi = std::max(zhi, q.z);
+            }
+            const bool is_pan = (ylo >= 37.5f && yhi <= 38.5f && xhi > 1200.0f && xlo > -1700.0f && xhi < 1700.0f);
+            const bool is_back = (ylo >= -4.0f && ylo <= 2.0f && yhi >= 86.0f && yhi <= 92.0f && xlo > -1700.0f && xhi < 1700.0f && (xhi > 1400.0f || zhi < -1500.0f));
+            if (!is_pan && !is_back) continue;
+            for (u32 k = 0; k < d.count; ++k) {
+                const u32 vi = a.idx[d.first + k];
+                if (darkened[vi]) continue;
+                darkened[vi] = 1u;
+                a.v[vi].r = static_cast<u8>(std::lround(a.v[vi].r * 0.45f));
+                a.v[vi].g = static_cast<u8>(std::lround(a.v[vi].g * 0.45f));
+                a.v[vi].b = static_cast<u8>(std::lround(a.v[vi].b * 0.45f));
+            }
+        }
+    }
+    // Give the flat paper-thin WWE '13 lower-bowl floor-to-stands divider (|x| ~= 1579.5, Y = 0..95)
+    // real 3D depth on BOTH WWE '13 arenas AND classic No Mercy arenas using 3D Stadium mode (QA-17).
+    if (ok && !classic_shell && version >= 5 && !a.nrm.empty() &&
+        p.parent_path().filename() != "tribute_to_the_troops_wwe12") {
+        struct WallSpan { int side; float wx; float y_top; float z0; float z1; };
+        std::vector<WallSpan> spans;
+        for (const auto& d : a.draws) {
+            if (d.piece != 0 || d.count < 6u) continue;
+            for (u32 k = 0; k + 2u < d.count; k += 3u) {
+                const V& p0 = a.v[a.idx[d.first + k + 0u]];
+                const V& p1 = a.v[a.idx[d.first + k + 1u]];
+                const V& p2 = a.v[a.idx[d.first + k + 2u]];
+                const float xlo = std::min({ p0.x, p1.x, p2.x });
+                const float xhi = std::max({ p0.x, p1.x, p2.x });
+                const float ylo = std::min({ p0.y, p1.y, p2.y });
+                const float yhi = std::max({ p0.y, p1.y, p2.y });
+                const float zlo = std::min({ p0.z, p1.z, p2.z });
+                const float zhi = std::max({ p0.z, p1.z, p2.z });
+                if (std::fabs(xhi - xlo) < 5.0f && std::fabs(xlo) > 1545.0f && std::fabs(xlo) < 1615.0f &&
+                    ylo < 10.0f && yhi > 70.0f && yhi < 125.0f && (zhi - zlo) >= 100.0f) {
+                    const int side = (xlo > 0.0f) ? 1 : -1;
+                    spans.push_back({ side, 0.5f * (xlo + xhi), yhi, zlo, zhi });
+                }
+            }
+        }
+        std::sort(spans.begin(), spans.end(), [](const WallSpan& u, const WallSpan& v) {
+            if (u.side != v.side) return u.side < v.side;
+            return u.z0 < v.z0;
+        });
+        std::vector<WallSpan> merged;
+        for (const auto& s : spans) {
+            if (!merged.empty() && merged.back().side == s.side && s.z0 <= merged.back().z1 + 12.0f) {
+                merged.back().z1 = std::max(merged.back().z1, s.z1);
+                merged.back().y_top = std::max(merged.back().y_top, s.y_top);
+            } else {
+                merged.push_back(s);
+            }
+        }
+        if (!merged.empty()) {
+            struct BarVert { float x, y, z, s, t, nx, ny, nz; uint8_t r, g, b, a; };
+            struct BarTri { BarVert v[3]; };
+            struct BarAsset {
+                int pad_tex = -1; u32 pad_flags = 0u; u32 pad_amb = 0x808080u;
+                int trs_tex = -1; u32 trs_flags = 0u; u32 trs_amb = 0x808080u;
+                float x_front = 626.75f, y_max = 105.45f, z0 = 0.0f, z1 = 243.34f;
+                std::vector<BarTri> bay, cap_pos, cap_neg, truss;
+            } bar;
+
+            auto extract_bar_from = [&](const std::vector<V>& verts, const std::vector<std::array<float, 3>>& nrms,
+                                        const std::vector<u32>& idxs, const std::vector<W13Arena::D>& draws) -> bool {
+                for (const auto& d : draws) {
+                    if (d.piece != 0 || d.tex < 0 || d.count < 18u) continue;
+                    std::vector<BarTri> cand;
+                    float xlo = 1e30f, xhi = -1e30f, yhi = -1e30f, zlo = 1e30f, zhi = -1e30f;
+                    for (u32 k = 0; k + 2u < d.count; k += 3u) {
+                        BarTri bt{};
+                        bool in_bay = true;
+                        for (int j = 0; j < 3; ++j) {
+                            const u32 vi = idxs[d.first + k + u32(j)];
+                            const V& q = verts[vi];
+                            const auto& qn = nrms[vi];
+                            if (!(q.x > 618.0f && q.x < 662.0f && q.y >= -2.0f && q.y <= 115.0f && q.z >= -1.0f && q.z <= 245.0f)) {
+                                in_bay = false; break;
+                            }
+                            bt.v[j] = { q.x, q.y, q.z, q.s, q.t, qn[0], qn[1], qn[2], q.r, q.g, q.b, q.a };
+                        }
+                        if (in_bay) {
+                            for (int j = 0; j < 3; ++j) {
+                                xlo = std::min(xlo, bt.v[j].x); xhi = std::max(xhi, bt.v[j].x);
+                                yhi = std::max(yhi, bt.v[j].y);
+                                zlo = std::min(zlo, bt.v[j].z); zhi = std::max(zhi, bt.v[j].z);
+                            }
+                            cand.push_back(bt);
+                        }
+                    }
+                    // WWE '13 padded black barricade straight modular bay is 6 tris (~28.5u deep, ~243.3u long).
+                    if (cand.size() >= 4u && cand.size() <= 16u && (xhi - xlo) >= 15.0f && (zhi - zlo) >= 180.0f && yhi >= 80.0f) {
+                        bar.pad_tex = d.tex; bar.pad_flags = d.flags; bar.pad_amb = d.amb;
+                        bar.x_front = xlo; bar.y_max = yhi; bar.z0 = zlo; bar.z1 = zhi;
+                        bar.bay = std::move(cand);
+                        // Extract real WWE '13 padded end-caps at Z ~= +493.7 and Z ~= -493.7 from the same draw.
+                        for (u32 k = 0; k + 2u < d.count; k += 3u) {
+                            BarTri bt{};
+                            float exlo = 1e30f, exhi = -1e30f, eylo = 1e30f, eyhi = -1e30f, ezlo = 1e30f, ezhi = -1e30f;
+                            for (int j = 0; j < 3; ++j) {
+                                const u32 vi = idxs[d.first + k + u32(j)];
+                                const V& q = verts[vi];
+                                const auto& qn = nrms[vi];
+                                bt.v[j] = { q.x, q.y, q.z, q.s, q.t, qn[0], qn[1], qn[2], q.r, q.g, q.b, q.a };
+                                exlo = std::min(exlo, q.x); exhi = std::max(exhi, q.x);
+                                eylo = std::min(eylo, q.y); eyhi = std::max(eyhi, q.y);
+                                ezlo = std::min(ezlo, q.z); ezhi = std::max(ezhi, q.z);
+                            }
+                            if (exlo >= 620.0f && exhi <= 662.0f && (eyhi - eylo) > 50.0f && (ezhi - ezlo) < 3.0f) {
+                                if (ezlo > 488.0f && ezhi < 498.0f && bar.cap_pos.size() < 2u) bar.cap_pos.push_back(bt);
+                                else if (ezlo > -498.0f && ezhi < -488.0f && bar.cap_neg.size() < 2u) bar.cap_neg.push_back(bt);
+                            }
+                        }
+                        // Extract optional WWE '13 back steel truss bay (X ~= 655.25) from the companion draw.
+                        for (const auto& td : draws) {
+                            if (td.piece != 0 || td.tex < 0 || td.tex == bar.pad_tex || td.count < 6u) continue;
+                            std::vector<BarTri> tcand;
+                            for (u32 k = 0; k + 2u < td.count; k += 3u) {
+                                BarTri bt{};
+                                bool ok_t = true;
+                                for (int j = 0; j < 3; ++j) {
+                                    const u32 vi = idxs[td.first + k + u32(j)];
+                                    const V& q = verts[vi];
+                                    const auto& qn = nrms[vi];
+                                    if (!(std::fabs(q.x - xhi) < 3.0f && q.y >= -2.0f && q.y <= 110.0f && q.z >= -1.0f && q.z <= 245.0f)) {
+                                        ok_t = false; break;
+                                    }
+                                    bt.v[j] = { q.x, q.y, q.z, q.s, q.t, qn[0], qn[1], qn[2], q.r, q.g, q.b, q.a };
+                                }
+                                if (ok_t) tcand.push_back(bt);
+                            }
+                            if (tcand.size() >= 2u && tcand.size() <= 4u) {
+                                bar.trs_tex = td.tex; bar.trs_flags = td.flags; bar.trs_amb = td.amb;
+                                bar.truss = std::move(tcand);
+                                break;
+                            }
+                        }
+                        return true;
+                    }
+                }
+                return false;
+            };
+
+            bool have_bar = extract_bar_from(a.v, a.nrm, a.idx, a.draws);
+            // For early-Attitude 1997 steel-railing arenas that lack a padded black barricade locally,
+            // source WWE '13's real padded black barricade + texture from sibling raw_is_war_98_wwe13/arena.w13.
+            if (!have_bar) {
+                const std::filesystem::path src_p = arcade::program_folder() / "content" / "wwe13_arenas" / "raw_is_war_98_wwe13" / "arena.w13";
+                FILE* sfp = _wfopen(src_p.c_str(), L"rb");
+                if (sfp) {
+                    auto srd = [&](void* q, size_t n) { return fread(q, 1, n, sfp) == n; };
+                    char smagic[4]; u32 sh[5];
+                    bool sok = srd(smagic, 4) && !std::memcmp(smagic, "W13A", 4) && srd(sh, sizeof sh) && sh[0] >= 3 && sh[0] <= 5;
+                    std::vector<NewTex> spics;
+                    for (u32 ti = 0; sok && ti < sh[1]; ++ti) {
+                        u32 wh[2];
+                        if (!srd(wh, 8) || wh[0] == 0 || wh[1] == 0 || wh[0] > 1024 || wh[1] > 1024) { sok = false; break; }
+                        NewTex nt; nt.id = 0; nt.w = wh[0]; nt.h = wh[1]; nt.rgba.resize(size_t(wh[0]) * wh[1] * 4); nt.mips = true;
+                        if (!srd(nt.rgba.data(), nt.rgba.size())) { sok = false; break; }
+                        spics.push_back(std::move(nt));
+                    }
+                    std::vector<RawV3> svraw(sok ? sh[2] : 0);
+                    if (sok && !svraw.empty()) sok = srd(svraw.data(), svraw.size() * sizeof(RawV3));
+                    std::vector<u32> sidx(sok ? sh[3] : 0);
+                    if (sok && !sidx.empty()) sok = srd(sidx.data(), sidx.size() * 4u);
+                    std::vector<W13Arena::D> sdraws;
+                    for (u32 di = 0; sok && di < sh[4]; ++di) {
+                        u32 dd[6] = {};
+                        if (!srd(dd, sh[0] >= 5 ? 24 : 20) || (dd[0] >= spics.size() && !(sh[0] >= 5 && dd[0] == W13_SCREEN_PICTURE && (dd[3] & W13_MOVIE_SCREEN))) || size_t(dd[1]) + dd[2] > sidx.size()) { sok = false; break; }
+                        sdraws.push_back({ dd[0] == W13_SCREEN_PICTURE ? W13_SCREEN_TEX : int(dd[0]), dd[1], dd[2], dd[3], dd[4], dd[5] });
+                    }
+                    fclose(sfp);
+                    if (sok) {
+                        std::vector<V> sv(svraw.size());
+                        std::vector<std::array<float, 3>> sn(svraw.size());
+                        for (size_t i = 0; i < svraw.size(); ++i) {
+                            const RawV3& q = svraw[i];
+                            V& v = sv[i];
+                            v.x = v.px = q.x; v.y = v.py = q.y; v.z = v.pz = q.z;
+                            v.s = q.s; v.t = q.t; v.r = q.c[0]; v.g = q.c[1]; v.b = q.c[2]; v.a = q.c[3];
+                            sn[i] = { q.nx, q.ny, q.nz };
+                        }
+                        if (extract_bar_from(sv, sn, sidx, sdraws)) {
+                            const int new_pad_tex = int(pics.size());
+                            pics.push_back(std::move(spics[size_t(bar.pad_tex)]));
+                            bar.pad_tex = new_pad_tex;
+                            if (bar.trs_tex >= 0 && size_t(bar.trs_tex) < spics.size()) {
+                                const int new_trs_tex = int(pics.size());
+                                pics.push_back(std::move(spics[size_t(bar.trs_tex)]));
+                                bar.trs_tex = new_trs_tex;
+                            } else {
+                                bar.truss.clear();
+                                bar.trs_tex = -1;
+                            }
+                            have_bar = true;
+                        }
+                    }
+                }
+            }
+
+            if (have_bar && bar.pad_tex >= 0 && !bar.bay.empty()) {
+                const float bay_len = std::max(1.0f, bar.z1 - bar.z0);
+                // Scale depth to 65% (~18.5u vs ~28.5u ringside barricade) so the lower-bowl floor-to-stands
+                // divider has authentic WWE '13 padding & depth while staying clearly distinct from the ringside rail.
+                constexpr float kDividerDepthScale = 0.65f;
+                auto emit_bar_tri = [&](const BarTri& bt, int side, float wx, float y_scale, float za, float zb, bool is_cap, float cap_z,
+                                        float depth_scale = kDividerDepthScale, float wx_inward_shift = 1.5f) {
+                    const float s = float(side);
+                    const u32 base = u32(a.v.size());
+                    for (int j = 0; j < 3; ++j) {
+                        const BarVert& q = bt.v[j];
+                        const float dx_local = (q.x - bar.x_front) * depth_scale;
+                        V nv{};
+                        nv.x = nv.px = wx - s * wx_inward_shift + s * dx_local;
+                        nv.y = nv.py = q.y * y_scale;
+                        nv.z = nv.pz = is_cap ? cap_z : (za + ((q.z - bar.z0) / bay_len) * (zb - za));
+                        nv.s = q.s; nv.t = q.t;
+                        nv.r = q.r; nv.g = q.g; nv.b = q.b; nv.a = q.a;
+                        a.v.push_back(nv);
+                        a.nrm.push_back({ s * q.nx, q.ny, q.nz });
+                    }
+                    if (side > 0) {
+                        a.idx.push_back(base + 0u); a.idx.push_back(base + 1u); a.idx.push_back(base + 2u);
+                    } else {
+                        a.idx.push_back(base + 0u); a.idx.push_back(base + 2u); a.idx.push_back(base + 1u);
+                    }
+                };
+
+                const u32 pad_first = u32(a.idx.size());
+                for (const auto& sp : merged) {
+                    const float y_scale = sp.y_top / std::max(1.0f, bar.y_max);
+                    const float span_len = sp.z1 - sp.z0;
+                    const int n_bays = std::max(1, int(std::round(span_len / bay_len)));
+                    for (int bi = 0; bi < n_bays; ++bi) {
+                        const float za = sp.z0 + (span_len * float(bi)) / float(n_bays);
+                        const float zb = sp.z0 + (span_len * float(bi + 1)) / float(n_bays);
+                        for (const auto& bt : bar.bay) emit_bar_tri(bt, sp.side, sp.wx, y_scale, za, zb, false, 0.0f);
+                    }
+                    for (const auto& bt : bar.cap_neg) emit_bar_tri(bt, sp.side, sp.wx, y_scale, sp.z0, sp.z1, true, sp.z0);
+                    for (const auto& bt : bar.cap_pos) emit_bar_tri(bt, sp.side, sp.wx, y_scale, sp.z0, sp.z1, true, sp.z1);
+                }
+                const u32 pad_cnt = u32(a.idx.size()) - pad_first;
+                if (pad_cnt > 0u) {
+                    a.draws.push_back({ bar.pad_tex, pad_first, pad_cnt, bar.pad_flags, 0u, bar.pad_amb });
+                }
+
+                u32 trs_cnt = 0u;
+                if (bar.trs_tex >= 0 && !bar.truss.empty()) {
+                    const u32 trs_first = u32(a.idx.size());
+                    for (const auto& sp : merged) {
+                        const float y_scale = sp.y_top / std::max(1.0f, bar.y_max);
+                        const float span_len = sp.z1 - sp.z0;
+                        const int n_bays = std::max(1, int(std::round(span_len / bay_len)));
+                        for (int bi = 0; bi < n_bays; ++bi) {
+                            const float za = sp.z0 + (span_len * float(bi)) / float(n_bays);
+                            const float zb = sp.z0 + (span_len * float(bi + 1)) / float(n_bays);
+                            for (const auto& bt : bar.truss) emit_bar_tri(bt, sp.side, sp.wx, y_scale, za, zb, false, 0.0f);
+                        }
+                    }
+                    trs_cnt = u32(a.idx.size()) - trs_first;
+                    if (trs_cnt > 0u) {
+                        a.draws.push_back({ bar.trs_tex, trs_first, trs_cnt, bar.trs_flags, 0u, bar.trs_amb });
+                    }
+                }
+                fprintf(stderr, "[view] WWE13 padded black lower-bowl barricade placed: %zu spans, %u pad tris, %u truss tris\n",
+                        merged.size(), pad_cnt / 3u, trs_cnt / 3u);
+                fflush(stderr);
+            }
+        }
+    }
+    if (ok) {
+        ids.reserve(pics.size());
+        for (NewTex& n : pics) { n.id = alloc_tex_id(); ids.push_back(n.id); fresh_tex_.push_back(std::move(n)); }
+        a.tex_ids = std::move(ids);
+        std::vector<W13Arena::D> extra_rig_draws;
+        for (auto& d : a.draws) {
+            if (d.piece == 0u && d.count > 0u && !(d.flags & (W13_MOVIE_SCREEN | W13_SCREEN_STILL))) {
+                float xlo = 1e30f, xhi = -1e30f, ylo = 1e30f, yhi = -1e30f, zlo = 1e30f, zhi = -1e30f;
+                for (u32 k = 0; k < d.count; ++k) {
+                    const V& q = a.v[a.idx[d.first + k]];
+                    xlo = std::min(xlo, q.x); xhi = std::max(xhi, q.x);
+                    ylo = std::min(ylo, q.y); yhi = std::max(yhi, q.y);
+                    zlo = std::min(zlo, q.z); zhi = std::max(zhi, q.z);
+                }
+                // Tag hanging overhead lighting rigs, trusses, light cones, hanging jumbotrons, catwalks, and
+                // central dome roofs suspended over the ring/camera-sweep bowl (preserving outer stands, stage,
+                // and all scene lighting). Indoor WWE '13/'12/stock_shell rigs span z ~ [-1450..+1450].
+                d.bbox[0] = xlo; d.bbox[1] = ylo; d.bbox[2] = zlo;
+                d.bbox[3] = xhi; d.bbox[4] = yhi; d.bbox[5] = zhi;
+                const bool is_blended_cone = ((d.flags & 3u) != 0u) && ylo >= 160.0f && yhi >= 340.0f &&
+                                             xlo > -1500.0f && xhi < 1500.0f && zlo > -1500.0f && zhi < 1500.0f;
+                if (is_blended_cone || (ylo >= 280.0f && xlo > -1500.0f && xhi < 1500.0f && zlo > -1500.0f && zlo < 400.0f && zhi < 1500.0f)) {
+                    d.flags |= W13_OVERHEAD_RIG;
+                } else if (ylo >= 280.0f && xlo > -1500.0f && xhi < 1500.0f && zlo > -1500.0f && zlo < 0.0f && zhi >= 1500.0f) {
+                    // Mixed batch sharing one material between the ring overhead rig (z < 1500) and a distant
+                    // stage truss (z >= 1500): split into ring rig (tagged) + stage truss (untagged).
+                    std::vector<u32> rig_idx, stage_idx;
+                    rig_idx.reserve(d.count);
+                    stage_idx.reserve(d.count);
+                    float rxlo = 1e30f, rxhi = -1e30f, rylo = 1e30f, ryhi = -1e30f, rzlo = 1e30f, rzhi = -1e30f;
+                    for (u32 k = 0; k + 2u < d.count; k += 3u) {
+                        const u32 i0 = a.idx[d.first + k], i1 = a.idx[d.first + k + 1u], i2 = a.idx[d.first + k + 2u];
+                        const float tz = std::max({ a.v[i0].z, a.v[i1].z, a.v[i2].z });
+                        auto& dst = (tz < 1500.0f) ? rig_idx : stage_idx;
+                        dst.push_back(i0); dst.push_back(i1); dst.push_back(i2);
+                        if (tz < 1500.0f) {
+                            for (u32 ii : { i0, i1, i2 }) {
+                                const V& q = a.v[ii];
+                                rxlo = std::min(rxlo, q.x); rxhi = std::max(rxhi, q.x);
+                                rylo = std::min(rylo, q.y); ryhi = std::max(ryhi, q.y);
+                                rzlo = std::min(rzlo, q.z); rzhi = std::max(rzhi, q.z);
+                            }
+                        }
+                    }
+                    if (!rig_idx.empty() && !stage_idx.empty()) {
+                        const u32 stage_first = u32(a.idx.size());
+                        a.idx.insert(a.idx.end(), stage_idx.begin(), stage_idx.end());
+                        const u32 rig_first = u32(a.idx.size());
+                        a.idx.insert(a.idx.end(), rig_idx.begin(), rig_idx.end());
+                        W13Arena::D rig_d = d;
+                        rig_d.first = rig_first;
+                        rig_d.count = u32(rig_idx.size());
+                        rig_d.flags |= W13_OVERHEAD_RIG;
+                        rig_d.bbox[0] = rxlo; rig_d.bbox[1] = rylo; rig_d.bbox[2] = rzlo;
+                        rig_d.bbox[3] = rxhi; rig_d.bbox[4] = ryhi; rig_d.bbox[5] = rzhi;
+                        if (rig_d.tex != W13_SCREEN_TEX) rig_d.tex = a.tex_ids[size_t(rig_d.tex)];
+                        extra_rig_draws.push_back(rig_d);
+                        d.first = stage_first;
+                        d.count = u32(stage_idx.size());
+                    }
+                }
+            }
+            if (d.tex != W13_SCREEN_TEX) { d.tex = a.tex_ids[size_t(d.tex)]; continue; }
+            // [wwe13crowd step 13] a movie screen's shape: its picture's two directions in the world (its first triangle's), their lengths' ratio
+            if (d.count < 3) continue;
+            const V& p0 = a.v[a.idx[d.first]]; const V& p1 = a.v[a.idx[d.first + 1]]; const V& p2 = a.v[a.idx[d.first + 2]];
+            const float e1[3] = { p1.x - p0.x, p1.y - p0.y, p1.z - p0.z }, e2[3] = { p2.x - p0.x, p2.y - p0.y, p2.z - p0.z };
+            const float du1 = p1.s - p0.s, dv1 = p1.t - p0.t, du2 = p2.s - p0.s, dv2 = p2.t - p0.t, det = du1 * dv2 - du2 * dv1;
+            if (std::fabs(det) < 1e-12f) continue;
+            float pu = 0, pv = 0;
+            for (int k = 0; k < 3; k++) { const float u = (e1[k] * dv2 - e2[k] * dv1) / det, v = (e2[k] * du1 - e1[k] * du2) / det; pu += u * u; pv += v * v; }
+            if (pv > 0) d.shape = std::sqrt(pu / pv);
+        }
+        if (!extra_rig_draws.empty()) {
+            a.draws.insert(a.draws.end(), extra_rig_draws.begin(), extra_rig_draws.end());
+        }
+        // QA10 Item 9: General load-time stage screen/border reconciliation for cached W13A arenas:
+        //   1. Un-hide permanent stage borders/cabinets (GAME_ONLY == 0) falsely tagged W13_SCREEN_STILL
+        //      when they sit > 1.0u behind/away from their movie screen (e.g. Extreme Rules X-blade frame).
+        //   2. Tag missed GAME_ONLY static screen placeholders (e.g. all 20 WWE '12 WALL_A screens, Extreme
+        //      Rules '13 X-blade tips at dZ=0, and Extreme Rules '11 stage-apron still) so zero Z-fighting occurs.
+        {
+            struct ScrTri { float p[3][3]; float lo[3], hi[3]; float n[3]; };
+            struct ScrInfo { u32 role; float lo[3], hi[3]; std::vector<ScrTri> tris; };
+            std::vector<ScrInfo> scrs;
+            bool have_wall_w = false;
+            for (const auto& md : a.draws) {
+                if (!(md.flags & W13_MOVIE_SCREEN) || md.count < 3u) continue;
+                const u32 r = (md.flags >> W13_SCREEN_ROLE_SHIFT) & 7u;
+                if (r == W13_ROLE_WALL_WRESTLER) have_wall_w = true;
+            }
+            for (const auto& md : a.draws) {
+                if (!(md.flags & W13_MOVIE_SCREEN) || md.count < 3u) continue;
+                const u32 r = (md.flags >> W13_SCREEN_ROLE_SHIFT) & 7u;
+                if (r == W13_ROLE_TITANTRON_SPLIT || r == W13_ROLE_MINI_WRESTLER) continue;
+                if (r == W13_ROLE_WALL_ARENA && have_wall_w) continue;
+                ScrInfo si{};
+                si.role = r;
+                si.lo[0] = si.lo[1] = si.lo[2] = 1e30f;
+                si.hi[0] = si.hi[1] = si.hi[2] = -1e30f;
+                for (u32 k = 0; k + 2u < md.count; k += 3u) {
+                    ScrTri st{};
+                    st.lo[0] = st.lo[1] = st.lo[2] = 1e30f;
+                    st.hi[0] = st.hi[1] = st.hi[2] = -1e30f;
+                    for (int vi = 0; vi < 3; ++vi) {
+                        const V& q = a.v[a.idx[md.first + k + u32(vi)]];
+                        st.p[vi][0] = q.x; st.p[vi][1] = q.y; st.p[vi][2] = q.z;
+                        for (int c = 0; c < 3; ++c) {
+                            st.lo[c] = std::min(st.lo[c], st.p[vi][c]); st.hi[c] = std::max(st.hi[c], st.p[vi][c]);
+                            si.lo[c] = std::min(si.lo[c], st.p[vi][c]); si.hi[c] = std::max(si.hi[c], st.p[vi][c]);
+                        }
+                    }
+                    const float e1[3] = { st.p[1][0]-st.p[0][0], st.p[1][1]-st.p[0][1], st.p[1][2]-st.p[0][2] };
+                    const float e2[3] = { st.p[2][0]-st.p[0][0], st.p[2][1]-st.p[0][1], st.p[2][2]-st.p[0][2] };
+                    st.n[0] = e1[1]*e2[2] - e1[2]*e2[1]; st.n[1] = e1[2]*e2[0] - e1[0]*e2[2]; st.n[2] = e1[0]*e2[1] - e1[1]*e2[0];
+                    const float nl = std::sqrt(st.n[0]*st.n[0] + st.n[1]*st.n[1] + st.n[2]*st.n[2]);
+                    if (nl > 1e-4f) { st.n[0] /= nl; st.n[1] /= nl; st.n[2] /= nl; si.tris.push_back(st); }
+                }
+                if (!si.tris.empty()) scrs.push_back(std::move(si));
+            }
+            auto pt_plane_dist = [](const float q[3], const ScrInfo& s, float box_pad) -> float {
+                if (q[0] < s.lo[0]-box_pad || q[0] > s.hi[0]+box_pad ||
+                    q[1] < s.lo[1]-box_pad || q[1] > s.hi[1]+box_pad ||
+                    q[2] < s.lo[2]-box_pad || q[2] > s.hi[2]+box_pad) return 1e30f;
+                float best = 1e30f;
+                for (const auto& st : s.tris) {
+                    if (q[0] < st.lo[0]-box_pad || q[0] > st.hi[0]+box_pad ||
+                        q[1] < st.lo[1]-box_pad || q[1] > st.hi[1]+box_pad ||
+                        q[2] < st.lo[2]-box_pad || q[2] > st.hi[2]+box_pad) continue;
+                    const float d = std::fabs((q[0]-st.p[0][0])*st.n[0] + (q[1]-st.p[0][1])*st.n[1] + (q[2]-st.p[0][2])*st.n[2]);
+                    if (d < best) best = d;
+                }
+                return best;
+            };
+            if (!scrs.empty()) {
+                for (auto& d : a.draws) {
+                    if (d.piece != 0u || d.count < 3u || (d.flags & W13_MOVIE_SCREEN)) continue;
+                    const bool is_game_only = (d.flags & 0x40u) != 0u;
+                    const bool is_added     = (d.flags & 2u) != 0u;
+                    if ((d.flags & W13_SCREEN_STILL) && !is_game_only) {
+                        // Verify permanent non-GAME_ONLY geometry is truly coplanar (<= 1.0u) with a movie screen;
+                        // if it sits behind the screen (e.g. Extreme Rules X-blade frame / minitron box), restore it!
+                        const u32 r = (d.flags >> W13_SCREEN_ROLE_SHIFT) & 7u;
+                        float max_d = 0.0f;
+                        bool found_role = false;
+                        for (const auto& si : scrs) {
+                            if (si.role != r) continue;
+                            found_role = true;
+                            for (u32 k = 0; k < d.count; ++k) {
+                                const V& q = a.v[a.idx[d.first + k]];
+                                const float qp[3] = { q.x, q.y, q.z };
+                                max_d = std::max(max_d, pt_plane_dist(qp, si, 6.0f));
+                            }
+                        }
+                        if (found_role && max_d > 1.0f) {
+                            d.flags &= ~(W13_SCREEN_STILL | (7u << W13_SCREEN_ROLE_SHIFT));
+                        }
+                    } else if (!(d.flags & W13_SCREEN_STILL) && is_game_only && !is_added) {
+                        // Check if this GAME_ONLY batch is a static placeholder coplanar with or shadowing a movie screen.
+                        for (const auto& si : scrs) {
+                            u32 n_tris = 0u, n_match = 0u;
+                            for (u32 k = 0; k + 2u < d.count; k += 3u) {
+                                n_tris++;
+                                const V& v0 = a.v[a.idx[d.first + k]];
+                                const V& v1 = a.v[a.idx[d.first + k + 1u]];
+                                const V& v2 = a.v[a.idx[d.first + k + 2u]];
+                                const float p0[3] = { v0.x, v0.y, v0.z }, p1[3] = { v1.x, v1.y, v1.z }, p2[3] = { v2.x, v2.y, v2.z };
+                                const float pm[3] = { (p0[0]+p1[0]+p2[0])/3.0f, (p0[1]+p1[1]+p2[1])/3.0f, (p0[2]+p1[2]+p2[2])/3.0f };
+                                const float d0 = pt_plane_dist(p0, si, 12.0f), d1 = pt_plane_dist(p1, si, 12.0f), d2 = pt_plane_dist(p2, si, 12.0f);
+                                const int tight = int(d0 <= 1.2f) + int(d1 <= 1.2f) + int(d2 <= 1.2f);
+                                if ((d0 <= 10.0f && d1 <= 10.0f && d2 <= 10.0f) || tight >= 2 || (tight >= 1 && pt_plane_dist(pm, si, 6.0f) <= 1.2f)) {
+                                    n_match++;
+                                }
+                            }
+                            if (n_tris > 0u && n_match * 4u >= n_tris * 3u) {
+                                d.flags = (d.flags & ~(7u << W13_SCREEN_ROLE_SHIFT)) | W13_SCREEN_STILL | (si.role << W13_SCREEN_ROLE_SHIFT);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else { a = W13Arena{}; }
+    a.ok = ok;
+    a.version = version;
+    fprintf(stderr, "[view] the arena's pieces: %s (%zu points, %zu triangles, %zu draws)\n", ok ? "read" : "not a pieces file: nothing drawn",
+            a.v.size(), a.idx.size() / 3, a.draws.size());
+}
+// Keeps the active folder arena loaded and retires the previous arena's GPU
+// textures and CPU geometry on arena switch.
+void w13_sync() {
+    int which = -1;
+    const std::filesystem::path pic = ::arcade_arenas_picture(which);
+    const bool stock_shell = (which == -2);
+    const int stock_venue = stock_shell ? ::arcade_arenas_stock_shell_venue() : -1;
+    const bool classic_shell = !stock_shell && ::arcade_arenas_classic_wwe13_active();
+    if (which == w13_which_ && stock_shell == w13_stock_shell_ && stock_venue == w13_stock_venue_ && classic_shell == w13_classic_shell_) return;
+    w13_which_ = which;
+    if (which == -1 || pic.empty()) {
+        w13_retire_active();
+        return;
+    }
+    if (pic != w13_path_ || stock_shell != w13_stock_shell_ || stock_venue != w13_stock_venue_ || classic_shell != w13_classic_shell_) {
+        w13_retire_active();
+        w13_path_ = pic;
+        w13_stock_shell_ = stock_shell;
+        w13_stock_venue_ = stock_venue;
+        w13_classic_shell_ = classic_shell;
+        w13_load(pic, w13_active_, stock_shell, classic_shell, stock_venue);
+        if (w13s_.live() && !classic_shell && w13_active_.ok) {
+            w13s_fit_active_mesh();
+            akic_randomize_seats();
+        }
+    }
+    w13_ = &w13_active_;
+}
+// (version 5) A draw's points lit as GX lights a WWE '13 stage model (above): with the node's own matrix (the list's modelview at
+// the node: row vectors, the camera's space x right, y up, looking down -z, as GX's), each point's normal and place in the
+// camera's space; each light's place there in No Mercy's units (WWE '13's x units x the matrix's own scale).
+void w13_lit_from(Frame& f, const St& s, const W13Arena& a, const W13Arena::D& d, const std::vector<W13Arena::L>& lights, float units, bool unlit_sky = false) {
+    const float* M = s.mv[s.mv_n];
+    const float sm = std::sqrt(M[0] * M[0] + M[1] * M[1] + M[2] * M[2]);
+    const float inv = sm > 0 ? 1.0f / sm : 1.0f;
+    const int amb[3] = { int((d.amb >> 16) & 0xFFu), int((d.amb >> 8) & 0xFFu), int(d.amb & 0xFFu) };
+    // (a black light adds round(x 0) = 0 to every point: left out, the same sums)
+    float lp[8][3], lc[8][3]; size_t nl = 0;
+    for (const W13Arena::L& L : lights) {
+        if (nl == 8 || (!L.c[0] && !L.c[1] && !L.c[2])) continue;
+        for (int c = 0; c < 3; c++) { lp[nl][c] = L.p[c] * units * sm; lc[nl][c] = float(L.c[c]); }
+        nl++;
+    }
+    const size_t base = f.v.size();
+    f.v.resize(base + d.count);
+    for (u32 k = 0; k < d.count; k++) {
+        const u32 vi = a.idx[d.first + k];
+        V& v = f.v[base + k];
+        v = a.v[vi];
+        v.xf = s.xf;
+        const std::array<float, 3>& n0 = a.nrm[vi];
+        v.nx = n0[0]; v.ny = n0[1]; v.nz = n0[2];
+        if (unlit_sky) {
+            v.r = 255; v.g = 255; v.b = 255; v.a = 255;
+            continue;
+        }
+        const float nx = (n0[0] * M[0] + n0[1] * M[4] + n0[2] * M[8]) * inv, ny = (n0[0] * M[1] + n0[1] * M[5] + n0[2] * M[9]) * inv,
+                    nz = (n0[0] * M[2] + n0[1] * M[6] + n0[2] * M[10]) * inv;
+        const float ex = v.x * M[0] + v.y * M[4] + v.z * M[8] + M[12], ey = v.x * M[1] + v.y * M[5] + v.z * M[9] + M[13],
+                    ez = v.x * M[2] + v.y * M[6] + v.z * M[10] + M[14];
+        int lacc[3] = { amb[0], amb[1], amb[2] };
+        for (size_t i = 0; i < nl; i++) {
+            const float lx = lp[i][0] - ex, ly = lp[i][1] - ey, lz = lp[i][2] - ez;
+            const float dot = lx * nx + ly * ny + lz * nz;
+            if (dot <= 0) continue;                                     // (diffuse clamped: nothing from behind)
+            const float dd = dot / std::sqrt(lx * lx + ly * ly + lz * lz);
+            for (int c = 0; c < 3; c++) lacc[c] += int(dd * lc[i][c] + 0.5f);     // (round, the value never negative)
+        }
+        u8* col[3] = { &v.r, &v.g, &v.b };
+        for (int c = 0; c < 3; c++) {
+            const int l = std::min(255, std::max(0, lacc[c]));
+            const int lit = (int(*col[c]) * (l + (l >> 7))) >> 8;
+            *col[c] = u8(std::clamp(int(float(lit) * ent_light_[c] + 0.5f), 0, 255));
+        }
+        v.a = 255;                                                      // (the alpha stage: the picture's alone)
+    }
+}
+// Lights one of the arena's draws with the arena's own light set.
+void w13_lit(Frame& f, const St& s, const W13Arena::D& d, bool unlit_sky = false) { w13_lit_from(f, s, *w13_, d, w13_->lights, w13_->units, unlit_sky); }
+W13Arena w13_chair_;
+bool w13_chair_tried_ = false;
+// Where the announcers' chair model is kept.
+std::filesystem::path w13_chair_path() { return arcade::program_folder() / "content" / "wwe13_arenas" / "chair.w13"; }
+// Draws the announcers' chair model in the 3D scene (loading it on first
+// use). Nothing is drawn if the file isn't there.
+void w13_ann_chair(const Mem&, Frame& f, St& s) {
+    s.state_new = true;
+    if (s.target > 1 || !s.persp) return;
+    if (s.target == 1) tron_live_cur_ = frame_no_;
+    if (!w13_chair_.ok && !w13_chair_tried_) {
+        w13_chair_tried_ = true;
+        const std::filesystem::path p = w13_chair_path();
+        if (std::filesystem::exists(p)) w13_load(p, w13_chair_);
+    }
+    if (!w13_chair_.ok) return;
+    DrawCB cb{};
+    static const int TEX_SHADE[16] = { 1, 8, 4, 7, 1, 7, 4, 7, 1, 8, 4, 7, 1, 7, 4, 7 };
+    std::memcpy(cb.comb, TEX_SHADE, sizeof cb.comb);
+    cb.uv[0] = 1; cb.uv[1] = 1; cb.uv[2] = 0; cb.uv[3] = 0;
+    float W, H; target_size(s, W, H);
+    cb.vp[0] = s.vp_s[0] * 2.0f / W; cb.vp[1] = s.vp_s[1] * 2.0f / H; cb.vp[2] = s.vp_t[0] * 2.0f / W - 1.0f; cb.vp[3] = 1.0f - s.vp_t[1] * 2.0f / H;
+    for (int k = 0; k < 4; k++) { cb.prim[k] = 1; cb.env[k] = 1; }
+    cb.zx[0] = 0.3f;
+    cb.mat[0] = 2.0f; cb.mat[1] = 0.60f; cb.mat[2] = 0.25f; cb.mat[3] = 0.0f;
+    float sc[4]; scissor_of(s, sc);
+    static const std::vector<W13Arena::L> STOCK_LIGHTS = {
+        { { 160, 160, 160 }, { 0.0f, 8000.0f, 6000.0f } },
+        { { 90, 90, 95 }, { 0.0f, 4000.0f, -8000.0f } },
+    };
+    const bool use_arena = w13_ && w13_->ok && w13_->version >= 5 && !w13_->lights.empty();
+    const auto& lights = use_arena ? w13_->lights : STOCK_LIGHTS;
+    const float units = use_arena ? w13_->units : 1.0f;
+    for (const auto& d : w13_chair_.draws) {
+        if (!d.count) continue;
+        Draw n{}; n.tex = d.tex; n.start = u32(f.idx.size()); n.count = d.count; n.zmode = 1;
+        n.cull = (d.flags & W13_CULL_BACK) ? u8(2) : u8(0); n.point = false;
+        n.cms = u8((d.flags >> W13_CMS_SHIFT) & 3u); n.cmt = u8((d.flags >> W13_CMT_SHIFT) & 3u);
+        n.target = u8(s.target); std::memcpy(n.sc, sc, sizeof sc); n.cb = cb; n.rm_l = s.other_l; n.rm_h = s.other_h; n.geom = s.geom;
+        W13Arena::D dl = d;
+        if (!use_arena) dl.amb = 0x00606060u;
+        const u32 base = u32(f.v.size());
+        if (w13_chair_.version >= 5) w13_lit_from(f, s, w13_chair_, dl, lights, units);
+        else for (u32 k = 0; k < d.count; k++) { V v = w13_chair_.v[w13_chair_.idx[d.first + k]]; v.xf = s.xf; f.v.push_back(v); }
+        for (u32 k = 0; k < d.count; k++) f.idx.push_back(base + k);
+        f.draws.push_back(n); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+        if (size_t(n.tex) < last_use_.size()) last_use_[n.tex] = frame_no_;
+    }
+}
+struct W13WrestlerPrev {
+    const wwe13_wrestler::Model* mdl = nullptr;
+    uint64_t frame = ~0ull;
+    float pelvis[3] = {};
+    std::vector<float> pos;
+};
+static W13WrestlerPrev w13w_prev_[2][SIX_SLOTS];
+
+// Draws a wrestler's WWE '13 model in a slot: reads the slot's 20 bone
+// matrices from game memory, skins the model to them and adds its draws. A
+// slot is drawn only once per target per frame.
+void w13_wrestler(const Mem& m, Frame& f, St& s, u32 payload) {
+    s.state_new = true;
+    if (s.target > 1) return;
+    if (s.target == 1) tron_live_cur_ = frame_no_;
+    const u32 slot      = (payload >> 24) & 0x1Fu;
+    const u32 emit_bone = (payload >> 16) & 0x1Fu;
+    const int w13_id    = int((payload >> 4) & 0xFFFu);
+    const int costume   = int(payload & 0xFu);
+    if (slot >= SIX_SLOTS || w13_id <= 0) return;
+
+    // Guard against emitting the same slot twice on the same target in one frame (if bones span multiple passes).
+    W13WrestlerPrev& prev = w13w_prev_[s.target][slot];
+    if (prev.frame == frame_no_) return;
+
+    const bool is_ent = (nm::host::front_end_mode() == 0 && nm::host::menu_screen() == 42);
+    wwe13_wrestler::Model* mdl = wwe13_wrestler::get_model(w13_id, costume, is_ent);
+    if (!mdl || !mdl->ok || mdl->verts.empty() || mdl->indices.empty()) return;
+
+    // Upload textures once (moving CPU pixels straight into the upload queue) and pin their last_use_ every frame.
+    auto ensure_tex = [&](int& tex_id, uint32_t w, uint32_t h, std::vector<uint8_t>& rgba, bool mips) {
+        if (tex_id < 0 && w > 0 && h > 0 && rgba.size() == size_t(w) * h * 4u) {
+            NewTex n; n.id = alloc_tex_id(); n.w = w; n.h = h; n.rgba = std::move(rgba); n.mips = mips;
+            rgba.clear();
+            rgba.shrink_to_fit();
+            if (last_use_.size() <= size_t(n.id)) last_use_.resize(size_t(n.id) + 256, 0);
+            tex_id = n.id;
+            fresh_tex_.push_back(std::move(n));
+        }
+        if (tex_id >= 0) {
+            if (last_use_.size() <= size_t(tex_id)) last_use_.resize(size_t(tex_id) + 256, 0);
+            last_use_[tex_id] = frame_no_;
+        }
+    };
+    ensure_tex(mdl->body_tex_id, mdl->body_w, mdl->body_h, mdl->body_rgba, true);
+    ensure_tex(mdl->hair_tex_id, mdl->hair_w, mdl->hair_h, mdl->hair_rgba, true);
+    if (mdl->body_tex_id < 0) return;
+
+    // Read the slot's 20 live bone world matrices from RDRAM.
+    float nm_bones[20][16];
+    const u32 slot_base = SIX_80091CC0 + slot * 0x1810u;
+    for (int b = 0; b < 20; b++) {
+        const u32 ma = slot_base + u32(b) * 0xDCu + 0x5Cu;
+        if (!readable(ma) || !readable(ma + 60u)) {
+            std::memset(nm_bones[b], 0, 64);
+            nm_bones[b][0] = nm_bones[b][5] = nm_bones[b][10] = nm_bones[b][15] = 1.0f;
+        } else {
+            for (int k = 0; k < 16; k++) nm_bones[b][k] = m.f32(ma + u32(k) * 4u);
+        }
+    }
+    const u32 hand_addr = SIX_80076588 + slot;
+    const int8_t hand_pose = readable(hand_addr) ? int8_t(m.u8_(hand_addr)) : int8_t(0);
+
+    static std::vector<float> cur_pos, cur_nrm;
+    wwe13_wrestler::skin_slot(*mdl, nm_bones, hand_pose, cur_pos, cur_nrm);
+    const size_t nv = mdl->verts.size();
+    if (cur_pos.size() != nv * 3u || cur_nrm.size() != nv * 3u) return;
+
+    // Decide world-space camera Xf (live 3D match/entrance/tron) vs direct VP Xf (Superstar Select / VS Screen).
+    const u32 eb = (emit_bone >= 1u && emit_bone < 20u) ? emit_bone : 1u;
+    bool use_cam = (s.target <= 1 && f.cam[s.target].valid);
+    if (use_cam) {
+        float test_mvp[16];
+        mul4(nm_bones[eb], f.cam[s.target].vp, test_mvp);
+        float er = 0.0f, sz = 1e-3f;
+        for (int k = 0; k < 16; k++) {
+            er = std::max(er, std::fabs(test_mvp[k] - s.mtx[k]));
+            sz = std::max(sz, std::fabs(s.mtx[k]));
+        }
+        if (er / sz > 2e-2f) use_cam = false;
+    }
+
+    Xf xf{};
+    xf.target = u8(s.target);
+    if (use_cam) {
+        xf.kind = 1;
+        xf.a.q[3] = 1.0f; xf.a.s[0] = xf.a.s[1] = xf.a.s[2] = 1.0f; xf.a.sign = 1.0f;
+        xf.b = xf.a;
+        std::memcpy(xf.direct, f.cam[s.target].vp, 64);
+    } else {
+        xf.kind = 0;
+        float inv_b[16];
+        if (inverse4(nm_bones[eb], inv_b)) mul4(inv_b, s.mtx, xf.direct);
+        else std::memcpy(xf.direct, s.mtx, 64);
+    }
+    const u32 xf_idx = u32(f.xf.size());
+    f.xf.push_back(xf);
+
+    // Smooth Motion previous-frame vertex positions (only when using live world camera and pelvis didn't jump).
+    const float pel[3] = { nm_bones[1][12], nm_bones[1][13], nm_bones[1][14] };
+    bool have_prev = use_cam && prev.mdl == mdl && prev.frame + 1u == frame_no_ && prev.pos.size() == cur_pos.size();
+    if (have_prev) {
+        const float dx = pel[0] - prev.pelvis[0], dy = pel[1] - prev.pelvis[1], dz = pel[2] - prev.pelvis[2];
+        if (dx * dx + dy * dy + dz * dz > 120.0f * 120.0f) have_prev = false;
+    }
+
+    // 3-point arena/studio lighting in world space, tinted by ent_light_ during entrances.
+    float key_d[3] = { 0.25f, 0.85f, 0.45f };
+    float fill_d[3] = { -0.55f, 0.35f, -0.40f };
+    float rim_d[3] = { 0.0f, 0.20f, 1.0f };
+    if (use_cam && w13s_eye_ok_) {
+        float ex = w13s_eye_[0] - pel[0], ey = (w13s_eye_[1] - pel[1]) * 0.35f + 40.0f, ez = w13s_eye_[2] - pel[2];
+        const float el = std::sqrt(ex * ex + ey * ey + ez * ez);
+        if (el > 1e-4f) { rim_d[0] = ex / el; rim_d[1] = ey / el; rim_d[2] = ez / el; }
+    }
+    auto norm3 = [](float d[3]) {
+        const float l = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        if (l > 1e-6f) { d[0] /= l; d[1] /= l; d[2] /= l; }
+    };
+    norm3(key_d); norm3(fill_d); norm3(rim_d);
+
+    const float el0 = use_cam ? ent_light_[0] : 1.0f;
+    const float el1 = use_cam ? ent_light_[1] : 1.0f;
+    const float el2 = use_cam ? ent_light_[2] : 1.0f;
+
+    const bool enhanced_now = (pic_graphics.load(std::memory_order_relaxed) != 0);
+    const u32 vbase = u32(f.v.size());
+    f.v.resize(size_t(vbase) + nv);
+    for (size_t i = 0; i < nv; i++) {
+        V& v = f.v[size_t(vbase) + i];
+        v.x = cur_pos[i * 3 + 0]; v.y = cur_pos[i * 3 + 1]; v.z = cur_pos[i * 3 + 2];
+        if (have_prev) {
+            v.px = prev.pos[i * 3 + 0]; v.py = prev.pos[i * 3 + 1]; v.pz = prev.pos[i * 3 + 2];
+        } else {
+            v.px = v.x; v.py = v.y; v.pz = v.z;
+        }
+        v.s = mdl->verts[i].u;
+        v.t = mdl->verts[i].v;
+        const float nx = cur_nrm[i * 3 + 0], ny = cur_nrm[i * 3 + 1], nz = cur_nrm[i * 3 + 2];
+        v.nx = nx; v.ny = ny; v.nz = nz;
+        if (enhanced_now) {
+            // In Enhanced mode pass clean albedo so the GPU pixel shader runs per-pixel stadium + rim + specular lighting.
+            v.r = 255; v.g = 255; v.b = 255; v.a = 255;
+        } else {
+            const float dk = std::max(0.0f, nx * key_d[0] + ny * key_d[1] + nz * key_d[2]);
+            const float df = std::max(0.0f, nx * fill_d[0] + ny * fill_d[1] + nz * fill_d[2]);
+            const float dr = std::max(0.0f, nx * rim_d[0] + ny * rim_d[1] + nz * rim_d[2]);
+            const float lr = (0.42f + 0.62f * dk + 0.22f * df + 0.22f * dr) * el0;
+            const float lg = (0.42f + 0.61f * dk + 0.23f * df + 0.22f * dr) * el1;
+            const float lb = (0.44f + 0.59f * dk + 0.27f * df + 0.23f * dr) * el2;
+            v.r = u8(std::clamp(int(lr * 255.0f + 0.5f), 0, 255));
+            v.g = u8(std::clamp(int(lg * 255.0f + 0.5f), 0, 255));
+            v.b = u8(std::clamp(int(lb * 255.0f + 0.5f), 0, 255));
+            v.a = 255;
+        }
+        if (s.target == 0 && g_tgt_state_.match_active && slot < static_cast<u32>(native::kTargetingMaxSlots) && g_tgt_state_.slot_tint[slot].strength > 0.005f) {
+            const auto& tt = g_tgt_state_.slot_tint[slot];
+            const float inv = 1.0f - tt.strength;
+            v.r = u8(std::min(255.0f, float(v.r) * inv + (tt.r * 255.0f + 16.0f) * tt.strength));
+            v.g = u8(std::min(255.0f, float(v.g) * inv + (tt.g * 255.0f + 16.0f) * tt.strength));
+            v.b = u8(std::min(255.0f, float(v.b) * inv + (tt.b * 255.0f + 16.0f) * tt.strength));
+        }
+        v.xf = xf_idx;
+    }
+
+    prev.mdl = mdl; prev.frame = frame_no_;
+    prev.pelvis[0] = pel[0]; prev.pelvis[1] = pel[1]; prev.pelvis[2] = pel[2];
+    prev.pos = cur_pos;
+
+    DrawCB cb{};
+    static const int TEX_SHADE[16] = { 1, 8, 4, 7, 1, 7, 4, 7, 1, 8, 4, 7, 1, 7, 4, 7 };
+    std::memcpy(cb.comb, TEX_SHADE, sizeof cb.comb);
+    cb.uv[0] = 1; cb.uv[1] = 1; cb.uv[2] = 0; cb.uv[3] = 0;
+    float W, H; target_size(s, W, H);
+    cb.vp[0] = s.vp_s[0] * 2.0f / W; cb.vp[1] = s.vp_s[1] * 2.0f / H;
+    cb.vp[2] = s.vp_t[0] * 2.0f / W - 1.0f; cb.vp[3] = 1.0f - s.vp_t[1] * 2.0f / H;
+    for (int k = 0; k < 4; k++) { cb.prim[k] = 1; cb.env[k] = 1; }
+    float sc[4]; scissor_of(s, sc);
+
+    // Draw opaque body first, then alpha-cutout hair cards.
+    for (int pass = 0; pass < 2; pass++) {
+        for (const wwe13_wrestler::DrawGroup& dg : mdl->draws) {
+            if (!dg.idx_count) continue;
+            const bool is_hair = (dg.tex_slot == 1);
+            if ((pass == 0 && is_hair) || (pass == 1 && !is_hair)) continue;
+            const int tex = is_hair ? (mdl->hair_tex_id >= 0 ? mdl->hair_tex_id : mdl->body_tex_id) : mdl->body_tex_id;
+            Draw n{};
+            n.tex = tex;
+            n.start = u32(f.idx.size());
+            n.count = dg.idx_count;
+            n.zmode = 1;
+            n.cull = is_hair ? u8(0) : dg.cull;
+            n.point = false;
+            n.cms = 0; n.cmt = 0;
+            n.target = u8(s.target);
+            std::memcpy(n.sc, sc, sizeof sc);
+            n.cb = cb;
+            n.cb.zx[0] = is_hair ? 0.35f : 0.0f;
+            n.cb.mat[0] = enhanced_now ? 6.0f : 1.0f;
+            n.cb.mat[1] = is_hair ? 0.88f : 0.44f;
+            n.cb.mat[2] = is_hair ? 0.0f : 0.08f;
+            n.cb.mat[3] = is_hair ? 0.12f : 0.85f;
+            if (enhanced_now && !is_hair) {
+                const int wid = active_wrestler_id_for_slot(m, slot);
+                if (wid > 0) {
+                    WrestlerMaterial wm{};
+                    if (arcade_wrestlers_material_for_id(wid, wm)) {
+                        n.cb.mat[1] = wm.roughness; n.cb.mat[2] = wm.metallic; n.cb.mat[3] = wm.rim;
+                    }
+                }
+            }
+            n.rm_l = s.other_l; n.rm_h = s.other_h; n.geom = s.geom;
+            const size_t i0 = f.idx.size();
+            f.idx.resize(i0 + dg.idx_count);
+            for (u32 k = 0; k < dg.idx_count; k++) f.idx[i0 + k] = vbase + mdl->indices[dg.idx_start + k];
+            f.draws.push_back(n);
+            span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+        }
+    }
+}
+// [wwe13crowd step 13] the game's own Titantron video frame (the TEX the video pass draws: 16-byte header, 256 colours RGBA 5551,
+// 64 x 64 CI8) as a picture: made when its bytes change (a new frame, 7.5 a second), kept by its bytes as the scene's pictures are
+// (tex_ids_; let go when unused, as they are)
+int w13_game_frame_tex(const Mem& m, u32 base) {
+    if (!readable(base) || !readable(base + 16u + 512u + 4096u)) return 0;
+    const uint64_t hsh = XXH3_64bits_withSeed(m.at(base + 16u), 512u + 4096u, 0x13130013u);
+    auto it = tex_ids_.find(hsh);
+    if (it != tex_ids_.end()) { if (size_t(it->second) < last_use_.size()) last_use_[it->second] = frame_no_; return it->second; }
+    NewTex n; n.id = alloc_tex_id();
+    const int tid = n.id;
+    if (last_use_.size() <= size_t(tid)) last_use_.resize(size_t(tid) + 256, 0);
+    last_use_[tid] = frame_no_; n.w = 64; n.h = 64; n.rgba.resize(64u * 64u * 4u); n.mips = false;
+    u32* out = reinterpret_cast<u32*>(n.rgba.data());
+    for (u32 i = 0; i < 64u * 64u; i++) out[i] = rgba5551(m.u16(base + 16u + 2u * m.u8_(base + 16u + 512u + i))) | 0xFF000000u;   // (opaque, as the video pass draws it)
+    tex_ids_[hsh] = tid;
+    fresh_tex_.push_back(std::move(n));
+    return tid;
+}
+// Draws one piece of the WWE '13 arena in play. The Titantron's movie screens
+// show the entrant's video while one is playing and are otherwise left to the
+// still picture; see the notes inside.
+void w13_piece(const Mem& m, Frame& f, St& s, u32 piece) {
+    w13_sync();
+    s.state_new = true;                                          // (the game's next triangles: a draw of their own)
+    if (!w13_ || !w13_->ok || s.target > 1 || !s.persp) return;
+    if (s.target == 1) tron_live_cur_ = frame_no_;
+    DrawCB cb{};
+    static const int TEX_SHADE[16] = { 1, 8, 4, 7, 1, 7, 4, 7, 1, 8, 4, 7, 1, 7, 4, 7 };
+    std::memcpy(cb.comb, TEX_SHADE, sizeof cb.comb);
+    cb.uv[0] = 1; cb.uv[1] = 1; cb.uv[2] = 0; cb.uv[3] = 0;
+    float W, H; target_size(s, W, H);
+    cb.vp[0] = s.vp_s[0] * 2.0f / W; cb.vp[1] = s.vp_s[1] * 2.0f / H; cb.vp[2] = s.vp_t[0] * 2.0f / W - 1.0f; cb.vp[3] = 1.0f - s.vp_t[1] * 2.0f / H;
+    for (int k = 0; k < 4; k++) { cb.prim[k] = 1; cb.env[k] = 1; }
+    cb.zx[0] = 0.3f;
+    cb.mat[0] = 2.0f; cb.mat[1] = 0.60f; cb.mat[2] = 0.25f; cb.mat[3] = 0.0f;
+    float sc[4]; scissor_of(s, sc);
+    // [wwe13crowd step 13] The Titantron's screens. While the Titantron's own feature shows the entrant's video (its video pass drew
+    // it into the Titantron's picture this frame or the last: tron_video_), each movie screen is drawn with it, filling the screen
+    // with a centre crop to the screen's own shape (native_video_crop: never stretched, never bars) -- a native video's decoded
+    // picture itself (texture -4, its own shape), else the game's own video frame the pass drew (w13_game_frame_tex; its shape
+    // 4 : 3, as the game's full-screen Titantron shows its frames) -- unlit, as WWE '13's movie screens are; the screen's still
+    // picture (match-only) isn't drawn then, as WWE '13 shows its movie part in the still's place in events. Otherwise -- no video
+    // (none of his own, the option off, out of the entrances) -- the screens aren't drawn and the still picture is, as before.
+    int screen_tex = 0; float screen_aspect = 0; bool screen_on = false, tt_w13_split = false;
+    const bool vid_fresh = (tron_video_.frame != ~0ull && frame_no_ - tron_video_.frame <= 2u);
+    const bool live_fresh = (s.target == 0 && tron_live_ != ~0ull && frame_no_ - tron_live_ <= 2u);
+    // Prefer live second camera whenever it is at least as recent as the video pass (prevents 2-frame
+    // stale entrance video override when Story Mode transitions to live backstage 3D speaker camera).
+    if (live_fresh && (!vid_fresh || tron_live_ >= tron_video_.frame)) {
+        screen_tex = -1; screen_aspect = 2.0f; screen_on = true;
+    } else if (vid_fresh) {
+        if (tron_video_.native) {
+            const std::shared_ptr<const arcade_media::Picture> pic = arcade_media_video_picture();
+            if (pic && pic->width > 0 && pic->height > 0) {
+                screen_tex = -4;
+                tt_w13_split = (pic->width == 224 && pic->height == 192);
+                screen_aspect = tt_w13_split ? (224.0f / 132.0f) : (float(pic->width) / float(pic->height));
+                screen_on = true;
+            }
+        } else if (const int t = w13_game_frame_tex(m, tron_video_.game_frame); t > 0) { screen_tex = t; screen_aspect = 4.0f / 3.0f; screen_on = true; }
+    }
+    const bool wall_on = (arcade_media_wall_picture() != nullptr);
+    const bool wall_is_wrestler = arcade_media_wall_is_wrestler();
+    const bool arena_wall_on = (arcade_media_arena_wall_picture() != nullptr);
+    const bool banner_on = (arcade_media_banner_picture() != nullptr);
+    bool has_split_tron = false, has_arena_wall = false, has_wrestler_wall = false, has_mini_still = false;
+    for (const auto& d : w13_->draws) {
+        if (!(d.flags & W13_MOVIE_SCREEN)) continue;
+        const u32 r = (d.flags >> W13_SCREEN_ROLE_SHIFT) & 7u;
+        if (r == W13_ROLE_TITANTRON_SPLIT) has_split_tron = true;
+        else if (r == W13_ROLE_WALL_ARENA) has_arena_wall = true;
+        else if (r == W13_ROLE_WALL_WRESTLER) has_wrestler_wall = true;
+        else if (r == W13_ROLE_MINI_ARENA && d.tex >= 0) has_mini_still = true;
+    }
+    static int screen_said = 0;
+    const int say = !screen_on ? 0 : screen_tex == -4 ? 1 : screen_tex == -1 ? 3 : 2;
+    if (s.target == 0 && screen_said != say) {
+        bool any = false; for (const auto& d : w13_->draws) if (d.flags & W13_MOVIE_SCREEN) any = true;
+        if (any) { fprintf(stderr, "[view] the arena's screens: %s\n", say == 1 ? "the entrant's video (native)" : say == 2 ? "the entrant's video (the game's own frames)" : say == 3 ? "the live second camera" : "their still pictures"); fflush(stderr); }
+        screen_said = say;
+    }
+    const bool crowd_phase = ((frame_no_ / 10u) & 1u) != 0u;
+    const bool show_opening_active = native::show_opening_is_active();
+    for (const auto& d : w13_->draws) {
+        if (d.piece != piece || !d.count) continue;
+        if (show_opening_active && (d.flags & W13_OVERHEAD_RIG)) continue;
+        if ((d.flags & W13_CROWD_FRAME_A) && crowd_phase) continue;
+        if ((d.flags & W13_CROWD_FRAME_B) && !crowd_phase) continue;
+        const u32 srole = (d.flags >> W13_SCREEN_ROLE_SHIFT) & 7u;
+        if (d.flags & W13_SCREEN_STILL) {
+            const bool role_covered =
+                (srole == W13_ROLE_TITANTRON || srole == W13_ROLE_TITANTRON_SPLIT) ? screen_on :
+                (srole == W13_ROLE_WALL_WRESTLER || srole == W13_ROLE_WALL_ARENA) ? (wall_is_wrestler ? wall_on : arena_wall_on) :
+                (srole == W13_ROLE_MINI_WRESTLER || srole == W13_ROLE_MINI_ARENA) ? (tt_w13_split || arena_wall_on || has_mini_still) :
+                (srole == W13_ROLE_BANNER) ? banner_on : screen_on;
+            if (role_covered) continue;
+        }
+        if (d.flags & W13_MOVIE_SCREEN) {
+            int use_tex = 0;
+            bool preserve_uv = true;
+            float u0 = 0.0f, u1 = 1.0f, v0 = 0.0f, v1 = 1.0f;
+            u8 cms = 2, cmt = 2;
+            if (srole == W13_ROLE_TITANTRON_SPLIT) {
+                if (!screen_on || !tt_w13_split) continue;
+                use_tex = screen_tex; preserve_uv = true; cms = 2; cmt = 2;
+            } else if (srole == W13_ROLE_TITANTRON) {
+                if (!screen_on) continue;
+                if (tt_w13_split && has_split_tron) continue;
+                use_tex = screen_tex;
+                if (tt_w13_split) {
+                    preserve_uv = false; u0 = 0.0f; u1 = 1.0f; v0 = 0.0f; v1 = 0.6875f;
+                } else {
+                    preserve_uv = true;
+                }
+                cms = 2; cmt = 2;
+            } else if (srole == W13_ROLE_WALL_WRESTLER) {
+                if (wall_is_wrestler) {
+                    if (!wall_on) continue;
+                    use_tex = -6;
+                } else {
+                    if (has_arena_wall || !arena_wall_on) continue;
+                    use_tex = -8;
+                }
+                preserve_uv = true; cms = 2; cmt = 2;
+            } else if (srole == W13_ROLE_WALL_ARENA) {
+                if (wall_is_wrestler) {
+                    if (has_wrestler_wall) continue;
+                    // WWE '12 arenas have WALL_A only (no separate WALL_W): show wrestler walltron (or arena fallback)!
+                    if (wall_on) use_tex = -6;
+                    else if (arena_wall_on) use_tex = -8;
+                    else if (d.tex >= 0) use_tex = d.tex;
+                    else continue;
+                } else if (d.tex >= 0) {
+                    use_tex = d.tex;
+                } else {
+                    if (!arena_wall_on) continue;
+                    use_tex = -8;
+                }
+                preserve_uv = true; cms = 2; cmt = 2;
+            } else if (srole == W13_ROLE_MINI_WRESTLER) {
+                if (!tt_w13_split) continue;
+                use_tex = -4; preserve_uv = true; cms = 2; cmt = 2;
+            } else if (srole == W13_ROLE_MINI_ARENA) {
+                if (tt_w13_split) continue;
+                if (d.tex >= 0) {
+                    use_tex = d.tex;
+                } else {
+                    if (!arena_wall_on) continue;
+                    use_tex = -8;
+                }
+                preserve_uv = true; cms = 2; cmt = 2;
+            } else if (srole == W13_ROLE_BANNER) {
+                if (!banner_on) continue;
+                use_tex = -7; preserve_uv = true; cms = 0; cmt = 2;
+            } else {
+                continue;
+            }
+            Draw n{}; n.tex = use_tex; n.start = u32(f.idx.size()); n.count = d.count; n.zmode = 1; n.cull = 0; n.point = false; n.cms = cms; n.cmt = cmt;
+            n.target = u8(s.target); std::memcpy(n.sc, sc, sizeof sc); n.cb = cb; n.rm_l = s.other_l; n.rm_h = s.other_h; n.geom = s.geom;
+            n.cb.mat[0] = 3.0f; n.cb.mat[1] = 0.32f; n.cb.mat[2] = 0.0f; n.cb.mat[3] = (srole == W13_ROLE_TITANTRON || srole == W13_ROLE_TITANTRON_SPLIT) ? 1.36f : 1.28f;
+            const u32 base = u32(f.v.size());
+            for (u32 k = 0; k < d.count; k++) {
+                V v = w13_->v[w13_->idx[d.first + k]];
+                v.xf = s.xf; v.r = v.g = v.b = v.a = 255;                 // (unlit: the video's own colours)
+                if (!preserve_uv) {
+                    v.s = u0 + v.s * (u1 - u0); v.t = v0 + v.t * (v1 - v0);
+                }
+                f.v.push_back(v);
+            }
+            for (u32 k = 0; k < d.count; k++) f.idx.push_back(base + k);
+            f.draws.push_back(n); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+            if (use_tex >= 0 && size_t(use_tex) < last_use_.size()) last_use_[use_tex] = frame_no_;
+            continue;
+        }
+        Draw n{}; n.tex = d.tex; n.start = u32(f.idx.size()); n.count = d.count; n.zmode = 1;
+        // (maker 17) YOBJ single-sided materials (GX_CULL_BACK: DRAW_CULL_BACK) have CW front faces in D3D12/Vulkan
+        // (FrontCounterClockwise = TRUE), so cull = 2 (CULL_FRONT: culls CCW back faces) keeps front faces and hides back faces
+        // on coplanar two-sided banners (pid 180..183). Two-sided materials (material +0xC bit 0 set) keep cull = 0.
+        n.cull = (d.flags & W13_CULL_BACK) ? u8(2) : u8(0); n.point = false;
+        n.cms = u8((d.flags >> W13_CMS_SHIFT) & 3u); n.cmt = u8((d.flags >> W13_CMT_SHIFT) & 3u);
+        n.target = u8(s.target); std::memcpy(n.sc, sc, sizeof sc); n.cb = cb; n.rm_l = s.other_l; n.rm_h = s.other_h; n.geom = s.geom;
+        const bool is_outdoor_sky = arcade_arenas_outdoor_active() && d.piece == 0u && d.amb == 0xFFFFFFu;
+        if (d.flags & 1u) {
+            n.cb.mat[0] = 3.0f; n.cb.mat[1] = 0.4f; n.cb.mat[2] = 0.0f; n.cb.mat[3] = 0.85f;
+        } else if (is_outdoor_sky) {
+            // Outdoor daylight sky dome (e.g. Tribute to the Troops mb_sky): full-bright true sky colors
+            // without indoor spotlight falloff, dark arena haze, or entrance dimming.
+            n.cb.mat[0] = 3.0f; n.cb.mat[1] = 0.5f; n.cb.mat[2] = 0.0f; n.cb.mat[3] = 1.0f;
+        } else {
+            n.cb.mat[0] = 2.0f; n.cb.mat[1] = 0.78f; n.cb.mat[2] = 0.08f; n.cb.mat[3] = 0.0f;
+        }
+        if (d.flags & 3u) { n.zmode = 3; n.cb.zx[0] = (d.flags & 1u) ? 0.0005f : 0.004f; n.add = (d.flags & 1u) ? 1 : 0; }
+        if (w13_->version >= 4 && (d.flags & 3u) && !(d.flags & 4u)) n.zmode = 1;   // (version 4: a blended part writes depth unless "z")
+        const float rig_a = (d.flags & W13_OVERHEAD_RIG) ? d.fade_alpha : 1.0f;
+        if (rig_a <= 0.03f) continue;
+        const bool rig_faded = (rig_a < 0.98f);
+        if (rig_faded) {
+            n.zmode = 3;
+            n.cb.zx[0] = std::min(n.cb.zx[0], 0.02f);
+        }
+        const u32 base = u32(f.v.size());
+        if (w13_->version >= 5) w13_lit(f, s, d, is_outdoor_sky);
+        else for (u32 k = 0; k < d.count; k++) { V v = w13_->v[w13_->idx[d.first + k]]; v.xf = s.xf; f.v.push_back(v); }
+        if (rig_faded) {
+            for (u32 k = 0; k < d.count; k++) {
+                V& q = f.v[size_t(base + k)];
+                q.a = u8(std::clamp(int(float(q.a) * rig_a + 0.5f), 0, 255));
+            }
+        }
+        for (u32 k = 0; k < d.count; k++) f.idx.push_back(base + k);
+        if ((d.flags & 3u) || rig_faded) w13_late_.push_back(n);
+        else { f.draws.push_back(n); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false }); }
+        if (size_t(n.tex) < last_use_.size()) last_use_[n.tex] = frame_no_;
+    }
+    if (piece == wwe13_arena_piece_crowd) w13s_draw(f, s);     // (wwe13crowd step 4: the stands' cards with the crowd's piece)
+}
+// (at the list's end: its pieces' see-through draws)
+void w13_late(Frame& f) {
+    for (const Draw& d : w13_late_) { f.draws.push_back(d); span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false }); }
+    w13_late_.clear();
+}
+}  // namespace
+
+
+// ---- WWE '13 volumetric ground smoke/fog during atmospheric entrances (smoke.w13f extracted from player's disc) ----
+namespace {
+struct EntFogState {
+    int style = 0;
+    float ax = 0.0f, ay = 0.0f, az = 0.0f;
+    float stage_z = 2200.0f, stage_y = 160.0f;
+    bool active = false;
+};
+std::mutex fog_mtx_;
+EntFogState fog_state_{};
+bool fog_tex_checked_ = false;
+bool fog_tex_avail_ = false;
+bool fog_tex_uploaded_ = false;
+int fog_tex_id_ = -1;
+u32 fog_tex_w_ = 0, fog_tex_h_ = 0;
+std::vector<u8> fog_tex_rgba_;
+
+// Looks, once, for the entrance smoke picture (content\wwe13_fx\smoke.w13f)
+// and prepares it while preserving WWE '13 Smoke0001's genuine organic cloud wispiness.
+static void fog_check_file() {
+    if (fog_tex_checked_) return;
+    fog_tex_checked_ = true;
+    const std::filesystem::path p = arcade::program_folder() / "content" / "wwe13_fx" / "smoke.w13f";
+    std::ifstream in(p, std::ios::binary);
+    if (!in) return;
+    char magic[4] = {};
+    u32 hdr[3] = {};
+    if (!in.read(magic, 4) || std::memcmp(magic, "W13F", 4) != 0) return;
+    if (!in.read(reinterpret_cast<char*>(hdr), sizeof(hdr))) return;
+    if (hdr[0] != 1u || hdr[1] == 0u || hdr[2] == 0u || hdr[1] > 512u || hdr[2] > 512u) return;
+    const size_t bytes = size_t(hdr[1]) * size_t(hdr[2]) * 4u;
+    std::vector<u8> px(bytes);
+    if (!in.read(reinterpret_cast<char*>(px.data()), std::streamsize(bytes))) return;
+    const int W = int(hdr[1]), H = int(hdr[2]);
+    // Light 3x3 smoothing pass on raw Smoke0001 alpha only to remove 64x64 pixel stair-stepping
+    // without erasing the wispy curls and dark internal cloud pockets.
+    std::vector<float> a_raw(size_t(W) * size_t(H)), a_soft(size_t(W) * size_t(H));
+    for (int i = 0; i < W * H; i++) a_raw[i] = float(px[size_t(i) * 4u + 3u]) / 255.0f;
+    for (int y = 0; y < H; y++) {
+        for (int x = 0; x < W; x++) {
+            float sum = 0.0f, wsum = 0.0f;
+            for (int dy = -1; dy <= 1; dy++) {
+                const int yy = std::clamp(y + dy, 0, H - 1);
+                for (int dx = -1; dx <= 1; dx++) {
+                    const int xx = std::clamp(x + dx, 0, W - 1);
+                    const float kw = (dx == 0 && dy == 0) ? 8.0f : ((dx == 0 || dy == 0) ? 2.0f : 1.0f);
+                    sum += a_raw[size_t(yy) * size_t(W) + size_t(xx)] * kw;
+                    wsum += kw;
+                }
+            }
+            a_soft[size_t(y) * size_t(W) + size_t(x)] = sum / wsum;
+        }
+    }
+    for (int y = 0; y < H; y++) {
+        const float ny = (float(y) + 0.5f) / float(H) * 2.0f - 1.0f;
+        const float top_lit = 1.0f - (float(y) + 0.5f) / float(H);  // 1 at top of wisp, 0 at base
+        for (int x = 0; x < W; x++) {
+            const float nx = (float(x) + 0.5f) / float(W) * 2.0f - 1.0f;
+            const float r = std::sqrt(nx * nx + ny * ny);
+            // Outer border safety fade only (r > 0.72): leaves Smoke0001's full organic silhouette intact.
+            const float eg = std::clamp((1.0f - r) / 0.28f, 0.0f, 1.0f);
+            const float edge_guard = eg * eg * (3.0f - 2.0f * eg);
+            const size_t idx = size_t(y) * size_t(W) + size_t(x);
+            const float wisp = std::clamp(a_soft[idx], 0.0f, 1.0f);
+            // Subtle volumetric self-shadowing in RGB: wispy upper tendrils catch overhead light,
+            // denser lower folds hold soft shadow so overlapping fog reads like 3D dry-ice mist.
+            const float shade_f = std::clamp(0.62f + 0.24f * top_lit + 0.18f * std::sqrt(wisp), 0.55f, 1.0f);
+            const u8 shade = u8(std::clamp(shade_f * 255.0f, 0.0f, 255.0f));
+            px[idx * 4u + 0u] = shade;
+            px[idx * 4u + 1u] = shade;
+            px[idx * 4u + 2u] = shade;
+            const float a = std::pow(wisp, 1.35f) * std::pow(edge_guard, 1.6f);
+            px[idx * 4u + 3u] = u8(std::clamp(a * 255.0f, 0.0f, 255.0f));
+        }
+    }
+    fog_tex_w_ = hdr[1];
+    fog_tex_h_ = hdr[2];
+    fog_tex_rgba_ = std::move(px);
+    fog_tex_avail_ = true;
+    fprintf(stderr, "[view] WWE '13 entrance fog texture loaded (%ux%u)\n", fog_tex_w_, fog_tex_h_);
+}
+
+// Draws entrance dry-ice ground fog as two physically grounded alpha-blended layers:
+//   1) Ground-parallel drifting mist blankets hugging the stage deck, ramp slope, and ringside floor
+//      (strictly outside the ring apron so fog never slices through ring geometry).
+//   2) Low-lying rotating wispy curls anchored to the floor with soft upward fade.
+// Uses floating-point PRIM.a opacity + smooth near-camera fade so edges dissolve seamlessly to zero.
+static void w13_fog_draw(Frame& f) {
+    if (!atmosphere_on_.load(std::memory_order_relaxed)) return;
+    EntFogState st{};
+    { std::lock_guard<std::mutex> lk(fog_mtx_); st = fog_state_; }
+    if (!st.active || st.style <= 0) return;
+    fog_check_file();
+    if (!fog_tex_avail_ || !f.cam[0].valid || !see_ok_) return;
+
+    if (!fog_tex_uploaded_) {
+        fog_tex_id_ = alloc_tex_id();
+        NewTex nt{};
+        nt.id = fog_tex_id_;
+        nt.w = int(fog_tex_w_);
+        nt.h = int(fog_tex_h_);
+        nt.rgba = fog_tex_rgba_;
+        fresh_tex_.push_back(std::move(nt));
+        fog_tex_uploaded_ = true;
+    }
+
+    const Draw* ref_draw = nullptr;
+    for (const Draw& d : f.draws) {
+        if (d.target == 0 && (d.zmode & 3u) != 0 && d.count > 0) { ref_draw = &d; break; }
+    }
+    if (!ref_draw) return;
+
+    float Vm[16];
+    mul4(f.cam[0].vp, see_ip_, Vm);
+    auto norm3 = [](float& x, float& y, float& z) {
+        const float l = std::sqrt(x * x + y * y + z * z);
+        if (l > 1e-5f) { x /= l; y /= l; z /= l; }
+    };
+    float rx = Vm[0], ry = Vm[4], rz = Vm[8];
+    float ux = Vm[1], uy = Vm[5], uz = Vm[9];
+    norm3(rx, ry, rz);
+    norm3(ux, uy, uz);
+
+    const u32 xf_idx = u32(f.xf.size());
+    Xf xf{};
+    xf.target = 0;
+    xf.kind = 0;
+    std::memcpy(xf.direct, f.cam[0].vp, 64);
+    f.xf.push_back(xf);
+
+    // Subtle theatrical dry-ice tint harmonised with live entrance rig lighting (ent_light_).
+    float cr = 0.42f, cg = 0.48f, cb_c = 0.68f, master_a = 0.34f;
+    if (st.style == 2) { cr = 0.64f; cg = 0.20f; cb_c = 0.16f; master_a = 0.30f; }
+    else if (st.style == 3) { cr = 0.48f; cg = 0.28f; cb_c = 0.46f; master_a = 0.30f; }
+    const float lr = std::clamp(ent_light_[0], 0.28f, 1.20f);
+    const float lg = std::clamp(ent_light_[1], 0.28f, 1.20f);
+    const float lb = std::clamp(ent_light_[2], 0.28f, 1.20f);
+    cr = std::clamp(cr * (0.58f + 0.42f * lr), 0.06f, 0.85f);
+    cg = std::clamp(cg * (0.58f + 0.42f * lg), 0.06f, 0.85f);
+    cb_c = std::clamp(cb_c * (0.58f + 0.42f * lb), 0.06f, 0.90f);
+
+    const float cam_x = -(Vm[0] * Vm[12] + Vm[1] * Vm[13] + Vm[2] * Vm[14]);
+    const float cam_y = -(Vm[4] * Vm[12] + Vm[5] * Vm[13] + Vm[6] * Vm[14]);
+    const float cam_z = -(Vm[8] * Vm[12] + Vm[9] * Vm[13] + Vm[10] * Vm[14]);
+
+    struct FogQuad {
+        float dist2;
+        V v[4];
+    };
+    std::vector<FogQuad> quads;
+    quads.reserve(96);
+
+    const u8 R = u8(std::clamp(cr * 255.0f, 0.0f, 255.0f));
+    const u8 G = u8(std::clamp(cg * 255.0f, 0.0f, 255.0f));
+    const u8 B = u8(std::clamp(cb_c * 255.0f, 0.0f, 255.0f));
+    const float su[4] = { 0.0f, 1.0f, 1.0f, 0.0f };
+    const float sv[4] = { 1.0f, 1.0f, 0.0f, 0.0f };
+
+    // Layer 1: ground-hugging cloud sheet lying parallel to stage/ramp/floor (slope_yz = dy/dz).
+    auto emit_ground_sheet = [&](float cx, float cy, float cz, float rad_x, float rad_z, float slope_yz, float ang, float alpha_k) {
+        const float dx = cx - cam_x, dy = cy - cam_y, dz = cz - cam_z;
+        const float dist2 = dx * dx + dy * dy + dz * dz;
+        const float dist = std::sqrt(dist2);
+        const float near_fade = std::clamp((dist - 220.0f) / 260.0f, 0.0f, 1.0f);
+        const float a_val = alpha_k * near_fade;
+        if (a_val <= 0.01f) return;
+        const float ca = std::cos(ang), sa = std::sin(ang);
+        const float inv_sl = 1.0f / std::sqrt(1.0f + slope_yz * slope_yz);
+        // Tangent basis on the sloped ground plane: T1 = (1, 0, 0), T2 = (0, slope*inv_sl, inv_sl)
+        const float ax_x = ca * rad_x, ax_y = sa * slope_yz * inv_sl * rad_x, ax_z = sa * inv_sl * rad_x;
+        const float az_x = -sa * rad_z, az_y = ca * slope_yz * inv_sl * rad_z, az_z = ca * inv_sl * rad_z;
+        const u8 A = u8(std::clamp(a_val * 255.0f, 0.0f, 255.0f));
+        const float sx[4] = { -1.0f, 1.0f, 1.0f, -1.0f }, sz_q[4] = { -1.0f, -1.0f, 1.0f, 1.0f };
+        FogQuad fq{}; fq.dist2 = dist2;
+        for (int k = 0; k < 4; ++k) {
+            const float vx = cx + ax_x * sx[k] + az_x * sz_q[k];
+            const float vy = cy + ax_y * sx[k] + az_y * sz_q[k];
+            const float vz = cz + ax_z * sx[k] + az_z * sz_q[k];
+            fq.v[k] = { vx, vy, vz, vx, vy, vz, su[k], sv[k], R, G, B, A, xf_idx };
+        }
+        quads.push_back(fq);
+    };
+
+    // Layer 2: compact low-lying wispy curl rising gently from floor_y with soft vertical fade.
+    auto emit_low_wisp = [&](float cx, float floor_y, float cz, float radius, float ang, float alpha_k) {
+        const float cy = floor_y + radius * 0.42f;
+        const float dx = cx - cam_x, dy = cy - cam_y, dz = cz - cam_z;
+        const float dist2 = dx * dx + dy * dy + dz * dz;
+        const float dist = std::sqrt(dist2);
+        const float near_fade = std::clamp((dist - 250.0f) / 280.0f, 0.0f, 1.0f);
+        const float a_val = alpha_k * near_fade;
+        if (a_val <= 0.01f) return;
+        // Horizontal screen-right axis + upright world-up axis tilted softly toward camera up
+        float hr_x = rx, hr_z = rz;
+        const float hl = std::sqrt(hr_x * hr_x + hr_z * hr_z);
+        if (hl > 1e-4f) { hr_x /= hl; hr_z /= hl; } else { hr_x = 1.0f; hr_z = 0.0f; }
+        const float ca = std::cos(ang * 0.25f), sa = std::sin(ang * 0.25f);
+        const float rw = radius * 1.35f, rh = radius * 0.34f;
+        const float bx = hr_x * ca * rw, by = sa * 0.12f * rw, bz = hr_z * ca * rw;
+        float tx = ux * 0.28f * rh, ty = (0.72f + uy * 0.28f) * rh, tz = uz * 0.28f * rh;
+        if (ty < rh * 0.72f) ty = rh * 0.72f;
+        const u8 A_bot = u8(std::clamp(a_val * 255.0f, 0.0f, 255.0f));
+        const u8 A_top = u8(std::clamp(a_val * 0.32f * 255.0f, 0.0f, 255.0f));
+        const float sx[4] = { -1.0f, 1.0f, 1.0f, -1.0f }, sy_q[4] = { -0.78f, -0.78f, 1.0f, 1.0f };
+        FogQuad fq{}; fq.dist2 = dist2;
+        for (int k = 0; k < 4; ++k) {
+            const float vx = cx + bx * sx[k] + tx * sy_q[k];
+            const float vy = std::max(floor_y + 1.5f, cy + by * sx[k] + ty * sy_q[k]);
+            const float vz = cz + bz * sx[k] + tz * sy_q[k];
+            fq.v[k] = { vx, vy, vz, vx, vy, vz, su[k], sv[k], R, G, B, (k < 2) ? A_bot : A_top, xf_idx };
+        }
+        quads.push_back(fq);
+    };
+
+    const float t_sec = float(frame_no_) / 30.0f;
+    const float sz = std::clamp(st.stage_z, 1200.0f, 2900.0f);
+    const float sy = std::clamp(st.stage_y, 60.0f, 220.0f);
+    const float ramp_foot = 780.0f;
+    const float ramp_top = std::max(sz - 190.0f, ramp_foot + 420.0f);
+    const float ramp_slope = sy / std::max(ramp_top - ramp_foot, 400.0f);
+
+    // 1) Stage deck: layered horizontal drifting dry-ice blankets + subtle low curls
+    for (int i = 0; i < 18; i++) {
+        const float fi = float(i);
+        const float life = std::fmod(t_sec * 0.085f + fi * 0.173f, 1.0f);
+        const float fade = std::sin(life * 3.14159265f);
+        const float dir = (i & 1) ? 1.0f : -1.0f;
+        const float x = std::sin(fi * 2.31f + t_sec * 0.11f) * 290.0f + (life - 0.5f) * 110.0f * dir;
+        const float z = sz - 150.0f + std::cos(fi * 1.63f) * 140.0f - life * 85.0f;
+        const float y = sy + 4.0f + float(i % 4) * 3.2f;
+        const float rad = 95.0f + life * 48.0f + std::sin(fi * 1.9f) * 16.0f;
+        emit_ground_sheet(x, y, z, rad * 1.18f, rad * 0.98f, 0.0f, fi * 1.17f + t_sec * 0.12f * dir, fade * 0.88f);
+        if ((i % 3) == 0) {
+            emit_low_wisp(x * 0.88f, sy, z - 25.0f, 82.0f + life * 32.0f, fi * 1.7f + t_sec * 0.15f * dir, fade * 0.32f);
+        }
+    }
+
+    // 2) Entrance ramp: ground-hugging mist flowing smoothly down the sloped ramp surface
+    for (int i = 0; i < 14; i++) {
+        const float fi = float(i);
+        const float life = std::fmod(t_sec * 0.075f + fi / 14.0f, 1.0f);
+        const float fade = std::sin(life * 3.14159265f);
+        const float z = ramp_foot + (1.0f - life) * (ramp_top - ramp_foot);
+        const float ramp_y = std::clamp((z - ramp_foot) / std::max(ramp_top - ramp_foot, 400.0f), 0.0f, 1.0f) * sy;
+        const float x = std::sin(fi * 2.71f + t_sec * 0.16f) * 105.0f;
+        const float rad = 82.0f + life * 38.0f + std::cos(fi * 1.5f) * 14.0f;
+        const float dir = (i & 1) ? 1.0f : -1.0f;
+        emit_ground_sheet(x, ramp_y + 4.5f + float(i % 3) * 2.8f, z, rad * 1.10f, rad * 0.96f, ramp_slope, fi * 1.33f - t_sec * 0.14f * dir, fade * 0.78f);
+        if ((i % 3) == 0) {
+            emit_low_wisp(x, ramp_y, z, 52.0f + life * 22.0f, fi * 1.1f + t_sec * 0.11f * dir, fade * 0.45f);
+        }
+    }
+
+    // 3) Ringside floor: mist pooling softly AROUND the outside of the ring (never slicing through the apron)
+    for (int i = 0; i < 14; i++) {
+        const float fi = float(i);
+        const float life = std::fmod(t_sec * 0.08f + fi * 0.213f, 1.0f);
+        const float fade = std::sin(life * 3.14159265f);
+        const float orbit = fi * (6.2831853f / 14.0f) + t_sec * 0.045f;
+        const float dist = 435.0f + std::sin(fi * 2.1f) * 45.0f + life * 30.0f;
+        const float x = std::cos(orbit) * dist;
+        const float z = std::sin(orbit) * dist;
+        // Skip anything whose center is inside the ring apron box [-320, +320]
+        if (std::fabs(x) < 330.0f && std::fabs(z) < 330.0f) continue;
+        const float rad = 88.0f + life * 36.0f;
+        const float dir = (i & 1) ? 1.0f : -1.0f;
+        emit_ground_sheet(x, 4.0f + float(i % 3) * 3.0f, z, rad * 1.12f, rad * 0.94f, 0.0f, fi * 0.95f + t_sec * 0.10f * dir, fade * 0.68f);
+    }
+
+    if (quads.empty()) return;
+    // Sort back-to-front so alpha-blended mist layers compose smoothly without popping.
+    std::sort(quads.begin(), quads.end(), [](const FogQuad& a, const FogQuad& b) { return a.dist2 > b.dist2; });
+
+    const u32 idx_start = u32(f.idx.size());
+    for (const FogQuad& fq : quads) {
+        const u32 base = u32(f.v.size());
+        for (int k = 0; k < 4; ++k) f.v.push_back(fq.v[k]);
+        for (u32 q : { 0u, 1u, 2u, 0u, 2u, 3u }) f.idx.push_back(base + q);
+    }
+
+    Draw d{};
+    d.tex = fog_tex_id_; d.start = idx_start; d.count = u32(f.idx.size()) - idx_start;
+    d.zmode = 3; d.cull = 0; d.point = false; d.cms = 2; d.cmt = 2; d.add = 0; d.target = 0;
+    d.sc[0] = 0.0f; d.sc[1] = 0.0f; d.sc[2] = 1.0f; d.sc[3] = 1.0f;
+    // Cycle 0: TEX0 * SHADE (rgb & a); Cycle 1: rgb=COMBINED, a=COMBINED_A * PRIM_A (smooth float opacity)
+    static const int TEX_SHADE_PRIMA[16] = { 1, 8, 4, 7,  1, 7, 4, 7,  8, 8, 8, 0,  0, 7, 3, 7 };
+    std::memcpy(d.cb.comb, TEX_SHADE_PRIMA, sizeof(d.cb.comb));
+    std::memcpy(d.cb.vp, ref_draw->cb.vp, sizeof(d.cb.vp));
+    d.cb.uv[0] = 1.0f; d.cb.uv[1] = 1.0f; d.cb.uv[2] = 0.0f; d.cb.uv[3] = 0.0f;
+    d.cb.prim[0] = 1.0f; d.cb.prim[1] = 1.0f; d.cb.prim[2] = 1.0f; d.cb.prim[3] = master_a;
+    for (int k = 0; k < 4; k++) d.cb.env[k] = 1.0f;
+    d.cb.zx[0] = 0.0f;
+    d.cb.mat[0] = 3.0f; d.cb.mat[1] = 0.5f; d.cb.mat[2] = 0.0f; d.cb.mat[3] = 1.0f;
+    f.draws.push_back(d);
+    span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+    if (size_t(d.tex) < last_use_.size()) last_use_[d.tex] = frame_no_;
+}
+
+// Procedural volumetric arena spotlight beams (Enhanced Native Mode + F2 ARENA ATMOSPHERE = ON).
+// Soft additive shafts anchored to the actual stage rigging (entrances) or high arena rafters (matches),
+// with grazing-angle attenuation and floating-point PRIM.a opacity so edges fade smoothly to zero.
+static int atmo_beam_tex_id_ = -1;
+static void draw_arena_atmosphere(Frame& f) {
+    if (!atmosphere_on_.load(std::memory_order_relaxed)) return;
+    if (pic_graphics.load(std::memory_order_relaxed) == 0) return;
+    if (!f.cam[0].valid || !see_ok_) return;
+    const int32_t fe_mode = nm::host::front_end_mode();
+    const int16_t mscr = nm::host::menu_screen();
+    const bool is_entrance = (fe_mode == 0 && mscr == 42);
+    const bool is_match = (fe_mode == -2 || fe_mode == -6);
+    if (!is_entrance && !is_match) return;
+    if (nm::host::match_venue() >= 10) return;  // arena bowls only (not backstage rooms)
+
+    const Draw* ref_draw = nullptr;
+    for (const Draw& d : f.draws) {
+        if (d.target == 0 && (d.zmode & 3u) != 0 && d.count > 0 && d.cb.mat[0] >= 0.5f) { ref_draw = &d; break; }
+    }
+    if (!ref_draw) return;
+
+    if (atmo_beam_tex_id_ < 0) {
+        atmo_beam_tex_id_ = alloc_tex_id();
+        NewTex nt{};
+        nt.id = atmo_beam_tex_id_;
+        nt.w = 128; nt.h = 128;
+        nt.rgba.resize(128u * 128u * 4u);
+        for (int y = 0; y < 128; ++y) {
+            const float v = (float(y) + 0.5f) / 128.0f;  // 0 = lamp fixture, 1 = air dissipation
+            const float top_in = std::clamp(v / 0.18f, 0.0f, 1.0f);
+            const float top_s = top_in * top_in * (3.0f - 2.0f * top_in);
+            const float bot_out = std::clamp((1.0f - v) / 0.82f, 0.0f, 1.0f);
+            const float vf = top_s * std::pow(bot_out, 2.1f);
+            for (int x = 0; x < 128; ++x) {
+                const float u = ((float(x) + 0.5f) / 128.0f) * 2.0f - 1.0f;
+                const float edge = std::clamp((1.0f - std::fabs(u)) / 0.24f, 0.0f, 1.0f);
+                const float es = edge * edge * (3.0f - 2.0f * edge);
+                // Perceptual-linear Gaussian (pow 2.2) so after sRGB gamma decode in ps_tonemap
+                // the volumetric beam feathers invisibly to zero with zero visible quad edges.
+                const float hf = std::exp(-u * u * 5.5f) * es;
+                const float a_lin = std::pow(std::clamp(vf * hf, 0.0f, 1.0f), 2.2f);
+                const u8 a = u8(std::clamp(a_lin * 255.0f, 0.0f, 255.0f));
+                const size_t p = (size_t(y) * 128u + size_t(x)) * 4u;
+                nt.rgba[p + 0] = 255u; nt.rgba[p + 1] = 255u; nt.rgba[p + 2] = 255u; nt.rgba[p + 3] = a;
+            }
+        }
+        fresh_tex_.push_back(std::move(nt));
+    }
+
+    float Vm[16];
+    mul4(f.cam[0].vp, see_ip_, Vm);
+    const float cam_x = -(Vm[0] * Vm[12] + Vm[1] * Vm[13] + Vm[2] * Vm[14]);
+    const float cam_y = -(Vm[4] * Vm[12] + Vm[5] * Vm[13] + Vm[6] * Vm[14]);
+    const float cam_z = -(Vm[8] * Vm[12] + Vm[9] * Vm[13] + Vm[10] * Vm[14]);
+
+    const u32 xf_idx = u32(f.xf.size());
+    Xf xf{}; xf.target = 0; xf.kind = 0;
+    std::memcpy(xf.direct, f.cam[0].vp, 64);
+    f.xf.push_back(xf);
+
+    const u32 idx_start = u32(f.idx.size());
+    const float t_sec = float(frame_no_) / 30.0f;
+
+    auto emit_beam = [&](float x0, float y0, float z0, float x1, float y1, float z1,
+                         float w0, float w1, float r, float g, float b, float alpha_norm) {
+        float ax = x1 - x0, ay = y1 - y0, az = z1 - z0;
+        const float al = std::sqrt(ax * ax + ay * ay + az * az);
+        if (al < 10.0f) return;
+        ax /= al; ay /= al; az /= al;
+        const float mx = 0.5f * (x0 + x1), my = 0.5f * (y0 + y1), mz = 0.5f * (z0 + z1);
+        const float vx = cam_x - mx, vy = cam_y - my, vz = cam_z - mz;
+        const float dist = std::sqrt(vx * vx + vy * vy + vz * vz);
+        const float near_fade = std::clamp((dist - 280.0f) / 340.0f, 0.0f, 1.0f);
+        if (near_fade <= 0.01f) return;
+        // Fade out cleanly when camera looks nearly parallel to the beam axis (prevents flat card artifacts)
+        const float v_dot_a = std::fabs((vx * ax + vy * ay + vz * az) / std::max(dist, 1.0f));
+        const float angle_fade = std::pow(std::clamp(1.0f - v_dot_a, 0.0f, 1.0f), 1.4f);
+        if (angle_fade <= 0.02f) return;
+        float sx = ay * vz - az * vy;
+        float sy = az * vx - ax * vz;
+        float sz = ax * vy - ay * vx;
+        const float sl = std::sqrt(sx * sx + sy * sy + sz * sz);
+        if (sl < 1e-4f) return;
+        sx /= sl; sy /= sl; sz /= sl;
+
+        const u8 R = u8(std::clamp(r * 255.0f, 0.0f, 255.0f));
+        const u8 G = u8(std::clamp(g * 255.0f, 0.0f, 255.0f));
+        const u8 B = u8(std::clamp(b * 255.0f, 0.0f, 255.0f));
+        const float rig_att = std::min(stock_overhead_rig_alpha_, w13_min_overhead_alpha_);
+        const u8 A = u8(std::clamp(alpha_norm * near_fade * angle_fade * rig_att * 255.0f, 0.0f, 255.0f));
+        const u32 base = u32(f.v.size());
+        const float px[4] = { x0 - sx * w0, x0 + sx * w0, x1 + sx * w1, x1 - sx * w1 };
+        const float py[4] = { y0 - sy * w0, y0 + sy * w0, y1 + sy * w1, y1 - sy * w1 };
+        const float pz[4] = { z0 - sz * w0, z0 + sz * w0, z1 + sz * w1, z1 - sz * w1 };
+        const float su[4] = { 0.0f, 1.0f, 1.0f, 0.0f };
+        const float sv[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+        for (int k = 0; k < 4; ++k) {
+            f.v.push_back({ px[k], py[k], pz[k], px[k], py[k], pz[k], su[k], sv[k], R, G, B, A, xf_idx });
+        }
+        for (u32 q : { 0u, 1u, 2u, 0u, 2u, 3u }) f.idx.push_back(base + q);
+    };
+
+    const float lr = std::clamp(ent_light_[0], 0.0f, 1.35f);
+    const float lg = std::clamp(ent_light_[1], 0.0f, 1.35f);
+    const float lb = std::clamp(ent_light_[2], 0.0f, 1.35f);
+    const float lum = std::max({ lr, lg, lb });
+    const float bright_k = std::clamp((lum - 0.18f) / 0.55f, 0.0f, 1.0f);
+    if (bright_k <= 0.01f) return;
+
+    float master_beam_a = 0.032f;
+    if (is_entrance) {
+        // Anchor sweeping entrance beams to the actual arena stage location (WWE '13 stage ~2100 vs stock ~880).
+        float stage_z = (w13_ && w13_->ok) ? 2050.0f : 860.0f;
+        float stage_y = (w13_ && w13_->ok) ? 150.0f : 90.0f;
+        {
+            std::lock_guard<std::mutex> lk(fog_mtx_);
+            if (fog_state_.active) {
+                stage_z = std::clamp(fog_state_.stage_z, 820.0f, 2800.0f);
+                stage_y = std::clamp(fog_state_.stage_y, 60.0f, 220.0f);
+            }
+        }
+        master_beam_a = 0.042f * bright_k;
+        const float sw0 = std::sin(t_sec * 0.62f) * 190.0f;
+        const float sw1 = std::cos(t_sec * 0.50f) * 190.0f;
+        const float top_y = stage_y + 760.0f;
+        // Anchor left & right stage truss spots outward so beams frame the entrance without crossing over the Titantron video.
+        emit_beam(-520.0f, top_y, stage_z - 220.0f, -240.0f + sw0, stage_y + 20.0f, stage_z - 520.0f, 32.0f, 210.0f, 0.86f * lr, 0.90f * lg, 1.00f * lb, 0.90f);
+        emit_beam( 520.0f, top_y, stage_z - 220.0f,  240.0f - sw1, stage_y + 20.0f, stage_z - 520.0f, 32.0f, 210.0f, 0.86f * lr, 0.90f * lg, 1.00f * lb, 0.90f);
+    } else if (!native::show_opening_is_active()) {
+        // Subtle high-rafter overhead stadium shafts fading out smoothly above ring-rope height (y = 340)
+        // so they add arena atmosphere without painting stripes across the wrestlers or ropes.
+        // Hidden during show-intro rafter flyovers so overhead shafts don't wash out the opening camera.
+        master_beam_a = 0.028f * bright_k;
+        emit_beam(-340.0f, 1120.0f, -340.0f,  -40.0f, 340.0f,  -40.0f, 36.0f, 170.0f, 0.96f, 0.97f, 1.00f, 0.90f);
+        emit_beam( 340.0f, 1120.0f, -340.0f,   40.0f, 340.0f,  -40.0f, 36.0f, 170.0f, 0.96f, 0.97f, 1.00f, 0.90f);
+        emit_beam(-340.0f, 1120.0f,  340.0f,  -40.0f, 340.0f,   40.0f, 36.0f, 170.0f, 0.96f, 0.97f, 1.00f, 0.85f);
+        emit_beam( 340.0f, 1120.0f,  340.0f,   40.0f, 340.0f,   40.0f, 36.0f, 170.0f, 0.96f, 0.97f, 1.00f, 0.85f);
+    }
+
+    if (f.idx.size() <= idx_start) return;
+    Draw d{};
+    d.tex = atmo_beam_tex_id_; d.start = idx_start; d.count = u32(f.idx.size()) - idx_start;
+    d.zmode = 3; d.cull = 0; d.point = false; d.cms = 2; d.cmt = 2; d.add = 1; d.target = 0;
+    d.sc[0] = 0.0f; d.sc[1] = 0.0f; d.sc[2] = 1.0f; d.sc[3] = 1.0f;
+    static const int TEX_SHADE_PRIMA[16] = { 1, 8, 4, 7,  1, 7, 4, 7,  8, 8, 8, 0,  0, 7, 3, 7 };
+    std::memcpy(d.cb.comb, TEX_SHADE_PRIMA, sizeof(d.cb.comb));
+    std::memcpy(d.cb.vp, ref_draw->cb.vp, sizeof(d.cb.vp));
+    d.cb.uv[0] = 1.0f; d.cb.uv[1] = 1.0f; d.cb.uv[2] = 0.0f; d.cb.uv[3] = 0.0f;
+    d.cb.prim[0] = 1.0f; d.cb.prim[1] = 1.0f; d.cb.prim[2] = 1.0f; d.cb.prim[3] = master_beam_a;
+    for (int k = 0; k < 4; ++k) d.cb.env[k] = 1.0f;
+    d.cb.zx[0] = 0.0f;
+    d.cb.mat[0] = 3.0f; d.cb.mat[1] = 0.5f; d.cb.mat[2] = 0.0f; d.cb.mat[3] = 1.0f;
+    f.draws.push_back(d);
+    span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+    if (size_t(d.tex) < last_use_.size()) last_use_[d.tex] = frame_no_;
+}
+
+// Whether the entrance smoke picture is available.
+bool has_wwe13_fog() {
+    std::lock_guard<std::mutex> lk(fog_mtx_);
+    fog_check_file();
+    return fog_tex_avail_;
+}
+
+// Sets the entrance fog's style, anchor and stage position, and whether it is
+// on.
+void set_entrance_fog(int style, float ax, float ay, float az, float stage_z, float stage_y, bool active) {
+    std::lock_guard<std::mutex> lk(fog_mtx_);
+    fog_state_.style = style;
+    fog_state_.ax = ax; fog_state_.ay = ay; fog_state_.az = az;
+    fog_state_.stage_z = stage_z; fog_state_.stage_y = stage_y;
+    fog_state_.active = active;
+}
+
+// Emits native 3D world-space target indicators (overhead 3D shapes + optional 1P..4P vector tags)
+// and Hold-Focus 3D circular ground aim pads directly into the live 3D scene pass.
+// Called once per frame from frame_take() right after all 3D display lists are collected and before
+// 2D HUD draws, inserting at f.last_3d_draw + 1 so nothing in the 3D scene paints over it.
+static void draw_targeting_3d(const Mem& m, Frame& f) {
+    if (!g_tgt_state_.match_active) return;
+    if (!f.cam[0].valid || !see_ok_) return;
+    if (f.last_3d_draw < 0 || size_t(f.last_3d_draw) >= f.draws.size()) return;
+
+    bool any_item = false;
+    for (int p = 0; p < 4; ++p) {
+        if (g_tgt_state_.triangles[p].active || g_tgt_state_.pads[p].active) { any_item = true; break; }
+    }
+    if (!any_item) return;
+
+    const Draw* ref_draw = nullptr;
+    for (int di = 0; di <= f.last_3d_draw; ++di) {
+        const Draw& d = f.draws[size_t(di)];
+        if (d.target == 0 && (d.zmode & 3u) != 0 && d.count > 0 && d.cb.mat[0] >= 0.5f) { ref_draw = &d; break; }
+    }
+    if (!ref_draw) return;
+
+    // Extract camera basis vectors for billboarded P# tags and shared-target side-by-side splits.
+    float Vm[16];
+    mul4(f.cam[0].vp, see_ip_, Vm);
+    auto norm3 = [](float& x, float& y, float& z) {
+        const float l = std::sqrt(x * x + y * y + z * z);
+        if (l > 1e-5f) { x /= l; y /= l; z /= l; }
+    };
+    float rx = Vm[0], ry = Vm[4], rz = Vm[8];
+    float ux = Vm[1], uy = Vm[5], uz = Vm[9];
+    norm3(rx, ry, rz);
+    norm3(ux, uy, uz);
+    float hrx = rx, hrz = rz;
+    const float hl = std::sqrt(hrx * hrx + hrz * hrz);
+    if (hl > 1e-4f) { hrx /= hl; hrz /= hl; } else { hrx = 1.0f; hrz = 0.0f; }
+
+    const u32 xf_idx = u32(f.xf.size());
+    Xf xf{};
+    xf.target = 0;
+    xf.kind = 0;
+    std::memcpy(xf.direct, f.cam[0].vp, 64);
+    f.xf.push_back(xf);
+
+    const u32 idx_start = u32(f.idx.size());
+
+    auto push_v = [&](float x, float y, float z, float cr, float cg, float cb_c, float ca) -> u32 {
+        const u32 id = u32(f.v.size());
+        V vt{};
+        vt.x = vt.px = x; vt.y = vt.py = y; vt.z = vt.pz = z;
+        vt.s = 0.0f; vt.t = 0.0f;
+        vt.r = u8(std::clamp(cr * 255.0f, 0.0f, 255.0f));
+        vt.g = u8(std::clamp(cg * 255.0f, 0.0f, 255.0f));
+        vt.b = u8(std::clamp(cb_c * 255.0f, 0.0f, 255.0f));
+        vt.a = u8(std::clamp(ca * 255.0f, 0.0f, 255.0f));
+        vt.xf = xf_idx;
+        f.v.push_back(vt);
+        return id;
+    };
+    auto push_tri = [&](float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2,
+                        float cr, float cg, float cb_c, float ca) {
+        const u32 v0 = push_v(x0, y0, z0, cr, cg, cb_c, ca);
+        const u32 v1 = push_v(x1, y1, z1, cr, cg, cb_c, ca);
+        const u32 v2 = push_v(x2, y2, z2, cr, cg, cb_c, ca);
+        f.idx.push_back(v0); f.idx.push_back(v1); f.idx.push_back(v2);
+    };
+    auto push_quad = [&](float x0, float y0, float z0, float x1, float y1, float z1,
+                         float x2, float y2, float z2, float x3, float y3, float z3,
+                         float cr, float cg, float cb_c, float ca) {
+        const u32 v0 = push_v(x0, y0, z0, cr, cg, cb_c, ca);
+        const u32 v1 = push_v(x1, y1, z1, cr, cg, cb_c, ca);
+        const u32 v2 = push_v(x2, y2, z2, cr, cg, cb_c, ca);
+        const u32 v3 = push_v(x3, y3, z3, cr, cg, cb_c, ca);
+        f.idx.push_back(v0); f.idx.push_back(v1); f.idx.push_back(v2);
+        f.idx.push_back(v0); f.idx.push_back(v2); f.idx.push_back(v3);
+    };
+
+    // Camera-facing 3D stroke segment helper for crisp 1P / 2P / 3P / 4P badges (zero texture dependency).
+    auto emit_billboard_seg = [&](float cx, float cy, float cz, float x0, float y0, float x1, float y1,
+                                  float thick, float cr, float cg, float cb_c, float ca) {
+        const float dx = x1 - x0, dy = y1 - y0;
+        const float len = std::sqrt(dx * dx + dy * dy);
+        if (len < 1e-4f) return;
+        const float nx = -dy / len * thick, ny = dx / len * thick;
+        auto pt = [&](float lx, float ly, float& ox, float& oy, float& oz) {
+            ox = cx + rx * lx + ux * ly;
+            oy = cy + ry * lx + uy * ly;
+            oz = cz + rz * lx + uz * ly;
+        };
+        float ax, ay, az, bx, by, bz, cx2, cy2, cz2, dx2, dy2, dz2;
+        pt(x0 - nx, y0 - ny, ax, ay, az);
+        pt(x1 - nx, y1 - ny, bx, by, bz);
+        pt(x1 + nx, y1 + ny, cx2, cy2, cz2);
+        pt(x0 + nx, y0 + ny, dx2, dy2, dz2);
+        push_quad(ax, ay, az, bx, by, bz, cx2, cy2, cz2, dx2, dy2, dz2, cr, cg, cb_c, ca);
+    };
+    auto emit_pnum_badge = [&](int port, float cx, float cy, float cz, float scale, float cr, float cg, float cb_c, float ca) {
+        // Draw dark backing outline pass then bright foreground pass for "1P".."4P".
+        for (int pass = 0; pass < 2; ++pass) {
+            const float th = (pass == 0 ? 1.55f : 0.90f) * scale;
+            const float fr = (pass == 0) ? 0.05f : std::min(1.0f, cr * 0.45f + 0.60f);
+            const float fg = (pass == 0) ? 0.05f : std::min(1.0f, cg * 0.45f + 0.60f);
+            const float fb = (pass == 0) ? 0.05f : std::min(1.0f, cb_c * 0.45f + 0.60f);
+            const float fa = (pass == 0) ? ca * 0.85f : ca;
+            const float x_num = -4.2f * scale;
+            const float x_p   =  2.2f * scale;
+            const float w = 3.8f * scale, h = 6.2f * scale;
+            auto seg = [&](float a0, float b0, float a1, float b1) {
+                emit_billboard_seg(cx, cy, cz, a0, b0, a1, b1, th, fr, fg, fb, fa);
+            };
+            // Digit '1'..'4'
+            if (port == 0) {
+                seg(x_num + w * 0.55f, 0.0f, x_num + w * 0.55f, h);
+                seg(x_num + w * 0.15f, h * 0.72f, x_num + w * 0.55f, h);
+                seg(x_num + w * 0.15f, 0.0f, x_num + w * 0.95f, 0.0f);
+            } else if (port == 1) {
+                seg(x_num, h, x_num + w, h);
+                seg(x_num + w, h, x_num + w, h * 0.5f);
+                seg(x_num + w, h * 0.5f, x_num, h * 0.5f);
+                seg(x_num, h * 0.5f, x_num, 0.0f);
+                seg(x_num, 0.0f, x_num + w, 0.0f);
+            } else if (port == 2) {
+                seg(x_num, h, x_num + w, h);
+                seg(x_num + w, h, x_num + w, 0.0f);
+                seg(x_num + w * 0.15f, h * 0.5f, x_num + w, h * 0.5f);
+                seg(x_num, 0.0f, x_num + w, 0.0f);
+            } else {
+                seg(x_num, h, x_num, h * 0.48f);
+                seg(x_num, h * 0.48f, x_num + w, h * 0.48f);
+                seg(x_num + w, h, x_num + w, 0.0f);
+            }
+            // Letter 'P'
+            seg(x_p, 0.0f, x_p, h);
+            seg(x_p, h, x_p + w * 0.9f, h);
+            seg(x_p + w * 0.9f, h, x_p + w * 0.9f, h * 0.48f);
+            seg(x_p + w * 0.9f, h * 0.48f, x_p, h * 0.48f);
+        }
+    };
+
+    const float t_sec = g_tgt_state_.time_sec;
+    constexpr float kTwoPi = 6.2831853f;
+
+    // 1) 3D Circular Hold-Focus Aim Pads (flush on ring mat / ringside floor / ramp).
+    for (int port = 0; port < 4; ++port) {
+        const auto& pad = g_tgt_state_.pads[port];
+        if (!pad.active || pad.alpha <= 0.01f) continue;
+        float pr = 1.0f, pg = 0.25f, pb = 0.22f;
+        native::targeting_player_rgb(port, &pr, &pg, &pb);
+        const float cx = pad.wx;
+        const float cy = pad.wy + 2.4f;
+        const float cz = pad.wz;
+        const float R = pad.radius;
+        const float pulse = pad.lock_pulse;
+        const float a = pad.alpha;
+        const float br = std::min(1.0f, pr + 0.18f * pulse);
+        const float bg = std::min(1.0f, pg + 0.18f * pulse);
+        const float bb = std::min(1.0f, pb + 0.18f * pulse);
+
+        constexpr int kSegs = 28;
+        const float r_inner = std::max(4.0f, R - 4.6f);
+        const float r_outer = R + 0.8f;
+        const float r_halo  = R + 3.0f;
+
+        // Soft translucent center disc (brighter when locked onto a wrestler)
+        const float disc_a = a * (0.20f + 0.18f * pulse);
+        const u32 vc = push_v(cx, cy, cz, br, bg, bb, disc_a * 1.15f);
+        u32 prev_in = 0u, first_in = 0u;
+        for (int i = 0; i <= kSegs; ++i) {
+            const float ang = float(i) * kTwoPi / float(kSegs);
+            const float ca = std::cos(ang), sa = std::sin(ang);
+            const u32 vi = push_v(cx + ca * r_inner, cy, cz + sa * r_inner, pr, pg, pb, disc_a * 0.45f);
+            if (i == 0) first_in = vi;
+            else {
+                f.idx.push_back(vc); f.idx.push_back(prev_in); f.idx.push_back(vi);
+            }
+            prev_in = vi;
+        }
+        (void)first_in;
+
+        // Dark outer contrast halo + bright colored circular ring band
+        for (int i = 0; i < kSegs; ++i) {
+            const float a0 = float(i) * kTwoPi / float(kSegs);
+            const float a1 = float(i + 1) * kTwoPi / float(kSegs);
+            const float c0 = std::cos(a0), s0 = std::sin(a0);
+            const float c1 = std::cos(a1), s1 = std::sin(a1);
+            // Outer dark rim for contrast on bright white canvas
+            push_quad(cx + c0 * r_outer, cy - 0.2f, cz + s0 * r_outer,
+                      cx + c0 * r_halo,  cy - 0.2f, cz + s0 * r_halo,
+                      cx + c1 * r_halo,  cy - 0.2f, cz + s1 * r_halo,
+                      cx + c1 * r_outer, cy - 0.2f, cz + s1 * r_outer,
+                      0.04f, 0.04f, 0.06f, a * 0.55f);
+            // Main colored ring band
+            push_quad(cx + c0 * r_inner, cy + 0.1f, cz + s0 * r_inner,
+                      cx + c0 * r_outer, cy + 0.1f, cz + s0 * r_outer,
+                      cx + c1 * r_outer, cy + 0.1f, cz + s1 * r_outer,
+                      cx + c1 * r_inner, cy + 0.1f, cz + s1 * r_inner,
+                      br, bg, bb, std::min(0.98f, a * (0.95f + 0.15f * pulse)));
+        }
+
+        // 4 subtle rotating cardinal tactical ticks on the outer rim
+        const float spin = t_sec * (1.35f + 1.2f * pulse);
+        for (int k = 0; k < 4; ++k) {
+            const float ang = spin + float(k) * (kTwoPi * 0.25f);
+            const float ca = std::cos(ang), sa = std::sin(ang);
+            const float px = -sa, pz = ca;
+            const float r0 = r_outer + 1.2f;
+            const float r1 = r_outer + 7.5f + 2.0f * pulse;
+            const float hw = 3.2f;
+            push_tri(cx + ca * r1, cy + 0.3f, cz + sa * r1,
+                     cx + ca * r0 + px * hw, cy + 0.3f, cz + sa * r0 + pz * hw,
+                     cx + ca * r0 - px * hw, cy + 0.3f, cz + sa * r0 - pz * hw,
+                     std::min(1.0f, br + 0.25f), std::min(1.0f, bg + 0.25f), std::min(1.0f, bb + 0.25f),
+                     std::min(0.98f, a * 0.95f));
+        }
+
+        if (pad.show_pnum) {
+            emit_pnum_badge(port, cx + hrx * (r_outer + 10.0f), cy + 12.0f, cz + hrz * (r_outer + 10.0f),
+                            1.15f, br, bg, bb, std::min(0.96f, a + 0.12f));
+        }
+    }
+
+    // 2) 3D Overhead Target Indicators (anchored to target wrestler's actual bone 5 head world matrix).
+    for (int port = 0; port < 4; ++port) {
+        const auto& tr = g_tgt_state_.triangles[port];
+        if (!tr.active || tr.alpha <= 0.01f) continue;
+        float pr = 1.0f, pg = 0.25f, pb = 0.22f;
+        native::targeting_player_rgb(port, &pr, &pg, &pb);
+
+        // Item 14: Use the stable, surface-anchored world position computed in native_targeting.cpp
+        // (anchored to wrestler world XZ + consistent height above local floor/ring surface with smooth
+        // tracking rather than raw animated head/limb bones that jerk on ducking or knockdowns).
+        float hx = tr.fallback_x, hy = tr.fallback_y, hz = tr.fallback_z;
+
+        // Side-by-side offset when 2+ humans lock onto the same wrestler.
+        if (tr.shared_total > 1) {
+            const float off = (float(tr.shared_idx) - 0.5f * float(tr.shared_total - 1)) * 15.0f;
+            hx += hrx * off;
+            hz += hrz * off;
+        }
+
+        // Round 9 Item 17: Compact overhead target indicator anchored directly above the wrestler's head.
+        const float bob = tr.pop * 5.5f + std::sin(t_sec * 3.6f + float(port) * 1.4f) * 1.1f;
+        const float tip_y = hy + bob;
+        const float a = tr.alpha;
+        const float br = std::min(1.0f, pr + 0.20f * tr.pop);
+        const float bg = std::min(1.0f, pg + 0.20f * tr.pop);
+        const float bb = std::min(1.0f, pb + 0.20f * tr.pop);
+        const float yaw = t_sec * 2.1f + float(port) * 1.2f;
+
+        const bool use_shapes = (tr.style == 2 || tr.style == 3);
+        const int shape_kind = use_shapes ? port : 0;  // 0=Pyramid Arrow, 1=Diamond, 2=Double Chevron, 3=Ring+Pointer
+        float badge_y = tip_y + 14.5f;
+
+        auto emit_inverted_pyramid = [&](float px, float py_tip, float pz, float rad, float h, float rot) {
+            const float top_y = py_tip + h;
+            float cx4[4], cz4[4];
+            for (int k = 0; k < 4; ++k) {
+                const float ang = rot + float(k) * (kTwoPi * 0.25f);
+                cx4[k] = px + std::cos(ang) * rad;
+                cz4[k] = pz + std::sin(ang) * rad;
+            }
+            // 4 shaded side facets pointing down to (px, py_tip, pz)
+            const float shade[4] = { 1.00f, 0.78f, 0.62f, 0.86f };
+            for (int k = 0; k < 4; ++k) {
+                const int nk = (k + 1) & 3;
+                const float sh = shade[k];
+                push_tri(px, py_tip, pz, cx4[k], top_y, cz4[k], cx4[nk], top_y, cz4[nk],
+                         br * sh, bg * sh, bb * sh, a);
+            }
+            // Bright top cap
+            push_quad(cx4[0], top_y, cz4[0], cx4[1], top_y, cz4[1], cx4[2], top_y, cz4[2], cx4[3], top_y, cz4[3],
+                      std::min(1.0f, br + 0.25f), std::min(1.0f, bg + 0.25f), std::min(1.0f, bb + 0.25f), a);
+        };
+
+        if (shape_kind == 0) {
+            // P1 / Default: Compact 3D Inverted Pyramid Arrow
+            emit_inverted_pyramid(hx, tip_y, hz, 6.2f, 11.0f, yaw);
+            badge_y = tip_y + 14.5f;
+        } else if (shape_kind == 1) {
+            // P2 Shape: Compact 3D Faceted Diamond (Octahedron)
+            const float mid_y = tip_y + 5.8f;
+            const float top_y = tip_y + 11.6f;
+            const float rad = 5.6f;
+            float cx4[4], cz4[4];
+            for (int k = 0; k < 4; ++k) {
+                const float ang = yaw + float(k) * (kTwoPi * 0.25f);
+                cx4[k] = hx + std::cos(ang) * rad;
+                cz4[k] = hz + std::sin(ang) * rad;
+            }
+            const float shade_lo[4] = { 0.85f, 0.68f, 0.56f, 0.76f };
+            const float shade_hi[4] = { 1.12f, 0.96f, 0.84f, 1.04f };
+            for (int k = 0; k < 4; ++k) {
+                const int nk = (k + 1) & 3;
+                push_tri(hx, tip_y, hz, cx4[k], mid_y, cz4[k], cx4[nk], mid_y, cz4[nk],
+                         br * shade_lo[k], bg * shade_lo[k], bb * shade_lo[k], a);
+                push_tri(hx, top_y, hz, cx4[nk], mid_y, cz4[nk], cx4[k], mid_y, cz4[k],
+                         std::min(1.0f, br * shade_hi[k]), std::min(1.0f, bg * shade_hi[k]), std::min(1.0f, bb * shade_hi[k]), a);
+            }
+            badge_y = top_y + 3.5f;
+        } else if (shape_kind == 2) {
+            // P3 Shape: Compact 3D Double Stacked Downward Chevron
+            emit_inverted_pyramid(hx, tip_y, hz, 5.0f, 7.0f, yaw);
+            emit_inverted_pyramid(hx, tip_y + 6.2f, hz, 6.0f, 6.5f, yaw + 0.785f);
+            badge_y = tip_y + 16.0f;
+        } else {
+            // P4 Shape: Compact 3D Halo Ring + Pointer
+            emit_inverted_pyramid(hx, tip_y, hz, 4.0f, 6.0f, yaw);
+            const float ry_c = tip_y + 8.2f;
+            constexpr int kRingS = 16;
+            const float r_in = 4.8f, r_out = 7.0f;
+            for (int i = 0; i < kRingS; ++i) {
+                const float a0 = yaw + float(i) * kTwoPi / float(kRingS);
+                const float a1 = yaw + float(i + 1) * kTwoPi / float(kRingS);
+                const float c0 = std::cos(a0), s0 = std::sin(a0);
+                const float c1 = std::cos(a1), s1 = std::sin(a1);
+                push_quad(hx + c0 * r_in,  ry_c, hz + s0 * r_in,
+                          hx + c0 * r_out, ry_c, hz + s0 * r_out,
+                          hx + c1 * r_out, ry_c, hz + s1 * r_out,
+                          hx + c1 * r_in,  ry_c, hz + s1 * r_in,
+                          std::min(1.0f, br + 0.15f), std::min(1.0f, bg + 0.15f), std::min(1.0f, bb + 0.15f), a);
+            }
+            badge_y = ry_c + 5.0f;
+        }
+
+        if (tr.show_pnum) {
+            emit_pnum_badge(port, hx, badge_y, hz, 0.85f, br, bg, bb, std::min(0.96f, a + 0.15f));
+        }
+    }
+
+    const u32 count = u32(f.idx.size()) - idx_start;
+    if (count == 0u) return;
+
+    Draw d{};
+    d.tex = -2;
+    d.start = idx_start;
+    d.count = count;
+    d.zmode = 3;   // depth-tested, no depth write, alpha-blended in 3D world space
+    d.cull = 0;
+    d.point = false;
+    d.cms = 2; d.cmt = 2;
+    d.add = 0;
+    d.target = 0;
+    d.sc[0] = 0.0f; d.sc[1] = 0.0f; d.sc[2] = 1.0f; d.sc[3] = 1.0f;
+    static const int SHADE_ONLY[16] = { 8, 8, 16, 4, 7, 7, 7, 4, 8, 8, 16, 4, 7, 7, 7, 4 };
+    std::memcpy(d.cb.comb, SHADE_ONLY, sizeof(d.cb.comb));
+    std::memcpy(d.cb.vp, ref_draw->cb.vp, sizeof(d.cb.vp));
+    d.cb.uv[0] = 1.0f; d.cb.uv[1] = 1.0f; d.cb.uv[2] = 0.0f; d.cb.uv[3] = 0.0f;
+    d.cb.prim[0] = d.cb.prim[1] = d.cb.prim[2] = d.cb.prim[3] = 1.0f;
+    d.cb.env[0]  = d.cb.env[1]  = d.cb.env[2]  = d.cb.env[3]  = 1.0f;
+    d.cb.zx[0] = 0.0f;
+    // Kind 3 = unlit/emissive 3D FX: stays inside last_3d_draw (depth-tested in 3D) without casting shadows.
+    d.cb.mat[0] = 3.0f; d.cb.mat[1] = 0.5f; d.cb.mat[2] = 0.0f; d.cb.mat[3] = 1.0f;
+    const size_t ins = size_t(f.last_3d_draw) + 1u;
+    f.draws.insert(f.draws.begin() + ptrdiff_t(ins), d);
+    if (ins <= spans_.size()) {
+        spans_.insert(spans_.begin() + ptrdiff_t(ins), UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+    } else {
+        span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+    }
+    f.last_3d_draw = int(ins);
+}
+
+// ---- Isolated Hell in a Cell 3D world structure renderer ----
+// Renders the ringside-enclosing Hell in a Cell (+-415, Y=0..470) natively using WWF No Mercy's
+// own Steel Cage chain-link texture (0x07F5 pal + 0x07F6 64x64 CI4), 3D dark steel I-beams,
+// swinging/breakable Cell Door, 4 breakable center roof panels, and camera-side wall fade.
+static int g_hiac_fence_tex_ = -1;
+static int g_hiac_w13_ami_tex_  = -1;
+static int g_hiac_w13_hone_tex_ = -1;
+static int g_hiac_w13_pipe_tex_ = -1;
+static bool g_hiac_w13_tried_   = false;
+
+static void hiac_rgb_bleed(std::vector<uint8_t>& rgba, int W, int H) {
+    for (int pass = 0; pass < 2; ++pass) {
+        std::vector<uint8_t> src = rgba;
+        for (int y = 0; y < H; ++y) {
+            for (int x = 0; x < W; ++x) {
+                const size_t o = size_t(y * W + x) * 4u;
+                if (src[o + 3] > 0) continue;
+                int sr = 0, sg = 0, sb = 0, cnt = 0;
+                for (int dy = -1; dy <= 1; ++dy) {
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const int nx = (x + dx + W) % W, ny = (y + dy + H) % H;
+                        const size_t no = size_t(ny * W + nx) * 4u;
+                        if (src[no + 3] > 0) { sr += src[no]; sg += src[no + 1]; sb += src[no + 2]; cnt++; }
+                    }
+                }
+                if (cnt > 0) {
+                    rgba[o + 0] = static_cast<uint8_t>(sr / cnt);
+                    rgba[o + 1] = static_cast<uint8_t>(sg / cnt);
+                    rgba[o + 2] = static_cast<uint8_t>(sb / cnt);
+                }
+            }
+        }
+    }
+}
+
+static void ensure_hiac_w13_textures() {
+    auto touch = [&](int id) {
+        if (id >= 0 && size_t(id) < last_use_.size()) last_use_[size_t(id)] = frame_no_;
+    };
+    if (g_hiac_w13_tried_) {
+        touch(g_hiac_w13_ami_tex_);
+        touch(g_hiac_w13_hone_tex_);
+        touch(g_hiac_w13_pipe_tex_);
+        return;
+    }
+    g_hiac_w13_tried_ = true;
+    const std::filesystem::path p = arcade::program_folder() / "content" / "wwe13_fx" / "cell.w13c";
+    std::ifstream in(p, std::ios::binary);
+    if (!in) return;
+    std::vector<uint8_t> buf((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (buf.size() < 12 || std::memcmp(buf.data(), "W13C", 4) != 0) return;
+    auto rd32 = [&](size_t o) -> uint32_t {
+        return uint32_t(buf[o]) | (uint32_t(buf[o + 1]) << 8) | (uint32_t(buf[o + 2]) << 16) | (uint32_t(buf[o + 3]) << 24);
+    };
+    const uint32_t ver = rd32(4), cnt = rd32(8);
+    if (ver != 1u || cnt < 3u) return;
+    size_t pos = 12;
+    int* dsts[3] = { &g_hiac_w13_ami_tex_, &g_hiac_w13_hone_tex_, &g_hiac_w13_pipe_tex_ };
+    for (int i = 0; i < 3; ++i) {
+        if (pos + 8 > buf.size()) return;
+        const uint32_t w = rd32(pos), h = rd32(pos + 4);
+        pos += 8;
+        const size_t nbytes = size_t(w) * size_t(h) * 4u;
+        if (w == 0 || h == 0 || w > 1024 || h > 1024 || pos + nbytes > buf.size()) return;
+        std::vector<uint8_t> rgba(buf.begin() + ptrdiff_t(pos), buf.begin() + ptrdiff_t(pos + nbytes));
+        pos += nbytes;
+        if (i < 2) hiac_rgb_bleed(rgba, int(w), int(h));
+        NewTex nt;
+        nt.id = alloc_tex_id();
+        nt.w = int(w);
+        nt.h = int(h);
+        nt.rgba = std::move(rgba);
+        nt.mips = (i == 2); // keep fine chain-link & truss cutout crisp without mip erosion
+        *dsts[i] = nt.id;
+        fresh_tex_.push_back(std::move(nt));
+        if (size_t(*dsts[i]) >= last_use_.size()) last_use_.resize(size_t(*dsts[i]) + 1u, 0u);
+        last_use_[size_t(*dsts[i])] = frame_no_;
+    }
+}
+
+static int ensure_hiac_fence_tex() {
+    if (g_hiac_fence_tex_ >= 0) {
+        if (size_t(g_hiac_fence_tex_) < last_use_.size()) last_use_[size_t(g_hiac_fence_tex_)] = frame_no_;
+        return g_hiac_fence_tex_;
+    }
+    uint8_t pal32[32]{};
+    uint8_t raw[2056]{};
+    if (arcade_rom_read_file_host(0x07F5u, pal32, 32) < 32 ||
+        arcade_rom_read_file_host(0x07F6u, raw, sizeof(raw)) < 2056) {
+        return -1;
+    }
+    // Decode 64x64 CI4 with opaque-neighbor RGB bleed so chain-link mipmaps stay crisp.
+    uint8_t pal[16][4]{};
+    for (int i = 0; i < 16; ++i) {
+        const uint16_t c = static_cast<uint16_t>((uint16_t(pal32[i * 2]) << 8) | pal32[i * 2 + 1]);
+        pal[i][0] = static_cast<uint8_t>(((c >> 11) & 31u) * 255u / 31u);
+        pal[i][1] = static_cast<uint8_t>(((c >> 6)  & 31u) * 255u / 31u);
+        pal[i][2] = static_cast<uint8_t>(((c >> 1)  & 31u) * 255u / 31u);
+        pal[i][3] = (c & 1u) ? 255u : 0u;
+    }
+    // Rows 36..59 of WWF No Mercy's 0x07F6 Steel Cage texture are a 4x4 steel wire grid, EXCEPT
+    // column x=0 has no wire (causing a 7px double-width gap that 45-deg UVs turn into diagonal
+    // streaks) and 24 does not divide 64 (causing a perpendicular seam). Sampling a clean 16x16
+    // interior wire patch (x=4..19, y=36..51 -- 4 complete 4x4 cells, exact divisor of 64) gives
+    // 100% authentic No Mercy steel wire with uniform openings and zero diagonal seams!
+    constexpr int W = 64, H = 64;
+    constexpr int kMeshX0 = 4, kMeshY0 = 36, kPatch = 16;
+    std::vector<uint8_t> rgba(size_t(W * H) * 4u, 0u);
+    const uint8_t* ci4 = raw + 8;
+    for (int y = 0; y < H; ++y) {
+        const int sy = kMeshY0 + (y % kPatch);
+        for (int x = 0; x < W; ++x) {
+            const int sx = kMeshX0 + (x % kPatch);
+            const uint8_t b = ci4[(sy * W + sx) >> 1];
+            const uint8_t ci = (sx & 1) ? (b & 0x0Fu) : ((b >> 4) & 0x0Fu);
+            const size_t dst = size_t(y * W + x) * 4u;
+            std::memcpy(&rgba[dst], pal[ci], 4u);
+        }
+    }
+    // Two-pass RGB bleed into transparent pixels to prevent dark fringing under bilinear/mip filtering.
+    for (int pass = 0; pass < 2; ++pass) {
+        std::vector<uint8_t> src = rgba;
+        for (int y = 0; y < H; ++y) {
+            for (int x = 0; x < W; ++x) {
+                const size_t o = size_t(y * W + x) * 4u;
+                if (src[o + 3] > 0) continue;
+                int sr = 0, sg = 0, sb = 0, cnt = 0;
+                for (int dy = -1; dy <= 1; ++dy) {
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const int nx = (x + dx + W) % W, ny = (y + dy + H) % H;
+                        const size_t no = size_t(ny * W + nx) * 4u;
+                        if (src[no + 3] > 0) { sr += src[no]; sg += src[no + 1]; sb += src[no + 2]; cnt++; }
+                    }
+                }
+                if (cnt > 0) {
+                    rgba[o + 0] = static_cast<uint8_t>(sr / cnt);
+                    rgba[o + 1] = static_cast<uint8_t>(sg / cnt);
+                    rgba[o + 2] = static_cast<uint8_t>(sb / cnt);
+                }
+            }
+        }
+    }
+    NewTex nt;
+    nt.id = alloc_tex_id();
+    nt.w = W;
+    nt.h = H;
+    nt.rgba = std::move(rgba);
+    // QA-03: Disable mip-chain alpha erosion on the 1px-thin chain-link wires so WWF No Mercy's
+    // diamond steel cage mesh stays crisp at full broadcast camera distance without breaking up.
+    nt.mips = false;
+    g_hiac_fence_tex_ = nt.id;
+    fresh_tex_.push_back(std::move(nt));
+    if (size_t(g_hiac_fence_tex_) >= last_use_.size()) last_use_.resize(size_t(g_hiac_fence_tex_) + 1u, 0u);
+    last_use_[size_t(g_hiac_fence_tex_)] = frame_no_;
+    return g_hiac_fence_tex_;
+}
+
+static void draw_hiac_3d(Frame& f) {
+    native::HiacRenderSnapshot snap{};
+    if (!native::hiac_get_render_snapshot(&snap) || !snap.active) return;
+    if (!f.cam[0].valid || !see_ok_) return;
+    if (f.last_3d_draw < 0 || size_t(f.last_3d_draw) >= f.draws.size()) return;
+
+    const int fence_tex = ensure_hiac_fence_tex();
+    if (fence_tex < 0) return;
+    ensure_hiac_w13_textures();
+
+    static float s_main_wall_alpha[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    static float s_main_roof_alpha = 1.0f;
+    static float s_tron_wall_alpha[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    static float s_tron_roof_alpha = 1.0f;
+
+    auto emit_for_target = [&](u8 target_id, const Draw* ref_draw, size_t ins_pos,
+                               const float* eye_src, float wall_alpha[4], float& roof_alpha) {
+    if (!ref_draw) return;
+
+    // World-space identity Dec transform (xf.kind = 1) so Smooth Motion interpolates cleanly and
+    // Enhanced-mode PBR metallic lighting + alpha-cutout shadows work automatically.
+    const u32 xf_idx = u32(f.xf.size());
+    Xf xf{};
+    xf.target = target_id;
+    xf.kind = 1;
+    xf.a = {}; xf.a.q[3] = 1.0f; xf.a.s[0] = xf.a.s[1] = xf.a.s[2] = 1.0f; xf.a.sign = 1.0f;
+    xf.b = xf.a;
+    f.xf.push_back(xf);
+
+    const float HW = snap.half_w;
+    const float HD = snap.half_d;
+    const float HDP = (snap.half_d_pos > 100.0f) ? snap.half_d_pos : snap.half_d;
+    const float RY = snap.roof_y;
+    const float DX0 = snap.door_x0;
+    const float DX1 = snap.door_x1;
+    const float DH = snap.door_h;
+    const float BX0 = snap.breach_x0;
+    const float BX1 = snap.breach_x1;
+    const float BH = snap.breach_h;
+    const bool use_w13_look = (snap.cell_style == 2) || (snap.cell_style == 0 && snap.wwe13_style);
+    const int active_fence_tex = (use_w13_look && g_hiac_w13_ami_tex_ >= 0) ? g_hiac_w13_ami_tex_ : fence_tex;
+    const int active_pipe_tex  = (use_w13_look && g_hiac_w13_pipe_tex_ >= 0) ? g_hiac_w13_pipe_tex_ : -2;
+    const int active_truss_tex = (use_w13_look && g_hiac_w13_hone_tex_ >= 0) ? g_hiac_w13_hone_tex_ : -2;
+    const bool pipe_textured   = (active_pipe_tex >= 0);
+    size_t hiac_ins = ins_pos;
+
+    // Helper: game-space (gx, y, gz) -> GPU world-space (-gx, y, gz).
+    auto push_v = [&](float gx, float y, float gz, float s, float t,
+                      float nx, float ny, float nz,
+                      float cr, float cg, float cb_c, float ca) -> u32 {
+        const u32 id = u32(f.v.size());
+        V vt{};
+        vt.x = vt.px = -gx;
+        vt.y = vt.py = y;
+        vt.z = vt.pz = gz;
+        vt.s = s; vt.t = t;
+        vt.nx = -nx; vt.ny = ny; vt.nz = nz;
+        vt.r = u8(std::clamp(cr * 255.0f, 0.0f, 255.0f));
+        vt.g = u8(std::clamp(cg * 255.0f, 0.0f, 255.0f));
+        vt.b = u8(std::clamp(cb_c * 255.0f, 0.0f, 255.0f));
+        vt.a = u8(std::clamp(ca * 255.0f, 0.0f, 255.0f));
+        vt.xf = xf_idx;
+        f.v.push_back(vt);
+        return id;
+    };
+    auto push_tri = [&](float x0, float y0, float z0, float s0, float t0,
+                        float x1, float y1, float z1, float s1, float t1,
+                        float x2, float y2, float z2, float s2, float t2,
+                        float nx, float ny, float nz,
+                        float cr, float cg, float cb_c, float ca) {
+        const u32 v0 = push_v(x0, y0, z0, s0, t0, nx, ny, nz, cr, cg, cb_c, ca);
+        const u32 v1 = push_v(x1, y1, z1, s1, t1, nx, ny, nz, cr, cg, cb_c, ca);
+        const u32 v2 = push_v(x2, y2, z2, s2, t2, nx, ny, nz, cr, cg, cb_c, ca);
+        f.idx.push_back(v0); f.idx.push_back(v1); f.idx.push_back(v2);
+    };
+    auto push_quad = [&](float x0, float y0, float z0, float s0, float t0,
+                         float x1, float y1, float z1, float s1, float t1,
+                         float x2, float y2, float z2, float s2, float t2,
+                         float x3, float y3, float z3, float s3, float t3,
+                         float nx, float ny, float nz,
+                         float cr, float cg, float cb_c, float ca) {
+        const u32 v0 = push_v(x0, y0, z0, s0, t0, nx, ny, nz, cr, cg, cb_c, ca);
+        const u32 v1 = push_v(x1, y1, z1, s1, t1, nx, ny, nz, cr, cg, cb_c, ca);
+        const u32 v2 = push_v(x2, y2, z2, s2, t2, nx, ny, nz, cr, cg, cb_c, ca);
+        const u32 v3 = push_v(x3, y3, z3, s3, t3, nx, ny, nz, cr, cg, cb_c, ca);
+        f.idx.push_back(v0); f.idx.push_back(v1); f.idx.push_back(v2);
+        f.idx.push_back(v0); f.idx.push_back(v2); f.idx.push_back(v3);
+    };
+    // Solid 3D box (axis-aligned in game-space) for steel tubular posts, I-beams, hinges & roof trusses.
+    // Maps full [0..1] cylindrical shading of cell_pipe across narrow cross-sections so slender poles
+    // get authentic WWE '13 rounded brushed-steel shading instead of flat bright strips!
+    auto push_box = [&](float x0, float y0, float z0, float x1, float y1, float z1,
+                        float cr, float cg, float cb_c, float ca) {
+        const float dx = std::fabs(x1 - x0), dy = std::fabs(y1 - y0), dz = std::fabs(z1 - z0);
+        const float ux = (dx < 24.0f) ? 1.0f : std::max(1.0f, dx / 48.0f);
+        const float uy = (dy < 24.0f) ? 1.0f : std::max(1.0f, dy / 48.0f);
+        const float uz = (dz < 24.0f) ? 1.0f : std::max(1.0f, dz / 48.0f);
+        // Outward CCW winding in GPU space (push_v negates game X): enables clean back-face culling (cull=1)
+        // on translucent steel partition borders so front+back faces never double-blend!
+        // +Y top, -Y bottom, +Z, -Z, +X, -X
+        push_quad(x0, y1, z0, 0,0, x1, y1, z0, ux,0, x1, y1, z1, ux,uz, x0, y1, z1, 0,uz,  0, 1, 0, cr*1.08f, cg*1.08f, cb_c*1.08f, ca);
+        push_quad(x0, y0, z1, 0,0, x1, y0, z1, ux,0, x1, y0, z0, ux,uz, x0, y0, z0, 0,uz,  0,-1, 0, cr*0.72f, cg*0.72f, cb_c*0.72f, ca);
+        push_quad(x1, y0, z1, 0,0, x0, y0, z1, ux,0, x0, y1, z1, ux,uy, x1, y1, z1, 0,uy,  0, 0, 1, cr, cg, cb_c, ca);
+        push_quad(x0, y0, z0, 0,0, x1, y0, z0, ux,0, x1, y1, z0, ux,uy, x0, y1, z0, 0,uy,  0, 0,-1, cr, cg, cb_c, ca);
+        push_quad(x1, y0, z0, 0,0, x1, y0, z1, uz,0, x1, y1, z1, uz,uy, x1, y1, z0, 0,uy,  1, 0, 0, cr*0.90f, cg*0.90f, cb_c*0.90f, ca);
+        push_quad(x0, y0, z1, 0,0, x0, y0, z0, uz,0, x0, y1, z0, uz,uy, x0, y1, z1, 0,uy, -1, 0, 0, cr*0.90f, cg*0.90f, cb_c*0.90f, ca);
+    };
+
+    auto insert_draw = [&](int tex, u32 start, u32 count, u8 zmode, float alpha_cut, bool textured, u8 cull = 0) {
+        if (count == 0) return;
+        Draw d{};
+        d.tex = tex;
+        d.start = start;
+        d.count = count;
+        d.zmode = zmode;
+        d.cull = cull; // 0 = two-sided (meshes/2D rails); 1 = back-face culled (translucent 3D steel posts/beams)
+        d.point = false;
+        d.cms = 0; d.cmt = 0; // WRAP/REPEAT for seamless chain-link tiling
+        d.add = 0;
+        d.target = target_id;
+        if (target_id == 1) {
+            std::memcpy(d.sc, ref_draw->sc, sizeof(d.sc));
+        } else {
+            d.sc[0] = 0.0f; d.sc[1] = 0.0f; d.sc[2] = 1.0f; d.sc[3] = 1.0f;
+        }
+        static const int TEX_SHADE[16]  = { 1, 8, 4, 7, 1, 7, 4, 7, 1, 8, 4, 7, 1, 7, 4, 7 };
+        static const int SHADE_ONLY[16] = { 8, 8, 16, 4, 7, 7, 7, 4, 8, 8, 16, 4, 7, 7, 7, 4 };
+        std::memcpy(d.cb.comb, textured ? TEX_SHADE : SHADE_ONLY, sizeof(d.cb.comb));
+        std::memcpy(d.cb.vp, ref_draw->cb.vp, sizeof(d.cb.vp));
+        d.cb.uv[0] = 1.0f; d.cb.uv[1] = 1.0f; d.cb.uv[2] = 0.0f; d.cb.uv[3] = 0.0f;
+        d.cb.prim[0] = d.cb.prim[1] = d.cb.prim[2] = d.cb.prim[3] = 1.0f;
+        d.cb.env[0]  = d.cb.env[1]  = d.cb.env[2]  = d.cb.env[3]  = 1.0f;
+        d.cb.zx[0] = alpha_cut;
+        // Kind 2 = lit metallic arena structure (casts & receives shadows with alpha cutout).
+        // WWE '13 uses semi-matte dark gunmetal steel so stadium spotlights never blow the mesh out white.
+        d.cb.mat[0] = 2.0f;
+        d.cb.mat[1] = use_w13_look ? 0.50f : 0.34f;
+        d.cb.mat[2] = use_w13_look ? 0.62f : 0.80f;
+        d.cb.mat[3] = 0.0f;
+        const size_t ins = std::min(hiac_ins, f.draws.size());
+        f.draws.insert(f.draws.begin() + ptrdiff_t(ins), d);
+        if (ins <= spans_.size()) {
+            spans_.insert(spans_.begin() + ptrdiff_t(ins), UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+        } else {
+            span_new(f, UvSpan{ 1e30f, -1e30f, 1e30f, -1e30f, 0.0f, 0.0f, false });
+        }
+        hiac_ins = ins + 1u;
+        if (target_id == 0 && int(ins) <= f.last_3d_draw + 1) f.last_3d_draw++;
+    };
+
+    // QA-04: Per-wall camera-to-action line-of-sight visibility (WWE '13 / stock Steel Cage style).
+    // Any wall whose plane intersects the ray from camera eye to the active wrestler focus centroid
+    // smoothly fades to translucent steel mesh in Pass 3 while keeping corner columns & top/bottom
+    // rims solid. Never pops solid on ordinary top-rope moves (only on true climbing / roof action!).
+    float* s_wall_alpha = wall_alpha;
+    float& s_roof_alpha = roof_alpha;
+    const bool elevated_action = snap.any_on_roof || snap.any_climbing;
+    const bool split_elevation = snap.any_on_roof && snap.any_on_ground;
+    const bool hide_roof = !elevated_action && !snap.is_entrance && (eye_src[1] > RY - 90.0f);
+    bool wall_blocks_los[4] = { false, false, false, false };
+    if (!snap.any_on_roof || split_elevation) {
+        // Convert GPU render-space camera eye (-game_x, y, game_z) to game space.
+        const float ex = -eye_src[0], ey = eye_src[1], ez = eye_src[2];
+        const float fx = snap.focus_pos[0], fy = snap.focus_pos[1] + 55.0f, fz = snap.focus_pos[2];
+        const float dx = fx - ex, dy = fy - ey, dz = fz - ez;
+        const float t_min = snap.is_entrance ? 0.002f : 0.02f;
+        const float t_max = snap.is_entrance ? 0.995f : 0.98f;
+        auto seg_hits_z_wall = [&](float wz) -> bool {
+            if (std::fabs(dz) < 1e-3f) return false;
+            const float t = (wz - ez) / dz;
+            if (t <= t_min || t >= t_max) return false;
+            const float ix = ex + dx * t, iy = ey + dy * t;
+            return (std::fabs(ix) <= HW + 85.0f) && (iy >= -40.0f && iy <= RY + 80.0f);
+        };
+        auto seg_hits_x_wall = [&](float wx) -> bool {
+            if (std::fabs(dx) < 1e-3f) return false;
+            const float t = (wx - ex) / dx;
+            if (t <= t_min || t >= t_max) return false;
+            const float iz = ez + dz * t, iy = ey + dy * t;
+            return (iz >= -HD - 85.0f && iz <= HDP + 85.0f) && (iy >= -40.0f && iy <= RY + 80.0f);
+        };
+        wall_blocks_los[0] = seg_hits_z_wall( HDP);
+        wall_blocks_los[1] = seg_hits_x_wall( HW);
+        wall_blocks_los[2] = seg_hits_z_wall(-HD);
+        wall_blocks_los[3] = seg_hits_x_wall(-HW);
+        // During entrance close-ups where the camera sits right next to a Cell wall looking inward,
+        // fade that nearby wall too so a vertical divider post never sits inches in front of the lens.
+        if (snap.is_entrance && ey < RY + 60.0f) {
+            if (std::fabs(ez + HD) < 95.0f && std::fabs(ex) <= HW + 120.0f && dz > 10.0f) wall_blocks_los[2] = true;
+            if (std::fabs(ez - HDP) < 95.0f && std::fabs(ex) <= HW + 120.0f && dz < -10.0f) wall_blocks_los[0] = true;
+            if (std::fabs(ex - HW) < 95.0f && ez >= -HD - 120.0f && ez <= HDP + 120.0f && dx < -10.0f) wall_blocks_los[1] = true;
+            if (std::fabs(ex + HW) < 95.0f && ez >= -HD - 120.0f && ez <= HDP + 120.0f && dx > 10.0f) wall_blocks_los[3] = true;
+        }
+        // During entrances while the wrestler is outside on the stage/ramp approaching the open
+        // doorway, keep the +Z ramp wall & open door crisp and solid.
+        if (snap.is_entrance && fz > HDP + 15.0f) {
+            wall_blocks_los[0] = false;
+        }
+        // Never fade the wall someone is actively climbing on or crashing through!
+        if (snap.climbing_wall >= 0 && snap.climbing_wall < 4) {
+            wall_blocks_los[snap.climbing_wall] = false;
+        }
+        if (snap.solid_wall >= 0 && snap.solid_wall < 4) {
+            wall_blocks_los[snap.solid_wall] = false;
+        }
+    }
+    // Compute exact 3D distance from camera eye to each Cell wall and the roof so that when the
+    // camera gets extremely close (very close proximity, 160u -> 35u), both the chain-link mesh
+    // and partition borders smoothly fade all the way to 100% fully transparent!
+    const float cam_ex = -eye_src[0], cam_ey = eye_src[1], cam_ez = eye_src[2];
+    auto smooth01 = [](float t) -> float {
+        t = std::clamp(t, 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    };
+    auto wall_eye_dist = [&](int wi) -> float {
+        const float dy_w = std::max({ 0.0f, -cam_ey, cam_ey - RY });
+        if (wi == 0 || wi == 2) {
+            const float wz = (wi == 0) ? HDP : -HD;
+            const float dx_w = std::max(0.0f, std::fabs(cam_ex) - HW);
+            const float dz_w = std::fabs(cam_ez - wz);
+            return std::sqrt(dx_w * dx_w + dy_w * dy_w + dz_w * dz_w);
+        }
+        const float wx = (wi == 1) ? HW : -HW;
+        const float dx_w = std::fabs(cam_ex - wx);
+        const float dz_w = std::max({ 0.0f, -HD - cam_ez, cam_ez - HDP });
+        return std::sqrt(dx_w * dx_w + dy_w * dy_w + dz_w * dz_w);
+    };
+    float wall_prox[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    bool wall_faded[4] = { false, false, false, false };
+    for (int wi = 0; wi < 4; ++wi) {
+        const float wd = wall_eye_dist(wi);
+        wall_prox[wi] = smooth01((wd - 35.0f) / 125.0f);
+        const float los_a = wall_blocks_los[wi] ? (snap.is_entrance ? 0.11f : 0.16f) : 1.0f;
+        const float target_a = los_a * wall_prox[wi];
+        if (f.snap || (wi == snap.solid_wall && wall_prox[wi] > 0.99f)) {
+            s_wall_alpha[wi] = target_a;
+        } else {
+            const float rate = (target_a < s_wall_alpha[wi]) ? 0.32f : 0.22f;
+            s_wall_alpha[wi] += (target_a - s_wall_alpha[wi]) * rate;
+            if (std::fabs(s_wall_alpha[wi] - target_a) < 0.005f) s_wall_alpha[wi] = target_a;
+        }
+        wall_faded[wi] = (s_wall_alpha[wi] < 0.92f);
+    }
+    // QA10 Item 4: Only lightly fade roof panels when a legal competitor is actually INSIDE the ring under
+    // the roof AND the camera is elevated above the roof looking down through it — NEVER when the ground
+    // wrestler is outside the Cell (ringside/announce table) or when both competitors are on the roof!
+    // Also apply smooth near-camera nose-fade if the camera eye ever comes within 30u..130u of the roof plane.
+    const float roof_dx = std::max(0.0f, std::fabs(cam_ex) - HW);
+    const float roof_dz = std::max({ 0.0f, -HD - cam_ez, cam_ez - HDP });
+    const float roof_dy = std::fabs(cam_ey - RY);
+    const float roof_dist = std::sqrt(roof_dx * roof_dx + roof_dy * roof_dy + roof_dz * roof_dz);
+    const float roof_prox = smooth01((roof_dist - 30.0f) / 100.0f);
+    const bool roof_los_fade = snap.any_on_roof && snap.any_in_ring_under_roof && (eye_src[1] > RY - 40.0f);
+    const float target_roof_a = (roof_los_fade ? 0.76f : (elevated_action ? 1.0f : 0.94f)) * roof_prox;
+    if (f.snap) s_roof_alpha = target_roof_a;
+    else s_roof_alpha += (target_roof_a - s_roof_alpha) * 0.22f;
+    const bool roof_faded = (s_roof_alpha < 0.85f);
+
+    // Swinging ramp-side Cell Door geometry (pivots outward toward +Z ramp around game_x = DX0, game_z = +HDP).
+    const float door_rattle_deg = std::sin(float(frame_no_) * 1.9f) * snap.side_rattle[0] * (snap.door_open ? 2.4f : 1.4f);
+    const float door_rad = (snap.door_angle_deg + door_rattle_deg) * (3.14159265f / 180.0f);
+    const float door_w = DX1 - DX0;
+
+    // Physically accurate gravity-accelerated toppling kinematics for BOTH -Z outer breakable bays:
+    //   * fp_r: right-side 4th partition [+BX0..+BX1] (+295..+HW), clearing untouched Table 2 (+278) by +22u!
+    //   * fp_l: left-side  1st partition [-BX1..-BX0] (-HW..-295), clearing untouched Table 1 (-278) by +22u!
+    struct FallenPanelPose {
+        bool active = false;
+        float theta = 0.0f;       // 0 = upright, pi/2 = flat on floor
+        float y_bot = 6.0f;
+        float z_bot = 0.0f;
+        float x0 = 0.0f, x1 = 0.0f;
+        float h = 0.0f;
+    };
+    auto build_fallen_panel = [&](bool is_open, float bt, float x0_p, float x1_p) -> FallenPanelPose {
+        FallenPanelPose out{};
+        if (!is_open || bt <= 0.0f) return out;
+        constexpr float kHalfPi = 1.5707963f;
+        constexpr float kFallT  = 0.46f;
+        constexpr float kInitTheta = 0.314159f; // 18 deg immediate impact outward lean
+        float ang = kInitTheta;
+        if (bt < kFallT) {
+            const float u = bt / kFallT;
+            ang = kInitTheta + (kHalfPi - kInitTheta) * (0.32f * u + 0.68f * u * u);
+        } else {
+            const float dt = bt - kFallT;
+            const float rebound = (dt < 0.55f) ? (0.14f * std::exp(-6.5f * dt) * std::fabs(std::sin(17.0f * dt))) : 0.0f;
+            ang = kHalfPi - rebound;
+        }
+        out.active = true;
+        out.theta  = std::clamp(ang, 0.0f, kHalfPi);
+        out.y_bot  = 6.0f;
+        const float slide_u = std::clamp(bt / kFallT, 0.0f, 1.0f);
+        out.z_bot  = -HD - (14.0f + 18.0f * slide_u);
+        out.x0     = x0_p;
+        out.x1     = x1_p;
+        out.h      = BH - 6.0f;
+        return out;
+    };
+    const bool right_breach_open = snap.breach_open || snap.side_open[2];
+    const bool left_breach_open  = snap.breach_left_open;
+    const FallenPanelPose fp_r = build_fallen_panel(right_breach_open, snap.side_blast_t[2],        BX0 + 5.0f,  BX1 - 5.0f);
+    const FallenPanelPose fp_l = build_fallen_panel(left_breach_open,  snap.breach_left_blast_t,  -BX1 + 5.0f, -BX0 - 5.0f);
+
+    // Steel palette & 4-partition framing constants shared across Pass 1 (opaque) and Pass 3B/3C (translucent faded borders).
+    const float sr = pipe_textured ? 0.48f : (use_w13_look ? 0.17f : 0.26f);
+    const float sg = pipe_textured ? 0.50f : (use_w13_look ? 0.18f : 0.28f);
+    const float sb = pipe_textured ? 0.54f : (use_w13_look ? 0.21f : 0.31f);
+    const float br = pipe_textured ? 0.54f : (use_w13_look ? 0.25f : 0.36f);
+    const float bg = pipe_textured ? 0.56f : (use_w13_look ? 0.27f : 0.38f);
+    const float bb = pipe_textured ? 0.60f : (use_w13_look ? 0.31f : 0.42f);
+    const float kPost = use_w13_look ? 4.2f : 6.0f;
+    const float kCornerPost = use_w13_look ? 5.2f : 6.8f;
+    const float kBeam = use_w13_look ? 3.0f : 4.4f;
+    const float kTopH = use_w13_look ? 4.0f : 5.6f;
+    const float kDoorJamb = use_w13_look ? 3.4f : 5.0f;
+    const float kDoorDepth = use_w13_look ? 3.8f : 5.2f; // distinct from kPost & kBeam -> zero coplanar Z-fighting
+    const float kLeafBar = use_w13_look ? 2.6f : 3.4f;
+    const float kLeafThick = use_w13_look ? 1.7f : 2.3f;
+    const float kLeafS0 = kDoorJamb + 0.8f;
+    const float kLeafS1 = std::max(kLeafS0 + 2.0f * kLeafBar + 4.0f, door_w - kDoorJamb - 0.8f);
+    const float kLeafY0 = 4.5f;
+    const float kLeafY1 = std::max(kLeafY0 + 2.0f * kLeafBar + 8.0f, DH - kDoorJamb - 0.8f);
+    const float divx[5] = { -HW, -BX0, 0.0f, BX0, HW };
+    const float divz[5] = { -HD, -HD * 0.5f, 0.0f, HDP * 0.5f, HDP };
+    const bool hide_c_nw = (snap.is_entrance && wall_faded[0] && wall_faded[3]) || std::min(wall_prox[0], wall_prox[3]) < 0.95f;
+    const bool hide_c_ne = (snap.is_entrance && wall_faded[0] && wall_faded[1]) || std::min(wall_prox[0], wall_prox[1]) < 0.95f;
+    const bool hide_c_sw = (snap.is_entrance && wall_faded[2] && wall_faded[3]) || std::min(wall_prox[2], wall_prox[3]) < 0.95f;
+    const bool hide_c_se = (snap.is_entrance && wall_faded[2] && wall_faded[1]) || std::min(wall_prox[2], wall_prox[1]) < 0.95f;
+    auto faded_frame_alpha = [&](int wi) -> float {
+        const float wa = std::clamp(s_wall_alpha[wi], 0.0f, 1.0f);
+        // Keep partition borders clearly legible at normal LOS-fade (~0.16), then smoothly dissolve all the way
+        // to 0.0 (100% transparent) at very close camera proximity!
+        return std::pow(wa, 0.68f) * wall_prox[wi];
+    };
+    // Helper: rotated 3D steel bar aligned to the swinging Cell Door leaf (pivoting around DX0, HDP).
+    // Outward CCW winding in GPU space (matching push_box) so back-face culling works cleanly when faded.
+    const float door_cx = std::cos(door_rad), door_sz = std::sin(door_rad);
+    const float door_nx = -door_sz, door_nz = door_cx;
+    auto push_door_bar = [&](float s0, float y0, float s1, float y1, float half_t,
+                             float cr, float cg, float cb_c, float ca) {
+        const float ds = std::fabs(s1 - s0), dy = std::fabs(y1 - y0);
+        const float us = (ds < 24.0f) ? 1.0f : std::max(1.0f, ds / 48.0f);
+        const float uy = (dy < 24.0f) ? 1.0f : std::max(1.0f, dy / 48.0f);
+        const float ax = DX0 + door_cx * s0, az = HDP + door_sz * s0;
+        const float bx = DX0 + door_cx * s1, bz = HDP + door_sz * s1;
+        const float ox = door_nx * half_t,   oz = door_nz * half_t;
+        // Front (+n), Back (-n), Top (+Y), Bottom (-Y), End (+s), Start (-s)
+        push_quad(bx + ox, y0, bz + oz, 0,0, ax + ox, y0, az + oz, us,0, ax + ox, y1, az + oz, us,uy, bx + ox, y1, bz + oz, 0,uy,  door_nx,  0,  door_nz, cr, cg, cb_c, ca);
+        push_quad(ax - ox, y0, az - oz, 0,0, bx - ox, y0, bz - oz, us,0, bx - ox, y1, bz - oz, us,uy, ax - ox, y1, az - oz, 0,uy, -door_nx,  0, -door_nz, cr, cg, cb_c, ca);
+        push_quad(ax - ox, y1, az - oz, 0,0, bx - ox, y1, bz - oz, us,0, bx + ox, y1, bz + oz, us,1,  ax + ox, y1, az + oz, 0,1,   0,  1, 0, cr*1.08f, cg*1.08f, cb_c*1.08f, ca);
+        push_quad(ax + ox, y0, az + oz, 0,0, bx + ox, y0, bz + oz, us,0, bx - ox, y0, bz - oz, us,1,  ax - ox, y0, az - oz, 0,1,   0, -1, 0, cr*0.72f, cg*0.72f, cb_c*0.72f, ca);
+        push_quad(bx - ox, y0, bz - oz, 0,0, bx + ox, y0, bz + oz, 1,0,  bx + ox, y1, bz + oz, 1,uy,  bx - ox, y1, bz - oz, 0,uy,  door_cx,  0,  door_sz, cr*0.90f, cg*0.90f, cb_c*0.90f, ca);
+        push_quad(ax + ox, y0, az + oz, 0,0, ax - ox, y0, az - oz, 1,0,  ax - ox, y1, az - oz, 1,uy,  ax + ox, y1, az + oz, 0,uy, -door_cx,  0, -door_sz, cr*0.90f, cg*0.90f, cb_c*0.90f, ca);
+    };
+    auto emit_door_static_frame = [&](float ca) {
+        const float dj = kDoorJamb;
+        const float dd = kDoorDepth;
+        // Non-overlapping jambs (0 .. DH - dj) + full-width header lintel (DX0 - dj .. DX1 + dj, DH - dj .. DH + dj).
+        push_box(DX0 - dj, 0.0f,    HDP - dd, DX0 + dj, DH - dj, HDP + dd, br, bg, bb, ca);
+        push_box(DX1 - dj, 0.0f,    HDP - dd, DX1 + dj, DH - dj, HDP + dd, br, bg, bb, ca);
+        push_box(DX0 - dj, DH - dj, HDP - dd, DX1 + dj, DH + dj, HDP + dd, br, bg, bb, ca);
+        // Compact steel hinge collars wrapping left jamb (strictly proud of dd so zero coplanar faces).
+        push_box(DX0 - dj - 1.2f,  44.0f, HDP - dd - 0.9f, DX0 + dj + 1.2f,  55.0f, HDP + dd + 0.9f, br*1.04f, bg*1.04f, bb*1.06f, ca);
+        push_box(DX0 - dj - 1.2f, 164.0f, HDP - dd - 0.9f, DX0 + dj + 1.2f, 175.0f, HDP + dd + 0.9f, br*1.04f, bg*1.04f, bb*1.06f, ca);
+        // Compact latch collar on right jamb when door is closed.
+        if (!snap.door_open) {
+            push_box(DX1 - dj - 1.2f, 97.0f, HDP - dd - 0.9f, DX1 + dj + 1.2f, 104.0f, HDP + dd + 0.9f, br*1.02f, bg*1.02f, bb*1.04f, ca);
+        }
+    };
+    auto emit_door_leaf_frame = [&](float ca) {
+        // Slim 3D swinging door leaf perimeter + mid crossbar, inset cleanly inside the static jambs/lintel.
+        const float bw = kLeafBar;
+        const float ht = kLeafThick;
+        const float mid_y = 0.5f * (kLeafY0 + kLeafY1);
+        push_door_bar(kLeafS0,      kLeafY0,         kLeafS1,      kLeafY0 + bw,      ht, br, bg, bb, ca); // bottom rail
+        push_door_bar(kLeafS0,      kLeafY1 - bw,    kLeafS1,      kLeafY1,           ht, br, bg, bb, ca); // top rail
+        push_door_bar(kLeafS0,      kLeafY0 + bw,    kLeafS0 + bw, kLeafY1 - bw,      ht, br, bg, bb, ca); // hinge stile
+        push_door_bar(kLeafS1 - bw, kLeafY0 + bw,    kLeafS1,      kLeafY1 - bw,      ht, br, bg, bb, ca); // latch stile
+        push_door_bar(kLeafS0 + bw, mid_y - bw*0.4f, kLeafS1 - bw, mid_y + bw*0.4f,   ht * 0.85f, br, bg, bb, ca); // mid bar
+    };
+    auto emit_fallen_panel_frame = [&](const FallenPanelPose& fp_cur, float ca) {
+        if (!fp_cur.active) return;
+        const float cs = std::cos(fp_cur.theta), sn = std::sin(fp_cur.theta);
+        const float y0 = fp_cur.y_bot, z0 = fp_cur.z_bot;
+        const float y1 = y0 + cs * fp_cur.h, z1 = z0 - sn * fp_cur.h;
+        const float nx = 0.0f, ny = sn, nz = cs;
+        const float bw = 5.5f;
+        const float pu_x = std::max(0.5f, (fp_cur.x1 - fp_cur.x0) / 48.0f);
+        const float pu_h = std::max(0.5f, fp_cur.h / 48.0f);
+        push_quad(fp_cur.x1, y0, z0, 0,0, fp_cur.x0, y0, z0, pu_x,0,
+                  fp_cur.x0, y0 + cs*bw, z0 - sn*bw, pu_x,0.2f, fp_cur.x1, y0 + cs*bw, z0 - sn*bw, 0,0.2f, nx, ny, nz, br, bg, bb, ca);
+        push_quad(fp_cur.x1, y1 - cs*bw, z1 + sn*bw, 0,0, fp_cur.x0, y1 - cs*bw, z1 + sn*bw, pu_x,0,
+                  fp_cur.x0, y1, z1, pu_x,0.2f, fp_cur.x1, y1, z1, 0,0.2f, nx, ny, nz, br, bg, bb, ca);
+        push_quad(fp_cur.x0 + bw, y0, z0, 0,0, fp_cur.x0, y0, z0, 0.2f,0,
+                  fp_cur.x0, y1, z1, 0.2f,pu_h, fp_cur.x0 + bw, y1, z1, 0,pu_h, nx, ny, nz, br, bg, bb, ca);
+        push_quad(fp_cur.x1, y0, z0, 0,0, fp_cur.x1 - bw, y0, z0, 0.2f,0,
+                  fp_cur.x1 - bw, y1, z1, 0.2f,pu_h, fp_cur.x1, y1, z1, 0,pu_h, nx, ny, nz, br, bg, bb, ca);
+    };
+
+    // ---- PASS 1: Solid Steel Tubular Frame, I-Beams, Door Frame/Hinges, Fallen Panel Frames & Roof Rim ----
+    {
+        const u32 i0 = u32(f.idx.size());
+        for (int i = 0; i < 5; ++i) {
+            const float cx = divx[i];
+            const float cz = divz[i];
+            const float pw = (i == 0 || i == 4) ? kCornerPost : kPost;
+            const float r0 = wall_faded[0] ? 0.65f : 1.0f;
+            const float r2 = wall_faded[2] ? 0.65f : 1.0f;
+            const bool skip_zpos_corner = (i == 0 && hide_c_nw) || (i == 4 && hide_c_ne);
+            const bool skip_zneg_corner = (i == 0 && hide_c_sw) || (i == 4 && hide_c_se);
+            if (!skip_zpos_corner && (!wall_faded[0] || i == 0 || i == 4) && !(cx > DX0 - 10.0f && cx < DX1 + 10.0f)) {
+                push_box(cx - pw, 0.0f, HDP - pw, cx + pw, RY + 2.0f, HDP + pw, sr*r0, sg*r0, sb*r0, 1.0f);
+            } else if (!wall_faded[0] && cx > DX0 - 10.0f && cx < DX1 + 10.0f) {
+                // Start cleanly on top of the static door lintel (DH + kDoorJamb) so the center post never Z-fights into it!
+                push_box(cx - pw, DH + kDoorJamb, HDP - pw, cx + pw, RY + 2.0f, HDP + pw, sr*r0, sg*r0, sb*r0, 1.0f);
+            }
+            if (!skip_zneg_corner && (!wall_faded[2] || i == 0 || i == 4)) {
+                push_box(cx - pw, 0.0f, -HD - pw, cx + pw, RY + 2.0f, -HD + pw, sr*r2, sg*r2, sb*r2, 1.0f);
+            }
+            if (i > 0 && i < 4) {
+                if (!wall_faded[3]) push_box(-HW - kPost, 0.0f, cz - kPost, -HW + kPost, RY + 2.0f, cz + kPost, sr, sg, sb, 1.0f);
+                if (!wall_faded[1]) push_box( HW - kPost, 0.0f, cz - kPost,  HW + kPost, RY + 2.0f, cz + kPost, sr, sg, sb, 1.0f);
+            }
+        }
+
+        // Horizontal perimeter steel beams at floor (Y=3.5), mid (Y=RY/2), and top rim (Y=RY-2).
+        const float ys[3] = { 3.5f, RY * 0.5f, RY - 2.0f };
+        for (int yi = 0; yi < 3; ++yi) {
+            const float yy = ys[yi];
+            const float hh = (yi == 2) ? kTopH : kBeam;
+            const float r = (yi == 2) ? br : sr, g = (yi == 2) ? bg : sg, b = (yi == 2) ? bb : sb;
+            if (!wall_faded[0] || yi != 1) {
+                if (yi == 0) {
+                    push_box(-HW, yy - hh, HDP - kBeam, DX0 - kDoorJamb, yy + hh, HDP + kBeam, r, g, b, 1.0f);
+                    push_box(DX1 + kDoorJamb, yy - hh, HDP - kBeam, HW, yy + hh, HDP + kBeam, r, g, b, 1.0f);
+                } else {
+                    push_box(-HW, yy - hh, HDP - kBeam, HW, yy + hh, HDP + kBeam, r, g, b, 1.0f);
+                }
+            }
+            if (!wall_faded[2] || yi != 1) {
+                if (yi == 0 && (right_breach_open || left_breach_open)) {
+                    // Left outer bay floor rail (omitted when left breach is open)
+                    if (!left_breach_open) {
+                        push_box(-HW, yy - hh, -HD - kBeam, -BX0, yy + hh, -HD + kBeam, r, g, b, 1.0f);
+                    } else if (HW > BX1 + 4.0f) {
+                        push_box(-HW, yy - hh, -HD - kBeam, -BX1, yy + hh, -HD + kBeam, r, g, b, 1.0f);
+                    }
+                    // Solid center two bays behind Announce Tables 1 & 2
+                    push_box(-BX0, yy - hh, -HD - kBeam, BX0, yy + hh, -HD + kBeam, r, g, b, 1.0f);
+                    // Right outer bay floor rail (omitted when right breach is open)
+                    if (!right_breach_open) {
+                        push_box(BX0, yy - hh, -HD - kBeam, HW, yy + hh, -HD + kBeam, r, g, b, 1.0f);
+                    } else if (HW > BX1 + 4.0f) {
+                        push_box(BX1, yy - hh, -HD - kBeam, HW, yy + hh, -HD + kBeam, r, g, b, 1.0f);
+                    }
+                } else {
+                    push_box(-HW, yy - hh, -HD - kBeam, HW, yy + hh, -HD + kBeam, r, g, b, 1.0f);
+                }
+            }
+            if (!wall_faded[3] || yi != 1) {
+                push_box(-HW - kBeam, yy - hh, -HD, -HW + kBeam, yy + hh, HDP, r, g, b, 1.0f);
+            }
+            if (!wall_faded[1] || yi != 1) {
+                push_box(HW - kBeam, yy - hh, -HD, HW + kBeam, yy + hh, HDP, r, g, b, 1.0f);
+            }
+        }
+
+        if (!wall_faded[0]) {
+            emit_door_static_frame(1.0f);
+            emit_door_leaf_frame(1.0f);
+        }
+
+        if (!wall_faded[2]) {
+            emit_fallen_panel_frame(fp_r, 1.0f);
+            emit_fallen_panel_frame(fp_l, 1.0f);
+        }
+
+        // QA10 Item 5: Roof 4x4 steel truss grid aligned to the 4 ring-centered breakable panels (panel_half_w/d)!
+        const float PHW  = std::clamp(snap.panel_half_w,     150.0f, HW - 20.0f);
+        const float PHD  = std::clamp(snap.panel_half_d,     150.0f, HD - 20.0f);
+        const float PHDP = std::clamp(snap.panel_half_d_pos, 150.0f, HDP - 20.0f);
+        const float rdivx[5] = { -HW, -PHW, 0.0f, PHW, HW };
+        const float rdivz[5] = { -HD, -PHD, 0.0f, PHDP, HDP };
+        if (!hide_roof) {
+            const float rg = use_w13_look ? 3.2f : 4.5f;
+            for (int i = 1; i < 4; ++i) {
+                push_box(rdivx[i] - rg, RY - 4.0f, -HD, rdivx[i] + rg, RY + 1.5f, HDP, br, bg, bb, 1.0f);
+                push_box(-HW, RY - 4.0f, rdivz[i] - rg, HW, RY + 1.5f, rdivz[i] + rg, br, bg, bb, 1.0f);
+            }
+        }
+
+        insert_draw(active_pipe_tex, i0, u32(f.idx.size()) - i0, 1, 0.0f, pipe_textured);
+
+        // ---- PASS 1B: Authentic WWE '13 Underside Steel Roof Truss Girders (cell_hone from STG/CELL) ----
+        if (!hide_roof && active_truss_tex >= 0) {
+            const u32 t0 = u32(f.idx.size());
+            const float th = 13.5f; // sleek hanging steel roof truss depth matching WWE '13 ceiling frame
+            const float tu_x = (2.0f * HW) / 72.0f;
+            const float tu_z = (HD + HDP) / 72.0f;
+            const float tr = 0.40f, tg = 0.42f, tb = 0.46f;
+            for (int i = 1; i < 4; ++i) {
+                // Longitudinal Z truss web along rdivx[i]
+                push_quad(rdivx[i], RY - th, -HD, 0,1, rdivx[i], RY - th, HDP, tu_z,1,
+                          rdivx[i], RY - 2.0f, HDP, tu_z,0, rdivx[i], RY - 2.0f, -HD, 0,0, 1, 0, 0, tr, tg, tb, 1.0f);
+                // Transverse X truss web along rdivz[i]
+                push_quad(-HW, RY - th, rdivz[i], 0,1, HW, RY - th, rdivz[i], tu_x,1,
+                          HW, RY - 2.0f, rdivz[i], tu_x,0, -HW, RY - 2.0f, rdivz[i], 0,0, 0, 0, 1, tr, tg, tb, 1.0f);
+            }
+            insert_draw(active_truss_tex, t0, u32(f.idx.size()) - t0, 1, 0.24f, true);
+        }
+    }
+
+    // World-space UV mapping: WWE '13's cage_ami is a single 45-degree chain-link diamond per tile
+    // (~17.5u wide x 22.5u tall on walls, ~18.5u square on roof -> ~13-14 crisp diamonds per bay,
+    // matching official WWE '13 Wii/360 Hell in a Cell density!). Classic No Mercy keeps 0x07F6 rotated 45 deg.
+    const bool ami_axis_aligned = (use_w13_look && g_hiac_w13_ami_tex_ >= 0);
+    const float kDiagScale = ami_axis_aligned ? 18.5f : (use_w13_look ? 210.0f : 240.0f);
+    const float kWallScaleU = ami_axis_aligned ? 17.5f : kDiagScale;
+    const float kWallScaleV = ami_axis_aligned ? 22.5f : kDiagScale;
+    auto emit_wall_panel = [&](float x0, float y0, float z0, float x1, float y1, float z1,
+                               float nx, float ny, float nz, float cr, float cg, float cb_c, float ca,
+                               float s0_coord, float s1_coord) {
+        float u0, v0, u1, v1, u2, v2, u3, v3;
+        if (ami_axis_aligned) {
+            u0 = s0_coord / kWallScaleU; v0 = y0 / kWallScaleV;
+            u1 = s1_coord / kWallScaleU; v1 = y0 / kWallScaleV;
+            u2 = s1_coord / kWallScaleU; v2 = y1 / kWallScaleV;
+            u3 = s0_coord / kWallScaleU; v3 = y1 / kWallScaleV;
+        } else {
+            u0 = (s0_coord - y0) / kDiagScale; v0 = (s0_coord + y0) / kDiagScale;
+            u1 = (s1_coord - y0) / kDiagScale; v1 = (s1_coord + y0) / kDiagScale;
+            u2 = (s1_coord - y1) / kDiagScale; v2 = (s1_coord + y1) / kDiagScale;
+            u3 = (s0_coord - y1) / kDiagScale; v3 = (s0_coord + y1) / kDiagScale;
+        }
+        push_quad(x0, y0, z0, u0, v0,  x1, y0, z1, u1, v1,  x1, y1, z1, u2, v2,  x0, y1, z0, u3, v3,
+                  nx, ny, nz, cr, cg, cb_c, ca);
+    };
+    auto emit_roof_quad = [&](float x0, float y0, float z0, float x1, float z1,
+                              float cr, float cg, float cb_c, float ca) {
+        float u0, v0, u1, v1, u2, v2, u3, v3;
+        if (ami_axis_aligned) {
+            u0 = x0 / kDiagScale; v0 = z0 / kDiagScale;
+            u1 = x1 / kDiagScale; v1 = z0 / kDiagScale;
+            u2 = x1 / kDiagScale; v2 = z1 / kDiagScale;
+            u3 = x0 / kDiagScale; v3 = z1 / kDiagScale;
+        } else {
+            u0 = (x0 + z0) / kDiagScale; v0 = (x0 - z0) / kDiagScale;
+            u1 = (x1 + z0) / kDiagScale; v1 = (x1 - z0) / kDiagScale;
+            u2 = (x1 + z1) / kDiagScale; v2 = (x1 - z1) / kDiagScale;
+            u3 = (x0 + z1) / kDiagScale; v3 = (x0 - z1) / kDiagScale;
+        }
+        push_quad(x0, y0, z0, u0, v0,  x1, y0, z0, u1, v1,  x1, y0, z1, u2, v2,  x0, y0, z1, u3, v3,
+                  0.0f, 1.0f, 0.0f, cr, cg, cb_c, ca);
+    };
+    auto emit_tilted_panel = [&](float ax0, float ay0, float az0, float bx0, float by0, float bz0,
+                                 float bx1, float by1, float bz1, float ax1, float ay1, float az1,
+                                 float nx, float ny, float nz, float cr, float cg, float cb_c, float ca,
+                                 float s0_coord, float s1_coord, float h_len) {
+        float u0, v0, u1, v1, u2, v2, u3, v3;
+        if (ami_axis_aligned) {
+            u0 = s0_coord / kWallScaleU; v0 = 0.0f;
+            u1 = s1_coord / kWallScaleU; v1 = 0.0f;
+            u2 = s1_coord / kWallScaleU; v2 = h_len / kWallScaleV;
+            u3 = s0_coord / kWallScaleU; v3 = h_len / kWallScaleV;
+        } else {
+            u0 = (s0_coord) / kDiagScale;         v0 = (s0_coord) / kDiagScale;
+            u1 = (s1_coord) / kDiagScale;         v1 = (s1_coord) / kDiagScale;
+            u2 = (s1_coord - h_len) / kDiagScale; v2 = (s1_coord + h_len) / kDiagScale;
+            u3 = (s0_coord - h_len) / kDiagScale; v3 = (s0_coord + h_len) / kDiagScale;
+        }
+        push_quad(ax0, ay0, az0, u0, v0,  bx0, by0, bz0, u1, v1,
+                  bx1, by1, bz1, u2, v2,  ax1, ay1, az1, u3, v3,
+                  nx, ny, nz, cr, cg, cb_c, ca);
+    };
+    auto emit_wall_by_idx = [&](int wi, float fr, float fg, float fb, float ca) {
+        if (wi == 0) {
+            const float r = std::sin(float(frame_no_) * 1.1f) * snap.wall_rattle[0] * 3.5f;
+            // Trim wall chain-link cleanly at static door jambs & lintel so mesh never clips through door borders.
+            emit_wall_panel(-HW, 0.0f, HDP + r, DX0 - kDoorJamb, RY, HDP + r, 0.0f, 0.0f, -1.0f, fr, fg, fb, ca, -HW, DX0 - kDoorJamb);
+            emit_wall_panel(DX1 + kDoorJamb, 0.0f, HDP + r, HW, RY, HDP + r, 0.0f, 0.0f, -1.0f, fr, fg, fb, ca, DX1 + kDoorJamb, HW);
+            emit_wall_panel(DX0 - kDoorJamb, DH + kDoorJamb, HDP + r, DX1 + kDoorJamb, RY, HDP + r, 0.0f, 0.0f, -1.0f, fr, fg, fb, ca, DX0 - kDoorJamb, DX1 + kDoorJamb);
+            // Swinging door leaf chain-link inset cleanly inside the door leaf's 3D steel bars.
+            const float ms0 = kLeafS0 + kLeafBar;
+            const float ms1 = kLeafS1 - kLeafBar;
+            const float my0 = kLeafY0 + kLeafBar;
+            const float my1 = kLeafY1 - kLeafBar;
+            const float dmx0 = DX0 + door_cx * ms0, dmz0 = HDP + door_sz * ms0;
+            const float dmx1 = DX0 + door_cx * ms1, dmz1 = HDP + door_sz * ms1;
+            const float dnx = std::sin(door_rad), dnz = -std::cos(door_rad);
+            emit_wall_panel(dmx0, my0, dmz0, dmx1, my1, dmz1, dnx, 0.0f, dnz, fr * 1.04f, fg * 1.04f, fb * 1.06f, ca, DX0 + ms0, DX0 + ms1);
+        } else if (wi == 2) {
+            const float r = std::sin(float(frame_no_) * 1.1f) * snap.wall_rattle[2] * 3.5f;
+            // Solid center two bays behind Announce Tables 1 & 2 ([-BX0..+BX0])
+            emit_wall_panel(BX0, 0.0f, -HD + r, -BX0, RY, -HD + r, 0.0f, 0.0f, 1.0f, fr, fg, fb, ca, BX0, -BX0);
+            // Outer right stub (if HW > BX1) + upper right bay above right breach
+            if (HW > BX1 + 4.0f) {
+                emit_wall_panel(HW, 0.0f, -HD + r, BX1, RY, -HD + r, 0.0f, 0.0f, 1.0f, fr, fg, fb, ca, HW, BX1);
+            }
+            emit_wall_panel(BX1, BH, -HD + r, BX0, RY, -HD + r, 0.0f, 0.0f, 1.0f, fr, fg, fb, ca, BX1, BX0);
+            // Lower right breakable bay [+BX0..+BX1]
+            if (!right_breach_open) {
+                const float br_j = std::sin(float(frame_no_) * 1.3f) * std::max(snap.breach_rattle, snap.side_rattle[2]) * 4.0f;
+                emit_wall_panel(BX1, 0.0f, -HD + r + br_j, BX0, BH, -HD + r + br_j, 0.0f, 0.0f, 1.0f, fr * 0.96f, fg * 0.96f, fb * 0.98f, ca, BX1, BX0);
+            } else if (fp_r.active) {
+                const float ca_p = std::cos(fp_r.theta), sa_p = std::sin(fp_r.theta);
+                const float y_top = fp_r.y_bot + ca_p * fp_r.h;
+                const float z_top = fp_r.z_bot - sa_p * fp_r.h;
+                emit_tilted_panel(fp_r.x1, fp_r.y_bot, fp_r.z_bot, fp_r.x0, fp_r.y_bot, fp_r.z_bot,
+                                  fp_r.x0, y_top, z_top, fp_r.x1, y_top, z_top,
+                                  0.0f, sa_p, ca_p,
+                                  fr * 0.92f, fg * 0.92f, fb * 0.94f, ca, fp_r.x1, fp_r.x0, fp_r.h);
+            }
+            // Outer left stub (if HW > BX1) + upper left bay above left breach
+            if (HW > BX1 + 4.0f) {
+                emit_wall_panel(-BX1, 0.0f, -HD + r, -HW, RY, -HD + r, 0.0f, 0.0f, 1.0f, fr, fg, fb, ca, -BX1, -HW);
+            }
+            emit_wall_panel(-BX0, BH, -HD + r, -BX1, RY, -HD + r, 0.0f, 0.0f, 1.0f, fr, fg, fb, ca, -BX0, -BX1);
+            // Lower left breakable bay [-BX1..-BX0] (symmetrical to right bay, clears Table 1 by +22u!)
+            if (!left_breach_open) {
+                const float bl_j = std::sin(float(frame_no_) * 1.3f) * std::max(snap.breach_left_rattle, snap.side_rattle[2]) * 4.0f;
+                emit_wall_panel(-BX0, 0.0f, -HD + r + bl_j, -BX1, BH, -HD + r + bl_j, 0.0f, 0.0f, 1.0f, fr * 0.96f, fg * 0.96f, fb * 0.98f, ca, -BX0, -BX1);
+            } else if (fp_l.active) {
+                const float ca_p = std::cos(fp_l.theta), sa_p = std::sin(fp_l.theta);
+                const float y_top = fp_l.y_bot + ca_p * fp_l.h;
+                const float z_top = fp_l.z_bot - sa_p * fp_l.h;
+                emit_tilted_panel(fp_l.x1, fp_l.y_bot, fp_l.z_bot, fp_l.x0, fp_l.y_bot, fp_l.z_bot,
+                                  fp_l.x0, y_top, z_top, fp_l.x1, y_top, z_top,
+                                  0.0f, sa_p, ca_p,
+                                  fr * 0.92f, fg * 0.92f, fb * 0.94f, ca, fp_l.x1, fp_l.x0, fp_l.h);
+            }
+        } else if (wi == 3) {
+            // Round 9 Item 3: Left crowd-facing wall (-X) is a solid continuous steel mesh wall.
+            const float r = std::sin(float(frame_no_) * 1.1f) * snap.wall_rattle[3] * 3.5f;
+            emit_wall_panel(-HW + r, 0.0f, -HD, -HW + r, RY, HDP, 1.0f, 0.0f, 0.0f, fr, fg, fb, ca, -HD, HDP);
+        } else if (wi == 1) {
+            // Round 9 Item 3: Right crowd-facing wall (+X) is a solid continuous steel mesh wall.
+            const float r = std::sin(float(frame_no_) * 1.1f) * snap.wall_rattle[1] * 3.5f;
+            emit_wall_panel(HW + r, 0.0f, -HD, HW + r, RY, HDP, -1.0f, 0.0f, 0.0f, fr, fg, fb, ca, -HD, HDP);
+        }
+    };
+    auto emit_roof_panels = [&](float fr, float fg, float fb, float roof_a) {
+        // QA10 Item 5: Match roof breakable panel grid to exact ring-aligned panel_half_w/d/d_pos!
+        const float PHW  = std::clamp(snap.panel_half_w,     150.0f, HW - 20.0f);
+        const float PHD  = std::clamp(snap.panel_half_d,     150.0f, HD - 20.0f);
+        const float PHDP = std::clamp(snap.panel_half_d_pos, 150.0f, HDP - 20.0f);
+        const float divx[5] = { -HW, -PHW, 0.0f, PHW, HW };
+        const float divz[5] = { -HD, -PHD, 0.0f, PHDP, HDP };
+        auto tri_with_normal = [&](float ax, float ay, float az, float ua, float va,
+                                   float bx, float by, float bz, float ub, float vb,
+                                   float cx, float cy, float cz, float uc, float vc,
+                                   float cr, float cg, float cb_c, float ca) {
+            const float e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+            const float e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+            float nx = e1y * e2z - e1z * e2y;
+            float ny = e1z * e2x - e1x * e2z;
+            float nz = e1x * e2y - e1y * e2x;
+            const float nl = std::sqrt(nx * nx + ny * ny + nz * nz);
+            if (nl > 1e-4f) { nx /= nl; ny /= nl; nz /= nl; } else { nx = 0; ny = 1; nz = 0; }
+            if (ny < 0.0f) { nx = -nx; ny = -ny; nz = -nz; }
+            push_tri(ax, ay, az, ua, va,  bx, by, bz, ub, vb,  cx, cy, cz, uc, vc, nx, ny, nz, cr, cg, cb_c, ca);
+        };
+        for (int iz = 0; iz < 4; ++iz) {
+            for (int ix = 0; ix < 4; ++ix) {
+                const float x0 = divx[ix], x1 = divx[ix + 1];
+                const float z0 = divz[iz], z1 = divz[iz + 1];
+                const bool is_center = (ix == 1 || ix == 2) && (iz == 1 || iz == 2);
+                if (!is_center) {
+                    emit_roof_quad(x0, RY, z0, x1, z1, fr * 0.90f, fg * 0.92f, fb * 0.95f, roof_a);
+                    continue;
+                }
+                const int pid = (iz - 1) * 2 + (ix - 1);
+                const uint8_t hp = snap.panel_hp[pid];
+                const float jitter = std::sin(float(frame_no_) * 1.3f) * snap.panel_rattle[pid] * 3.0f;
+                auto ru = [&](float wx, float wz) { return ami_axis_aligned ? (wx / kDiagScale) : ((wx + wz) / kDiagScale); };
+                auto rv = [&](float wx, float wz) { return ami_axis_aligned ? (wz / kDiagScale) : ((wx - wz) / kDiagScale); };
+                const float u0 = ru(x0, z0), v0 = rv(x0, z0);
+                const float u1 = ru(x1, z0), v1 = rv(x1, z0);
+                const float u2 = ru(x1, z1), v2 = rv(x1, z1);
+                const float u3 = ru(x0, z1), v3 = rv(x0, z1);
+                if (hp >= 3u) {
+                    emit_roof_quad(x0, RY + jitter, z0, x1, z1, fr * 0.94f, fg * 0.96f, fb, roof_a);
+                } else if (hp == 2u || hp == 1u) {
+                    // Progressive structural steel weakening (modeled on WWE '13 hell_HUTA -> hell_HUTAb):
+                    //   HP=2 (1st slam): clear 13u buckled depression + visibly stressed darkened steel mesh
+                    //   HP=1 (2nd slam): severe 26u deep trough + visibly parted perimeter seams ready to snap!
+                    const float mx = 0.5f * (x0 + x1), mz = 0.5f * (z0 + z1);
+                    const float um = ru(mx, mz), vm = rv(mx, mz);
+                    const float sag = (hp == 2u) ? 13.5f : 27.0f;
+                    const float edge_drop = (hp == 2u) ? 2.5f : 8.5f;
+                    const float inset = (hp == 2u) ? 0.0f : 6.0f;
+                    const float dim = (hp == 2u) ? 0.80f : 0.64f;
+                    const float my = RY - sag + jitter;
+                    const float ey = RY - edge_drop + jitter * 0.4f;
+                    const float ax0 = x0 + inset, ax1 = x1 - inset;
+                    const float az0 = z0 + inset, az1 = z1 - inset;
+                    const float sr2 = fr * dim, sg2 = fg * (dim - 0.02f), sb2 = fb * (dim - 0.04f);
+                    tri_with_normal(ax0, ey, az0, u0, v0,  ax1, ey, az0, u1, v1,  mx, my, mz, um, vm, sr2, sg2, sb2, roof_a);
+                    tri_with_normal(ax1, ey, az0, u1, v1,  ax1, ey, az1, u2, v2,  mx, my, mz, um, vm, sr2, sg2, sb2, roof_a);
+                    tri_with_normal(ax1, ey, az1, u2, v2,  ax0, ey, az1, u3, v3,  mx, my, mz, um, vm, sr2, sg2, sb2, roof_a);
+                    tri_with_normal(ax0, ey, az1, u3, v3,  ax0, ey, az0, u0, v0,  mx, my, mz, um, vm, sr2, sg2, sb2, roof_a);
+                } else {
+                    // Broken roof opening: torn hanging flaps with hinge-continuous world-space UVs
+                    const float d = 40.0f;
+                    const float in = 24.0f;
+                    const float tr = fr * 0.72f, tg = fg * 0.74f, tb = fb * 0.76f;
+                    push_quad(x0, RY, z0, u0, v0,  x1, RY, z0, u1, v1,
+                              x1 - in, RY - d, z0 + in, ru(x1 - in, z0 + in), rv(x1 - in, z0 + in),
+                              x0 + in, RY - d, z0 + in, ru(x0 + in, z0 + in), rv(x0 + in, z0 + in), 0, 0, 1, tr, tg, tb, roof_a);
+                    push_quad(x1, RY, z1, u2, v2,  x0, RY, z1, u3, v3,
+                              x0 + in, RY - d, z1 - in, ru(x0 + in, z1 - in), rv(x0 + in, z1 - in),
+                              x1 - in, RY - d, z1 - in, ru(x1 - in, z1 - in), rv(x1 - in, z1 - in), 0, 0,-1, tr, tg, tb, roof_a);
+                    push_quad(x0, RY, z1, u3, v3,  x0, RY, z0, u0, v0,
+                              x0 + in, RY - d, z0 + in, ru(x0 + in, z0 + in), rv(x0 + in, z0 + in),
+                              x0 + in, RY - d, z1 - in, ru(x0 + in, z1 - in), rv(x0 + in, z1 - in), 1, 0, 0, tr, tg, tb, roof_a);
+                    push_quad(x1, RY, z0, u1, v1,  x1, RY, z1, u2, v2,
+                              x1 - in, RY - d, z1 - in, ru(x1 - in, z1 - in), rv(x1 - in, z1 - in),
+                              x1 - in, RY - d, z0 + in, ru(x1 - in, z0 + in), rv(x1 - in, z0 + in), -1, 0, 0, tr, tg, tb, roof_a);
+                }
+            }
+        }
+    };
+
+    // Authentic WWE '13 dark charcoal/gunmetal chain-link tint (see clearly through the mesh without glare!)
+    const float fr = ami_axis_aligned ? 0.43f : (use_w13_look ? 0.44f : 0.88f);
+    const float fg = ami_axis_aligned ? 0.45f : (use_w13_look ? 0.46f : 0.90f);
+    const float fb = ami_axis_aligned ? 0.49f : (use_w13_look ? 0.50f : 0.94f);
+
+    // ---- PASS 2: Opaque Alpha-Cutout Diamond Chain-Link Walls + Roof Panels ----
+    {
+        const u32 i0 = u32(f.idx.size());
+        for (int wi = 0; wi < 4; ++wi) {
+            if (!wall_faded[wi]) emit_wall_by_idx(wi, fr, fg, fb, 1.0f);
+        }
+        if (!hide_roof && !roof_faded) {
+            emit_roof_panels(fr, fg, fb, s_roof_alpha);
+        }
+        insert_draw(active_fence_tex, i0, u32(f.idx.size()) - i0, 1, 0.24f, true);
+    }
+
+    // ---- PASS 3A: Smooth Camera-Aware Translucent Chain-Link on Camera-Facing Walls & Split-Elevation Roof ----
+    {
+        const u32 i0 = u32(f.idx.size());
+        for (int wi = 0; wi < 4; ++wi) {
+            if (wall_faded[wi] && s_wall_alpha[wi] > 0.01f) {
+                emit_wall_by_idx(wi, fr, fg, fb, s_wall_alpha[wi]);
+            }
+        }
+        if (!hide_roof && roof_faded && s_roof_alpha > 0.01f) {
+            emit_roof_panels(fr, fg, fb, s_roof_alpha);
+        }
+        insert_draw(active_fence_tex, i0, u32(f.idx.size()) - i0, 3, 0.01f, true, 0);
+    }
+
+    // ---- PASS 3B: Translucent 3D Steel Partition Borders on Faded Walls (back-face culled, zero double-blend!) ----
+    // Ensures players clearly see all 4 wall partition vertical dividers, mid horizontal crossbars, door jambs,
+    // and entrance-faded corner columns even when the camera is close and the Cell wall is transparent — and
+    // dissolves cleanly to 0.0 at very close camera proximity!
+    {
+        const u32 i0 = u32(f.idx.size());
+        const float mid_y = RY * 0.5f;
+        // +Z faded wall: interior vertical partition posts + mid crossbar + static door frame + 3D swinging door leaf
+        if (wall_faded[0] && faded_frame_alpha(0) > 0.01f) {
+            const float fa0 = faded_frame_alpha(0);
+            for (int i = 1; i < 4; ++i) {
+                const float cx = divx[i];
+                if (cx > DX0 - 10.0f && cx < DX1 + 10.0f) {
+                    push_box(cx - kPost, DH + kDoorJamb, HDP - kPost, cx + kPost, RY + 2.0f, HDP + kPost, sr, sg, sb, fa0);
+                } else {
+                    push_box(cx - kPost, 0.0f, HDP - kPost, cx + kPost, RY + 2.0f, HDP + kPost, sr, sg, sb, fa0);
+                }
+            }
+            push_box(-HW, mid_y - kBeam, HDP - kBeam, HW, mid_y + kBeam, HDP + kBeam, sr, sg, sb, fa0);
+            emit_door_static_frame(fa0);
+            emit_door_leaf_frame(fa0);
+        }
+        // -Z faded wall: all 3 interior vertical partition dividers (-BX0, 0, +BX0) + mid crossbar
+        if (wall_faded[2] && faded_frame_alpha(2) > 0.01f) {
+            const float fa2 = faded_frame_alpha(2);
+            for (int i = 1; i < 4; ++i) {
+                const float cx = divx[i];
+                push_box(cx - kPost, 0.0f, -HD - kPost, cx + kPost, RY + 3.0f, -HD + kPost, sr, sg, sb, fa2);
+            }
+            push_box(-HW, mid_y - kBeam, -HD - kBeam, HW, mid_y + kBeam, -HD + kBeam, sr, sg, sb, fa2);
+        }
+        // -X faded wall: 3 interior vertical partition dividers + mid crossbar
+        if (wall_faded[3] && faded_frame_alpha(3) > 0.01f) {
+            const float fa3 = faded_frame_alpha(3);
+            for (int i = 1; i < 4; ++i) {
+                const float cz = divz[i];
+                push_box(-HW - kPost, 0.0f, cz - kPost, -HW + kPost, RY + 3.0f, cz + kPost, sr, sg, sb, fa3);
+            }
+            push_box(-HW - kBeam, mid_y - kBeam, -HD, -HW + kBeam, mid_y + kBeam, HDP, sr, sg, sb, fa3);
+        }
+        // +X faded wall: 3 interior vertical partition dividers + mid crossbar
+        if (wall_faded[1] && faded_frame_alpha(1) > 0.01f) {
+            const float fa1 = faded_frame_alpha(1);
+            for (int i = 1; i < 4; ++i) {
+                const float cz = divz[i];
+                push_box(HW - kPost, 0.0f, cz - kPost, HW + kPost, RY + 3.0f, cz + kPost, sr, sg, sb, fa1);
+            }
+            push_box(HW - kBeam, mid_y - kBeam, -HD, HW + kBeam, mid_y + kBeam, HDP, sr, sg, sb, fa1);
+        }
+        // Entrance-faded or close-proximity corner posts: dissolve cleanly to 0.0 at very close camera proximity!
+        if (hide_c_nw) {
+            const float fa = std::min(faded_frame_alpha(0), faded_frame_alpha(3));
+            if (fa > 0.01f) push_box(-HW - kCornerPost, 0.0f, HDP - kCornerPost, -HW + kCornerPost, RY + 3.0f, HDP + kCornerPost, sr, sg, sb, fa);
+        }
+        if (hide_c_ne) {
+            const float fa = std::min(faded_frame_alpha(0), faded_frame_alpha(1));
+            if (fa > 0.01f) push_box( HW - kCornerPost, 0.0f, HDP - kCornerPost,  HW + kCornerPost, RY + 3.0f, HDP + kCornerPost, sr, sg, sb, fa);
+        }
+        if (hide_c_sw) {
+            const float fa = std::min(faded_frame_alpha(2), faded_frame_alpha(3));
+            if (fa > 0.01f) push_box(-HW - kCornerPost, 0.0f, -HD - kCornerPost, -HW + kCornerPost, RY + 3.0f, -HD + kCornerPost, sr, sg, sb, fa);
+        }
+        if (hide_c_se) {
+            const float fa = std::min(faded_frame_alpha(2), faded_frame_alpha(1));
+            if (fa > 0.01f) push_box( HW - kCornerPost, 0.0f, -HD - kCornerPost,  HW + kCornerPost, RY + 3.0f, -HD + kCornerPost, sr, sg, sb, fa);
+        }
+        insert_draw(active_pipe_tex, i0, u32(f.idx.size()) - i0, 3, 0.01f, pipe_textured, 1);
+    }
+
+    // ---- PASS 3C: Translucent 2D Steel Frame Rails on Faded Fallen Panels (two-sided) ----
+    {
+        const u32 i0 = u32(f.idx.size());
+        if (wall_faded[2] && s_wall_alpha[2] > 0.03f) {
+            const float fa2 = faded_frame_alpha(2);
+            emit_fallen_panel_frame(fp_r, fa2);
+            emit_fallen_panel_frame(fp_l, fa2);
+        }
+        insert_draw(active_pipe_tex, i0, u32(f.idx.size()) - i0, 3, 0.02f, pipe_textured, 0);
+    }
+    }; // end emit_for_target
+
+    // Target 0: main viewport — insert strictly AFTER 3D world and strictly BEFORE 2D HUD
+    const Draw* main_ref = nullptr;
+    for (int di = 0; di <= f.last_3d_draw; ++di) {
+        const Draw& d = f.draws[size_t(di)];
+        if (d.target == 0 && (d.zmode & 3u) != 0 && d.count > 0 && d.cb.mat[0] >= 0.5f) { main_ref = &d; break; }
+    }
+    size_t main_ins = size_t(f.last_3d_draw) + 1u;
+    {
+        int seen_3d = 0;
+        for (size_t di = 0; di < f.draws.size() && di <= size_t(f.last_3d_draw); ++di) {
+            const Draw& dr = f.draws[di];
+            if (dr.target != 0 || dr.count == 0) continue;
+            if ((dr.zmode & 3u) != 0 && dr.cb.mat[0] >= 0.5f) seen_3d++;
+            else if (seen_3d >= 8 && dr.zmode == 0 && dr.cb.mat[0] < 0.5f) { main_ins = di; break; }
+        }
+    }
+    const Draw main_ref_copy = main_ref ? *main_ref : Draw{};
+    if (main_ref) {
+        emit_for_target(0, &main_ref_copy, main_ins, prev_cam_ ? prev_eye_ : snap.cam_eye,
+                        s_main_wall_alpha, s_main_roof_alpha);
+    }
+
+    // Target 1 (Round 8 Item #11): TitanTron live match feed — render Cell geometry & roof panels
+    // into the Titantron render target using the live Titantron hard-camera eye for LOS transparency!
+    if (f.cam[1].valid) {
+        int last_t1 = -1;
+        for (size_t di = 0; di < f.draws.size(); ++di) {
+            const Draw& d = f.draws[di];
+            if (d.target == 1 && (d.zmode & 3u) != 0 && d.count > 0) last_t1 = int(di);
+        }
+        if (last_t1 >= 0) {
+            const Draw tron_ref_copy = f.draws[size_t(last_t1)];
+            float tron_eye[3] = { 820.0f, 420.0f, 0.0f };
+            native::tron_hardcam_eye(tron_eye);
+            emit_for_target(1, &tron_ref_copy, size_t(last_t1) + 1u, tron_eye,
+                            s_tron_wall_alpha, s_tron_roof_alpha);
+        }
+    }
+}
+
+// Evaluates camera-to-action line-of-sight against overhead arena light rigs (both W13A and stock N64)
+// using hysteresis + temporal EMA damping so zoomed-out / interference cameras stay clear with zero flicker.
+static bool seg_hits_aabb(const float e[3], const float tgt[3], const float b[6], float margin) {
+    const float lo[3] = { b[0] - margin, b[1] - margin, b[2] - margin };
+    const float hi[3] = { b[3] + margin, b[4] + margin, b[5] + margin };
+    if (e[0] >= lo[0] && e[0] <= hi[0] && e[1] >= lo[1] && e[1] <= hi[1] && e[2] >= lo[2] && e[2] <= hi[2])
+        return true;
+    float tmin = 0.02f, tmax = 0.96f;
+    for (int a = 0; a < 3; ++a) {
+        const float d = tgt[a] - e[a];
+        if (std::fabs(d) < 1e-5f) {
+            if (e[a] < lo[a] || e[a] > hi[a]) return false;
+        } else {
+            float t0 = (lo[a] - e[a]) / d;
+            float t1 = (hi[a] - e[a]) / d;
+            if (t0 > t1) std::swap(t0, t1);
+            tmin = std::max(tmin, t0);
+            tmax = std::min(tmax, t1);
+            if (tmin > tmax) return false;
+        }
+    }
+    return true;
+}
+
+static void update_overhead_rig_fade(const Frame& f) {
+    w13_min_overhead_alpha_ = 1.0f;
+    if (!prev_cam_ || nm::host::match_venue() >= 10) {
+        stock_overhead_rig_blocked_ = false;
+        stock_overhead_rig_alpha_ = 1.0f;
+        if (w13_ && w13_->ok) {
+            for (const auto& d : w13_->draws) {
+                if (d.flags & W13_OVERHEAD_RIG) { d.fade_blocked = false; d.fade_alpha = 1.0f; }
+            }
+        }
+        return;
+    }
+    float targets[12][3];
+    int nt = 0;
+    {
+        std::lock_guard<std::mutex> lk(crowd_focus_mu_);
+        const int nf = std::clamp(crowd_fighters_n_, 0, 8);
+        for (int i = 0; i < nf && nt < 8; ++i) {
+            targets[nt][0] = crowd_fighters_xyz_[i * 3 + 0];
+            targets[nt][1] = crowd_fighters_xyz_[i * 3 + 1] + 75.0f;
+            targets[nt][2] = crowd_fighters_xyz_[i * 3 + 2];
+            nt++;
+        }
+    }
+    // Always protect visibility of ring center (crucial for zoomed-out interference / ramp cameras)
+    targets[nt][0] = 0.0f; targets[nt][1] = 135.0f; targets[nt][2] = 0.0f; nt++;
+    // Protect rooftop action center if Hell in a Cell is live with rooftop wrestlers
+    {
+        native::HiacRenderSnapshot hsnap{};
+        native::hiac_get_render_snapshot(&hsnap);
+        if (hsnap.active && hsnap.any_on_roof && nt < 11) {
+            targets[nt][0] = hsnap.focus_pos[0];
+            targets[nt][1] = hsnap.focus_pos[1] + 55.0f;
+            targets[nt][2] = hsnap.focus_pos[2];
+            nt++;
+        }
+    }
+    auto eval_rig = [&](const float b[6], bool& blocked, float& alpha) {
+        const float margin = blocked ? 84.0f : 48.0f;
+        const bool is_flat = (b[4] - b[1]) < 45.0f;
+        bool hit = false;
+        for (int i = 0; i < nt && !hit; ++i) {
+            if (seg_hits_aabb(prev_eye_, targets[i], b, margin)) hit = true;
+        }
+        // Flat overhead light rigs (World Tour / VPW2) fade completely when camera rises near/above rig plane
+        if (is_flat && prev_eye_[1] >= b[1] - 25.0f) hit = true;
+        blocked = hit;
+        const float want = hit ? (is_flat ? 0.0f : 0.08f) : 1.0f;
+        if (f.snap) alpha = want;
+        else alpha += (want - alpha) * 0.18f;
+    };
+    const float stock_box[6] = { -360.0f, 310.0f, -360.0f, 360.0f, 580.0f, 360.0f };
+    eval_rig(stock_box, stock_overhead_rig_blocked_, stock_overhead_rig_alpha_);
+    if (w13_ && w13_->ok) {
+        for (const auto& d : w13_->draws) {
+            if (!(d.flags & W13_OVERHEAD_RIG)) continue;
+            eval_rig(d.bbox, d.fade_blocked, d.fade_alpha);
+            if (d.fade_alpha < w13_min_overhead_alpha_) w13_min_overhead_alpha_ = d.fade_alpha;
+        }
+    }
+}
+}  // namespace
+
+// Reads the frame the game has just finished from its display list and hands
+// it to the renderer thread. The time this takes is added to the frame
+// statistics.
 void capture_frame(uint8_t* rdram, u32 end) {
     if (!enabled_()) return;
     if (skip_frame_) return;      // [qa12x 2026-11-17] (not a frame to draw: above)
     const uint64_t q0 = arcade::platform::ticks(), qf = arcade::platform::ticks_per_second();
     struct Timed { uint64_t a, f; ~Timed() { read_ns_ += uint64_t(double(arcade::platform::ticks() - a) * 1e9 / double(f)); read_n_++; } } timed{ q0, qf };
     const Mem m{ rdram };
-    const int idx = m.s16(0x80043610u);
+    last_rdram_ = rdram;
+    // Apply No Mercy's live entrance lighting (neutral 0x80) to WWE '13 arena pieces, crowd, and Enhanced FX
+    // strictly during entrances (fe_mode == 0 && menu_screen == 42); during normal matches light_colour_*
+    // is not actively maintained and can hold stale previous-entrance values.
+    if (nm::host::front_end_mode() == 0 && nm::host::menu_screen() == 42) {
+        const float lr = float(nm::host::light_colour_red(rdram)) / 128.0f;
+        const float lg = float(nm::host::light_colour_green(rdram)) / 128.0f;
+        const float lb = float(nm::host::light_colour_blue(rdram)) / 128.0f;
+        if (lr > 0.01f || lg > 0.01f || lb > 0.01f) {
+            ent_light_[0] = std::clamp(lr, 0.08f, 1.55f);
+            ent_light_[1] = std::clamp(lg, 0.08f, 1.55f);
+            ent_light_[2] = std::clamp(lb, 0.08f, 1.55f);
+        } else {
+            ent_light_[0] = ent_light_[1] = ent_light_[2] = 0.08f;
+        }
+    } else {
+        ent_light_[0] = ent_light_[1] = ent_light_[2] = 1.0f;
+    }
+    const int idx = nm::host::colour_tint_frame(rdram);
     if (idx < 0 || idx > 1) return;
     // (rw_dltab's place comes from six_layout.h: the engine's data moves when its code changes -- typed in as 0x807845A4,
     //  it was read from the wrong place after step 2 of the 32-slot work and nothing was drawn, 2026-11-06)
     const u32 head = m.u32_(SIX_RW_DLTAB + u32(idx) * 4u);       // (the frame's list, rw_dltab: always the big ones: mod src/draw.c dl_big_begin)
     if (!readable(head) || !readable(end)) return;
     Frame& f = building_;                                       // (a frame is several lists, one after another: the frame's whole when the next one starts: frame_begin)
+    update_overhead_rig_fade(f);
+    native::targeting_get_render_state(&g_tgt_state_);
     read_list(m, f, head, end);
+    w13_late(f);        // (wwe13 2026-11-29: the arena's own pieces' see-through draws, after the list's other draws)
+    w13_fog_draw(f);          // (fullent: WWE '13 volumetric ground smoke/fog when smoke.w13f is extracted)
+    draw_arena_atmosphere(f); // (Enhanced Native Mode volumetric overhead/entrance beams, gated by F2 ARENA ATMOSPHERE)
     scene_slot_ = -1;      // [replayjit 2026-11-26] (the next list's scene says its own)
-    // (the Titantron's picture in memory: where the screen shows the game's video and not a live camera. 64 x 32, RGBA16, as tron.c has it)
-    f.video.resize(64 * 32);
-    for (int y = 0; y < 32; y++) for (int x = 0; x < 64; x++) f.video[y * 64 + x] = rgba5551(m.u16(0x806C0000u + u32(y * 64 + x) * 2u)) | 0xFF000000u;
     // (native only: the N64 renderer has nothing to do: the list it's about to get is just its end)
-    bool drew = false;
-    for (const Draw& d : f.draws) if (d.target == 0 && d.count) { drew = true; break; }
+    bool drew = false, has_tron_cam = false, uses_tron_video = false;
+    for (const Draw& d : f.draws) {
+        if (!d.count) continue;
+        if (d.target == 0) drew = true;
+        if (d.target == 1) has_tron_cam = true;
+        if (d.tex == -1 && d.target != 1) uses_tron_video = true;
+    }
+    // (the Titantron's picture in memory: where the screen shows the game's video and not a live camera. 64 x 32, RGBA16, as tron.c has it)
+    if (!has_tron_cam && uses_tron_video) {
+        f.video.resize(64 * 32);
+        for (int y = 0; y < 32; y++) for (int x = 0; x < 64; x++) f.video[y * 64 + x] = rgba5551(m.u16(nm::host::view_addr::tron_picture + u32(y * 64 + x) * 2u)) | 0xFF000000u;
+    } else {
+        f.video.clear();
+    }
     f.in_match = drew;
-    f.scene = m.u32_(0x80162A7Cu);     // [replayjit 2026-11-26] (the trace: the instant replay's scene word, 0x80162A7C -- bits 2 and 8 while it plays)
+    f.scene = nm::host::scene_word();     // [replayjit 2026-11-26] (the trace: the instant replay's scene word -- bits 2 and 8 while it plays)
     if (mode_ == 2 && drew) {
         *reinterpret_cast<u32*>(m.at(head)) = 0xE9000000u; *reinterpret_cast<u32*>(m.at(head + 4u)) = 0u;
         *reinterpret_cast<u32*>(m.at(head + 8u)) = 0xDF000000u; *reinterpret_cast<u32*>(m.at(head + 12u)) = 0u;
@@ -959,9 +7667,10 @@ void replace_frame(uint8_t* rdram, u32 head, u32 end) {
     if (!enabled_()) return;
     if (skip_frame_) return;      // [qa12x 2026-11-17] (not a frame to draw: qa_frame_wanted)
     const Mem m{ rdram };
+    last_rdram_ = rdram;
     if (!readable(head) || !readable(end)) return;
     Frame& f = building_;
-    f.v.clear(); f.idx.clear(); f.draws.clear(); f.xf.clear(); f.snap = true;      // (a picture of its own: nothing to blend from)
+    f.v.clear(); f.idx.clear(); f.crowd_insts.clear(); f.draws.clear(); f.xf.clear(); f.snap = true;      // (a picture of its own: nothing to blend from)
     spans_.clear();
     xf_cur_.clear(); load_cur_.clear(); pos_cur_.clear(); layer_of_.clear(); planes_.clear();
     main_pic_ = 0;
@@ -986,6 +7695,7 @@ static void headless_run() {
 // [vkwin 2026-11-12] Which backend draws: the one this build has; a Windows build with Vulkan beside Direct3D 12 (CMake
 // ARCADE_VIEW_BACKEND=vulkan) takes Vulkan when WCW_NATIVE_GPU=vulkan, Direct3D 12 otherwise (the default, unchanged).
 #ifdef ARCADE_VIEW_VULKAN_TOO
+// Whether the Vulkan renderer was asked for (WCW_NATIVE_GPU). Read once.
 static bool vulkan_chosen() {
     static const bool v = [] { const char* g = getenv("WCW_NATIVE_GPU"); std::string s = g ? g : ""; for (char& c : s) c = char(tolower((unsigned char)c)); return s == "vulkan"; }();
     return v;
@@ -997,14 +7707,19 @@ bool both_chosen() {
     return v;
 }
 Frame ready2_; bool have_ready2_;      // (the second backend's hand-over, under mtx_ as ready_ is)
+// The renderer thread: the headless loop on a test run with no window,
+// otherwise the chosen backend (or both, each on a thread of its own).
 static void picture_thread() {
     if (nm_headless()) { headless_run(); return; }
     if (both_chosen()) { std::thread(vulkan_backend_run).detach(); backend_run(); return; }
     if (vulkan_chosen()) vulkan_backend_run(); else backend_run();
 }
+// The chosen backend's status text.
 void picture_status(char* out, size_t size) { if (vulkan_chosen()) vulkan_backend_status(out, size); else backend_status(out, size); }
 #else
+// The renderer thread on a build with one backend.
 static void picture_thread() { if (nm_headless()) { headless_run(); return; } backend_run(); }
+// The backend's status text on a build with one backend.
 void picture_status(char* out, size_t size) { backend_status(out, size); }
 #endif
 
@@ -1012,8 +7727,13 @@ void picture_status(char* out, size_t size) { backend_status(out, size); }
 // a new frame's first list (func_80002BB4 with the picture to clear): the last one's whole
 // [visual 2026-11-19] when each update was begun and handed over: the game's retraces (ultramodern events.cpp total_vis) and the clock
 static uint64_t fb_vi_, fb_t_, last_vi_, last_t_, serial_;
+// Called as the game begins a frame: updates the stands, starts the renderer
+// thread if it isn't running, and clears what was being built. Pictures not
+// used for ten seconds are let go.
 void frame_begin() {
     if (!enabled_()) return;
+    w13_sync();
+    w13s_tick();        // ([wwe13crowd step 4] the arena's stands: one update a frame the game begins)
     if (!thread_.joinable()) thread_ = std::thread(picture_thread);
     cams_ready_ = false;
     const uint64_t now_t = arcade::platform::ticks(), now_vi = ::total_vis;
@@ -1021,30 +7741,303 @@ void frame_begin() {
     //  starting now to be drawn? -- WCW_QA_DRAW_EVERY. Unset, every one is, as always)
     const int ended_swaps = frame_swaps_;
     skip_frame_ = !qa_frame_wanted();
-    if (building_.draws.empty()) { spans_.clear(); main_pic_ = 0; building_.v.clear(); building_.idx.clear(); building_.xf.clear(); building_.snap = false; xf_cur_.clear(); load_cur_.clear(); pos_cur_.clear(); building_.loads_keyed = building_.loads_matched = building_.verts_unmatched = building_.loads_plain = building_.verts_plain = 0; fb_vi_ = now_vi; fb_t_ = now_t; return; }
+    if (building_.draws.empty()) {
+        if (!w13_dead_next_.empty()) {
+            dead_.insert(dead_.end(), w13_dead_next_.begin(), w13_dead_next_.end());
+            w13_dead_next_.clear();
+        }
+        spans_.clear(); main_pic_ = 0; building_.v.clear(); building_.idx.clear(); building_.crowd_insts.clear(); building_.xf.clear(); building_.snap = false; xf_cur_.clear(); load_cur_.clear(); pos_cur_.clear(); building_.loads_keyed = building_.loads_matched = building_.verts_unmatched = building_.loads_plain = building_.verts_plain = 0; fb_vi_ = now_vi; fb_t_ = now_t; return;
+    }
 #ifdef ARCADE_VIEW_VULKAN_TOO
     // [vkwin 2026-11-12] WCW_NATIVE_GPU=both: in step, so that both backends draw every update (each of its own pace dropped different
     // ones, and the Vulkan pictures kept beside a Direct3D 12 shot then missed its frame): the game waits, up to 0.2 s, for both to take the last
     if (both_chosen()) for (int i = 0; i < 2000; i++) { { std::lock_guard<std::mutex> w(mtx_); if (!have_ready_ && !have_ready2_) break; } std::this_thread::sleep_for(std::chrono::microseconds(100)); }
 #endif
     hold_edges(building_);      // (2026-11-15: the frame's flat pictures that stay within their tiles: their edges held)
+    career_ui_render(building_); // Career Mode Broadcast UI (1280x720 D3D12+Vulkan overlay when active)
     std::lock_guard<std::mutex> l(mtx_);
     for (NewTex& n : ready_.fresh) fresh_tex_.insert(fresh_tex_.begin(), std::move(n));       // (a frame not drawn: its new pictures still to make)
+    for (const NewTex& n : fresh_tex_) {
+        if (n.id >= 0) {
+            if (tex_bytes_.size() <= size_t(n.id)) tex_bytes_.resize(size_t(n.id) + 256, 0);
+            tex_bytes_[size_t(n.id)] = estimate_tex_bytes(n.w, n.h, n.mips);
+        }
+    }
     building_.fresh = std::move(fresh_tex_); fresh_tex_.clear();
     // (pictures not used for 10 s let go: the Titantron's video, a crowd's frames: they'd otherwise pile up)
+    if (tron_video_cur_.frame == frame_no_) tron_video_ = tron_video_cur_;      // [wwe13crowd step 13] (the frame's whole video pass)
+    if (tron_live_cur_ == frame_no_) tron_live_ = tron_live_cur_;               // (the frame's live second-camera pass)
     frame_no_++;
-    if ((frame_no_ % 300u) == 0u) {
+    if (texpack_flush_pending_.exchange(false, std::memory_order_acq_rel)) {
         for (auto it = tex_ids_.begin(); it != tex_ids_.end();) {
-            if (it->second >= 12 && size_t(it->second) < last_use_.size() && frame_no_ - last_use_[it->second] > 300u) { dead_.push_back(it->second); it = tex_ids_.erase(it); }
+            if (it->second >= HD_MEN * 6) { dead_.push_back(it->second); it = tex_ids_.erase(it); }
             else ++it;
         }
     }
+    const uint64_t evict_age = 600u; // 20s idle eviction; 512 MB VRAM LRU budget below enforces memory bounds cleanly without Rumble churn!
+    if ((frame_no_ % evict_age) == 0u) {
+        for (auto it = tex_ids_.begin(); it != tex_ids_.end();) {
+            if (it->second >= HD_MEN * 6 && size_t(it->second) < last_use_.size() && frame_no_ - last_use_[it->second] > evict_age) { dead_.push_back(it->second); it = tex_ids_.erase(it); }
+            else ++it;
+        }
+    }
+    // Enforce a GPU byte budget on tex_ids_ (512 MB cap, evicting LRU entries down to 384 MB) so HD texture packs
+    // never spill unbounded gigabytes into WDDM shared system RAM.
+    if ((frame_no_ % 15u) == 0u) {
+        constexpr uint64_t kTexIdsBudgetHi = 512ull << 20;
+        constexpr uint64_t kTexIdsBudgetLo = 384ull << 20;
+        uint64_t resident = 0;
+        for (const auto& kv : tex_ids_) {
+            if (kv.second >= HD_MEN * 6 && size_t(kv.second) < tex_bytes_.size()) {
+                resident += tex_bytes_[size_t(kv.second)];
+            }
+        }
+        if (resident > kTexIdsBudgetHi) {
+            struct Cand { uint64_t last; uint64_t key; int id; uint64_t bytes; };
+            std::vector<Cand> cands;
+            cands.reserve(tex_ids_.size());
+            for (const auto& kv : tex_ids_) {
+                if (kv.second < HD_MEN * 6) continue;
+                const uint64_t lu = size_t(kv.second) < last_use_.size() ? last_use_[size_t(kv.second)] : 0;
+                if (frame_no_ > lu + 4u) {
+                    const uint64_t b = size_t(kv.second) < tex_bytes_.size() ? tex_bytes_[size_t(kv.second)] : 0;
+                    cands.push_back({ lu, kv.first, kv.second, b });
+                }
+            }
+            std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.last < b.last; });
+            for (const Cand& c : cands) {
+                if (resident <= kTexIdsBudgetLo) break;
+                dead_.push_back(c.id);
+                tex_ids_.erase(c.key);
+                resident = (resident >= c.bytes) ? (resident - c.bytes) : 0;
+            }
+        }
+    }
+    if ((frame_no_ % 60u) == 0u) {
+        wwe13_wrestler::collect_lru(16u, w13_dead_next_);
+    }
+    if (!w13_dead_next_.empty()) {
+        dead_.insert(dead_.end(), w13_dead_next_.begin(), w13_dead_next_.end());
+        w13_dead_next_.clear();
+    }
     building_.dead = ready_.dead; ready_.dead.clear();
+    retire_tex_ids(dead_);
     building_.dead.insert(building_.dead.end(), dead_.begin(), dead_.end()); dead_.clear();
     building_.swaps = ended_swaps;      // [qa12x 2026-11-17] (the shot's name, WCW_QA_DRAW_EVERY)
     building_.serial = ++serial_; building_.vi = fb_vi_; building_.vi_prev = last_vi_; building_.vi_hand = now_vi;     // [visual 2026-11-19]
     building_.t_begin = fb_t_; building_.t_begin_prev = last_t_; building_.t_hand = now_t; last_vi_ = fb_vi_; last_t_ = fb_t_;
     building_.w_vi = retrace_ms(building_.vi, now_t); building_.w_vi_prev = retrace_ms(building_.vi_prev, now_t);
+    building_.has_eye = w13s_eye_ok_;
+    if (w13s_eye_ok_) { building_.eye[0] = w13s_eye_[0]; building_.eye[1] = w13s_eye_[1]; building_.eye[2] = w13s_eye_[2]; }
+    building_.ent_light[0] = ent_light_[0]; building_.ent_light[1] = ent_light_[1]; building_.ent_light[2] = ent_light_[2];
+    building_.lighting = ArenaLighting{};
+    arcade_arenas_lighting_in_play(int(nm::host::match_venue()), building_.lighting);
+    // Live Titantron & stage bounce light: sample active native MP4 or N64 Titantron video
+    // across a fast 6x4 grid (24 texels), temporally smooth it, and blend with entrance lighting
+    // and venue stage accent so wrestlers, ring canvas, and steel posts react dynamically.
+    {
+        static float bounce_smooth[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+        float tr = building_.lighting.stage_accent[0];
+        float tg = building_.lighting.stage_accent[1];
+        float tb = building_.lighting.stage_accent[2];
+        float tint = building_.lighting.bounce_strength * 0.42f;
+        bool sampled_video = false;
+        if (tron_video_.frame != ~0ull && frame_no_ - tron_video_.frame <= 3u && tron_video_.native) {
+            const std::shared_ptr<const arcade_media::Picture> pic = arcade_media_video_picture();
+            if (pic && pic->width > 0 && pic->height > 0 && pic->rgba.size() >= size_t(pic->width) * size_t(pic->height) * 4u) {
+                float sr = 0.0f, sg = 0.0f, sb = 0.0f;
+                int cnt = 0;
+                for (int gy = 0; gy < 4; ++gy) {
+                    const int py = (gy * 2 + 1) * pic->height / 8;
+                    for (int gx = 0; gx < 6; ++gx) {
+                        const int px = (gx * 2 + 1) * pic->width / 12;
+                        const size_t off = (size_t(py) * size_t(pic->width) + size_t(px)) * 4u;
+                        const float r = float(pic->rgba[off + 0]) * (1.0f / 255.0f);
+                        const float g = float(pic->rgba[off + 1]) * (1.0f / 255.0f);
+                        const float b = float(pic->rgba[off + 2]) * (1.0f / 255.0f);
+                        sr += r * r; sg += g * g; sb += b * b;
+                        cnt++;
+                    }
+                }
+                if (cnt > 0) {
+                    tr = sr / float(cnt); tg = sg / float(cnt); tb = sb / float(cnt);
+                    const float lum = tr * 0.299f + tg * 0.587f + tb * 0.114f;
+                    // Gentle chroma boost so red/blue/gold Titantron flashes read clearly on wrestlers.
+                    tr = std::max(0.0f, lum + (tr - lum) * 1.45f);
+                    tg = std::max(0.0f, lum + (tg - lum) * 1.45f);
+                    tb = std::max(0.0f, lum + (tb - lum) * 1.45f);
+                    tint = building_.lighting.bounce_strength * (0.75f + std::min(lum * 2.0f, 0.85f));
+                    sampled_video = true;
+                }
+            }
+        } else if (!building_.video.empty() && building_.video.size() >= 64u * 32u) {
+            float sr = 0.0f, sg = 0.0f, sb = 0.0f;
+            int cnt = 0;
+            for (int gy = 0; gy < 4; ++gy) {
+                const int py = (gy * 2 + 1) * 4;
+                for (int gx = 0; gx < 6; ++gx) {
+                    const int px = (gx * 2 + 1) * 5;
+                    const u32 pxv = building_.video[size_t(py) * 64u + size_t(px)];
+                    const float r = float(pxv & 0xFFu) * (1.0f / 255.0f);
+                    const float g = float((pxv >> 8) & 0xFFu) * (1.0f / 255.0f);
+                    const float b = float((pxv >> 16) & 0xFFu) * (1.0f / 255.0f);
+                    sr += r * r; sg += g * g; sb += b * b;
+                    cnt++;
+                }
+            }
+            if (cnt > 0) {
+                tr = sr / float(cnt); tg = sg / float(cnt); tb = sb / float(cnt);
+                const float lum = tr * 0.299f + tg * 0.587f + tb * 0.114f;
+                tr = std::max(0.0f, lum + (tr - lum) * 1.35f);
+                tg = std::max(0.0f, lum + (tg - lum) * 1.35f);
+                tb = std::max(0.0f, lum + (tb - lum) * 1.35f);
+                tint = building_.lighting.bounce_strength * (0.65f + std::min(lum * 1.8f, 0.75f));
+                sampled_video = true;
+            }
+        }
+        // During entrances, amplify stage bounce with the live entrance rig color (pyro/Kane/Taker lights).
+        if (nm::host::front_end_mode() == 0 && nm::host::menu_screen() == 42) {
+            if (!sampled_video) {
+                tr = ent_light_[0] * 0.75f + tr * 0.25f;
+                tg = ent_light_[1] * 0.75f + tg * 0.25f;
+                tb = ent_light_[2] * 0.75f + tb * 0.25f;
+            }
+            tint = std::min(0.65f, tint * 1.35f);
+        }
+        const float alpha = building_.snap ? 0.65f : 0.18f;
+        bounce_smooth[0] += (tr - bounce_smooth[0]) * alpha;
+        bounce_smooth[1] += (tg - bounce_smooth[1]) * alpha;
+        bounce_smooth[2] += (tb - bounce_smooth[2]) * alpha;
+        bounce_smooth[3] += (tint - bounce_smooth[3]) * alpha;
+        std::memcpy(building_.tron_bounce, bounce_smooth, sizeof building_.tron_bounce);
+        float sxyz[3] = { 0.0f, 320.0f, 720.0f };
+        float sw_unused = 0.0f;
+        bool arena_screen_bounds(float xyz[3], float* width);
+        if (w13_ && w13_->ok && arena_screen_bounds(sxyz, &sw_unused)) {
+            building_.tron_pos[0] = sxyz[0];
+            building_.tron_pos[1] = sxyz[1];
+            building_.tron_pos[2] = sxyz[2];
+        } else {
+            building_.tron_pos[0] = 0.0f; building_.tron_pos[1] = 320.0f; building_.tron_pos[2] = 720.0f;
+        }
+    }
+    const int32_t fe_mode = nm::host::front_end_mode();
+    const int16_t fe_scr  = nm::host::menu_screen();
+    const int32_t fe_seq  = nm::host::front_end_sequence();
+    const bool is_victory_scene = (fe_mode == 0 && (fe_seq == 0x2D || fe_seq == 0x2E));
+    // Sweat sheen disabled: keep basic wrestler textures matte and natural without plastic glare.
+    building_.sweat_level = 0.0f;
+    // Front-end 2D menus (Main Menu, Select, Rules, Options, Results, SmackDown Mall/CAW)
+    // draw translucent UI panels with a pseudo-ortho perspective camera (eye_z ~ -5023).
+    // Keep Enhanced HDR/tonemapping strictly on real 3D world scenes (matches, entrances,
+    // victory celebrations, attract demos, and 3D story cutscenes) so 2D menu overlays remain exact crisp sRGB.
+    const bool is_menu_screen =
+        (!is_victory_scene && fe_mode == 0 && fe_scr != 0 && fe_scr != 23 && fe_scr != 42) ||
+        (fe_mode == -7) ||
+        (building_.has_eye && std::fabs(building_.eye[2]) > 3500.0f);
+    // Keep secondary WWE '13 stage screen video players (wall/header/minitron & LED ribbon) synced to the
+    // active arena and entering wrestler, and stopped whenever on a menu or non-WWE'13 arena.
+    {
+        std::filesystem::path aw, ab;
+        const bool w13_active = !is_menu_screen && w13_ && w13_->ok;
+        if (w13_active) arcade_arenas_stage_movies(aw, ab);
+        // Only show wrestler-specific walltron/banner while an entrance Titantron video is actually active;
+        // once the match begins (live second camera / no entrance video), immediately revert to stock arena graphics.
+        const bool entrant_active = (tron_video_.frame != ~0ull && frame_no_ - tron_video_.frame <= 2u);
+        arcade_media_sync_stage_screens(aw, ab, w13_active, entrant_active);
+    }
+    building_.last_3d_draw = -1;
+    if (is_menu_screen) {
+        building_.in_match = false;
+    } else {
+        for (int di = static_cast<int>(building_.draws.size()) - 1; di >= 0; --di) {
+            const Draw& dr = building_.draws[static_cast<size_t>(di)];
+            if (dr.target == 0 && dr.count > 0 && dr.cb.mat[0] >= 0.5f) {
+                building_.last_3d_draw = di;
+                break;
+            }
+        }
+        // Emit native 3D target triangles & Hold-Focus circular aim pads once per frame right after
+        // all 3D world geometry (ring, crowd, wrestlers) and before 2D HUD draws.
+        if (building_.last_3d_draw >= 0 && last_rdram_ != nullptr) {
+            draw_hiac_3d(building_);
+            native::targeting_get_render_state(&g_tgt_state_);
+            draw_targeting_3d(Mem{ last_rdram_ }, building_);
+        }
+        // Weld smooth vertex normals across UV seams & 32-vertex G_VTX chunk boundaries on wrestler limbs & belts.
+        if (pic_graphics.load(std::memory_order_relaxed) != 0 &&
+            smooth_normals_on_.load(std::memory_order_relaxed) &&
+            building_.last_3d_draw >= 0) {
+            struct WeldKey {
+                u32 xf;
+                int32_t x, y, z;
+                bool operator==(const WeldKey& o) const noexcept { return xf == o.xf && x == o.x && y == o.y && z == o.z; }
+            };
+            struct WeldHash {
+                size_t operator()(const WeldKey& k) const noexcept {
+                    uint64_t h = uint64_t(k.xf) * 0x9E3779B97F4A7C15ull;
+                    h ^= (uint64_t(uint32_t(k.x)) << 32) | uint64_t(uint32_t(k.y));
+                    h *= 0xBF58476D1CE4E5B9ull;
+                    h ^= uint64_t(uint32_t(k.z)) * 0x94D049BB133111EBull;
+                    return size_t(h ^ (h >> 31));
+                }
+            };
+            struct SumN { float x, y, z; };
+            static std::unordered_map<WeldKey, SumN, WeldHash> weld_map;
+            static std::vector<uint32_t> weld_seen;
+            static uint32_t weld_gen = 0;
+            weld_map.clear();
+            if (++weld_gen == 0) { weld_seen.assign(building_.v.size(), 0); weld_gen = 1; }
+            if (weld_seen.size() < building_.v.size()) weld_seen.resize(building_.v.size(), 0);
+            const int lim = std::min<int>(building_.last_3d_draw + 1, int(building_.draws.size()));
+            for (int di = 0; di < lim; ++di) {
+                const Draw& dr = building_.draws[size_t(di)];
+                if (dr.target != 0 || !dr.count || dr.cull == 0) continue;
+                const int kind = int(dr.cb.mat[0] + 0.5f);
+                if (kind != 1 && kind != 4) continue;
+                const u32 end_i = dr.start + dr.count;
+                for (u32 ii = dr.start; ii < end_i; ++ii) {
+                    const u32 vi = building_.idx[ii];
+                    if (vi >= building_.v.size() || weld_seen[vi] == weld_gen) continue;
+                    weld_seen[vi] = weld_gen;
+                    const V& v = building_.v[vi];
+                    const float len2 = v.nx * v.nx + v.ny * v.ny + v.nz * v.nz;
+                    if (len2 < 1e-12f) continue;
+                    const WeldKey key{ v.xf, int32_t(std::lround(v.x * 2.0f)), int32_t(std::lround(v.y * 2.0f)), int32_t(std::lround(v.z * 2.0f)) };
+                    SumN& sn = weld_map[key];
+                    sn.x += v.nx; sn.y += v.ny; sn.z += v.nz;
+                }
+            }
+            if (!weld_map.empty()) {
+                if (++weld_gen == 0) { weld_seen.assign(building_.v.size(), 0); weld_gen = 1; }
+                for (int di = 0; di < lim; ++di) {
+                    const Draw& dr = building_.draws[size_t(di)];
+                    if (dr.target != 0 || !dr.count || dr.cull == 0) continue;
+                    const int kind = int(dr.cb.mat[0] + 0.5f);
+                    if (kind != 1 && kind != 4) continue;
+                    const u32 end_i = dr.start + dr.count;
+                    for (u32 ii = dr.start; ii < end_i; ++ii) {
+                        const u32 vi = building_.idx[ii];
+                        if (vi >= building_.v.size() || weld_seen[vi] == weld_gen) continue;
+                        weld_seen[vi] = weld_gen;
+                        V& v = building_.v[vi];
+                        const float olen2 = v.nx * v.nx + v.ny * v.ny + v.nz * v.nz;
+                        if (olen2 < 1e-12f) continue;
+                        const WeldKey key{ v.xf, int32_t(std::lround(v.x * 2.0f)), int32_t(std::lround(v.y * 2.0f)), int32_t(std::lround(v.z * 2.0f)) };
+                        const auto it = weld_map.find(key);
+                        if (it == weld_map.end()) continue;
+                        const SumN& sn = it->second;
+                        const float wlen2 = sn.x * sn.x + sn.y * sn.y + sn.z * sn.z;
+                        if (wlen2 < 1e-12f) continue;
+                        const float dotp = v.nx * sn.x + v.ny * sn.y + v.nz * sn.z;
+                        if (dotp * dotp > 0.0625f * olen2 * wlen2 && dotp > 0.0f) {
+                            v.nx = sn.x; v.ny = sn.y; v.nz = sn.z;
+                        }
+                    }
+                }
+            }
+        }
+    }
     std::swap(building_, ready_); have_ready_ = true;
 #ifdef ARCADE_VIEW_VULKAN_TOO
     if (both_chosen()) {      // [vkwin 2026-11-12] (the test above: the second backend's own copy; one it didn't take passes its new and dead pictures on)
@@ -1053,7 +8046,11 @@ void frame_begin() {
         ready2_ = std::move(c); have_ready2_ = true;
     }
 #endif
-    building_.fresh.clear(); building_.dead.clear(); building_.v.clear(); building_.idx.clear(); building_.draws.clear(); building_.xf.clear(); building_.snap = false;
+    building_.fresh.clear(); building_.dead.clear(); building_.v.clear(); building_.idx.clear(); building_.crowd_insts.clear(); building_.draws.clear(); building_.xf.clear(); building_.snap = false;
+    if (!w13_dead_next_.empty()) {
+        dead_.insert(dead_.end(), w13_dead_next_.begin(), w13_dead_next_.end());
+        w13_dead_next_.clear();
+    }
     std::swap(xf_prev_, xf_cur_); xf_cur_.clear(); layer_of_.clear(); planes_.clear(); std::swap(load_prev_, load_cur_); load_cur_.clear(); std::swap(pos_prev_, pos_cur_); pos_cur_.clear();
     main_pic_ = 0;
     building_.loads_keyed = building_.loads_matched = building_.verts_unmatched = building_.loads_plain = building_.verts_plain = 0; 
@@ -1063,32 +8060,181 @@ void frame_begin() {
 void frame_take(uint8_t* rdram) {
     if (!enabled_()) return;
     const Mem m{ rdram };
-    std::memcpy(snap_c_, m.at(0x80062BA8u), 64);
+    last_rdram_ = rdram;
+    std::memcpy(snap_c_, m.at(nm::host::view_addr::camera_matrix), 64);
     snap_ok_ = wcw_rt_camera_proj(snap_p_);
 }
+// Notes where the Titantron's viewport and items are in game memory.
 void set_tron(u32 vp, u32 items) { tron_vp_ = vp; tron_items_ = items; }
-// (a test can hold any of them: WCW_NATIVE_SHAPE, _CRT, _HDR, _WINDOW)
+// (a test can hold any of them: WCW_NATIVE_SHAPE, _CRT, _HDR, _WINDOW, _GRAPHICS)
 void set_picture(u32 v) {
     pic_window = env_int("WCW_NATIVE_WINDOW", int(v & 1u));
     { const int sh = env_int("WCW_NATIVE_SHAPE", int((v >> 1) & 7u)); pic_shape = sh >= 0 && sh < 6 ? sh : 0; }
     pic_smooth = int((v >> 4) & 1u); pic_limit = int((v >> 5) & 1u);
     pic_crt = env_int("WCW_NATIVE_CRT", int((v >> 6) & 3u)); pic_hdr = env_int("WCW_NATIVE_HDR", int((v >> 8) & 1u));
+    int gfx = int((v >> 9) & 3u);
+    if (gfx > 1) gfx = 1;
+    if (const char* env_g = std::getenv("WCW_NATIVE_GRAPHICS"); env_g && env_g[0]) {
+        gfx = parse_graphics_mode_str(env_g);
+    } else if (const char* env_m = std::getenv("NM_RENDER_MODE"); env_m && env_m[0]) {
+        gfx = parse_graphics_mode_str(env_m);
+    }
+    const int prev_gfx = pic_graphics.exchange(gfx);
+    if (prev_gfx != gfx) texpack_flush_pending_.store(true, std::memory_order_release);
+    nm::render::bridge().set_active_mode(gfx ? nm::render::RenderBackendMode::EnhancedNative : nm::render::RenderBackendMode::ClassicRT64);
 }
+// Starts the renderer thread, and with it the window, if it isn't running
+// yet.
 void start_window() { if (enabled_() && !thread_.joinable()) thread_ = std::thread(picture_thread); }
+// Notes where a wrestler's full-detail texture pack is in game memory.
 void set_hd_pack(int man, u32 addr) { if (man >= 0 && man < HD_MEN) hd_pack_[man] = addr; }
+// Whether the arena in play has Titantron movie screens.
+bool arena_has_screens() {
+    w13_sync();
+    if (!w13_ || !w13_->ok) return false;
+    for (const auto& d : w13_->draws) if (d.flags & W13_MOVIE_SCREEN) return true;
+    return false;
+}
+// World-space centre and horizontal width of the arena's largest movie screen (for Story Mode Titantron cuts).
+bool arena_screen_bounds(float xyz[3], float* width) {
+    w13_sync();
+    if (!w13_ || !w13_->ok) return false;
+    bool found = false;
+    float best_area = 0.0f;
+    for (const auto& d : w13_->draws) {
+        if (!(d.flags & W13_MOVIE_SCREEN) || ((d.flags >> W13_SCREEN_ROLE_SHIFT) & 7u) != W13_ROLE_TITANTRON || d.count < 3) continue;
+        float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f, z0 = 1e30f, z1 = -1e30f;
+        for (u32 k = 0; k < d.count; k++) {
+            const V& v = w13_->v[w13_->idx[d.first + k]];
+            x0 = std::min(x0, v.x); x1 = std::max(x1, v.x);
+            y0 = std::min(y0, v.y); y1 = std::max(y1, v.y);
+            z0 = std::min(z0, v.z); z1 = std::max(z1, v.z);
+        }
+        const float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+        const float span = std::sqrt(dx * dx + dz * dz);
+        const float area = span * dy;
+        if (area > best_area) {
+            best_area = area;
+            xyz[0] = 0.5f * (x0 + x1);
+            xyz[1] = 0.5f * (y0 + y1);
+            xyz[2] = 0.5f * (z0 + z1);
+            if (width) *width = std::max(span, 240.0f);
+            found = true;
+        }
+    }
+    return found;
+}
+// World-space 3D AABB of the arena's primary Titantron screen (for stage/show-opening pyro clearance).
+bool arena_screen_box(float min_xyz[3], float max_xyz[3]) {
+    w13_sync();
+    if (!w13_ || !w13_->ok) return false;
+    bool found = false;
+    float best_area = 0.0f;
+    for (int pass = 0; pass < 2 && !found; ++pass) {
+        const u32 want_role = (pass == 0) ? W13_ROLE_TITANTRON : W13_ROLE_TITANTRON_SPLIT;
+        for (const auto& d : w13_->draws) {
+            if (!(d.flags & W13_MOVIE_SCREEN) || ((d.flags >> W13_SCREEN_ROLE_SHIFT) & 7u) != want_role || d.count < 3) continue;
+            float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f, z0 = 1e30f, z1 = -1e30f;
+            for (u32 k = 0; k < d.count; k++) {
+                const V& v = w13_->v[w13_->idx[d.first + k]];
+                x0 = std::min(x0, v.x); x1 = std::max(x1, v.x);
+                y0 = std::min(y0, v.y); y1 = std::max(y1, v.y);
+                z0 = std::min(z0, v.z); z1 = std::max(z1, v.z);
+            }
+            const float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+            const float area = std::sqrt(dx * dx + dz * dz) * dy;
+            if (area > best_area) {
+                best_area = area;
+                min_xyz[0] = x0; min_xyz[1] = y0; min_xyz[2] = z0;
+                max_xyz[0] = x1; max_xyz[1] = y1; max_xyz[2] = z1;
+                found = true;
+            }
+        }
+    }
+    return found;
+}
 
 } // namespace arcade_view
 
 namespace {
 // recomp_arcade_view_frame(end): the game's about to end this frame's list at end
 void view_frame(uint8_t* rdram, recomp_context* ctx) { arcade_view::capture_frame(rdram, _arg<0, uint32_t>(rdram, ctx)); }
+// Mod export wrapping frame_begin.
 void view_begin(uint8_t*, recomp_context*) { arcade_view::frame_begin(); }
+// Mod export wrapping frame_take.
 void view_take(uint8_t* rdram, recomp_context*) { arcade_view::frame_take(rdram); }
+// Mod export wrapping replace_frame.
 void view_replace(uint8_t* rdram, recomp_context* ctx) { arcade_view::replace_frame(rdram, _arg<0, uint32_t>(rdram, ctx), _arg<1, uint32_t>(rdram, ctx)); }
+// Mod export wrapping set_picture.
 void view_picture(uint8_t* rdram, recomp_context* ctx) { arcade_view::set_picture(_arg<0, uint32_t>(rdram, ctx)); }
+// Mod export wrapping set_tron.
 void view_tron(uint8_t* rdram, recomp_context* ctx) { arcade_view::set_tron(_arg<0, uint32_t>(rdram, ctx), _arg<1, uint32_t>(rdram, ctx)); }
+// Mod export wrapping set_hd_pack.
 void view_hd_pack(uint8_t* rdram, recomp_context* ctx) { arcade_view::set_hd_pack(_arg<0, int>(rdram, ctx), _arg<1, uint32_t>(rdram, ctx)); }
+// Mod export: 1 if the arena in play has movie screens.
+void view_arena_has_screens(uint8_t*, recomp_context* ctx) {
+    _return<int32_t>(ctx, arcade_view::arena_has_screens() ? 1 : 0);
 }
+}
+// [wwe13crowd step 4] the arena's crowd was built (native/native_arena_build.cpp): its stands loaded as WWE '13 loads them
+void arcade_view_stands_built() { arcade_view::w13s_built(); }
+// [akicrowd] F2 Game Settings, RINGSIDE CROWD: 0 WWE '13's own fans, 1 AKI CAW
+void arcade_view_set_ringside_style_native(int style) { arcade_view::ringside_style_ = style == 1 ? 1 : 0; }
+int arcade_view_ringside_style_native() { return arcade_view::ringside_style_.load(); }
+// [akicrowd] F2 Game Settings, STANDS CROWD: 0 Billboards, 1 Lower 3D + Upper Billboards, 2 Full 3D (Lower Full + Upper LOD)
+void arcade_view_set_stands_crowd_native(int mode) { arcade_view::stands_crowd_mode_ = std::clamp(mode, 0, 2); }
+int arcade_view_stands_crowd_native() { return arcade_view::stands_crowd_mode_.load(); }
+// [wwe13crowd step 5] the stands' reactions, for the match's events (native/native_crowd.cpp): null when the arena in play has no
+// stands running (every No Mercy arena), so an event there does nothing at all
+wwe13_cheer::Cheer* arcade_view_cheer() { return arcade_view::w13s_.live() ? &arcade_view::w13s_.cheer() : nullptr; }
+// [wwe13crowd step 12] the crowd's signs, for the match (native/native_crowd.cpp): the match's men as it sets them up, and a man's
+// sign put up (his match slot) at his entrance and when he wins; partial: the match slots before the match is set up. With no stands (every No Mercy arena) the men are only kept.
+void arcade_view_signs_men(const std::vector<wwe13_signs::Man>& men, bool partial, bool stage_load) { arcade_view::w13s_.set_men(men, partial, stage_load); }
+// Turns the crowd's signs towards a wrestler slot, when the stands are live.
+void arcade_view_signs_focus(int slot) { if (arcade_view::w13s_.live()) arcade_view::w13s_.sign_focus(slot); }
+// Whether the WWE '13 entrance smoke is available.
+bool arcade_view_has_wwe13_fog() { return arcade_view::has_wwe13_fog(); }
+// Sets the entrance fog (see arcade_view::set_entrance_fog).
+void arcade_view_set_entrance_fog(int style, float ax, float ay, float az, float stage_z, float stage_y, bool active) {
+    arcade_view::set_entrance_fog(style, ax, ay, az, stage_z, stage_y, active);
+}
+void arcade_view_set_crowd_focus(bool has_ring, float ring_x, float ring_z, bool has_stage, float stage_x, float stage_z, bool is_entrance) {
+    arcade_view::set_crowd_focus(has_ring, ring_x, ring_z, has_stage, stage_x, stage_z, is_entrance);
+}
+void arcade_view_set_crowd_fighters(const float* xyz, int count) {
+    arcade_view::set_crowd_fighters(xyz, count);
+}
+void arcade_view_crowd_recoil(float nm_gx, float nm_gz, float dir_gx, float dir_gz, float strength) {
+    arcade_view::push_crowd_recoil(nm_gx, nm_gz, dir_gx, dir_gz, strength);
+}
+uint32_t arcade_view_queue_hd_overlay(const arcade_hd::OverlayCmd& cmd) {
+    const uint32_t slot = arcade_view::hd_ov_seq_.fetch_add(1u, std::memory_order_relaxed) % uint32_t(arcade_view::HD_OV_RING_N);
+    std::lock_guard<std::mutex> lk(arcade_view::hd_ov_mu_);
+    arcade_view::hd_ov_ring_[slot] = cmd;
+    return slot;
+}
+// Whether the announcers' chair model file is there and is a W13A file.
+bool arcade_view_has_ann_chair() {
+    const std::filesystem::path p = arcade_view::w13_chair_path();
+    FILE* fp = _wfopen(p.c_str(), L"rb");
+    if (!fp) return false;
+    char magic[4] = {};
+    const bool ok = fread(magic, 1, 4, fp) == 4 && !std::memcmp(magic, "W13A", 4);
+    fclose(fp);
+    return ok;
+}
+// Native-call twin of the view_picture export.
+void arcade_view_set_picture_native(uint32_t v) { arcade_view::set_picture(v); }
+void arcade_view_set_smooth_normals_native(int on) { arcade_view::smooth_normals_on_.store(on != 0, std::memory_order_relaxed); }
+void arcade_view_set_atmosphere_native(int on) { arcade_view::atmosphere_on_.store(on != 0, std::memory_order_relaxed); }
+void arcade_view_set_hd_sprites_native(int on) {
+    const bool next = (on != 0);
+    if (arcade_view::hd_sprites_on_.exchange(next, std::memory_order_relaxed) != next) {
+        arcade_view::texpack_flush_pending_.store(true, std::memory_order_release);
+    }
+}
+void arcade_view_flush_texpacks_native() { arcade_view::texpack_flush_pending_.store(true, std::memory_order_release); }
+// Registers the renderer's functions under the names the mod imports them by.
 void arcade_view_register_exports() {
     recomp::overlays::register_base_export("recomp_arcade_view_frame", view_frame);
     recomp::overlays::register_base_export("recomp_arcade_view_begin", view_begin);
@@ -1097,12 +8243,15 @@ void arcade_view_register_exports() {
     recomp::overlays::register_base_export("recomp_arcade_view_tron", view_tron);
     recomp::overlays::register_base_export("recomp_arcade_picture", view_picture);
     recomp::overlays::register_base_export("recomp_arcade_view_replace", view_replace);
+    recomp::overlays::register_base_export("recomp_arcade_arena_has_screens", view_arena_has_screens);
 }
 
 // ---- this as the game's renderer (WCW_NATIVE_VIEW=3): the list's read as the game ends it (recomp_arcade_view_frame), so what the runtime hands a renderer has nothing left in it to do ----
 namespace {
 class NativeRenderer : public ultramodern::renderer::RendererContext {
 public:
+    // The runtime's renderer object: reports success and the graphics API so
+    // that the runtime carries on, while the drawing is done by this file.
     NativeRenderer() { setup_result = ultramodern::renderer::SetupResult::Success; chosen_api = ultramodern::renderer::GraphicsApi::D3D12; arcade_view::start_window(); }
     bool valid() override { return true; }
     bool update_config(const ultramodern::renderer::GraphicsConfig&, const ultramodern::renderer::GraphicsConfig&) override { return true; }
@@ -1115,10 +8264,26 @@ public:
     float get_resolution_scale() const override { return 1.0f; }
 };
 }
+// Sets the native window handle created by main.cpp so the renderer binds directly without EnumWindows races.
+void arcade_view_set_window(void* native_hwnd) {
+    arcade_view::target_hwnd.store(native_hwnd, std::memory_order_release);
+}
+// Switches between a window and the whole screen. Returns the new mode.
 int arcade_view_toggle_window() { const int v = arcade_view::pic_window.load() ? 0 : 1; arcade_view::pic_window = v; return v; }
+// Makes the renderer object the runtime asks for.
 std::unique_ptr<ultramodern::renderer::RendererContext> arcade_view_make_renderer() { return std::make_unique<NativeRenderer>(); }
+// The current window mode: 0 for a window, 1 for the whole screen.
 int arcade_view_window_mode() { return arcade_view::pic_window.load(); }       // (0 a window, 1 all of the screen)
 // (the game leaves out what's far enough past the picture's sides: wider, further)
 double arcade_view_cull_scale() { return std::max(1.0, double(arcade_view::SHAPES[arcade_view::pic_shape.load()]) / (4.0 / 3.0)); }
 // (for a crash report: the graphics card's state: the backend says)
 extern "C" void wcw_gpu_status(char* out, size_t size) { arcade_view::picture_status(out, size); }
+// Direct in-process QA screenshot request (writes next rendered frame atomically to `path`).
+void arcade_view_request_shot(const std::string& path) {
+    std::lock_guard<std::mutex> lk(arcade_view::g_req_shot_mtx);
+    arcade_view::g_req_shot_path = path;
+    arcade_view::g_req_shot_busy.store(true, std::memory_order_release);
+}
+bool arcade_view_shot_pending() {
+    return arcade_view::g_req_shot_busy.load(std::memory_order_acquire);
+}

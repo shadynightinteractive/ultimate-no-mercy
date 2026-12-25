@@ -1,10 +1,10 @@
 import re, sys, bisect
 from pathlib import Path
 
-MAP = Path(__file__).resolve().parent.parent / "build-msvc" / "NoMercyRecompiled.map"
+MAP = Path(__file__).resolve().parent.parent / "build-msvc" / "UltimateNoMercy.map"
 BASE = 0x140000000
 SYM_RE = re.compile(r"^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{16})\s", re.IGNORECASE)
-FRAME_RE = re.compile(r"NoMercyRecompiled\+0x([0-9A-Fa-f]+)")
+FRAME_RE = re.compile(r"UltimateNoMercy\+0x([0-9A-Fa-f]+)")
 
 syms = []
 for line in open(MAP, encoding="utf-8", errors="replace"):

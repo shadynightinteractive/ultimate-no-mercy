@@ -32,6 +32,7 @@
 
 namespace ri {
 
+// The two entry points described above: each returns (file name, header text) pairs.
 std::vector<std::pair<std::string, std::string>> port_photo_headers(Roms& R, const RiData& D);
 std::vector<std::pair<std::string, std::string>> nm_photo_headers(Roms& R, const RiData& D);
 

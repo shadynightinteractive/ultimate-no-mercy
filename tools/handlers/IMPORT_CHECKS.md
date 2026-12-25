@@ -1,6 +1,6 @@
 # Import checks: what to run for each import
 
-These steps come from the modcheck agent's hand-back of 2026-11-13. final082 moved its tools here, so the paths now point at
+These steps come from the modcheck work's report of 2026-11-13. final082 moved its tools here, so the paths now point at
 `tools\handlers` and the outputs go to `tools\handlers\work`. Run everything from the `Development` folder with Python 3,
 numpy and PIL installed.
 

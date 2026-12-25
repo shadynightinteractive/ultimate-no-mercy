@@ -23,7 +23,7 @@ FLAGS = ['--target=mips-unknown-none-elf', '-mcpu=mips2', '-mabi=32', '-O2', '-G
          '-mno-odd-spreg', '-Xclang', '-target-feature', '-Xclang', '+nooddspreg', '-mno-check-zero-division',
          '-fomit-frame-pointer', '-fno-builtin', '-fno-jump-tables', '-nostdinc', '-ffreestanding', '-ffunction-sections',
          '-Wno-everything', '-Isrc', '-I', os.path.join(AKI, 'include'), '-DNM_SIX', '-DARCADE_STORY', '-DARCADE_MOVEX']
-# (modnative6, 2026-11-14: build_mod_copy.ps1's -fwrapv -fno-strict-aliasing too -- the IR must be the build's. approved by the user
+# (modnative6, 2026-11-14: build_mod_copy.ps1's -fwrapv -fno-strict-aliasing too -- the IR must be the build's. approved
 #  2026-11-14; NM_NO_WRAP=1 as build_mod_copy.ps1 -NoWrap)
 if os.environ.get('NM_NO_WRAP') != '1':
     FLAGS += ['-fwrapv', '-fno-strict-aliasing']

@@ -4,7 +4,8 @@
 #   .\qa.ps1 <scenario> -Installed the game's own exe and mod instead of the ones just built
 # Out: qa\runs\<date>_<time>_<scenario>\  report.txt (PASS / FAIL, each check), contact.png (the screenshots),
 #      shots\*.png, state.csv (the game's state 20x a second), game_stdout.txt / game_stderr.txt (its log).
-# The game's window opens while it runs; nothing else needs doing.
+# The game runs unseen and unheard (WCW_OUTPUT=none, 2026-12-01: its window hidden, its sound device given silence) and reads only
+# its script (WCW_INPUT=script); -Record and QA_KEEP_PADS=1 are a person's runs, shown and heard. Nothing else needs doing.
 #   .\qa.ps1 <scenario> -Speed 6   fast-forward: the game runs 6 times as fast (WCW_SPEED; the scenario's "speed", or
 #                                  QA_SPEED, else 1); its "seconds" are the game's, the run takes seconds / speed
 #   .\qa.ps1 <scenario> -Copy game2 the copy of the game it runs in (qa\game2): two tests at once, each in its own
@@ -39,25 +40,25 @@ $s = Get-Content $scn -Raw | ConvertFrom-Json
 $name = [IO.Path]::GetFileNameWithoutExtension($scn)
 $run = "$qa\runs\$(Get-Date -Format yyyy-MM-dd_HHmmss)_$name"
 New-Item -ItemType Directory -Force "$run\shots" | Out-Null
-# (not while the user's own game is open, nor in a copy another test is using; another copy's test is fine)
-# (2026-11-15, merge084: any copy under qa\ is a test's copy -- agents' copies are named for them, not game* (agent replay found
-#  that while its runs in the copy qa\replay went on, every other qa.ps1 refused); only a game running from outside qa\ is the user's)
+# (not while the player's own game is open, nor in a copy another test is using; another copy's test is fine)
+# (2026-11-15, merge084: any copy under qa\ is a test's copy -- other tests' copies are named for them, not game* (the replay work found
+#  that while its runs in the copy qa\replay went on, every other qa.ps1 refused); only a game running from outside qa\ is the player's own)
 # (2026-11-28, two test games at once: another helper's game in its own install under the private folder's qa\ or wt\ is a
-#  test's too, not the user's -- only a game running from elsewhere (the user's game folder) stops a run)
+#  test's too, not the player's -- only a game running from elsewhere (the player's game folder) stops a run)
 $privRoot = $(if ($env:UNM_PRIVATE) { $env:UNM_PRIVATE } else { Join-Path (Split-Path $PSScriptRoot -Parent) 'private' })
 if (Get-Process -Name 'Ultimate No Mercy', 'NoMercy Arcade' -ErrorAction SilentlyContinue | Where-Object { $_.Path -notlike "$qa\*" -and $_.Path -notlike "$privRoot\qa\*" -and $_.Path -notlike "$privRoot\wt\*" }) { throw "the game is running: close it first" }
 if (Get-Process -Name 'Ultimate No Mercy', 'NoMercy Arcade' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$qa\$Copy\*" }) { throw "a test is running in qa\$Copy" }
 
 # the copy of the game: what the game folder has (not Development, saves kept as they are), then the new build
 $copy = "$qa\$Copy"
-robocopy $game $copy /MIR /XD "$game\Development" "$game\crash_reports" /XF NoMercyRecompiled*.log /NFL /NDL /NJH /NJS /NP | Out-Null
+robocopy $game $copy /MIR /XD "$game\Development" "$game\crash_reports" /XF UltimateNoMercy*.log NoMercyRecompiled*.log /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "copying the game failed (robocopy $LASTEXITCODE)" }
 Remove-Item "$copy\crash_reports" -Recurse -Force -ErrorAction SilentlyContinue   # (this run's reports only)
 New-Item -ItemType Directory -Force "$copy\crash_reports" | Out-Null
-# (Not the user's controller layouts in a scripted test: with the layout set up 2026-11-08 19:57 and that pad plugged in, C-right never registered on the
-#  Superstar Select and hd_select failed 11 runs of 11, 0.69.0's build too; with this file gone it passed. -Record is the user playing: theirs stays.)
+# (Not the player's controller layouts in a scripted test: with the layout set up 2026-11-08 19:57 and that pad plugged in, C-right never registered on the
+#  Superstar Select and hd_select failed 11 runs of 11, 0.69.0's build too; with this file gone it passed. -Record is a person playing: theirs stays.)
 if (-not $Record) { Remove-Item "$copy\controller_map.txt" -Force -ErrorAction SilentlyContinue }
-# (QA_SET_ASIDE, to find what in the user's game folder changes a test: ';'-separated paths in the copy, each removed, or "path=file" replaced
+# (QA_SET_ASIDE, to find what in the player's game folder changes a test: ';'-separated paths in the copy, each removed, or "path=file" replaced
 #  by that file. The copy only; off when unset. 2026-11-08)
 # (a scenario's own "set_aside": the same, a list in its file -- e.g. the save, for the game's first start with none:
 #  first_boot_nosave, 2026-11-12)
@@ -147,6 +148,30 @@ public static class QaShot {
     }
 }
 '@ }
+# (2026-12-01, qaquiet) the game's window by its process: SDL's window (class SDL_app), shown or hidden -- a test run's is made
+#  hidden (WCW_OUTPUT=none) and .NET's MainWindowHandle / CloseMainWindow only see shown windows. Close: what CloseMainWindow
+#  does (WM_CLOSE posted: the game quits as when a player closes its window).
+if (-not ('QaGameWindow' -as [type])) { Add-Type -TypeDefinition @'
+using System; using System.Text; using System.Runtime.InteropServices;
+public static class QaGameWindow {
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    public static IntPtr Find(int pid) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((h, l) => {
+            uint p; GetWindowThreadProcessId(h, out p); if (p != (uint)pid) return true;
+            var c = new StringBuilder(64); GetClassName(h, c, 63);
+            if (c.ToString() == "SDL_app") { found = h; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+    public static bool Close(IntPtr h) { return h != IntPtr.Zero && PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero); }
+}
+'@ }
 
 $secs = if ($s.seconds) { [int]$s.seconds } else { 90 }
 $every = if ($s.shots) { [double]$s.shots } else { 2.0 }
@@ -177,7 +202,7 @@ $every = $every / $Speed
 # stays, $stretch times the seconds, as the backstop: a game slower than 1 / $stretch of its pace still ends on the clock,
 # and the report calls that run STARVED. On a quiet PC the pictures are made a little before the clock's end (it gave
 # 300 to 1,600 frames more: a share of a short scenario's time), and no check was first met that late: in 61 scenarios'
-# newest passes that ended on the clock, every check was first true within 74% of its seconds (qa agent's margin_all.py).
+# newest passes that ended on the clock, every check was first true within 74% of its seconds (the QA work's margin_all.py).
 # ("end": "clock" in a scenario: the old way, the clock alone -- WCW_QUIT_AFTER's end also saves state.rdram.bin, which
 # qa\pages_dump.py reads; QA_STRETCH sets the backstop; a recording is the clock's, it ends when you close it.)
 $picBudget = if ($Record -or $s.end -eq 'clock') { 0 } else { $gameSecs * 30 }
@@ -185,7 +210,7 @@ $stretch = if ($picBudget -and $env:QA_STRETCH) { [Math]::Max(1.0, [double]$env:
 $env:WCW_SPEED = "$Speed"
 if ($Speed -gt 1) { $env:WCW_SPEED_MENUS = "$menuSpeed" } else { Remove-Item Env:WCW_SPEED_MENUS -ErrorAction SilentlyContinue }
 # (2026-11-17, qa12x: draw only what's captured -- the game draws a picture each "shots" seconds of its own, keeps it as the
-#  shot and draws nothing else; its logic is the same frame for frame (lockstep hashes, scratch\agents\qa12x). This loop's own
+#  shot and draws nothing else; its logic is the same frame for frame (lockstep hashes, scratch\work\qa12x). This loop's own
 #  timed shots are then not taken; the moments it finds (_WHEN, _BAD) still are, of the picture last drawn. Not for -Record.)
 #  (no closer together than this loop could ever take them at this speed -- a look every 0.1 s of the wall clock, so 1.2 s of
 #  the game at 12x: a scenario's "shots" 0.5 would otherwise make twice today's pictures, and each costs the report ~0.2 s)
@@ -206,11 +231,19 @@ if (Test-Path "$copy\qa_pads.txt") { $env:WCW_VPADS = '2'; $env:WCW_VPADS_SCRIPT
 else { Remove-Item Env:WCW_VPADS, Env:WCW_VPADS_SCRIPT -ErrorAction SilentlyContinue }
 # (2026-11-15, revfix) A scripted test's pads are the virtual ones only: every physical controller is ignored (SDL's
 #  SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, naming only the virtual pads' vendor / product 0x0000 / 0x0000), so a controller
-#  the user has plugged in can't take player 1 and leave the script's presses unread (the select tours rf_pages_after
-#  2026-11-15_052007 FAIL with one plugged in, rf_pages_after_nopads 055458 PASS with this). Not for -Record (the user plays);
+#  someone has plugged in can't take player 1 and leave the script's presses unread (the select tours rf_pages_after
+#  2026-11-15_052007 FAIL with one plugged in, rf_pages_after_nopads 055458 PASS with this). Not for -Record (a person plays);
 #  a scenario's own "env" may set it otherwise; QA_KEEP_PADS=1 keeps the physical ones.
-if (-not $Record -and -not $env:QA_KEEP_PADS) { $env:SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT = '0x0000/0x0000' }
-else { Remove-Item Env:SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT -ErrorAction SilentlyContinue }
+# (2026-12-01, wwe13crowd) And the run's input is its script alone: WCW_INPUT=script -- the exe reads the script's keys and
+#  virtual pads and never the PC's keyboard, mouse or controllers (main.cpp, recompinput input_state.h). A hidden lockstep run
+#  of a CPU-only scenario took a two-frame press from the PC (step10_raw98_rumble 2026-12-01_083433, port 0 at retrace 467):
+#  controllers' events reach a window in the background. Same exceptions: -Record, QA_KEEP_PADS.
+# (2026-12-01, qaquiet) And nobody sees or hears it: WCW_OUTPUT=none -- the exe makes its window hidden and never shows it (the
+#  picture drawn into it as ever; this loop's shots ask the game for them, below), and gives the sound device silence of the
+#  same length (the sound made and mixed as ever, the device paced as ever: main.cpp queue_samples, arcade_host.h). Test games
+#  had come up on the PC's screen and speakers. Same exceptions: -Record and QA_KEEP_PADS are a person's, shown and heard.
+if (-not $Record -and -not $env:QA_KEEP_PADS) { $env:SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT = '0x0000/0x0000'; $env:WCW_INPUT = 'script'; $env:WCW_OUTPUT = 'none' }
+else { Remove-Item Env:SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, Env:WCW_INPUT, Env:WCW_OUTPUT -ErrorAction SilentlyContinue }
 # (a scenario's own "env": variables for the game, set for this run only -- e.g. SDL_GAMECONTROLLER_IGNORE_DEVICES with the
 #  PC's own controller in it, so the scripted pad 1 is player 1: with that pad plugged in, pad 1 was player 2 and the menus
 #  took none of its presses, editor_confirm 2026-11-12_123619)
@@ -233,6 +266,20 @@ $env:WCW_CONTENT_DIR = "$ModRoot\build"     # (the content packs just built: exe
 #  Start-Process's could fill and hold the game in its writes, 2026-11-06; what still comes through the pipes, from
 #  before the game opens its file, goes to game_stdout.txt / game_pipe_err.txt)
 $env:WCW_LOG_FILE = "$run\game_stderr.txt"
+# (2026-12-01, qaquiet) A window nobody sees can't be shot from outside: PrintWindow reads all black from a hidden window (measured:
+#  every pixel 0, while the game drew 60 pictures a second into it). With WCW_OUTPUT=none this loop's shots are the game's own:
+#  Save-Shot writes the shot's path into shots\ask (WCW_QA_SHOT_ASK; a file of its own name, then renamed, so the game never reads
+#  half of it) and the game keeps the next picture it draws there (arcade_view_d3d12.cpp take_shot_ask) -- the same names and
+#  moments as before. One asked at a time: a shot still waiting is not asked for again (as PrintWindow failing was).
+$quiet = $env:WCW_OUTPUT -eq 'none'
+$shotAsk = "$run\shots\ask"
+if ($quiet) { $env:WCW_QA_SHOT_ASK = $shotAsk } else { Remove-Item Env:WCW_QA_SHOT_ASK -ErrorAction SilentlyContinue }
+function Save-Shot([IntPtr]$h, [string]$path) {
+    if ($h -eq [IntPtr]::Zero) { return $false }   # (no game window yet: none asked for, as before)
+    if (-not $quiet) { return [QaShot]::Save($h, $path) }
+    if (Test-Path -LiteralPath $shotAsk) { return $false }
+    try { [IO.File]::WriteAllText("$shotAsk.tmp", $path); Move-Item -LiteralPath "$shotAsk.tmp" $shotAsk -Force; return $true } catch { return $false }
+}
 $p = Start-Process -FilePath "$copy\Ultimate No Mercy.exe" -WorkingDirectory $copy -PassThru `
     -RedirectStandardOutput "$run\game_stdout.txt" -RedirectStandardError "$run\game_pipe_err.txt"
 # the newest row of state.csv (the game is writing it): a column's value
@@ -284,9 +331,9 @@ while (-not $p.HasExited) {
         }
     }
     $p.Refresh()
-    $h = $p.MainWindowHandle
+    $h = [QaGameWindow]::Find($p.Id)   # (shown or hidden: qaquiet, above)
     if ($t -ge $next) {
-        if (-not $DrawShots -and $h -ne [IntPtr]::Zero -and [QaShot]::Save($h, ("$run\shots\{0:000.0}s.bmp" -f $t))) { $n++ }
+        if (-not $DrawShots -and (Save-Shot $h ("$run\shots\{0:000.0}s.bmp" -f $t))) { $n++ }
         $next += $every
     }
     # a model's matrices went bad (the scene's safety net, gameplay.c): pictures of that moment, at once
@@ -302,7 +349,7 @@ while (-not $p.HasExited) {
             $v = $row.Trim() -split ','; $sw = 0L
             if ($v.Count -gt $swapsCol -and [long]::TryParse($v[$swapsCol], [ref]$sw) -and $sw -gt 0) {
                 if ($pic0 -lt 0) { $pic0 = First-Picture "$run\state.csv" $swapsCol }
-                if ($pic0 -ge 0 -and $sw - $pic0 -ge $picBudget -and $p.CloseMainWindow()) {
+                if ($pic0 -ge 0 -and $sw - $pic0 -ge $picBudget -and [QaGameWindow]::Close($h)) {
                     Write-Host "the game has made its $picBudget pictures after $([int]$t) s: closing it"
                     $frameLimit = $true; $closedAt = $t
                 }
@@ -317,7 +364,7 @@ while (-not $p.HasExited) {
             $v = $row.Trim() -split ','; $c = @{}   # (trimmed: the row's last column keeps the line's carriage return -- a hex one there, rr_next, stopped ToInt64, 2026-11-07)
             for ($k = 0; $k -lt $cols.Count -and $k -lt $v.Count; $k++) { $x = 0.0; $c[$cols[$k]] = if ($v[$k] -match '^0x') { [Convert]::ToInt64($v[$k], 16) } elseif ([double]::TryParse($v[$k], [ref]$x)) { $x } else { $v[$k] } }
             $hit = $false; try { $hit = [bool](& $shotWhen $c) } catch {}
-            if ($hit -and $h -ne [IntPtr]::Zero -and [QaShot]::Save($h, ("$run\shots\{0:000.0}s_WHEN.bmp" -f $t))) { $whenShots++; $n++; $nextWhen = $t + 2.0 }
+            if ($hit -and (Save-Shot $h ("$run\shots\{0:000.0}s_WHEN.bmp" -f $t))) { $whenShots++; $n++; $nextWhen = $t + 2.0 }
         }
     }
     if ($badCol -ge 0 -and $badShots -lt 30 -and $t -ge $nextBad) {
@@ -325,7 +372,7 @@ while (-not $p.HasExited) {
         if ($row) {
             $v = 0; [void][int]::TryParse(($row -split ',')[$badCol], [ref]$v)
             if ($v -gt $lastBad) {
-                if ($h -ne [IntPtr]::Zero -and [QaShot]::Save($h, ("$run\shots\{0:000.0}s_BAD.bmp" -f $t))) { $badShots++; $n++ }
+                if (Save-Shot $h ("$run\shots\{0:000.0}s_BAD.bmp" -f $t)) { $badShots++; $n++ }
                 $lastBad = $v; $nextBad = $t + 0.5
             }
         }
@@ -334,9 +381,12 @@ while (-not $p.HasExited) {
 }
 $p.WaitForExit()
 foreach ($v in $scnEnv) { if ($null -ne $envBefore[$v.Name]) { Set-Item "Env:$($v.Name)" $envBefore[$v.Name] } else { Remove-Item "Env:$($v.Name)" -ErrorAction SilentlyContinue } }
-Remove-Item Env:WCW_QA_STATE, Env:WCW_QUIT_AFTER, Env:WCW_GUARD_MOD, Env:WCW_WATCH_MOD, Env:WCW_VPADS, Env:WCW_VPADS_SCRIPT, Env:WCW_SPEED, Env:WCW_SPEED_MENUS, Env:WCW_QA_DRAW_EVERY, Env:WCW_NATIVE_SHOTS -ErrorAction SilentlyContinue
+Remove-Item Env:WCW_QA_STATE, Env:WCW_QUIT_AFTER, Env:WCW_GUARD_MOD, Env:WCW_WATCH_MOD, Env:WCW_VPADS, Env:WCW_VPADS_SCRIPT, Env:WCW_SPEED, Env:WCW_SPEED_MENUS, Env:WCW_QA_DRAW_EVERY, Env:WCW_NATIVE_SHOTS, Env:WCW_QA_SHOT_ASK -ErrorAction SilentlyContinue
 if ($Lockstep) { if ($null -ne $lockstepWas) { $env:NM_LOCKSTEP = $lockstepWas } else { Remove-Item Env:NM_LOCKSTEP -ErrorAction SilentlyContinue } }
 if ($DrawShots) { $n += @(Get-ChildItem "$run\shots\*s.bmp" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '_' }).Count }
+# (qaquiet: the shots the game kept, not the ones asked for -- the last ask may have come as it closed: its file goes, and a
+#  shot the game's end cut off, left as <name>.part, goes too)
+if ($quiet) { Remove-Item -LiteralPath $shotAsk, "$shotAsk.tmp" -Force -ErrorAction SilentlyContinue; Remove-Item "$run\shots\*.part" -Force -ErrorAction SilentlyContinue; $n = @(Get-ChildItem "$run\shots\*.bmp" -ErrorAction SilentlyContinue).Count }
 Write-Host "game exited ($($p.ExitCode)); $n screenshots"
 # (frame_limit: closed by qa.ps1 on the scenario's pictures; nm_aot: NM_AOT as the game had it, for the report's linked check)
 @{ exit_code = $p.ExitCode; seconds = [int]((Get-Date) - $t0).TotalSeconds; limit = [int]($secs * $stretch); killed = $killed; speed = $Speed; menu_speed = $menuSpeed; draw_shots = [bool]$DrawShots; lockstep = [bool]$Lockstep

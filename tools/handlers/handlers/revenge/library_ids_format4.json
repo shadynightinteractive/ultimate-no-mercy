@@ -1,0 +1,44 @@
+{
+ "about": "revreview 2026-11-29 (holds and pins): the rows library_ids.json had in the Revenge importer's format 4 that the hold / pin carrier rule changed. Laid over library_ids.json they make each man's moves.json as format 4 made it (ri_revmoves.cpp, aki_import.py --format 4); library_ids_format3.json and _format1.json over them for the older formats.",
+ "brickowski": {
+  "ids": {
+   "60": "revenge:1398_139a@370"
+  }
+ },
+ "disco_inferno": {
+  "ids": {
+   "240": "revenge:1ac9_1aca@11770"
+  }
+ },
+ "hawk_hana": {
+  "ids": {
+   "60": "revenge:1398_139a@370"
+  }
+ },
+ "juventud_guerrera": {
+  "ids": {
+   "73": "revenge:15ee_15ef@2550",
+   "74": "revenge:15ee_15ef@2550"
+  }
+ },
+ "la_parka": {
+  "ids": {
+   "60": "revenge:1398_139a@370"
+  }
+ },
+ "larry_zbysko": {
+  "ids": {
+   "240": "revenge:1ac9_1aca@11770"
+  }
+ },
+ "ultimo_dragon": {
+  "ids": {
+   "242": "revenge:1b5f_1b60@11910/11920"
+  }
+ },
+ "yugi_nagata": {
+  "ids": {
+   "240": "revenge:1ac9_1aca@11770"
+  }
+ }
+}

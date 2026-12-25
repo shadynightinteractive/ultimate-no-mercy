@@ -13,6 +13,8 @@ namespace ri {
 
 using json = nlohmann::json;
 
+// Builds a RAM image from a load map (JSON): each listed piece of the named
+// game's ROM is copied, decompressed where the map says so, to its address.
 Bytes image_from_map(const std::string& text, Roms& R) {
     json m = json::parse(text);
     std::string game = m["game"].get<std::string>();
@@ -49,17 +51,19 @@ static const BankInfo BANKS[] = {
     { "nmplus_v3", 0x2E73826, 0x2E74E56, 0x2E77B56, 0x807BFB80, 0x807C11C0 },
     { "wm2000",    0x143FD70, 0x14407C0, 0x1442E20, 0x80362B50, 0x803635B0 },
     { "baddblood", 0x140045C, 0x1400EAC, 0x140350C, 0x80362B50, 0x803635B0 },
+    // (worldtour, 2026-12-01) No Mercy's own music bank (start_sound_system's ROM pieces); B and C any free addresses
+    { "nomercy",   0x1965C50, 0x1967410, 0x1969880, 0x80700000, 0x80702000 },
 };
 
-BankAt bank_place(Bytes& img, const Bytes& rom, const std::string& game) {
-    const BankInfo* b = nullptr;
-    for (auto& x : BANKS) if (game == x.game) b = &x;
-    if (!b) fail("no music bank known for %s", game.c_str());
-    const uint32_t B = b->B, C = b->C, hl = b->ctl - b->hdr, cl = b->smp - b->ctl;
+// Places a music bank from arbitrary ROM offsets (hdr, ctl, smp) into RAM at (B, C),
+// relocating its script & sample pointers identically to start_sound_system.
+BankAt bank_place_at(Bytes& img, const Bytes& rom, uint32_t hdr, uint32_t ctl, uint32_t smp, uint32_t B, uint32_t C) {
+    if (ctl <= hdr || smp <= ctl || smp > rom.size()) fail("invalid music bank offsets");
+    const uint32_t hl = ctl - hdr, cl = smp - ctl;
     auto r32 = [&](uint32_t a) { return be32(&img[a & 0x7FFFFF]); };
     auto w32 = [&](uint32_t a, uint32_t v) { put_be32(&img[a & 0x7FFFFF], v); };
-    memcpy(&img[B & 0x7FFFFF], rom.data() + b->hdr, hl);
-    memcpy(&img[C & 0x7FFFFF], rom.data() + b->ctl, cl);
+    memcpy(&img[B & 0x7FFFFF], rom.data() + hdr, hl);
+    memcpy(&img[C & 0x7FFFFF], rom.data() + ctl, cl);
     // set_up_sound_effect_bank (0x80027CA0)
     w32(B + 0xC, 1); w32(B + 0x10, C);
     w32(B + 0x14, r32(B + 0x14) + B);
@@ -84,13 +88,20 @@ BankAt bank_place(Bytes& img, const Bytes& rom, const std::string& game) {
         uint32_t e = r32(r32(C + 0x2C) + 4 * k);
         if (img[(e + 9) & 0x7FFFFF] == 0) {
             uint32_t v = r32(e);
-            if ((v & 0xFF000000u) != 0xFF000000u) w32(e, v + b->smp);
+            if ((v & 0xFF000000u) != 0xFF000000u) w32(e, v + smp);
             img[(e + 9) & 0x7FFFFF] = 1;
             if (r32(e + 0xC)) w32(e + 0xC, r32(e + 0xC) + C);
             if (img[(e + 8) & 0x7FFFFF] == 0) w32(e + 0x10, r32(e + 0x10) + C);
         }
     }
     return { B, C };
+}
+
+BankAt bank_place(Bytes& img, const Bytes& rom, const std::string& game) {
+    const BankInfo* b = nullptr;
+    for (auto& x : BANKS) if (game == x.game) b = &x;
+    if (!b) fail("no music bank known for %s", game.c_str());
+    return bank_place_at(img, rom, b->hdr, b->ctl, b->smp, b->B, b->C);
 }
 
 // ---- the images' extras (make_data.py) ------------------------------------------------------------------------------
@@ -162,6 +173,8 @@ void rev_boot_extra(Bytes& img) {
 const char* const IMAGE_NAMES[] = { "van_sel", "wm2k_ram", "nm_pick", "rev_bm", "wm_match", "wm2k_entr", "wm_sel1", "bb_vsel",
                                     "rev_boot", "rev_ent0", "wm_close1", "wm_fly1", "rev_arena", nullptr };
 
+// The path, relative to the data folder, under which a named image is kept;
+// null for an unknown name.
 const char* image_rel_path(const std::string& name) {
     static const std::pair<const char*, const char*> P[] = {
         { "van_sel", "gen_data/van_sel_ram.bin" }, { "wm2k_ram", "gen_data/wm2k_ram.bin" }, { "nm_pick", "gen_data/nm_pick_ram.bin" },
@@ -174,6 +187,8 @@ const char* image_rel_path(const std::string& name) {
     return nullptr;
 }
 
+// Makes a named RAM image from its load map, with the extra steps certain
+// images need.
 Bytes make_image(const std::string& name, const fs::path& maps_dir, Roms& R) {
     Bytes text = read_file(maps_dir / (name + ".json"));
     Bytes img = image_from_map(std::string(text.begin(), text.end()), R);
@@ -189,6 +204,8 @@ Bytes make_image(const std::string& name, const fs::path& maps_dir, Roms& R) {
     return img;
 }
 
+// The music bank of No Mercy Plus, placed in its select-screen RAM image.
+// Stops with a message if that ROM isn't there.
 NmBank nmplus_bank(const Bytes& nm_pick, Roms& R) {
     auto rom = R.rom("nmplus_v3");
     if (!rom) fail("No Mercy Plus V3 isn't there");

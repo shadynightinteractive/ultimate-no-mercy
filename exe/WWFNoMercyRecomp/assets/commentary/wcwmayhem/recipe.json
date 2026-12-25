@@ -1,0 +1,14 @@
+{
+ "name": "WCW Mayhem (PS1)",
+ "source": "wcwmayhem",
+ "pack": "wcwmayhem.pak",
+ "disc_format": "psx_ea_bigf",
+ "disc_file": "ZZSPEECH.BIG",
+ "comment_packet": "03766f726269730d0000004c61766636302e31362e313030010000001f000000656e636f6465723d4c61766336302e33312e313032206c6962766f7262697301",
+ "rate": 20000,
+ "encoder": "libvorbis q0 (packbuild/comm_encode.cpp)",
+ "target_clips": 1018,
+ "target_lines": 1429,
+ "made_from": "WCW Mayhem (USA) PS1 disc image (ZZSPEECH.BIG): Tony Schiavone and Bobby Heenan play-by-play, color commentary, and dynamic wrestler name-splicing bank.",
+ "index": "lines.tsv: tags and splice metadata only; moves: moves_refs.tsv + the player ROM"
+}

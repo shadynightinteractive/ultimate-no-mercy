@@ -11,6 +11,9 @@
 #include "SDL.h"
 #include "arcade_platform.h"
 
+// The full path of the running program. On the Mac the path may be a link
+// inside the .app, so it is resolved to the real file when that works; an
+// empty path means it couldn't be found.
 std::filesystem::path arcade::platform::executable_path() {
 #if defined(__APPLE__)
     char here[PATH_MAX] = {}; uint32_t size = sizeof here;
@@ -22,6 +25,9 @@ std::filesystem::path arcade::platform::executable_path() {
     return ec ? std::filesystem::path() : here;
 #endif
 }
+// The per-player data folder: ~/Library/Application Support on the Mac;
+// elsewhere $XDG_DATA_HOME when it is set and absolute, otherwise
+// ~/.local/share. Empty when there is no HOME.
 std::filesystem::path arcade::platform::local_data_folder() {
     const char* home = getenv("HOME");
 #if defined(__APPLE__)
@@ -33,8 +39,12 @@ std::filesystem::path arcade::platform::local_data_folder() {
     return home && home[0] ? std::filesystem::path(home) / ".local" / "share" : std::filesystem::path();
 #endif
 }
+// Shows an error message box through SDL.
 void arcade::platform::message_box(const char* title, const char* text) { SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, text, nullptr); }
+// A steady clock reading, in nanoseconds.
 uint64_t arcade::platform::ticks() { return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()); }
+// The units of ticks(): nanoseconds, so a thousand million a second. The
+// function after it, utf8(), gives a path as UTF-8 text.
 uint64_t arcade::platform::ticks_per_second() { return 1'000'000'000ull; }
 std::string arcade::platform::utf8(const std::filesystem::path& p) { const auto u = p.u8string(); return std::string(u.begin(), u.end()); }
 // [portable 2026-11-15] fork + execv, waited for

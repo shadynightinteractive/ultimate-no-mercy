@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# The strict read-set checker (LIFT_CHECK_READS=1; 2026-11-16, agent argcheck; the user approved the safeguard 2026-11-16, and
-# nothing counts from it until an independent review: scratch/agents/argcheck/REVIEW_ARGCHECK.txt).
+# The strict read-set checker (LIFT_CHECK_READS=1; 2026-11-16, work item argcheck; the safeguard approved 2026-11-16, and
+# nothing counts from it until an independent review: scratch/work/argcheck/REVIEW_ARGCHECK.txt).
 #
 # A second opinion on analysis.json's `use`: which registers each function reads before setting them, worked out here again with
 # code of its own, and the STRICT rule for a saved register stored on the stack:
@@ -12,7 +12,7 @@
 #   (a saved-register store to $sp is a save) with the reload check: every load of its slot loads the same register back.
 #
 # Until 0.84 analyse.py (mips.py _uses_defs) took every such store as a save, so 32 functions' reads were short and 21 converted
-# callers dropped a register (scratch/agents/reviewpt2). analyse.py is being fixed; this file is there so that a disagreement
+# callers dropped a register (scratch/work/reviewpt2). analyse.py is being fixed; this file is there so that a disagreement
 # between the two shows, and fails the function's count ("analysis disagrees") until it is explained.
 #
 # WHAT IS SHARED with analyse.py, and nothing else (said exactly in REVIEW_ARGCHECK.txt):

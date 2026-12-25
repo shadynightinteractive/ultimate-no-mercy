@@ -1,5 +1,5 @@
 {
-  "about": "the Royal Rumble breakage (2026-10-27: the arcade's memory zeroed, announcers in the ring, wrestlers clipping, slowdown) the way the user hit it: Bret Hart (the player, slot 0) does his back suplex from a real back grapple over and over -- the CPU fights for him, and every few seconds the mod (qa_bsuplex) puts him behind a man standing in the ring, grabs him and does entry 73 (Falling Back Drop, his Revenge animation). The exe's guard (WCW_GUARD_MOD) makes the arcade's packs read-only: a write there is a crash report naming the writer",
+  "about": "the Royal Rumble breakage (2026-10-27: the arcade's memory zeroed, announcers in the ring, wrestlers clipping, slowdown) the way the play test hit it: Bret Hart (the player, slot 0) does his back suplex from a real back grapple over and over -- the CPU fights for him, and every few seconds the mod (qa_bsuplex) puts him behind a man standing in the ring, grabs him and does entry 73 (Falling Back Drop, his Revenge animation). The exe's guard (WCW_GUARD_MOD) makes the arcade's packs read-only: a write there is a crash report naming the writer",
   "match": "rumble",
   "wrestlers": [
     "BRET HART"

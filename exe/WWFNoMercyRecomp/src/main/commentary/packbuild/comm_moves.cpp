@@ -13,6 +13,7 @@ namespace {
 constexpr uint32_t kTable = 0x16C31D8, kFiles = 19459, kBase = 0x1BD150;   // No Mercy (USA) (Rev 1)
 const char* const kSha1 = "91cee3d096f4a76644d8b35b9aead6448909abd1";       // its bytes, big-endian
 
+// Reads a big-endian 32-bit value.
 uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 
 // AKI's LZSS: a 4-byte size, then flag bytes (LSB first: 1 = a literal byte, 0 = a 12-bit ring position + 4-bit length - 3)
@@ -45,6 +46,9 @@ std::vector<uint8_t> lzss(const std::vector<uint8_t>& src, size_t n) {
 
 }  // namespace
 
+// Looks through the given folders for the No Mercy ROM the moves table is
+// made from, recognised by its SHA-1. Returns its bytes, or nothing if it
+// isn't there.
 std::vector<uint8_t> find_nomercy_rom(const std::vector<std::filesystem::path>& folders) {
     std::error_code ec;
     for (const std::filesystem::path& dir : folders) {
@@ -68,6 +72,8 @@ std::vector<uint8_t> find_nomercy_rom(const std::vector<std::filesystem::path>& 
     return {};
 }
 
+// Reads one file from the ROM's file table by index. Returns false if the
+// index or the table's entries are out of range.
 bool aki_file(const std::vector<uint8_t>& rom, uint32_t index, std::vector<uint8_t>& out) {
     if (index < 1 || index >= kFiles || rom.size() < kTable + 4ull * kFiles) return false;
     const uint32_t t0 = be32(rom.data() + kTable + 4 * (index - 1)), t1 = be32(rom.data() + kTable + 4 * index);
@@ -82,6 +88,9 @@ bool aki_file(const std::vector<uint8_t>& rom, uint32_t index, std::vector<uint8
     return true;
 }
 
+// Fills in the recipe's moves table from the ROM: each move's name is read
+// from the place in the game's files that the recipe's references point to.
+// why says what was wrong.
 bool moves_from_rom(Recipe& r, const std::vector<uint8_t>& rom, std::string& why) {
     if (rom.empty()) { why = "the No Mercy (USA) (Rev 1) ROM isn't in roms\\ (the moves table is made from it)"; return false; }
     std::string moves;

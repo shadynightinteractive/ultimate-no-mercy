@@ -14,7 +14,7 @@
   "matches": 1,
   "seconds": 900,
   "shots": 0.5,
-  "about": "2026-10-30, the user: 'when I won a Rumble, it brought me back to Single Player mode selection (story, rumble, etc) and the text selections were gone'. The player's Superstar (the CPU fighting for him) wins a 4-man Rumble (the others put out, qa_rr_out); the results' Next, then the championship list: its rows must be there (the shots after the match looked at)",
+  "about": "2026-10-30, a play-test report: after a Rumble won, the game went back to the single-player mode selection (story, rumble, etc.) with its text rows gone. The player's Superstar (the CPU fighting for him) wins a 4-man Rumble (the others put out, qa_rr_out); the results' Next, then the championship list: its rows must be there (the shots after the match looked at)",
   "expect": [
     {
       "name": "the Rumble started",

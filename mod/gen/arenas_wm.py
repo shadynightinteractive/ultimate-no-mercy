@@ -25,7 +25,7 @@ logo, curtains, the grate deck and the walkway, the WWF Attitude towers (scene 1
 screen). That is the "detailed close-up stage". Made here:
   - the match's stage set (src/arena.c's parts array): the 3D set merged by picture at SET_SCALE x set + STAGE_MOVE -- its
     doorway where WM2000's match stage has its doorway (z 2270), its deck at the match deck's height -- plus WM2000's
-    own ramp (0x6FD, its slope: z 540..1830, the user's "ramp kept"); the 3D walkway cut at the deck's front;
+    own ramp (0x6FD, its slope: z 540..1830, the ramp kept, as required); the 3D walkway cut at the deck's front;
   - the close scene (No Mercy's entrance close shots, scene index XARENA_BASE's tables: room for 392): the 3D set's 31
     models as they are, placed so WM2000's pose spot (the Superstars at z ~-100 in its close shots) is the origin, its
     grate deck carried on toward No Mercy's close camera;
@@ -87,8 +87,8 @@ MID_ROW = {0x5E0, 0x5E1, 0x5E2, 0x5E3, 0x5FB, 0x5FC, 0x5FD, 0x5FE, 0x60E, 0x60F,
 FRONT_SIGNS = {0x5D8, 0x5D9, 0x5DA, 0x5DB, 0x5F3, 0x5F4, 0x5F5, 0x5F6, 0x606, 0x607, 0x608, 0x609, 0x615, 0x616, 0x617, 0x618}
 ROPE_RGB = [(0x90, 0x18, 0x28), (0x60, 0x08, 0x10), (0x80, 0x14, 0x20), (0x80, 0x14, 0x20)]   # WM2000's ropes (a rope's 4
                         # vertices: R / G / B tables 0x80047C34 / 38 / 3C, read by 0x8001E178 -- one set, not per venue)
-TABLE = True             # No Mercy's announce table, steel steps and JR / King kept (the user, 2026-10-31: "Add JR and King
-                         # here"): src/arena_ring.c leaves the game's table path alone for this arena (xring_table 1: no rules
+TABLE = True             # No Mercy's announce table, steel steps and JR / King kept (requirement 2026-10-31: JR and King
+                         # here too): src/arena_ring.c leaves the game's table path alone for this arena (xring_table 1: no rules
                          # bit 0x100000, ann_on as it is, no per-frame hiding, no collision moves), so the base venue's own
                          # walls stand -- No Mercy's -z barricade at z -690 (corners (+-530, -615) .. (+-455, -690)), the table's
                          # walls (x +-113, z -690 .. -455: announce.c). WM2000's barricades are made to stand on those lines
@@ -190,7 +190,7 @@ MATCH_DECK_Y = 187.0                    # the 3D walkway's top (y 10 x 0.3) at t
 STAGE_MOVE = (0.0, MATCH_DECK_Y, MATCH_DOOR_Z - 170.0)    # the match: SET_SCALE x set + this (doorway z ~2270, deck front 1800)
 DECK_FRONT_SET = -1000.0                # the set's deck (grate floor, model 18) front edge: the walkway (model 19) cut here
 CLOSE_POSE_Z = -100.0                   # WM2000's close shots: the Superstars at z ~-100 (rig: their bones at z -85..-120)
-# Changed for new features (Ultimate No Mercy): the stagescale agent, 2026-11-20. No Mercy's Superstar poses at z -515 of
+# Changed for new features (Ultimate No Mercy): the stagescale work, 2026-11-20. No Mercy's Superstar poses at z -515 of
 # its close scene (the vanilla game's close shots: its entrant at -530 / -500 in steps 5 / 11, the camera at (0, 75, -998)),
 # not at the origin: WrestleMania 2000's pose spot goes there (NM_POSE_Z), so the set stands behind him as far as in
 # WrestleMania 2000's own entrances -- placed with its pose spot at the origin it stood 515 too far back, the Superstar out
@@ -604,7 +604,7 @@ def ring_lists(Vn=0):
     bar = []
     for c in range(4):
         a = [roty(wm_mesh(f, BARR_PAL), 90 * c) for f in BARR_A if not (c == 0 and f == 0x5BB)]
-        b = [roty(wm_mesh(f, BARR_PAL), 90 * c) for f in BARR_B]
+        b = [roty(wm_mesh(f, BARR_PAL), 90 * c) for f in BARR_B if not (c == 0 and f == 0x5BF)]
         from arenas_ring import join
         bar += [(table_side(join(a)), BARR_PAL), (table_side(join(b)), BARR_PAL)]
     L["barricade"] = bar
@@ -639,7 +639,7 @@ def ring_lists(Vn=0):
 GROUPS = [("stands", 15, False), ("g1", 3, True), ("g2", 9, True), ("g3", 22, True), ("g4", 22, True)]
 
 # ---- the ARENA page's pictures and the VS backdrop (gen/arenas.py's makers) --------------------------------------------
-# (romrender 2026-11-18, the user's decision A: RENDERED by our own renderer, tools/romrender/rr_arena.py, from the venue's
+# (romrender 2026-11-18, project decision A: RENDERED by our own renderer, tools/romrender/rr_arena.py, from the venue's
 #  pieces as the pack gets them -- its stage set and everything round the ring (ring_lists), the corners turned to their
 #  four sides -- with gen/arenas.py's one camera for every arena. Was a WM2000 rig shot, pics/wm_*_fly.png.)
 def rr_pieces(Vn=0):

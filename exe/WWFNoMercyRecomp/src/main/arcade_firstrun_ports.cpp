@@ -80,11 +80,14 @@ float six_decimals_as_float(double v) {
 // ---- reading and writing big-endian bytes ------------------------------------------------------------------------------
 
 uint16_t read_u16(std::span<const uint8_t> b, size_t at) { return uint16_t(b[at] << 8 | b[at + 1]); }
+// Reads a big-endian signed 16-bit value.
 int16_t read_s16(std::span<const uint8_t> b, size_t at) { return int16_t(read_u16(b, at)); }
+// Writes a big-endian 16-bit value at a position.
 void write_u16(std::vector<uint8_t>& b, size_t at, uint32_t v) {
     b[at] = uint8_t(v >> 8);
     b[at + 1] = uint8_t(v);
 }
+// Writes a big-endian 32-bit value at a position.
 void write_u32(std::vector<uint8_t>& b, size_t at, uint32_t v) {
     b[at] = uint8_t(v >> 24);
     b[at + 1] = uint8_t(v >> 16);
@@ -142,6 +145,9 @@ std::array<double, 3> unit_normal(const std::array<int, 12>& c) {
 
 // arenas_walls.py table_moved: announce.c table_walls_up's move (75 toward the ring), built in.
 constexpr int TABLE_UP = 75;
+// Returns a collision record with the announcers' table walls moved to where
+// the arcade has them; a record that isn't one of those walls comes back
+// unchanged.
 Rec table_moved(const Rec& r) {
     Rec out = r;
     bool table_wall = true, high = false, top = true, all_front = true, all_back = true;
@@ -171,9 +177,13 @@ bool rs_wall(int id, IPt a, IPt b, int fl_class, int kind, Rec& r, std::string& 
     const int dx = b.first - a.first, dz = b.second - a.second;
     if (!dx && !dz) { why = "a wall of no length"; return false; }
     const int nx = dz, nz = -dx;   // (the walkable side: its normal)
-    int d;
-    if (std::abs(nx) >= std::abs(nz)) d = nx > 0 ? 0x0200 : 0x0100;
-    else d = nz > 0 ? 0x0400 : 0x0800;
+    const double l = std::hypot(double(dx), double(dz));
+    const double nx_u = nx / l, nz_u = nz / l;
+    int d = 0;
+    if (nx_u < -0.05) d |= 0x0100;
+    else if (nx_u > 0.05) d |= 0x0200;
+    if (nz_u > 0.05) d |= 0x0400;
+    else if (nz_u < -0.05) d |= 0x0800;
     r.id = id;
     r.fl = d | fl_class;
     r.kind = kind;
@@ -196,7 +206,7 @@ struct PathWall {
 };
 // Python's a // b on ints (b > 0 here): the floor
 inline long long door_floordiv(long long a, long long b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
-// Changed for new features (Ultimate No Mercy): the stages agent, 2026-11-20 -- the door where the game's ten have their
+// Changed for new features (Ultimate No Mercy): the stages work, 2026-11-20 -- the door where the game's ten have their
 // doorway, the middle of the stage's back (arenas_walls.py rs_path_door says why; the rule before put RAW IS WAR's on a wing)
 std::vector<PathWall> rs_path_door(const Collide& res, int n, std::optional<IPt>& door_at) {
     std::vector<PathWall> ws;
@@ -255,6 +265,9 @@ std::vector<PathWall> rs_path_door(const Collide& res, int n, std::optional<IPt>
 struct FloorStrip {
     long long x0, x1, z0, z1, y0, y1;
 };
+// Turns the raised ground of an arena's collision grid into floor strips:
+// runs of equal height along each row, merged and ordered as the Python
+// generator orders them.
 std::vector<FloorStrip> rs_floors(const Collide& res) {
     std::vector<FloorStrip> strips;
     for (int k = 0; k < res.gh; k++) {
@@ -358,6 +371,10 @@ struct ArenaSet {
     std::optional<IPt> door_at;
 };
 
+// Lays out one arena's whole set of collision records as the overlay has the
+// game's maps: the game's own records, the path round the stage, the chain of
+// walls, the props as closed loops, the floor and the raised ground, and
+// where a wrestler comes back from backstage.
 bool arena_set(std::span<const uint8_t> six, int n, const Collide& res, ArenaSet& out, std::string& why) {
     const int ids[] = {10, 11, 12, 13, 14, 15, 16, 24, 25, 26, 27, 28, 17, 18, 19, 20, 21, 22, 23, 55, 56, 0, 78, 79, 80, 81, 82, 83, 84, 85, 86};
     std::vector<Rec> recs;

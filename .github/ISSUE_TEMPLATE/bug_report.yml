@@ -86,7 +86,7 @@ body:
     attributes:
       label: Log (optional)
       description: |
-        Attach `NoMercyRecompiled.log` from your game folder if you can (drag the file here).
+        Attach `UltimateNoMercy.log` from your game folder if you can (drag the file here).
         The game writes nothing about your PC into it, but please look it over before attaching.
     validations:
       required: false

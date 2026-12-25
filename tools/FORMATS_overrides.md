@@ -2,7 +2,7 @@
 
 The importers make every wrestler folder of the imported collections (No Mercy, Revenge, WrestleMania 2000, Imported)
 from the player's own ROMs, and make them again on every re-import: `wrestler.json`, `moves.json`, `model\`, `photo.bin`,
-`theme.bin` ... are the importer's. Whatever the user (or the editor) changes goes into a file of his own beside them:
+`theme.bin` ... are the importer's. Whatever the player (or the editor) changes goes into a file of his own beside them:
 
     <wrestler folder>\wrestler.override.json
 
@@ -28,10 +28,10 @@ The game's log: `[wrestlers] <folder>\wrestler.override.json: laid over his wres
 
 - The importers NEVER write or delete it; a re-import leaves it where it is (install a new import by copying over the old
   folders, never by mirroring them).
-- The editor writes every change to an imported or stock wrestler as an override: only the keys the user changed, with
-  the user's values; a key the user "resets" is taken OUT of the override (not written as the generated value). To remove
+- The editor writes every change to an imported or stock wrestler as an override: only the keys the player changed, with
+  the player's values; a key the player "resets" is taken OUT of the override (not written as the generated value). To remove
   a value the generated file has, write `null` (O3). The editor shows the effective wrestler: `wrestler_override.effective(folder)`.
-- A wrestler the user made himself (his own folder, no importer) may keep editing wrestler.json directly: nothing will
+- A wrestler the player made himself (his own folder, no importer) may keep editing wrestler.json directly: nothing will
   overwrite it. The override works there too.
 
 ### 13.3 The checker

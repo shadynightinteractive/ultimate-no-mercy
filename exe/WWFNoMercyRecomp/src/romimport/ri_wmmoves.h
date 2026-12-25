@@ -33,6 +33,7 @@ struct WmMoves {
     std::optional<std::string> win_pose_note;  // wrestler.json "source"."win_pose" (the refresh changed slot 235), or none
 };
 
+// The WrestleMania 2000 move library, and the men's movesets made against it.
 class WmMoveLib {
 public:
     // R: the player's ROMs (WrestleMania 2000 and No Mercy needed: Error otherwise). ri_data_dir: tools\romimport (its
@@ -64,9 +65,22 @@ private:
 // wmanim.py's hashes.pkl has them; override {}, no place_own, no library, no refresh) + pack_moveset (pack_plain) +
 // tools\handlers\imports2.py moves_json. (game.py's remap check -- tools\handlers\work\baddblood\remap.json: every animation
 // Badd Blood changed is read from Badd Blood itself -- is a developer check of the Python's, true here by construction.)
+// A ported moveset: moves.json's text, the packed moveset as hex, the fallbacks count (as WmMoves::fell).
 struct WmPortedMoveset { std::string moves_json, packed_hex; int fell = 0; };
 WmPortedMoveset baddblood_moveset(Roms& R, const fs::path& ri_data_dir, const WmRecord& e, int reference_ordinal,
                                   const std::string& key, const std::string& about);
+// Universal WM2000 ROM-hack moveset porter (works with any WM2000-engine ROM & its Select RAM, no separate stock WM2000 ROM needed).
+// Optional movelib_wm2000_bin (content/movelib_wm2000.bin) enables byte-verified authentic wm2000:<id>@<base> library references.
+// Pass reference_ordinal < 0 to auto-select the best-matching stock No Mercy ordinal (avoiding signature bleed like Rock moves).
+class WmModMover {
+public:
+    WmModMover(Roms& R, const RomFiles& mod_wmf, const Bytes& mod_sel_ram, const fs::path& ri_data_dir,
+               const fs::path& movelib_wm2000_bin = {});
+    ~WmModMover();
+    WmPortedMoveset port(const WmRecord& e, int reference_ordinal, const std::string& key, const std::string& about);
+private:
+    std::unique_ptr<WmMoveLib::Impl> p_;
+};
 extern const char* const VADER_MOVES_ABOUT;      // (imports2.py vader's moves.json "about")
 extern const char* const GOLDUST_MOVES_ABOUT;    // (imports2.py goldust's)
 
@@ -77,8 +91,10 @@ extern const char* const GOLDUST_MOVES_ABOUT;    // (imports2.py goldust's)
 // WrestleMania 2000 folders use (WmMoveLib), so the two can never drift apart.
 std::string mkroster_norm(const std::string& latin1);   // (mkroster.py norm: lower-case letters and digits only)
 class Emu;
+// One moveset slot: its move number and three more fields.
 struct MoveSlot { int m, f2, f3, f4; bool operator==(const MoveSlot& o) const { return m == o.m && f2 == o.f2 && f3 == o.f3 && f4 == o.f4; } };
 typedef std::pair<std::vector<MoveSlot>, std::vector<int>> MovesetUnpacked;   // 292 slots, the abilities
+// mkroster.py's shared machinery as one object (it holds WmMoveLib's Impl).
 class MkRosterBase {
 public:
     // Needs the No Mercy ROM (Error otherwise); WrestleMania 2000's for its parts (wm_nm_move, wm_unpack, port_wm_moveset: c2hands
@@ -89,6 +105,7 @@ public:
     const Bytes& van_set(int o) const;                  // van_sets[o]: 0xD8 bytes (empty: None -- ordinal 14)
     MovesetUnpacked nm_unpack(const uint8_t* moves, const uint8_t* params);   // (unpack(EV, VAN_UNPACK, ...))
     Bytes nm_pack(const std::vector<MoveSlot>& slots, const std::vector<int>& ab);   // (pack: 0xB8 + 0x20 bytes)
+    // No Mercy ordinal o's moveset, unpacked.
     MovesetUnpacked van_unpacked(int o);
     const std::vector<std::pair<int, std::vector<int>>>& layout() const;      // (LAYOUT: slot, its four lists)
     const std::vector<std::vector<int>>& vals() const;                        // (VALS: each list's values)

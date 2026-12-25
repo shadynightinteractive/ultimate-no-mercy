@@ -13,6 +13,7 @@
 
 namespace ri {
 
+// What make_content returns: content.bin's bytes, content_index.h's text, and lines for the log.
 struct ContentPack { Bytes bin; std::string index_h; std::vector<std::string> log; };
 // roster_base_json: mod\gen\roster_base.json's text (ours); roster_ext_h: the roster_ext.h text (mkroster's: the added
 // Superstars' names, which the music files' and Redux songs' names are matched against); maps: tools\romimport\loadmaps.

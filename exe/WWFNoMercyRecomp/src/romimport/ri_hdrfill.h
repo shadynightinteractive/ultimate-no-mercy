@@ -26,7 +26,9 @@
 namespace ri {
 
 // ---- hdrfill.bin (hdrlayout.py's file head says the format) --------------------------------------------------------
+// A leaf's kind: an integer, a single or double float, a string, or an address the link gives.
 enum HdrKind : uint8_t { HK_INT = 1, HK_F32 = 2, HK_F64 = 3, HK_STR = 4, HK_PTR = 5 };
+// HdrHole::flags: a COMPUTED hole (the caller's bytes) or a STRING hole (see above).
 enum : uint32_t { HF_COMPUTED = 1, HF_STRING = 2 };
 
 struct HdrRun {                 // leaves leaf0 .. leaf0 + count - 1 at off0 + k * stride (from the symbol's start)
@@ -35,6 +37,7 @@ struct HdrRun {                 // leaves leaf0 .. leaf0 + count - 1 at off0 + k
     uint32_t leaf0 = 0, count = 0, off0 = 0, stride = 0;
 };
 
+// One hole of the mod's image, and the symbol whose leaves fill it.
 struct HdrHole {
     uint32_t start = 0, size = 0;   // in the mod's image
     int32_t sym_at = 0;             // the symbol's start relative to the hole (0, or -N: the hole starts N bytes into it)
@@ -43,6 +46,7 @@ struct HdrHole {
     std::vector<HdrRun> runs;
 };
 
+// hdrfill.bin as read: every hole's layout and, when loaded with it, the mod's base image.
 struct HdrFill {
     uint32_t image_size = 0;
     std::vector<HdrHole> holes;

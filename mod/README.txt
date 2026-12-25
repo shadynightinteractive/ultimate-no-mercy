@@ -1,5 +1,36 @@
 ULTIMATE NO MERCY
-A mod for WWF No Mercy: Recompiled (the native PC port), as a program of its own.  Version 0.87.0
+A mod for WWF No Mercy: Recompiled (the native PC port), as a program of its own.  Version 0.88.0
+
+New in 0.88.0
+-------------
+  * Hell in a Cell: selectable in every arena, featuring a 4-partition cell with breakable door and
+    left/right announce-table panels, Special Cell Wall Break finishers, wall climbing, rooftop brawling,
+    breakable roof panels, roof drops, throw-off-cell into announce tables, and roof dives.
+  * Enhanced graphics mode (F2 > PICTURE > GRAPHICS MODE): PBR materials, HDRI image-based lighting,
+    contact shadows, atmospheric depth, cinematic tone mapping, subtle bloom and TAA, plus optional
+    4x HD UI & Sprites; switch back to Classic at any time.
+  * Full stage-to-ring entrances with signature turnbuckle/apron/ring taunts, lighting and tag team
+    entrances (toggleable in F2).
+  * Multi-commentator booth: Jim Ross, Jerry Lawler, Michael Cole (built from WWE '13), plus Tony
+    Schiavone and Bobby Heenan (built from your WCW Mayhem PS1 disc), with authentic per-arena
+    defaults and per-arena F2 / JSON overrides.
+  * Royal Rumble: Final Four / Final Three / Final Two live counter highlight and updated framing.
+  * Optional WWE '13 and WWE '12 (Wii) 3D arenas, era-filtered crowd signs, show themes and ring SFX.
+  * Full AKI moveset & taunt audit across imported WCW/nWo Revenge, WrestleMania 2000, World Tour,
+    VPW64 and VPW2 rosters.
+
+New in 0.87.1
+-------------
+  * Survivor Series and Lumberjack have match-selection rows, labels and pictures of their own in
+    Regular and Arcade. Picking Survivor Series no longer plays a Ladder Match.
+  * F2 > ROYAL RUMBLE: ENTRANT CAMERA and RING CAMERA. Their defaults are the game's own cameras.
+  * The Revenge Superstars' double teams on a running man no longer dive to the floor. The first start
+    after the update makes the game's own Revenge wrestler folders again; folders you changed are kept.
+  * MAPPING WIZARD: both thumbsticks and both stick clicks are read at every step, in any order of
+    skips. A controller set up by an older version had a layout without its sticks; the wizard now
+    sets it up on its own layout, and that old layout is removed once the wizard finishes. A
+    controller without a layout of its own can be set up again to add a stick it skipped before.
+  * The Rumble Pak notice after the title screen is gone: Start on the title goes straight to the main menu.
 
 New in 0.38.2
 -------------
@@ -120,7 +151,14 @@ follows is Arcade Mode's; where a setting is named, it is on the settings menu (
     the ropes and throws him off. Only what the CPU wants changes: how anyone goes over the top is
     the game's own, as it always was. A hold is let go of after a moment (with submissions off it
     wins nothing). Settings menu: ROYAL RUMBLE > CPU GOES FOR ELIMINATIONS (off: the game's
-    own CPU). An eliminated Superstar is gone from the arena (his panel and his place in
+    own CPU). Two camera settings (settings menu: ROYAL RUMBLE; both start on the game's own):
+    ENTRANT CAMERA -- ZOOM is the game's: each entrant's walk to the ring takes the camera and
+    nobody can start a move until he's in; MATCH VIEW keeps the camera on the match, which takes
+    him in as he comes down the aisle, and the match goes on during his walk (the music and the
+    Titantron as ever). RING CAMERA -- ALL MEN is the game's: everyone in the Rumble kept in view,
+    far back in a crowded ring; FOLLOW PLAYERS frames the players' Superstars and the men they're
+    fighting (and, with MATCH VIEW, an entrant on the last part of the aisle); with no player in
+    the match, everyone. An eliminated Superstar is gone from the arena (his panel and his place in
     the camera go with him). A ring spot that's empty, or whose entrant is still on the stage,
     has no panel on screen, so no name gives the next entrant away. The top counter is how many
     are still in the Rumble, in the ring or still to come.
@@ -172,8 +210,7 @@ follows is Arcade Mode's; where a setting is named, it is on the settings menu (
     where you left off. If nobody continues: GAME OVER, the match fades out and it's back to
     the title.
   * Entrances: the wrestler walks out on the stage to their music (a setting: Titantron
-    videos on opens each with the full-screen video, as in the original game). The stage walk is
-    filmed by a low camera looking up at the wrestler.
+    videos on opens each with the full-screen video, as in the original game).
   * Fast get up: a wrestler knocked down always gets up the game's quick way, never the long,
     slow hurt get-ups -- unless someone with SPECIAL up has him as their target: then he's slow
     to get up, as in the game, and it's the moment for the finisher (a setting).
@@ -386,7 +423,7 @@ follows is Arcade Mode's; where a setting is named, it is on the settings menu (
   * (0.35.10) The Royal Rumble slowing down and crashing (the graphics card ran out of memory): a part
     of a model placed at a position that isn't a number makes it a giant for the ray tracer. Every
     part's place is checked as the scene is built now, and a bad one put where its parent is. The log
-    (NoMercyRecompiled.log) notes the memory every 15 seconds, and crash reports say how much there was.
+    (UltimateNoMercy.log) notes the memory every 15 seconds, and crash reports say how much there was.
   * (0.35.11) Bret Hart's and Jim Neidhart's moves that No Mercy has no copy of now play with their own
     WCW/nWo Revenge animations (Revenge's motion, both his and his opponent's) instead of the nearest
     No Mercy move. Jim Neidhart has his ground special, the Boston Crab, as in Revenge.
@@ -520,9 +557,9 @@ Starting the game
                          sure you want to quit?" (closing the window quits), no mouse cursor.
                          Esc does nothing.
                          (It used to be called "NoMercy Arcade.exe".)
-  It finds the ROM itself: the copy it keeps (wwf.nomercy.us.z64), or any WWF No Mercy (USA)
-  (Rev 1) .z64 / .n64 / .v64 put in the game's "roms" folder or the game's folder itself (it's
-  checked and kept the first time). Without one it says where to put it and closes.
+  It finds the ROM itself: any WWF No Mercy (USA) (Rev 1) .z64 / .n64 / .v64 put in the game's
+  "roms" folder or the game's folder itself, checked on each start (no copy of it is kept; a
+  wwf.nomercy.us.z64 an earlier version kept beside the program is still used). Without one it says where to put it and closes.
   It also needs its content files (the "content" folder), which are made from game data and so
   are not in the download: see README.txt.
 

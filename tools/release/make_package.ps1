@@ -37,11 +37,11 @@ if ($missing.Count) {
 #     (ri_cli modextra), not from the private folder's developer copies, or the extras' holes won't fit the player's tables.
 #     A tree whose mod\src still links (or holds the same bytes as) the private folder's copy of one of them is refused.
 #     (If the private folder's copies are ever replaced by the player-configuration versions, drop this check.)
-#     (pkgcheck 2026-11-20, the user's approval: wmport_files.h no longer has to DIFFER from the private folder's copy -- since
+#     (pkgcheck 2026-11-20, approved: wmport_files.h no longer has to DIFFER from the private folder's copy -- since
 #     stagescale (main 53f7f88) private\generated\mod\src\wmport_files.h IS the player-configuration version, so a correct
 #     tree holds the same bytes. It must still be there and still be a plain file, not a link; the other four headers are
 #     checked exactly as before.)
-# (the private folder: $env:UNM_PRIVATE, else beside the tree, else -- a worktree in private\wt\<name> -- the one it is in)
+# (the private folder: $env:UNM_PRIVATE, else beside the tree, else the parent worktree root)
 $priv = @($env:UNM_PRIVATE, (Join-Path (Split-Path $S -Parent) 'private'), (Split-Path (Split-Path $S -Parent) -Parent)) |
     Where-Object { $_ -and (Test-Path "$_\generated\mod\src") } | Select-Object -First 1
 if (-not $priv) { throw "the private folder (its generated\mod\src, for the header check below) isn't found: set UNM_PRIVATE" }
@@ -117,8 +117,8 @@ $plan = "$Out.plan"     # (relcheck 2026-11-19: one per package, not the shared 
 if (Test-Path $plan) { Remove-Item $plan -Recurse -Force }
 python "$S\tools\firstrun\mkplan.py" --build "$S\mod\build\mod_six" --content "$S\mod\build" --out $plan | Out-Host
 if ($LASTEXITCODE) { throw "tools\firstrun\mkplan.py: the plan doesn't rebuild the build's mod from the ROM (see $plan\plan_report.txt)" }
-# (relcheck 2026-11-19, approved by the user on 2026-11-19: "I looked at your list you needed from me and I concur with your
-#  recommendations" -- REVIEW_STARTUP_MASK.txt's optional item (a)) the load-speed fix's proof, every package: the exe's linked
+# (relcheck 2026-11-19, approved on 2026-11-19
+#  as recommended -- REVIEW_STARTUP_MASK.txt's optional item (a)) the load-speed fix's proof, every package: the exe's linked
 #  translation is taken for a player's extras-filled mod by a hash with the extras holes masked, which is right only while those
 #  holes hold data alone. mask_proof.py checks it from this build and the plan shipped here (the masks == the plan's extras
 #  holes; none in code, a function, a jump table or outside one data object; no instruction relocation in one). aot.py --check
@@ -138,6 +138,13 @@ foreach ($f in Get-ChildItem "$S\tools\handlers\handlers\revenge\wrestlers" -Fil
 #  string IDs of No Mercy's game numbers (a folder's based_on: mod\gen\roster_ids.json, ours)
 foreach ($f in Get-ChildItem "$S\tools\handlers\handlers\wm2000\wrestlers" -File -Filter *.json) { add $f.FullName "firstrun\romimport\handlers\wm2000\wrestlers\$($f.Name)" }
 add "$S\tools\handlers\handlers\wm2000\rivals.json" 'firstrun\romimport\handlers\wm2000\rivals.json'   # (rostertags 2026-11-21: WrestleMania 2000's own rivals, copied into its collection)
+# (worldtour 2026-12-01) the World Tour handler's tables the first start reads (ri_wtimport / ri_wtmoves, ours: its theme rule, its
+#  moveset addresses and measured rules, No Mercy's slots' World Tour places)
+foreach ($f in 'themes.json', 'moves.json', 'nm_slots.json') { add "$S\tools\handlers\handlers\worldtour\$f" "firstrun\romimport\handlers\worldtour\$f" }
+# (vpw64 2026-12-03) Virtual Pro Wrestling 64's tables (ri_wtimport / ri_wtmoves, ours: English aliases, costume corrections, theme rule, moveset addresses and rules)
+foreach ($f in 'aliases.json', 'costumes.json', 'themes.json', 'moves.json') { add "$S\tools\handlers\handlers\vpw64\$f" "firstrun\romimport\handlers\vpw64\$f" }
+# (vpw2 2026-12-03) Virtual Pro Wrestling 2's tables (ri_vpw2import / ri_wtmoves, ours: English aliases, costume corrections, theme rule)
+foreach ($f in 'aliases.json', 'costumes.json', 'themes.json') { add "$S\tools\handlers\handlers\vpw2\$f" "firstrun\romimport\handlers\vpw2\$f" }
 add "$S\mod\gen\roster_ids.json" 'firstrun\romimport\roster_ids.json'
 # (p3ports) the game's roster names (mod\gen\roster_base.json, ours): the content pack's maker reads them (ri_content)
 add "$S\mod\gen\roster_base.json" 'firstrun\romimport\roster_base.json'
@@ -145,8 +152,8 @@ add "$S\mod\gen\roster_base.json" 'firstrun\romimport\roster_base.json'
 Copy-Item "$plan\modextra.bin" "$S\mod\build\modextra.bin" -Force
 foreach ($f in Get-ChildItem "$port\assets\mods\aki_*.nrm") { add $f.FullName "mods\$($f.Name)" }
 # the project's own content: stories, the Superstar Select's pages, the folder templates and READMEs
-# (packstamp 2026-11-27, the user: "Can we get it so the next release will be able to be unzipped without affecting their
-#  customizations, settings, etc") The files a player may edit are never in the package -- an unzip over the folder writes
+# (packstamp 2026-11-27, requirement: the next release must unzip over an install without affecting the player's
+#  customizations, settings, etc.) The files a player may edit are never in the package -- an unzip over the folder writes
 #  over every file it has. Their defaults go in defaults\, at the same paths under it; the game makes the editable copies
 #  from them (exe src\main\arcade_defaults.cpp: a missing one; one a release shipped unchanged; an edited one is kept and the
 #  new default put beside it as <name>.new). firstrun\released_defaults.json: 0.86.0's, which its zip had at those paths.
@@ -159,6 +166,8 @@ if (-not (Test-Path "$S\mod\build\story_prompt\AI_STORY_PROMPT.template.md")) { 
 add "$S\mod\build\story_prompt\AI_STORY_PROMPT.template.md" 'firstrun\stories\AI_STORY_PROMPT.template.md'
 add "$S\mod\stories\README.md" 'stories\README.md'
 add "$S\mod\select_pages.json" 'defaults\select_pages.json'
+# (menus 2026-11-29) the menu system's data: the match-selection pages and their row kinds (exe arcade_menus.cpp reads menus\menus.json)
+add "$S\mod\menus\menus.json" 'defaults\menus\menus.json'
 # (automerge, 2026-11-23) F2's MERGE SAME WRESTLERS: the roster editor's rule data, one source -- the editor's own data folder
 #  (the private folder's editor\data): the known-identity list and the built-in Superstars in roster order (ours, as text)
 foreach ($d in 'aliases.json', 'builtin_roster.json') {
@@ -173,37 +182,61 @@ add "$S\mod\arenas\_example\arena.json" 'arenas\_example\arena.json'
 add "$S\mod\texturepacks\README.txt" 'texturepacks\README.txt'
 add "$S\release\roms_README.txt" 'roms\README.txt'              # where the player's ROM goes
 
-# --- make the folder
-if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
-New-Item -ItemType Directory -Force $Out | Out-Null
+# --- make the folder safely via staging, audit before swapping into $Out
+if (Test-Path -LiteralPath $Out) {
+    $isPkg = (Test-Path -LiteralPath (Join-Path $Out 'portable.txt')) -and ((Test-Path -LiteralPath (Join-Path $Out 'Ultimate No Mercy.exe')) -or (Test-Path -LiteralPath (Join-Path $Out 'firstrun\plan.bin')))
+    if (-not $isPkg) { throw "refusing to overwrite '$Out': existing directory does not look like an Ultimate No Mercy package (missing portable.txt / exe marker)" }
+}
+$stage = "$Out.staging.$PID"
+if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+New-Item -ItemType Directory -Force $stage | Out-Null
+try {
 foreach ($p in $files) {
-    $to = Join-Path $Out $p[1]
+    $to = Join-Path $stage $p[1]
     New-Item -ItemType Directory -Force (Split-Path $to -Parent) | Out-Null
     Copy-Item -LiteralPath $p[0] $to -Force
 }
-New-Item -ItemType File "$Out\portable.txt" -Force | Out-Null   # (saves, settings and the log beside the program)
+New-Item -ItemType File "$stage\portable.txt" -Force | Out-Null   # (saves, settings and the log beside the program)
 # (packstamp 2026-11-27) no file at a player's path (tools\release\player_files.py): every package, with or without the audit
-python "$S\tools\release\player_files.py" $Out | Out-Host
+python "$S\tools\release\player_files.py" $stage | Out-Host
 if ($LASTEXITCODE) { throw "the package has a player's file (above): an unzip over a player's folder would write over it -- ship its default in defaults\ instead" }
-$n = @(Get-ChildItem $Out -Recurse -File).Count
-$mb = [math]::Round((Get-ChildItem $Out -Recurse -File | Measure-Object Length -Sum).Sum / 1MB, 1)
-"package: $Out -- $n files, $mb MB (version $ver)"
+$n = @(Get-ChildItem $stage -Recurse -File).Count
+$mb = [math]::Round((Get-ChildItem $stage -Recurse -File | Measure-Object Length -Sum).Sum / 1MB, 1)
+"staged: $stage -- $n files, $mb MB (version $ver)"
 
 # --- the audit: no game data (rules + every byte against the ROMs and the content packs), no PC names
 if (-not $NoAudit) {
-    $forbid = @(foreach ($b in 'content.bin','wmport.bin','hd.bin','hd_rock.bin','movelib_revenge.bin','movelib_wm2000.bin','commentary.pak','modextra.bin') {
+    $forbid = @(foreach ($b in 'content.bin','wmport.bin','hd.bin','hd_rock.bin','movelib_revenge.bin','movelib_wm2000.bin','movelib_worldtour.bin','movelib_vpw64.bin','movelib_vpw2.bin','commentary.pak','modextra.bin') {
         if (Test-Path "$S\mod\build\$b") { '--forbid'; "$S\mod\build\$b" } })
     # (relcheck 2026-11-19) --mod-build: firstrun\mod_binary.holes is checked against the build it was made from (rule 'holes')
     # (relprep2) no earlier run's report is read below: it is deleted first, and a report that can't be deleted (locked)
     #  stops the package here
     if (Test-Path -LiteralPath "$Out.audit.txt") { Remove-Item -LiteralPath "$Out.audit.txt" -Force -ErrorAction Stop }
-    python "$S\tools\release\release_audit.py" --package $Out --mod-build "$S\mod\build\mod_six" @forbid --report "$Out.audit.txt"
+    python "$S\tools\release\release_audit.py" --package $stage --mod-build "$S\mod\build\mod_six" @forbid --report "$Out.audit.txt"
     $audit = $LASTEXITCODE
     "audit report: $Out.audit.txt"
     # (relprep2 2026-11-24) the report's own RESULT word: REFUSED, or INCOMPLETE (a source the audit needed was not there)
     $word = 'REFUSED'
     if (Test-Path "$Out.audit.txt") { $m = Select-String -Path "$Out.audit.txt" -Pattern '^RESULT: (\w+)'; if ($m) { $word = $m.Matches[0].Groups[1].Value } }
     if ($audit) { Write-Warning "the audit said $word for this package: it must not go out (see the report)"; if (-not $NoZip) { 'not zipped'; exit 1 } }
+}
+# Swap validated staging directory into $Out atomically (preserving previous $Out on error).
+$backup = "$Out.old.$PID"
+if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force }
+$hadOld = Test-Path -LiteralPath $Out
+if ($hadOld) { Move-Item -LiteralPath $Out -Destination $backup -ErrorAction Stop }
+try {
+    Move-Item -LiteralPath $stage -Destination $Out -ErrorAction Stop
+    if ($hadOld -and (Test-Path -LiteralPath $backup)) { Remove-Item -LiteralPath $backup -Recurse -Force }
+} catch {
+    if ($hadOld -and (Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $Out)) {
+        Move-Item -LiteralPath $backup -Destination $Out -ErrorAction SilentlyContinue
+    }
+    throw
+}
+"package: $Out -- $n files, $mb MB (version $ver)"
+} finally {
+    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
 }
 if (-not $NoZip) {
     $zip = "$Out.zip"

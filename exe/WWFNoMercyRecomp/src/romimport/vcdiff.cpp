@@ -35,6 +35,7 @@ static std::vector<Code> default_table() {
     return t;   // 256 entries
 }
 
+// The Adler-32 checksum of a block of bytes, which VCDIFF windows may carry.
 static uint32_t adler32(const uint8_t* p, size_t n) {
     uint32_t a = 1, b = 0;
     for (size_t i = 0; i < n; i++) { a = (a + p[i]) % 65521u; b = (b + a) % 65521u; }
@@ -138,6 +139,8 @@ static bool read_file(const char* p, vcdiff::Bytes& b) {
     while ((n = fread(buf, 1, sizeof buf, f)) > 0) b.insert(b.end(), buf, buf + n);
     fclose(f); return true;
 }
+// Command-line test: applies a VCDIFF (xdelta) patch to a source file and
+// writes the result. Returns 2 for bad usage and 1 on any error.
 int main(int argc, char** argv) {
     if (argc < 4) { fprintf(stderr, "vcdiff <source> <patch> <out>\n"); return 2; }
     vcdiff::Bytes src, pat, out; std::string err;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <span>
+#include <vector>
 
 // disable warning: '/*' within block comment [-Wcomment] for GamepadMotion.hpp
 #pragma GCC diagnostic push
@@ -45,6 +46,15 @@ namespace recompinput {
     // mouse) while game input is enabled; raw mouse motion and wheel, unscaled and only while
     // game input is enabled, are accumulated until taken.
     void set_keyboard_suppressed(bool suppressed);
+    // [arcade 2026-12-01] Where the input comes from. A player's game reads the PC: its keyboard, mouse and controllers.
+    // A scripted run (the tests: WCW_INPUT=script, main.cpp) reads only its script: the script's keys (scripted_keys,
+    // what every reader of the keyboard sees through keyboard_state) and the script's virtual pads. The PC's own keyboard,
+    // mouse and controllers are then never opened or read, so nobody at the PC can press anything into a test.
+    void set_scripted_input(bool scripted);
+    bool scripted_input();
+    const Uint8* keyboard_state(int* numkeys);      // (the keyboard every reader sees: the PC's, or the script's)
+    Uint8* scripted_keys();                         // (the script's held keys, SDL_NUM_SCANCODES of them)
+    bool is_scripted_device(int device_index);      // (a device a scripted run may open: the script's virtual pads only)
     void set_mouse_capture_requested(bool requested);
     bool mouse_capture_requested();
     void take_raw_mouse_motion(float* delta_x, float* delta_y, int32_t* wheel);
@@ -54,6 +64,8 @@ namespace recompinput {
     SDL_GameController *get_controller_from_joystick_id(SDL_JoystickID joystick_id);
     void add_controller_state(SDL_JoystickID joystick_id, SDL_GameController* controller);
     void remove_controller_state(SDL_JoystickID joystick_id);
+    bool is_duplicate_physical_controller(SDL_GameController* controller);
+    std::vector<SDL_GameController*> get_open_controllers();
     void add_rotation_deltas(SDL_JoystickID joystick_id, float rot_x, float rot_y);
     void add_mouse_deltas(float delta_x, float delta_y);
     void add_mouse_wheel_delta(int32_t delta);

@@ -51,7 +51,7 @@ for name, f in to_asm.read_functions(merge=False, extra=modrep.analysis_sources(
         funcs[name]['tables'] = f['tables']
 # A function the translator split in pieces is read as the whole of it, under its entry's name (merge.py): what the pieces read is
 # what it reads. The pieces keep their own entries, as before. Their sizes stay their own, so the totals don't count the shared
-# instructions twice. (Merging split functions: the split-function agent's prototype, 2026-11-07, scratch/lift_merge.)
+# instructions twice. (Merging split functions: the split-function work's prototype, 2026-11-07, scratch/lift_merge.)
 import merge
 own_size = {n: len(f['ins']) for n, f in funcs.items()}
 funcs = merge.apply(funcs)
@@ -88,7 +88,7 @@ def jump_targets(f):
 # instructions goes to that one case: what that case's game function reads. Anything else keeps the whole switch. The cases come from
 # the source the mod is built from; the mod's map says which function is plat_game_call. No map, no narrowing.
 #
-# (2026-11-13, agent 78dc) The map is the one of the build modrep.py translated (modrep.MAP: LIFT_MOD_BUILD's, as modrep.py and its
+# (2026-11-13, work item 78dc) The map is the one of the build modrep.py translated (modrep.MAP: LIFT_MOD_BUILD's, as modrep.py and its
 #  c_patch_ranges read it), and the source the mod tree that build belongs to (<mod>/build/mod_six -> <mod>/src, <mod>/recomp).
 #  Until now both were always the live mod's. final082's staged run translated its own mod build, where plat_game_call had moved
 #  to 0x811131E8, while the live map still had the 0.81 build's 0x8110ECB8: no function of the translated mod starts there, so
@@ -130,7 +130,7 @@ GAME_CALL, GAME_CALL_CASES = game_call_table()
 
 
 def check_game_call():
-    """(2026-11-13, agent 78dc) With the mod's own functions read (modrep_modfuncs.c), the map's plat_game_call must be one of
+    """(2026-11-13, work item 78dc) With the mod's own functions read (modrep_modfuncs.c), the map's plat_game_call must be one of
     them, all of it: else the map is another build's than the one translated, and every call through it would keep the whole
     switch without a word. Stops the analysis then, rather than write registers no path reads into analysis.json."""
     if not modrep.analysis_sources() or GAME_CALL is None:
@@ -189,7 +189,7 @@ def entry_reads(f, callee_use):
     A jump into another function counts as what it is: the target runs next with the registers as they are, and returns for this one.
     So what the target reads is read here too. (Until 2026-11-07 the analysis ended at the jump: a stub that jumps to the mod's / engine's
     rw_ code looked as if it read nothing, and the converted func_80128F5C passed its rw_800EC990 none of a0, a1, a2 -- shipped in 0.61.0,
-    found by the split-function agent, scratch/lift_merge; func_80120C00 passed func_8012096C two of its four.)"""
+    found by the split-function work, scratch/lift_merge; func_80120C00 passed func_8012096C two of its four.)"""
     live = {a: set() for a in f['addrs']}
     jumps_at = jump_targets(f)
     handed = HANDED.get(f['name'], set())      # (beyond v0-f1: liftfix, 2026-11-16)

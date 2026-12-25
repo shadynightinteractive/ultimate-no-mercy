@@ -5,6 +5,7 @@
 #include "ri_images.h"
 #include "ri_data.h"
 #include "ri_themes.h"
+#include "ri_wmroster.h"
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -13,12 +14,15 @@
 
 namespace ri {
 
+// Reads a JSON file, keeping the order of its keys.
 static ojson load_json(const fs::path& p) { Bytes b = read_file(p); return ojson::parse(std::string(b.begin(), b.end())); }
 
 // ---- text: Revenge's latin-1 as Python's str ---------------------------------------------------------------------------------
 // The handler decodes Revenge's names as latin-1 and works on code points (strip, upper); the folder's JSON escapes them.
 typedef std::vector<uint32_t> U32s;
+// Latin-1 text as code points.
 static U32s latin1(const std::string& s) { U32s o; for (unsigned char c : s) o.push_back(c); return o; }
+// Code points as UTF-8 text.
 static std::string utf8(const U32s& u) {
     std::string o;
     for (uint32_t c : u) {
@@ -28,6 +32,7 @@ static std::string utf8(const U32s& u) {
     }
     return o;
 }
+// Decodes UTF-8 text to code points.
 static U32s from_utf8(const std::string& s) {           // (the record's names, back to code points)
     U32s o;
     for (size_t i = 0; i < s.size();) {
@@ -38,13 +43,18 @@ static U32s from_utf8(const std::string& s) {           // (the record's names, 
     }
     return o;
 }
+// Whether a code point is white space by Python's rules for Latin-1 text.
 static bool py_space(uint32_t c) { return c == ' ' || (c >= 9 && c <= 13) || (c >= 0x1C && c <= 0x1F) || c == 0x85 || c == 0xA0; }
+// A copy of a string without leading and trailing white space, as Python's
+// str.strip() gives.
 static U32s py_strip(const U32s& s) {                     // str.strip()
     size_t a = 0, b = s.size();
     while (a < b && py_space(s[a])) a++;
     while (b > a && py_space(s[b - 1])) b--;
     return U32s(s.begin() + a, s.begin() + b);
 }
+// Upper case as Python's str.upper() gives it over Latin-1, including the
+// sharp s becoming "SS".
 static U32s py_upper(const U32s& s) {                     // str.upper() over latin-1's code points
     U32s o;
     for (uint32_t c : s) {
@@ -56,6 +66,7 @@ static U32s py_upper(const U32s& s) {                     // str.upper() over la
     }
     return o;
 }
+// The first n code points of a string.
 static U32s head(const U32s& s, size_t n) { return U32s(s.begin(), s.begin() + std::min(n, s.size())); }
 
 // game.py roster's name marks: "<S>cott{.}< Steiner>" -- <...> letters of the short name, {...} put in the short name only.
@@ -85,6 +96,18 @@ static void rev_names(const U32s& full, U32s& name, U32s& shrt) {
     if (shrt.empty()) shrt = name;
 }
 
+// A wrestler's full and short names from the game's Latin-1 text, as UTF-8.
+void rev_marks(const std::string& latin1_text, std::string& name, std::string& shrt) {
+    U32s n, s;
+    rev_names(latin1(latin1_text), n, s);
+    name = utf8(n); shrt = utf8(s);
+}
+// Text in upper case, cut to n characters.
+std::string rev_upper(const std::string& text, size_t n) { return utf8(head(py_upper(from_utf8(text)), n)); }
+
+// A name as a folder-safe slug: lower case, every run of characters other
+// than a-z and 0-9 replaced by one underscore, and no underscore at either
+// end.
 std::string rev_slug(const std::string& name) {          // re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
     std::string o; bool run = false;
     for (unsigned char c : name) {
@@ -103,24 +126,34 @@ static const int NM_BELT[] = { 0, 0, 1, 1, 2, 2, 3, 4, 1, 5, 1, 0, 2, 6, 6, 7, 7
 static const int NM_HAND_CLASS[] = { 0, 1, 1, 2, 3, 2, 4, 4, 4, 4, 4 };                                     // 0x80047FE8[belt]
 static constexpr int WOMEN_GROUP = 9, NM_WOMAN = 15, NM_WOMAN_LOOKS = 51;
 static constexpr int NM_WOMAN_HEIGHT = 36, NM_WOMAN_WEIGHT = 500, NM_STAFF_HEIGHT = 37, NM_STAFF_WEIGHT = 501;
-static std::string nm_name(int t) {
+// The name of one of No Mercy's body types.
+std::string nm_name(int t) {
     static const char* N[] = { "Skinny 1", "Skinny 2", "Medium 1", "Medium 2", "Thick 1", "Thick 2", "Fat 1", "Fat 2" };
     if (t >= 0 && t < 8) return N[t];
     if (t == 15) return "a woman's";
     return std::to_string(t);
 }
-static double nm_scale(int height) {                      // body.py nm_scale
+// The scale No Mercy gives a height setting (0..35), rounded to four places.
+double nm_scale(int height) {                      // body.py nm_scale
     int h = std::max(0, std::min(height, 35));
     int size = h * 255 / 36;
     return py_round(0.97 + size * 0.00047, 4);
 }
-static int nm_size_for_scale(double s) { return (int)std::max<long long>(0, std::min<long long>(255, py_round_int((s - 0.97) / 0.00047))); }
-static double scale_of_size(int size) { return py_round(0.97 + size * 0.00047, 4); }
+// The size value (0..255) that gives a scale.
+int nm_size_for_scale(double s) { return (int)std::max<long long>(0, std::min<long long>(255, py_round_int((s - 0.97) / 0.00047))); }
+// The scale a size value gives.
+double scale_of_size(int size) { return py_round(0.97 + size * 0.00047, 4); }
+// The height setting whose scale is nearest a given scale; of equally near
+// ones, the lowest.
 static int height_for_scale(double scale) {               // min(range(36), key=lambda h: (abs(nm_scale(h) - scale), h))
     int best = 0; double bd = 0;
     for (int h = 0; h < 36; h++) { double d = std::fabs(nm_scale(h) - scale); if (h == 0 || d < bd) { bd = d; best = h; } }
     return best;
 }
+// The belt size that goes with a body type (0 for an unknown one).
+int nm_belt(int body) { return body >= 0 && body < (int)(sizeof NM_BELT / sizeof NM_BELT[0]) ? NM_BELT[body] : 0; }
+// The hand class that goes with a belt size (0 for an unknown one).
+int nm_hand_class(int belt) { return belt >= 0 && belt < (int)(sizeof NM_HAND_CLASS / sizeof NM_HAND_CLASS[0]) ? NM_HAND_CLASS[belt] : 0; }
 // nm_body_type(e, b) -> (No Mercy body type, why)
 static std::pair<int, std::string> nm_body_type(const RevRecord& e) {
     std::optional<int> lbs; if (e.weight) lbs = *e.weight + 100;
@@ -143,6 +176,9 @@ static std::pair<int, std::string> nm_body_type(const RevRecord& e) {
 // ---- game.py roster ----------------------------------------------------------------------------------------------------------
 static constexpr const char* CLEAN_SHA1 = "e1711a2511394b9357b5f1ac8ca5cc17bd674836";   // game.py check_clean: Revenge (USA)
 
+// Reads Revenge's roster from its ROM: every wrestler's names, height and
+// weight (parsed from the game's own text), body, costumes and moveset file.
+// Stops with a message if the ROM isn't there or isn't the expected one.
 std::vector<RevRecord> rev_roster(Roms& R, const RiData& D) {
     auto rom = R.rom("revenge");
     if (!rom) fail("the Revenge ROM isn't there");
@@ -281,46 +317,78 @@ static Bytes mirror(const Bytes& tex) {
     }
     return o;
 }
-static std::vector<std::array<int, 3>> colours(const Bytes& pal) {     // wmport._colors
-    std::vector<std::array<int, 3>> o;
-    for (size_t i = 0; i + 1 < pal.size(); i += 2) { uint32_t v = be16(pal, i); o.push_back({ (int)((v >> 11) << 3), (int)(((v >> 6) & 31) << 3), (int)(((v >> 1) & 31) << 3) }); }
-    return o;
-}
-static double lum(const std::array<int, 3>& c) { return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; }
-// rev_fingers: WrestleMania 2000's finger picture (CI8), its colours the palm's, light for light -> the new palette
-static Bytes rev_fingers(const Bytes& wm_tex, const Bytes& wm_pal, const Bytes& palm_tex, const Bytes& palm_pal) {
-    size_t w = wm_tex[0] + 1, h = wm_tex[1] + 1;
-    Bytes wpx(wm_tex.begin() + 8, wm_tex.begin() + std::min(wm_tex.size(), 8 + w * h));
-    auto wc = colours(wm_pal), pc = colours(palm_pal);
-    size_t pw = palm_tex[0] + 1, ph = palm_tex[1] + 1;
-    std::vector<std::pair<double, std::array<int, 3>>> palm;     // sorted((lum, colour) for each palm pixel)
-    for (size_t i = 8; i < std::min(palm_tex.size(), 8 + pw * ph); i++) palm.push_back({ lum(pc.at(palm_tex[i])), pc.at(palm_tex[i]) });
-    std::sort(palm.begin(), palm.end());
-    // order = sorted(set(wpx), key=lum): a stable sort of the set's iteration order. CPython iterates a set of small ints in
-    // ascending order while they are under its table's size (8 at least); past that, with two equal brightnesses, the order
-    // would be the set's own -- not mirrored here: such a picture is refused, not guessed at.
-    std::map<int, long> count;
-    for (uint8_t i : wpx) count[i]++;
-    std::vector<int> order;
-    for (auto& [i, n] : count) order.push_back(i);
-    std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return lum(wc.at(a)) < lum(wc.at(b)); });
-    bool small = count.empty() || count.rbegin()->first < 8;
-    for (size_t i = 1; i < order.size(); i++)
-        if (!small && lum(wc[order[i]]) == lum(wc[order[i - 1]]))
-            fail("rev_fingers: two of WrestleMania 2000's finger colours are equally bright: the Python's set order decides");
-    Bytes newpal = wm_pal;
-    long seen = 0;
-    for (int i : order) {
-        double mid = ((double)seen + (double)count[i] / 2.0) / (double)wpx.size(); seen += count[i];
-        long long at = (long long)(mid * (double)palm.size());
-        auto& c = palm[(size_t)std::min<long long>((long long)palm.size() - 1, at)].second;
-        put_be16(&newpal[2 * i], (uint32_t)(((c[0] >> 3) << 11) | ((c[1] >> 3) << 6) | ((c[2] >> 3) << 1) | 1));
+// estimate_raw_skin: estimate a costume's own skin RGB from raw captured parts (1..19 excl 4,5,9,10,17,18; fallback head 4,5,20)
+// before rev_fingers_remap transforms the finger textures.
+static std::optional<std::array<double, 3>> estimate_raw_skin(const std::map<int, RevPart>& cap) {
+    auto read_colors = [](const Bytes& pal) {
+        std::vector<std::array<int, 3>> o;
+        o.reserve(pal.size() / 2);
+        for (size_t i = 0; i + 1 < pal.size(); i += 2) o.push_back(rgb5551(be16(pal, i)));
+        return o;
+    };
+    auto hsv_h = [](double r, double g, double b) {
+        double maxc = std::max({ r, g, b }), minc = std::min({ r, g, b });
+        if (minc == maxc) return 0.0;
+        double d = maxc - minc, h;
+        if (r == maxc) h = (g - b) / d;
+        else if (g == maxc) h = 2.0 + (b - r) / d;
+        else h = 4.0 + (r - g) / d;
+        h = std::fmod(h / 6.0, 1.0);
+        if (h < 0.0) h += 1.0;
+        h *= 360.0;
+        return h > 345.0 ? h - 360.0 : h;
+    };
+    auto first = [&](int r, int g, int b) {
+        if (!wm_skin(r, g, b)) return false;
+        double h = hsv_h(r / 255.0, g / 255.0, b / 255.0);
+        return 5.0 <= h && h < 25.0;
+    };
+    auto is_hand = [](int k) { return k == 9 || k == 10 || k == 17 || k == 18; };
+    auto scan = [&](bool strict) -> std::optional<std::array<double, 3>> {
+        double fa[3] = { 0, 0, 0 }, ha[3] = { 0, 0, 0 };
+        long fn = 0, hn = 0;
+        for (auto& [k, p] : cap) {
+            if (k < 1 || k >= 20 || k == 4 || k == 5 || !p.tex || p.tex->empty() || !p.pal) continue;
+            auto cs = read_colors(*p.pal);
+            auto px = tex_pixels(*p.tex);
+            double acc[3] = { 0, 0, 0 }; long n = 0;
+            for (int i : px) {
+                if (i < 0 || (size_t)i >= cs.size()) continue;
+                bool ok = strict ? first(cs[i][0], cs[i][1], cs[i][2]) : wm_skin(cs[i][0], cs[i][1], cs[i][2]);
+                if (ok) { for (int j = 0; j < 3; j++) acc[j] += cs[i][j]; n++; }
+            }
+            double frac = (double)n / (double)std::max<size_t>(1, px.size());
+            if (frac >= 0.95 && !is_hand(k)) { for (int j = 0; j < 3; j++) fa[j] += acc[j]; fn += n; }
+            if (frac >= 0.5) { for (int j = 0; j < 3; j++) ha[j] += acc[j]; hn += n; }
+        }
+        if (fn) return std::array<double, 3>{ fa[0] / fn, fa[1] / fn, fa[2] / fn };
+        if (hn) return std::array<double, 3>{ ha[0] / hn, ha[1] / hn, ha[2] / hn };
+        return std::nullopt;
+    };
+    auto own = scan(true);
+    std::optional<std::array<double, 3>> face;
+    {
+        double acc[3] = { 0, 0, 0 }; long n = 0;
+        for (int k : { 4, 5, 20 }) {
+            auto it = cap.find(k);
+            if (it == cap.end() || !it->second.tex || it->second.tex->empty() || !it->second.pal) continue;
+            auto cs = read_colors(*it->second.pal);
+            for (int i : tex_pixels(*it->second.tex))
+                if (i >= 0 && (size_t)i < cs.size() && first(cs[i][0], cs[i][1], cs[i][2])) {
+                    for (int j = 0; j < 3; j++) acc[j] += cs[i][j];
+                    n++;
+                }
+        }
+        if (n >= 150) face = std::array<double, 3>{ acc[0] / n, acc[1] / n, acc[2] / n };
     }
-    return newpal;
+    if (!own && face) own = face;
+    if (!own) own = scan(false);
+    return own;
 }
 
 // ---- handlers\aki\facefit.py (model_fixes.json): a face mesh lengthened downward -------------------------------------------------
 static int s8(int v) { return v > 127 ? v - 256 : v; }
+// A mesh's vertices in model units, and (in "sc") its scale.
 static std::vector<std::array<int, 3>> verts(const Bytes& m, int& sc) {
     sc = (m[0] & 0x7F) + 1; int nv = m[1] & 0x7F;
     int off[3] = { s8(m[4]) * 16, s8(m[5]) * 16, s8(m[6]) * 16 };
@@ -328,6 +396,8 @@ static std::vector<std::array<int, 3>> verts(const Bytes& m, int& sc) {
     for (int j = 0; j < nv; j++) { std::array<int, 3> v; for (int q = 0; q < 3; q++) v[q] = (s8(m[8 + 8 * j + q]) + off[q]) * sc; V.push_back(v); }
     return V;
 }
+// Returns a copy of a face mesh stretched vertically by a factor about a
+// pivot, leaving the listed vertices where they are.
 static Bytes face_lengthen(const Bytes& face, const std::set<std::array<int, 3>>& keep, double factor, int pivot_y, int& moved) {
     int sc; auto V = verts(face, sc);
     int y0 = V[0][1], y1 = V[0][1];
@@ -346,6 +416,8 @@ static Bytes face_lengthen(const Bytes& face, const std::set<std::array<int, 3>>
     }
     return d;
 }
+// Applies the per-wrestler face corrections listed in the fixes file to his
+// models, noting each in the report.
 static std::vector<Bytes> face_fixes(const std::vector<Bytes>& descs, Pool& pool, const ojson& fx, const std::string& key,
                                      std::vector<std::string>& report) {
     if (!fx.contains(key) || !fx[key].contains("face_lengthen")) return descs;
@@ -375,8 +447,10 @@ static constexpr uint32_t SKEL_WM_HANDS = 0x262, SKEL_WM_FLAGS = 0x264, SKEL_MAG
 static constexpr uint32_t SKEL_WM_REV = 0x80000000, SKEL_MAGIC_WM = 0x574D324B, NM_PAL_SIZE = 0x200;
 static constexpr uint32_t SKEL_WM_NMHANDS = 0x40000000, SKEL_WM_OWNHANDS = 0x10000000;   // (mod src/skel.h)
 
-// WrestleMania 2000's finger pictures, Jeff Jarrett's (its roster index 29, costume 0, slot 0: wmport.PORTED[0]): parts 10 and 18
-struct WmFingers { std::map<int, std::pair<Bytes, Bytes>> by_k; };
+// WrestleMania 2000's finger pictures (Jeff Jarrett's costume 0: parts 10 and 18) and pose-0 hand meshes (parts 9, 10, 17, 18)
+struct WmFingers { std::map<int, std::pair<Bytes, Bytes>> by_k; std::map<int, Bytes> pose0_mesh[3]; };
+// WrestleMania 2000's hand meshes, read once from its RAM image, for fitting
+// Revenge's hands to its poses.
 static const WmFingers& wm_fingers(Roms& R, const RiData& D) {
     static WmFingers W; static bool done = false;
     if (done) return W;
@@ -388,21 +462,61 @@ static const WmFingers& wm_fingers(Roms& R, const RiData& D) {
         got = true;
     });
     if (!got || !W.by_k.count(10) || !W.by_k.count(18)) fail("WrestleMania 2000's finger pictures (Jeff Jarrett's capture) weren't made");
+    // Pose-0 hand meshes from WM2000's main RAM tables (0x80041CAC even palms [side][kind][0], 0x80041C5C odd fingers [side][0])
+    Bytes wram = wm_main_ram(*R.rom("wm2000"));
+    const RomFiles& wmf = *R.files("wm2000");
+    auto r32 = [&](uint32_t a) { return be32(wram, a & 0x7FFFFF); };
+    auto r16 = [&](uint32_t a) { return be16(wram, a & 0x7FFFFF); };
+    for (int kind = 0; kind < 3; kind++) {
+        W.pose0_mesh[kind][9]  = wmf(r16(r32(r32(0x80041CAC + 4 * 0) + 4 * kind)));
+        W.pose0_mesh[kind][10] = wmf(r16(r32(0x80041C5C + 4 * 0)));
+        W.pose0_mesh[kind][17] = wmf(r16(r32(r32(0x80041CAC + 4 * 1) + 4 * kind)));
+        W.pose0_mesh[kind][18] = wmf(r16(r32(0x80041C5C + 4 * 1)));
+    }
     done = true;
     return W;
 }
 
+// Builds a Revenge wrestler's four costume models in No Mercy's form: his
+// captured parts converted, his hands given the right kit and skin (No
+// Mercy's hands unless he is gloved, or his own when WrestleMania 2000 isn't
+// present), his wrists fitted to them, and the per-wrestler fixes applied.
 RevModel rev_build_model(Roms& R, const RevImportData& D, const std::string& sid, const std::map<int, RevPart>* got[4],
-                         bool woman, std::vector<std::string>& report) {
-    const RomFiles& rf = *R.files("revenge");
+                         bool woman, std::vector<std::string>& report, const RomFiles* meshes) {
+    // Changed for new features (Ultimate No Mercy) -- worldtour, 2026-12-01: World Tour's models are Revenge's kind (its parts
+    // 1-20 Revenge's) and take these steps with its own mesh files (game.py build_model's meshes)
+    const RomFiles& rf = meshes ? *meshes : *R.files("revenge");
     const RomFiles& nm = *R.files("nomercy");
-    // (c2hands 2026-11-19, the user: "Revenge uses its own hands when WM2000 is missing (today's look when both are there)")
+    // (c2hands 2026-11-19, decision: Revenge uses its own hands when WM2000 is missing, today's look when both are there)
     // With WrestleMania 2000: his hands' pictures made for its pose meshes (hands.c), as always. Without it: Revenge's own --
     // his palms' and fingers' pictures as Revenge captured them, drawn on his own hand meshes as modelled (SKEL_WM_OWNHANDS
     // below, for a model that keeps them: one with No Mercy's hands has them replaced, as always).
     const WmFingers* wm = R.files("wm2000") ? &wm_fingers(R, D.ri) : nullptr;
+    // Detect gloved/taped hands on the RAW source capture BEFORE rev_fingers_remap runs (palm < 0.90, or !woman && finger < 0.90).
+    std::optional<std::array<double, 3>> own_c[4], fallback_own;
+    for (int c = 0; c < 4; c++) {
+        own_c[c] = estimate_raw_skin(*got[c]);
+        if (own_c[c] && !fallback_own) fallback_own = own_c[c];
+    }
+    bool keep_hands[4] = {};
+    for (int c = 0; c < 4; c++) {
+        const auto& own = own_c[c] ? own_c[c] : fallback_own;
+        for (int k : { 9, 17 }) {
+            auto it = got[c]->find(k);
+            if (it != got[c]->end() && it->second.tex && !it->second.tex->empty() && it->second.pal)
+                if (part_skin_frac(*it->second.tex, *it->second.pal, own) < 0.90) keep_hands[c] = true;
+        }
+        if (!woman && !keep_hands[c]) {
+            for (int k : { 10, 18 }) {
+                auto it = got[c]->find(k);
+                if (it != got[c]->end() && it->second.tex && !it->second.tex->empty() && it->second.pal)
+                    if (part_skin_frac(*it->second.tex, *it->second.pal, own) < 0.90) keep_hands[c] = true;
+            }
+        }
+    }
     RevModel M;
     for (int c = 0; c < 4; c++) {
+        const auto& own = own_c[c] ? own_c[c] : fallback_own;
         Bytes d(0x270, 0);
         for (auto& [k, part] : *got[c]) {
             uint32_t t = 0, q = 0;
@@ -412,22 +526,23 @@ RevModel rev_build_model(Roms& R, const RevImportData& D, const std::string& sid
                 if (wm && (k == 9 || k == 10 || k == 17 || k == 18)) {  // (his hands: WM2000's meshes' pictures, hands.c)
                     ci8(tex, pal);
                     if (k == 9 || k == 17) tex = mirror(tex);
-                    if (k == 10 || k == 18) {                           // (the fingers: WM2000's picture in his palm's colours)
-                        auto palm = got[c]->find(k - 1);
-                        if (palm == got[c]->end() || !palm->second.tex) fail("%s costume %d: fingers with no palm picture", sid.c_str(), c);
-                        Bytes pt = *palm->second.tex, pp = palm->second.pal ? *palm->second.pal : Bytes();
-                        ci8(pt, pp);
+                    if (k == 10 || k == 18) {                           // (the fingers: WM2000's layout from his ACTUAL fingers)
                         auto& ref = wm->by_k.at(k);
-                        tex = ref.first; pal = rev_fingers(ref.first, ref.second, pt, pp);
+                        std::tie(tex, pal) = rev_fingers_remap(ref.first, ref.second, tex, pal, own);
                     }
                 }
                 std::tie(t, q) = M.pool.pair(tex, pal);                 // (the pair first, then the mesh: the Python's order)
             }
-            uint32_t m = M.pool.one(rf(part.mesh));
+            // Menu / frame-0 / photo mesh alignment: when wm is available, align hand meshes (9, 10, 17, 18) to WM2000's pose-0
+            // meshes for this wrestler's hand kind (2=standard men's palm, 0=women's palm; bare costumes get nm_hands below).
+            const int hand_kind = woman ? 0 : 2;
+            uint32_t m = (wm && wm->pose0_mesh[hand_kind].count(k))
+                ? M.pool.one(wm->pose0_mesh[hand_kind].at(k))
+                : M.pool.one(part.mesh_bytes ? *part.mesh_bytes : rf(part.mesh));
             put_be16(&d[8 * k], m); put_be16(&d[8 * k + 2], t); put_be16(&d[8 * k + 4], q);
         }
         put_be32(&d[SKEL_WM_FLAGS], SKEL_WM_REV);
-        d[SKEL_WM_HANDS] = 0;
+        d[SKEL_WM_HANDS] = woman ? 0 : 2;
         put_be32(&d[SKEL_MAGIC_AT], SKEL_MAGIC_WM);
         M.descs.push_back(d);
     }
@@ -436,15 +551,17 @@ RevModel rev_build_model(Roms& R, const RevImportData& D, const std::string& sid
     Skins skins;
     try {
         std::vector<Bytes> h;
-        for (int c = 0; c < 4; c++) h.push_back(nm_hands(M.descs[c], M.pool, nm, skins, sid, woman ? woman_kit() : man_kit()));
+        for (int c = 0; c < 4; c++)
+            h.push_back(nm_hands(M.descs[c], M.pool, nm, skins, sid, woman ? woman_kit() : man_kit(), false, keep_hands[c]));
         h = fit_wrists(h, M.pool, nm);
-        static ojson mfx; static bool loaded = false;
-        if (!loaded) {
+        // (worldtour, 2026-12-01: each handler's own model_fixes.json, read once a run)
+        static std::map<fs::path, ojson> mfxs;
+        auto mit = mfxs.find(D.handler_dir);
+        if (mit == mfxs.end()) {
             fs::path p = D.handler_dir / "model_fixes.json";
-            mfx = fs::exists(p) && load_json(p).contains("wrestlers") ? load_json(p)["wrestlers"] : ojson::object();
-            loaded = true;
+            mit = mfxs.emplace(D.handler_dir, fs::exists(p) && load_json(p).contains("wrestlers") ? load_json(p)["wrestlers"] : ojson::object()).first;
         }
-        M.descs = face_fixes(h, M.pool, mfx, sid, report);
+        M.descs = face_fixes(h, M.pool, mit->second, sid, report);
     } catch (const NoSkin& ex) {
         report.push_back(std::string(sid) + ": " + ex.what() + " -- Revenge's own skin and hands kept");
     }
@@ -468,7 +585,9 @@ static const int APP_TO_LOOKS[38][2] = {
     { 0x21, 0x18 }, { 0x22, 0x1B }, { 0x0C, 0x1E }, { 0x0D, 0x1F }, { 0x11, 0x21 }, { 0x12, 0x22 }, { 0x13, 0x24 }, { 0x14, 0x25 },
     { 0x0F, 0x27 }, { 0x10, 0x28 }, { 0x15, 0x2A }, { 0x16, 0x2B }, { 0x17, 0x2D }, { 0x18, 0x2E }, { 0x19, 0x30 }, { 0x1A, 0x31 },
     { 0x1B, 0x32 }, { 0x0E, 0x33 }, { 0x23, 0x36 }, { 0x24, 0x37 }, { 0x0B, 0x39 }, { 0x25, 0x3C } };
-static std::vector<int> base_looks_one(const uint8_t* app) {
+// One costume's looks values, taken from the game's costume record and put in
+// the looks file's order.
+std::vector<int> base_looks_one(const uint8_t* app) {
     std::vector<std::pair<int, int>> by_off;
     for (auto& p : APP_TO_LOOKS) by_off.push_back({ p[1], p[0] });
     std::sort(by_off.begin(), by_off.end());
@@ -483,6 +602,7 @@ static std::vector<int> base_looks_one(const uint8_t* app) {
     }
     return out;
 }
+// The looks of each of a stock wrestler's four costumes.
 static std::vector<std::vector<int>> base_looks(const Bytes& van, const RomFiles& nm, int ord) {
     std::vector<std::vector<int>> out;
     const Bytes& app = nm(1);
@@ -573,6 +693,17 @@ RevFoldersResult revenge_folders(Roms& R, const RevImportData& D, const fs::path
     std::optional<ThemeFiles> theme;                                   // (theme.py theme_files: made once a run)
     std::map<int, ThemeFiles> redux_themes;                            // (theme.py redux_files: each song made once a run)
     std::set<std::string> made;
+    // Changed for new features (Ultimate No Mercy) -- stylefb, 2026-11-30: the men this import makes, all of them (fixes2._style's
+    // population: the style measure's weights count them with No Mercy's roster)
+    std::vector<int> population;
+    {
+        std::set<std::string> seen;
+        for (const RevRecord& e : roster) {
+            std::string sid = rev_slug(e.name);
+            if (pcodes.count(e.code) || psids.count(sid) || seen.count(sid) || skip.count(e.code) || !e.moveset_file || !*e.moveset_file) continue;
+            seen.insert(sid); population.push_back(*e.moveset_file);
+        }
+    }
     double t_model = 0, t_photo = 0, t_write = 0;                      // (the run's time by step, for the log)
     auto now = [] { return std::chrono::steady_clock::now(); };
     auto secs = [](auto a, auto b) { return std::chrono::duration<double>(b - a).count(); };
@@ -591,7 +722,7 @@ RevFoldersResult revenge_folders(Roms& R, const RevImportData& D, const fs::path
         int ref = (e.weight ? *e.weight : 0) >= 200 ? 4 : 1;          // (Kane for the big men, else The Rock)
         if (woman) ref = NM_WOMAN_LOOKS;                               // (a woman's: Stephanie McMahon)
         uint32_t ref_id = ord_id(ref);
-        RevManInfo info{ &e, sid, ref, body };
+        RevManInfo info{ &e, sid, ref, body, &population };
         std::optional<RevMovesetPiece> mp;
         if (moveset) mp = moveset(info);
         // his model: Revenge's four costumes as its own code builds them; his photo rendered from it
@@ -709,6 +840,14 @@ RevFoldersResult revenge_folders(Roms& R, const RevImportData& D, const fs::path
         write_new_file(d / "wrestler.json", py_dumps(w, PyDump{ 1 }));      // (json.dump(indent=1), "\n" line ends: --refresh's write)
         made.insert(sid);
         res.made.push_back(sid);
+        if (mp && (!mp->older.empty() || !mp->older_moveset.empty())) {
+            res.older[sid] = mp->older;     // (revdive2: his files as older formats made them)
+            for (const auto& [fm, old_ms] : mp->older_moveset) {
+                ojson w_old = w;
+                w_old["moveset"] = old_ms;
+                res.older[sid][fm]["wrestler.json"] = py_dumps(w_old, PyDump{ 1 });
+            }
+        }
         std::string line = strf("%s: code 0x%03X, model %s, photo, theme", sid.c_str(), e.code, M ? "his own (Revenge's code)" : "NONE");
         for (auto& r : rep) line += " | " + r;
         res.log.push_back(line);

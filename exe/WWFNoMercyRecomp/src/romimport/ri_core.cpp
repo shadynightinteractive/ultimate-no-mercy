@@ -7,6 +7,7 @@
 
 namespace ri {
 
+// printf-style formatting into a std::string.
 std::string strf(const char* fmt, ...) {
     va_list a; va_start(a, fmt);
     va_list b; va_copy(b, a);
@@ -17,6 +18,8 @@ std::string strf(const char* fmt, ...) {
     return s;
 }
 
+// Stops the import with a formatted message, by throwing; every caller treats
+// it as never returning.
 void fail(const char* fmt, ...) {
     va_list a; va_start(a, fmt);
     va_list b; va_copy(b, a);
@@ -31,6 +34,8 @@ void fail(const char* fmt, ...) {
 static std::vector<ReadLog*> g_logs;
 ReadLog::ReadLog() { g_logs.push_back(this); }
 ReadLog::~ReadLog() { g_logs.erase(std::remove(g_logs.begin(), g_logs.end(), this), g_logs.end()); }
+// Notes a path in every read log that is currently recording (once each), so
+// a build knows which files it depended on.
 static void note(std::vector<std::string> ReadLog::* list, const fs::path& p) {
     if (g_logs.empty()) return;
     const std::u8string u = p.generic_u8string();
@@ -38,6 +43,7 @@ static void note(std::vector<std::string> ReadLog::* list, const fs::path& p) {
     for (ReadLog* l : g_logs)
         if (std::find((l->*list).begin(), (l->*list).end(), s) == (l->*list).end()) (l->*list).push_back(s);
 }
+// Notes that a folder's listing was read.
 void note_listing(const fs::path& dir) { note(&ReadLog::listings, dir); }
 
 // ---- files ----------------------------------------------------------------------------------------------------------
@@ -54,12 +60,15 @@ bool read_file_if(const fs::path& p, Bytes& out) {
     return true;
 }
 
+// Reads a whole file, or stops the import with a message if it can't be read.
 Bytes read_file(const fs::path& p) {
     Bytes b;
     if (!read_file_if(p, b)) fail("can't read %s", p.string().c_str());
     return b;
 }
 
+// Writes a file through a ".tmp" beside it, making the folder first, so a
+// file is never left half-written.
 void write_file(const fs::path& p, const void* data, size_t n) {
     std::error_code ec;
     if (p.has_parent_path()) fs::create_directories(p.parent_path(), ec);
@@ -87,6 +96,7 @@ void write_new_file(const fs::path& p, const void* data, size_t n) {
 // ---- SHA-1 (FIPS 180-4) ---------------------------------------------------------------------------------------------
 static inline uint32_t rol(uint32_t x, int n) { return x << n | x >> (32 - n); }
 
+// The SHA-1 of a block of bytes, as hexadecimal text.
 std::string sha1_hex(const uint8_t* p, size_t n) {
     uint32_t h[5] = { 0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0 };
     auto block = [&](const uint8_t* b) {
@@ -213,6 +223,7 @@ std::array<uint8_t, 32> sha256(const uint8_t* p, size_t n) {
     return out;
 }
 
+// The SHA-256 of a block of bytes, as hexadecimal text.
 std::string sha256_hex(const uint8_t* p, size_t n) {
     std::array<uint8_t, 32> d = sha256(p, n);
     std::string s;

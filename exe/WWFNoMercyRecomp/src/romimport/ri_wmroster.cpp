@@ -6,6 +6,8 @@ namespace ri {
 static constexpr uint32_t MAIN_VRAM = 0x80000400, MAIN_ROM = 0x1000, MAIN_END = 0x144AA0;   // (wm2000\game.py)
 static constexpr uint32_t ROSTER = 0x800411B0, ROSTER_N = 0x4C;
 
+// A RAM image holding WrestleMania 2000's main segment at its address. A ROM
+// too short for it stops the import.
 Bytes wm_main_ram(const Bytes& rom) {
     if (rom.size() < MAIN_END) fail("wm_main_ram: the ROM is too short");
     Bytes img(0x800000);
@@ -13,6 +15,8 @@ Bytes wm_main_ram(const Bytes& rom) {
     return img;
 }
 
+// Reads WrestleMania 2000's roster from its RAM image: each wrestler's record
+// with names, sizes, costumes, music and moveset files.
 std::vector<WmRecord> wm_roster(const Bytes& ram) {
     auto r32 = [&](uint32_t a) { return be32(ram, a & 0x7FFFFF); };
     auto r16 = [&](uint32_t a) { return (int)be16(ram, a & 0x7FFFFF); };
@@ -44,6 +48,9 @@ static std::string pystrip(const std::string& s) {
     return s.substr(a, b - a);
 }
 
+// Splits the game's name text into the full name and the short name: the
+// short name is what stands in braces or angle brackets, and the full name is
+// the text with the braced parts removed and the angle brackets dropped.
 void wm_names(const std::string& raw, std::string& full, std::string& short_name) {
     // full: re.sub(r"\{[^}]*\}", "", raw) with the angle brackets dropped
     std::string f;

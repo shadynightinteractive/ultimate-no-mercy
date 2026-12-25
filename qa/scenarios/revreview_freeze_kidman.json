@@ -1,0 +1,69 @@
+{
+ "about": "revreview (2026-11-29): the freeze the review found -- Kidman (Revenge import 0x0361, CPU) against The Rock (CPU), RAW IS WAR, 600 s at 8x in lockstep, nothing forced (qa_fsub 4 on entry 131, whose place never comes up: as revreview_step131's first runs on 0.87.1's base, which froze both times at match frame 3469 -- the game thread in files_info's endless loop from start_slot_animation, Kidman 30 / The Rock 56). Passes when the match plays to the end of its time. (revreview, the fix) The cause: Revenge's code 23 pair (revenge:1342_1343, his entries 25 / 50, on 1310) ended in No Mercy's link pose 52 (a converted end pose, ri_movelib.cpp pose_class); the move's daze came up at frame 3469, and state 46 gets a man up with the getting-up table's file for his end pose -- none for 50 and up: file 0. With the library's format 3 the pair ends standing (6 / 0): the same daze plays the game's own daze files and the match goes on.",
+ "match": "singles",
+ "wrestlers": [
+  "0x0361",
+  "THE ROCK"
+ ],
+ "costumes": [
+  0,
+  0
+ ],
+ "control": [
+  "cpu",
+  "cpu"
+ ],
+ "arena": "RAW IS WAR",
+ "matches": 0,
+ "seconds": 600,
+ "speed": 8,
+ "shots": 0,
+ "force": {
+  "slot": 0,
+  "entries": [
+   0,
+   291
+  ],
+  "as": 131
+ },
+ "options": {
+  "qa_fsub": 4
+ },
+ "expect": [
+  {
+   "name": "the match started",
+   "when": "any",
+   "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+  },
+  {
+   "name": "Kidman (Revenge) against The Rock",
+   "when": "match",
+   "check": "s0_id == 0x0361 and s1_id == 0x0001"
+  },
+  {
+   "name": "nobody under the ring (the floor's height inside the ropes)",
+   "when": "always",
+   "check": "stage != 2 or match_frames == 0xFFFF or match_frames < 30 or not any(y < 45 and abs(x) < 230 and abs(z) < 230 for x, y, z in ((s0_x, s0_y, s0_z), (s1_x, s1_y, s1_z)))"
+  },
+  {
+   "name": "no model's matrices ever went bad",
+   "when": "always",
+   "check": "bad_mtx == 0"
+  },
+  {
+   "name": "nobody's position went bad",
+   "when": "always",
+   "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+  },
+  {
+   "name": "the match played past the frame the base froze at (3469)",
+   "when": "any",
+   "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 3600"
+  },
+  {
+   "name": "The Rock dazed after Kidman's move at the base's freeze (state 46 between frames 3457 and 3800)",
+   "when": "any",
+   "check": "s1_phase == 46 and match_frames >= 3457 and match_frames <= 3800"
+  }
+ ]
+}

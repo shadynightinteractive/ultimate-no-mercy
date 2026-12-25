@@ -19,6 +19,7 @@ typedef unsigned __int64 uint64_t;
 #include <stdint.h>
 #endif
 
+/* One RGBA pixel, read by channel (c), as four bytes (a) or as one 32-bit value (v). */
 typedef union {
     struct {
         unsigned char r, g, b, a;

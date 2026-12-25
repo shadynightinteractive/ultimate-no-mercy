@@ -1,0 +1,50 @@
+{
+  "about": "svladder 2026-11-28 (a player's report: picking Survivor Series played a Ladder Match): Arcade's Versus MATCH page, the cursor on Lumberjack Match, DOWN to the Survivor Series row, then R -- the tab to the next page -- on it (qa_m7_key 1). On 0.87.0 only A / Start there are the mod's (sent on to Tag Match, the Survivor Series asked for); R is the game's own confirm of the row, whose lent label is Custom Story's 0x852F: the set-up bits are that label's (0x108 by set_match_type_from_row), not a tag match, the Survivor Series not asked for. The REPRO.",
+  "match": "arcade",
+  "wrestlers": [
+    "STEVE AUSTIN",
+    "THE ROCK",
+    "TRIPLE H",
+    "UNDERTAKER"
+  ],
+  "costumes": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "matches": 0,
+  "seconds": 300,
+  "speed": 6,
+  "options": {
+    "game_mode": "Arcade",
+    "free_play": true,
+    "attract_demos": false,
+    "qa_versus": 20,
+    "qa_sv_menu": 2,
+    "qa_sv_p1": 1,
+    "qa_m7_key": 1
+  },
+  "env": {
+    "SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT": "0x0000/0x0000"
+  },
+  "shot_when": "($c.mode -eq 0 -and $c.screen -in 6,7,21,25) -or ($c.mode -eq -2 -and $c.match_frames -ne 65535)",
+  "expect": [
+    {
+      "name": "DOWN from Lumberjack Match landed on the Survivor Series row (row 7)",
+      "when": "any",
+      "check": "((rr_kept_out >> 12) & 0xF) == 7"
+    },
+    {
+      "name": "REPRO: R on the Survivor Series row left the MATCH page as the lent label's match (not a tag match 0x2), the Survivor Series not asked for, the cursor on row 7",
+      "when": "any",
+      "check": "(mt_conf & 0xFFFF) != 0x2 and ((mt_conf >> 24) & 1) == 0 and ((mt_conf >> 28) & 0xF) == 7"
+    },
+    {
+      "name": "(what it was: set-up bits 0x108, the lent label 0x852F's meaning)",
+      "when": "any",
+      "check": "(mt_conf & 0xFFFF) == 0x108"
+    }
+  ],
+  "shots": 6.0
+}

@@ -1,0 +1,34 @@
+{
+  "about": "wwe13crowd step 13 (2026-12-02), the Titantron's screens on WWE '13's arenas: TRIPLE H (No Mercy's own Titantron video, the game's 64 x 64 frames: no folder video) then BRET HART (0x060D, a Revenge port: no video at all) at No Mercy's own RAW IS WAR (the reference for step13_tron_raw98_stock): Triple H's game video on the set's screen as the Titantron's picture has it ('[view] the arena's screens: the entrant's video (the game's ...)'); Bret Hart's entrance keeps the still picture (the feature's no-video rule).",
+  "match": "rumble",
+  "wrestlers": [
+    "TRIPLE H"
+  ],
+  "control": [
+    "cpu"
+  ],
+  "arena": "RAW IS WAR",
+  "options": {
+    "rumble_entrants": 4,
+    "rumble_interval": 60,
+    "titantron_screens": true,
+    "titantron_live": true,
+    "qa_rr_first": 1549
+  },
+  "matches": 1,
+  "seconds": 120,
+  "shots": 1.0,
+  "shot_when": "$c.mode -eq 0 -and $c.screen -eq 42 -and $c.entrance_step -ge 1 -and $c.entrance_step -le 29",
+  "expect": [
+    {
+      "name": "the entrances ran",
+      "when": "any",
+      "check": "mode == 0 and screen == 42 and entrance_step >= 1 and entrance_step <= 29"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ]
+}

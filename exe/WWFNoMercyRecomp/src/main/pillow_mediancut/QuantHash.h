@@ -14,6 +14,7 @@
 
 #include "QuantTypes.h"
 
+/* A hash table from pixels to 32-bit values; the caller gives the hash and comparison functions. */
 typedef struct _HashTable HashTable;
 typedef Pixel HashKey_t;
 typedef uint32_t HashVal_t;

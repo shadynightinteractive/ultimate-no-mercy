@@ -2,7 +2,7 @@
 // man who leaves the ring (or is thrown out) is set on by them and put back in. The lumberjacks are never in the match: a
 // pin or a submission in the ring decides it, by the match type's own rules.
 //
-// New feature (Ultimate No Mercy) -- lumberjack, 2026-11-21; round 2 (lumberjack2, 2026-11-21: the user's answers to the
+// New feature (Ultimate No Mercy) -- lumberjack, 2026-11-21; round 2 (lumberjack2, 2026-11-21: the answers to the
 // design's nine questions). The design and the rules followed: docs\MATCH_SLOTS.md section 4 ("Lumberjack").
 //
 // Built on the per-slot match model (slots.c), not on the Royal Rumble: the lumberjacks are extra slots after the match
@@ -18,13 +18,13 @@
 //   lumberjack_cpu         after the computer player has chosen a slot's buttons: a lumberjack's job, a computer-played
 //                          competitor's way back in, the QA probes.
 //
-// THE PLAYER'S MAN (lumberjack4, 2026-11-21 -- the user played build 13 and called it unplayable: "I can't attack my
-// opponent outside the ring. I can't attack anymore"): this code never writes a state, a target, buttons or a plan for a
+// THE PLAYER'S MAN (lumberjack4, 2026-11-21 -- build 13 was unplayable in a play test: the player could not attack his
+// opponent outside the ring, then could not attack at all): this code never writes a state, a target, buttons or a plan for a
 // competitor a controller drives (NM_SLOT_HUMAN). Build 13 did -- his target was set to the nearest lumberjack while they
 // were on him (his strikes went to them), and the roll back in put him in the game's walk to the ring (126) and re-sent it
 // every 2 s, a state that takes no attack. Now the lumberjacks set on him; the roller grabs him, carries him to the apron
-// in the hold and throws him in -- the game's own computer-player plan for it, set on the roller's own record (the user:
-// "The CPU typically will grapple the player, walk (while in grapple) towards the ring, and then roll them in"). If the hold ends on the floor
+// in the hold and throws him in -- the game's own computer-player plan for it, set on the roller's own record (as the CPU does it:
+// it grapples the player, walks him toward the ring in the grapple and rolls him in). If the hold ends on the floor
 // all the same, they stand off a few seconds and he goes back in himself. A computer-played competitor gets the same
 // throw; failing it, his own computer player's buttons climb him in (the game's climb). Once back in the ring nothing of
 // his is touched any more.
@@ -102,8 +102,8 @@ u32 variant_base_of(u16 id);
 #define B_R             0x0010u  // R: alone, in a grapple, the game's break-off (count_down_grapple_tie_up); the guard
 
 #define LJ_SECOND       30                // steps a second
-// WHEN they roll a man back in (lumberjack4, the user: "we do need them to not fight the match participants indefinitely,
-// they should know to throw them in more often (but after getting some attacks in)"): a short beating first -- this many
+// WHEN they roll a man back in (lumberjack4, requirement: they do not fight the match's men indefinitely;
+// they throw them in more often, but after some attacks): a short beating first -- this many
 // of their hits landed on him out there, or this long out, whichever comes first -- then the roll-in; and when an attempt
 // fails (no grip, or the hold broken) they try again soon, without another beating. The HOW is the game's own (the
 // computer player's plan for it: LJ_PLAN_THROW).
@@ -128,9 +128,9 @@ u32 variant_base_of(u16 id);
 #define LJ_GRAB_NEAR    70.0f             // the roller this near his man (him on his feet): the game's grapple plan is his
 #define LJ_PLAN_GRAB    1                 // the game's own computer-player plan for grabbing his man: ai_plan_1_grapple (holds A
                                           //  -- the CPU's held buttons -- and answers the man's own grab or strike as it does)
-#define LJ_PLAN_THROW   103               // the game's own computer-player plan for it (the user, 2026-11-21: "The CPU typically
-                                          //  will grapple the player, walk (while in grapple) towards the ring, and then roll
-                                          //  them in"): ai_plan_103_whip_with_stick -- in a grapple outside it turns to the
+#define LJ_PLAN_THROW   103               // the game's own computer-player plan for it (2026-11-21: the CPU
+                                          //  grapples the player, walks (in the grapple) toward the ring, and then rolls
+                                          //  him in): ai_plan_103_whip_with_stick -- in a grapple outside it turns to the
                                           //  ring's middle, walks the man in the grapple, lines up and presses C-up with the
                                           //  side's stick; the game's throw (pair 15 / 16) lands him in the ring. It decides
                                           //  where, as for its own computer players: no distance of ours.
@@ -155,8 +155,8 @@ u32 variant_base_of(u16 id);
 #define LJ_BRAWL_WIN    (10 * LJ_SECOND)  // the brawls' window: each window a 10% chance of one
 #define LJ_BRAWL_FIGHT  (10 * LJ_SECOND)  // a brawl lasts this long once the two have met
 #define LJ_BRAWL_MAX    (20 * LJ_SECOND)  // ... and this long at most
-// the intro (lumberjack5, the user, b33: "The lumberjack entrances is too long. Can we show a side angle of the ramp (not the
-// stage entrance) where we seem them walking down the ramp in one shot? One after the other."): one camera at the side of
+// the intro (lumberjack5, a play test of b33: the lumberjacks' entrances too long; wanted: a side angle of the ramp (not the
+// stage entrance), them walking down the ramp in one shot, one after the other): one camera at the side of
 // the ramp, the lumberjacks walking down it one after another through the shot; each one past the shot waits out of
 // sight; then all of them are put at their posts as the camera cuts back to the game's, and the bell. (lumberjack4's
 // one-by-one close shots at the stage took 17.5 s for twelve.)
@@ -219,6 +219,7 @@ typedef struct { u8 mode, prey, faced, home, last_st, across; u16 t, met, grip; 
 #define LJW_PLACE     0x080u   // placed (moved) by this code
 #define LJW_BUTTONS   0x100u   // his computer player's buttons replaced by others
 #define LJW_DPAD_FLIP 0x200u   // our D-pad this step points another way than last step's (both held)
+#ifdef ARCADE_TEST
 static Lumberjack lj[NM_SLOTS_CAP];
 // a competitor: his time out, the swarm's time on him, the roll back in (0 none, 1 the roller getting hold of him, 2 the
 // hold and the throw, 3 -- a computer-played man only, the last resort -- on his way back in by his own computer player's
@@ -229,17 +230,20 @@ typedef struct { u16 out, beat, rt, rest, walk, tries_t; u8 was_out, roll, rolle
                                                        //  middle stretch. ROUND 9 tdec: this roll's throw decided, kept through the turn
                                                        //  from behind and the grab again: cleared once the roll is over)
 static Competitor lc[4];
+#endif
 
 int lj_count = 12;               // F2 > LUMBERJACK MATCH > LUMBERJACKS (logic.c keeps it with the settings)
 int lj_pick;                     // ... PICKED: 0 at random, 1 the player picks them on the Superstar Select
 int lj_variant;                  // ... MATCH: 0 one on one, 1 triple threat, 2 tornado tag
-// (ljround8, the user 2026-11-23: "How do I select lumberjacks?" -- the menus' own choices for this match (logic.c: Multi
+// (ljround8, 2026-11-23: the lumberjacks chosen from the menus -- the menus' own choices for this match (logic.c: Multi
 //  Play > Lumberjack Match, its MATCH page's LUMBERJACKS and PICKED rows and the type), over F2's for this request only;
 //  -1 F2's (the defaults). Cleared with the request.)
 int lj_m_count = -1, lj_m_pick = -1, lj_m_variant = -1;
+#ifdef ARCADE_TEST
 static int eff_count(void) { return lj_m_count >= 2 ? lj_m_count : lj_count; }
 static int eff_pick(void) { return lj_m_pick >= 0 ? lj_m_pick : lj_pick; }
 void lumberjack_menu_set(int count, int pick, int variant) { lj_m_count = count; lj_m_pick = pick; lj_m_variant = variant; }
+#endif
 int lj_live;                     // this match is a Lumberjack match, set up
 int qa_lj_out;                   // QA: every this many seconds (from 15 s) the last competitor walks out of the ring
 int qa_lj_esc;                   // QA: every other walk-out he climbs back in by himself 3 s later (the lumberjacks let him)
@@ -247,20 +251,29 @@ int qa_lj_brawl = -1;            // QA: the brawls' chance a window, percent (-1
 int qa_lj_p1;                    // QA (lumberjack4): player 1's controller pressed as a player would (lumberjack_qa_pad)
 int qa_lj_trace;                 // QA (lumberjack5): the game's log traces 1 the lumberjacks at their posts, 2 player 1's strikes
 int qa_lj_behind;                // QA (lumberjack5): the roller grabs his man FROM BEHIND (to prove the turn to the front)
-int qa_lj_set;                   // QA (ljtwitch): 1 -- the twelve lumberjacks of the user's 2026-11-23 match, not a draw
-// (the user's match, 2026-11-23, where he still saw the twitching: ten of the twelve imported men)
+int qa_lj_set;                   // QA (ljtwitch): 1 -- the twelve lumberjacks of the 2026-11-23 play-test match, not a draw
+#ifdef ARCADE_TEST
+// (the play-test match of 2026-11-23, where the twitching was still seen: ten of the twelve imported men)
 static const u16 lj_user_set[12] = { 0x0108, 0x03BC, 0x0370, 0x0382, 0x0609, 0x0603, 0x0902, 0x0384, 0x060C, 0x010B, 0x0102, 0x0202 };
+#endif
 int qa_lj_cam[4];                // QA (lumberjack5): the intro's camera x, height, toward the ring, the walkers' gap (0: the match's own)
-float lumberjack_cam[7];         // the intro's camera: on, eye x y z, the point looked at x y z (announce.c qa_camera_mul)
-static int lj_armed, lj_qa_n, lj_drawn, lj_n, lj_c, lj_kind;
+float lumberjack_cam[7];         // the intro's camera: on, eye x y z, the point looked at x y z (qa_camera.c qa_camera_mul)
+static int lj_armed, lj_qa_n, lj_n, lj_c, lj_kind;
+static u32 q_drawn_bad, q_caption;
+#ifdef ARCADE_TEST
+static int lj_drawn;
 static u16 lj_ids[NM_SLOTS_CAP], lj_pair[4];
-static u8 lj_looks[NM_SLOTS_CAP], lj_engaged[NM_SLOTS_CAP];
+static u8 lj_looks[NM_SLOTS_CAP];
+static int lj_rule10 = -1;
+#endif
+#ifdef ARCADE_TEST
+static u8 lj_engaged[NM_SLOTS_CAP];
 static s16 lj_brawl_sta[NM_SLOTS_CAP];
 typedef struct { s16 sta, max, spirit, punished; s8 hurt; u8 ok; u32 body[5]; s32 att; } LjHealth;   // (att: +0x00, the last striker)
 static LjHealth lj_health[NM_SLOTS_CAP];   // (lumberjack3: each lumberjack after the last step -- no damage among them)
 static u32 q_outs, q_thrown, q_sends, q_back, q_engaged, q_ring_steps, q_side, q_probes, q_hits, q_max_out, q_present;
 static u32 q_grabbed, q_sent_in, q_rolled_in, q_esc, q_esc_back, q_esc_hits, q_esc_probes;
-static u32 q_brawl_rolls, q_brawls, q_brawl_bad, q_brawl_hits, q_rival_pairs, q_drawn_bad, q_caption;
+static u32 q_brawl_rolls, q_brawls, q_brawl_bad, q_brawl_hits, q_rival_pairs;
 static u32 q_released, q_arrived, q_min_d, q_intro_steps, q_cam, q_held, q_intro_done, q_intro_on, q_walk_min;
 // (lumberjack3: the hits among lumberjacks / what they would have done and was put back; the competitors' hits on them and
 //  those that hurt; the lowest lumberjack spirit at the bell)
@@ -278,9 +291,9 @@ static u32 q_behind_cup_game;              // (ROUND 9: C-up from behind in a ho
 static u32 q_thrown, q_throws, q_p1_outs, q_p1_thrown, q_p1_long;   // (the roll-in throw: men thrown into the ring by it; the game's plan for it given to a roller)
 // (ljtwitch, QA: the jitter measure -- every man each step, by what he is doing (JC_*): his turns that reverse within a
 //  third of a second (any size), his animation file switching back to the one before within 2/3 s, the file restarted
-//  before its end, his state switching back likewise, his step reversing his last one's way (any size). The user, 11-23:
-//  "There's still some twitching" / "Its not just when they're at posts" / "Check when they're idle outside the ring,
-//  thats where I notice most" -- the posts-only measure (above) passed while it went on)
+//  before its end, his state switching back likewise, his step reversing his last one's way (any size). A play test, 11-23:
+//  still some twitching, not only at the posts, seen most when they stand idle outside the ring
+//  -- the posts-only measure (above) passed while it went on)
 enum { JC_IDLE_POST, JC_IDLE_AWAY, JC_WALK, JC_SWARM, JC_ROLL, JC_BRAWL, JC_EXIT, JC_BUSY, JC_INTRO, JC_COMP_OUT, JC_N };
 enum { JE_STEPS, JE_TURN, JE_ANIM, JE_RESTART, JE_STATE, JE_POS, JE_N };
 static u32 q_jit[JC_N][JE_N];
@@ -295,8 +308,8 @@ static u32 q_blocked, q_second_walks;      // (ljtwitch: walks that pressed on t
 //  refused (his back to the ring), throw plans a non-roller's grapple chose that were put aside; the role's steps OUTSIDE a
 //  Lumberjack match -- never: the "doesn't leak" proof, in the log at every Lumberjack match's end)
 static u32 q_role_steps, q_plans, q_legs, q_chooser, q_vetoed, q_r_steps, q_throw_refused, q_throw_vetoed;
-// (ljround8, QA: the user 2026-11-23 -- "They don't attack enough. They attack the player more than the CPU", "60% ...
-//  throw them into the ring, ... 40% ... a grapple move", the escape loop, the intro's stops)
+// (ljround8, QA: 2026-11-23 -- too few attacks, more on the player than on the CPU, the throw in about 60%
+//  and a grapple move about 40%, the escape loop, the intro's stops)
 static u32 q_run_hits[2], q_run_eng[2];   // (ROUND 9, QA lj_y: competitors 0 and 1 over the whole run -- never reset: each run is a game of its own)
 static u32 q_c_hits[4], q_c_out[4], q_c_eng[4];   // per competitor: the lumberjacks' hits on him out there, his steps out on
                                                   //  the floor, the lumberjack-steps on him (in the swarm or rolling him, within 140)
@@ -304,7 +317,7 @@ static s32 q_c_att[4]; static u16 q_c_quiet[4];   // (his +0x00 last step; steps
                                                   //  after 10 quiet steps)
 static u32 q_hold_throw, q_hold_move;      // a lumberjack's hold of a competitor from the front: the throw in / a grapple move
 static u32 q_rear_grabs, q_rear_in, q_loops;   // holds of a competitor from behind; of those, on a man heading back in; out
-                                               //  spells with two or more of those ending in his escape (the user's loop)
+                                               //  spells with two or more of those ending in his escape (the escape loop)
 static u32 q_rear_esc, q_rear_esc_in, q_rear_turned;   // (ljround8) holds from behind that ended with the man free, not turned
                                                //  to face the lumberjack (he got out: the elbow); of those, on a man heading in; turned by R
 static u8 q_c_rear_in[4];                  // (this out spell's holds from behind on him heading in)
@@ -334,7 +347,7 @@ static int lj_role_said;
 static u8 lj_float_run[4];
 static s16 lj_p1_opp_sta;
 static u32 lj_rand;
-static int lj_intro, lj_intro_t, lj_hold_on, lj_brawl_t, lj_rule10 = -1;
+static int lj_intro, lj_intro_t, lj_hold_on, lj_brawl_t;
 // (areaslots, 2026-11-27) the match away from the ring's world -- backstage: the lumberjacks wait out of sight at ringside
 // (lumberjack_area_change); QA lj_area: the area changes, the returns to the ring's world, and from the first return the
 // lumberjacks' steps at their posts and the roll-ins started
@@ -342,7 +355,7 @@ static int lj_away;
 static u32 q_area_n, q_ring_back, q_post0, q_sends0;
 
 static u32 rec(int s) { return LJ_RECORD(s); }
-float ringstage_ground_at(float x, float z);   // (arena_ringstage.c: the floor's height at a place, by the arena's map)
+float ringstage_ground_at(float x, float z);   // (the floor's height at a place, by the arena's map: the exe's native_ringstage.cpp, asked through arena.c)
 // a competitor a controller drives: this code never writes his state, target, buttons or plan (lumberjack4)
 static int human(int k) { return k >= 0 && k < 4 && RD8(NM_SLOT_HUMAN + (u32)k) != 0; }
 // standing, walking or running: free -- in no move, no hold, not down. Only then is a man's target (+0x08) ever written
@@ -353,7 +366,7 @@ static float wx(int s) { return *(volatile float*)(rec(s) + LJ_X); }
 static float wz(int s) { return *(volatile float*)(rec(s) + LJ_Z); }
 static int area(int s) { return RD16(rec(s) + LJ_AREA) & 0x7FF; }
 static int on_floor(int s) { return (area(s) & 4) != 0; }
-// (ljround10) on the ramp or the stage: the ground under him raised (the arena's map: arena_ringstage.c), past the aisle's
+// (ljround10) on the ramp or the stage: the ground under him raised (the arena's map: the exe's native_ringstage.cpp), past the aisle's
 // mouth -- where the roll-in is the game's whip toward the ring, not a walk all the way down with the man held
 float ringstage_ground_at(float x, float z);
 #define LJ_RAISED       15.0f
@@ -362,8 +375,8 @@ static int raised(int s) {
     //  throw in walked him back from there. Up the aisle past its mouth counts as much as raised ground)
     return ringstage_ground_at(wx(s), wz(s)) > LJ_RAISED || (wz(s) > LJ_RAMP_FOOT + 100.0f && fabs_f(wx(s)) < 400.0f);
 }
-// (ljround10, the user 2026-11-24: "Lumberjacks shouldn't be idle when a wrestler is out of the ring in striking distance
-// ever") a lumberjack this near a competitor out there engages him: an attack or a grab -- whatever his job was
+// (ljround10, 2026-11-24: a lumberjack is never idle when a wrestler is out of the ring in striking distance)
+// a lumberjack this near a competitor out there engages him: an attack or a grab -- whatever his job was
 #define LJ_ENGAGE       100.0f
 static int present(int s) { return RDS16(rec(s) + LJ_ID) != -1 && !(RD16(rec(s) + LJ_RESULT) & 1); }
 static s32 state_of(int s) { return RDS32(rec(s) + LJ_STATE); }
@@ -436,7 +449,7 @@ static int crosses_ring(float x, float z, float tx, float tz) {
 // the next point of a walk on the floor to (tx, tz): the target itself, or the corner of the square to go round by. A post
 // is walked to along the walkway (LJ_CORNER out) and stepped in to from the walkway's point outside it, so a man on his
 // way never passes close by another already standing at his post.
-// (ljtwitch, the user 11-23: "Check when they're idle outside the ring, thats where I notice most". The step in from the
+// (ljtwitch, 11-23: the twitching was seen most when they stood idle outside the ring. The step in from the
 //  walkway's point to the post is 70 long, but a man counted as on it only within 30 of either end: a step or two in from
 //  the walkway's point he was sent back out to it, then in again -- the D-pad turned round every step, the walk files
 //  switching back and forth, a lumberjack stuck twitching by his post for ten seconds and more (the trace: 236 man-seconds
@@ -484,11 +497,27 @@ static void place(int s, float x, float z, s32 facing) {
     RDS32(r + LJ_FACING) = facing;
     lj[s].wr |= LJW_PLACE;
 }
+#endif
 
 // ---- rivals: the game's own -- each moveset's "Rival 1", "Rival 2", "Rival 3" (the Create-a-Wrestler ALLY/ENEMY page,
 // ally_enemy_page_run func_801119AC; abilities 31-33, 12-bit Superstar IDs at bits 149, 161, 173 of the packed abilities)
 // and "Accompanied by" (34, bits 185: whom the game walks out with him and sends in as his run-in). Read from the match
 // records (record s +0xBC: the packed abilities, as the match unpacks them), so every slot's -- the lumberjacks' too.
+static const char lj_cap_single[] = "Lumberjack Match";
+static const char lj_cap_triple[] = "Lumberjack Triple Threat";
+static const char lj_cap_tag[]    = "Lumberjack Tornado Tag";
+void lumberjack_story_share_fill(u32* ptrs) {
+    ptrs[14] = (u32)&lj_armed;
+    ptrs[15] = (u32)&lj_qa_n;
+    ptrs[16] = (u32)&lj_c;
+    ptrs[17] = (u32)&lj_m_variant;
+    ptrs[18] = (u32)&lj_variant;
+    ptrs[19] = (u32)&q_caption;
+    ptrs[20] = (u32)lj_cap_single;
+    ptrs[21] = (u32)lj_cap_triple;
+    ptrs[22] = (u32)lj_cap_tag;
+}
+#ifdef ARCADE_TEST
 static u32 tie(int s, int k) {
     u32 a = LJ_MATCH_RECS + 0x114u * (u32)s + 0xBCu, pos = 149u + 12u * (u32)k, v = 0;
     for (u32 i = 0; i < 12; i++, pos++) v = v << 1 | ((RD8(a + (pos >> 3)) >> (7 - (pos & 7))) & 1u);
@@ -533,9 +562,9 @@ void lumberjack_finalize_post(void) {
 u32 lumberjack_caption(s32 id) {
     if (!lj_armed) return 0;
     int v = lj_qa_n ? (lj_c == 3 ? 1 : lj_c == 4 ? 2 : 0) : lumberjack_variant();
-    if (id == 0xF0F0 && v == 0) { q_caption++; return (u32)"Lumberjack Match"; }
-    if (id == 0xF0F2 && v == 1) { q_caption++; return (u32)"Lumberjack Triple Threat"; }
-    if (id == 0xF0F1 && v == 2) { q_caption++; return (u32)"Lumberjack Tornado Tag"; }
+    if (id == 0xF0F0 && v == 0) { q_caption++; return (u32)lj_cap_single; }
+    if (id == 0xF0F2 && v == 1) { q_caption++; return (u32)lj_cap_triple; }
+    if (id == 0xF0F1 && v == 2) { q_caption++; return (u32)lj_cap_tag; }
     return 0;
 }
 // The match records have been built (slots.c's return hook on build_match_records; the menus build them as the select
@@ -558,7 +587,7 @@ int lumberjack_on_records(void) {
         if (n > NM_SLOTS_CAP - c) n = NM_SLOTS_CAP - c;
         lj_kind = (!lj_qa_n && eff_pick() == 1) ? 1 : 0;
         lj_n = lj_kind ? arcade_picked_lumberjacks(lj_ids, lj_looks, c, n) : arcade_draw_lumberjacks(lj_ids, lj_looks, n, comp, c);
-        if (lj_qa_n && qa_lj_set == 1)                               // (QA, ljtwitch: the user's twelve)
+        if (lj_qa_n && qa_lj_set == 1)                               // (QA, ljtwitch: the play test's twelve)
             for (lj_n = 0; lj_n < n && lj_n < 12; lj_n++) { lj_ids[lj_n] = lj_user_set[lj_n]; lj_looks[lj_n] = 0; }
         // the front end walks slot k + 2's man out with competitor k when he is k's "Accompanied by" (func_80109A34): a
         // lumberjack in slot 2 or 3 is never that one (swapped with a later lumberjack)
@@ -587,6 +616,94 @@ int lumberjack_on_records(void) {
     match_slots_add_at(c, lj_n, lj_ids, lj_looks, MS_RULE_RINGSIDE, 0, MS_JOB_LUMBERJACK);
     return 1;
 }
+#endif
+
+#ifndef ARCADE_TEST
+// On PC, 100% of lumberjack.c runs natively in
+// exe/WWFNoMercyRecomp/src/main/native/native_lumberjack.cpp.
+extern void plat_lj_share(u32 ptrs);
+extern void plat_lj_menu_set(int count, int pick, int variant);
+extern void plat_lj_arm(int on);
+extern void plat_lj_arm_qa(int n);
+extern int plat_lj_armed(void);
+extern int plat_lj_variant(void);
+extern int plat_lj_competitors(void);
+extern int plat_lj_select_picks(void);
+extern void plat_lj_finalize_pre(void);
+extern void plat_lj_finalize_post(void);
+extern int plat_lj_on_records(void);
+extern void plat_lj_lead_in(void);
+extern void plat_lj_setup(void);
+extern void plat_lj_after(void);
+extern void plat_lj_area_change(int ring);
+extern void plat_lj_step(void);
+extern void plat_lj_cpu(s32 s);
+extern void plat_lj_qa_pad(u32 pad);
+extern void plat_lj_qa(u32 q);
+extern u32 plat_lj_qa_word(void);
+extern void plat_lj_qa2(u32 q);
+
+static u32 lj_share_ptrs[30] __attribute__((aligned(8)));
+static u32 lj_scratch[32] __attribute__((aligned(8)));
+static int lj_shared;
+static void lj_ensure_shared(void) {
+    if (lj_shared) return;
+    lj_share_ptrs[0]  = (u32)&lj_live;
+    lj_share_ptrs[1]  = (u32)&lumberjack_cam[0];
+    lj_share_ptrs[2]  = (u32)&lj_kind;
+    lj_share_ptrs[3]  = (u32)&lj_c;
+    lj_share_ptrs[4]  = (u32)&q_drawn_bad;
+    lj_share_ptrs[5]  = (u32)&q_caption;
+    lj_share_ptrs[6]  = (u32)&qa_lj_out;
+    lj_share_ptrs[7]  = (u32)&qa_lj_esc;
+    lj_share_ptrs[8]  = (u32)&qa_lj_brawl;
+    lj_share_ptrs[9]  = (u32)&qa_lj_p1;
+    lj_share_ptrs[10] = (u32)&qa_lj_trace;
+    lj_share_ptrs[11] = (u32)&qa_lj_behind;
+    lj_share_ptrs[12] = (u32)&qa_lj_cam[0];
+    lj_share_ptrs[13] = 0u;   // (match_slots_count is native in native_slots.cpp)
+    lj_share_ptrs[14] = 0u;   // (match_slots_competitors is native in native_slots.cpp)
+    lj_share_ptrs[15] = 0u;   // (match_slots_is_extra is native in native_slots.cpp)
+    lj_share_ptrs[16] = 0u;   // (match_slots_steps is native in native_slots.cpp)
+    lj_share_ptrs[17] = 0u;   // (roster_rivals is native in native_roster.cpp)
+    lj_share_ptrs[18] = (u32)&lj_n;
+    lj_share_ptrs[19] = (u32)&lj_qa_n;
+    lj_share_ptrs[20] = (u32)&lj_armed;
+    lj_share_ptrs[21] = (u32)&lj_count;
+    lj_share_ptrs[22] = (u32)&lj_pick;
+    lj_share_ptrs[23] = (u32)&lj_variant;
+    lj_share_ptrs[24] = (u32)&lj_m_count;
+    lj_share_ptrs[25] = (u32)&lj_m_pick;
+    lj_share_ptrs[26] = (u32)&lj_m_variant;
+    lj_share_ptrs[27] = (u32)&qa_lj_set;
+    lj_share_ptrs[28] = 0u;   // (arcade_draw_lumberjacks is native in native_logic_rumble.cpp)
+    lj_share_ptrs[29] = (u32)lj_scratch;
+    plat_lj_share((u32)lj_share_ptrs);
+    lj_shared = 1;
+}
+
+void lumberjack_share(void) { lj_ensure_shared(); }
+void lumberjack_menu_set(int count, int pick, int variant) { lj_ensure_shared(); plat_lj_menu_set(count, pick, variant); }
+void lumberjack_arm(int on) { lj_ensure_shared(); plat_lj_arm(on); }
+void lumberjack_arm_qa(int n) { lj_ensure_shared(); plat_lj_arm_qa(n); }
+int lumberjack_armed(void) { lj_ensure_shared(); return plat_lj_armed(); }
+int lumberjack_variant(void) { lj_ensure_shared(); return plat_lj_variant(); }
+int lumberjack_competitors(void) { lj_ensure_shared(); return plat_lj_competitors(); }
+int lumberjack_select_picks(void) { lj_ensure_shared(); return plat_lj_select_picks(); }
+void lumberjack_finalize_pre(void) { lj_ensure_shared(); plat_lj_finalize_pre(); }
+void lumberjack_finalize_post(void) { lj_ensure_shared(); plat_lj_finalize_post(); }
+int lumberjack_on_records(void) { lj_ensure_shared(); return plat_lj_on_records(); }
+void lumberjack_lead_in(void) { lj_ensure_shared(); plat_lj_lead_in(); }
+void lumberjack_setup(void) { lj_ensure_shared(); plat_lj_setup(); }
+void lumberjack_after(void) { lj_ensure_shared(); plat_lj_after(); }
+void lumberjack_area_change(int ring) { lj_ensure_shared(); plat_lj_area_change(ring); }
+void lumberjack_step(void) { lj_ensure_shared(); plat_lj_step(); }
+void lumberjack_cpu(s32 s) { lj_ensure_shared(); plat_lj_cpu(s); }
+void lumberjack_qa_pad(u32 pad) { lj_ensure_shared(); plat_lj_qa_pad(pad); }
+void lumberjack_qa(u32 q) { lj_ensure_shared(); plat_lj_qa(q); }
+u32 lumberjack_qa_word(void) { lj_ensure_shared(); return plat_lj_qa_word(); }
+void lumberjack_qa2(u32 q) { lj_ensure_shared(); plat_lj_qa2(q); }
+#else
 
 // ---- the intro (lumberjack5) ---------------------------------------------------------------------------------------
 // The competitors' own entrances are the front end's, before the match; the lumberjacks are match slots, there from the
@@ -596,7 +713,7 @@ int lumberjack_on_records(void) {
 // sets off when the last is LJ_RAMP_GAP down from the start, and a man who closes on the one ahead (men walk at their own
 // pace: the moveset's walk) stands a step, so nobody walks into anybody. When the last one is half-way down the shot, the
 // camera cuts back to the game's, every lumberjack is at his post, and the bell rings. (lumberjack4 showed them one by one
-// at the stage, 17.5 s for twelve: "too long", the user, b33.)
+// at the stage, 17.5 s for twelve: too long, in the b33 play test.)
 // The stretch shown: from the ramp's foot (by the ring) up LJ_RAMP_MID -- every arena's ramp runs up the aisle from there
 // (z +), its height the arena's map (ringstage_ground_at: RAW's stands at ring height, others at the floor's).
 static float ramp_mid_z(void) { return LJ_RAMP_FOOT + LJ_RAMP_MID; }
@@ -605,7 +722,7 @@ static float ramp_end_z(void) { return ramp_mid_z() - LJ_RAMP_HALF - 40.0f; }   
 // (ljrole) the intro's ANCHOR: one lumberjack waiting out of sight stands, hidden, at the ramp's foot (z LJ_ANCHOR_Z: below
 // every walker, 70 below where a walker is hidden, and up the aisle from its mouth, 530); the walker with nobody ahead of
 // him has him for his man. A man walking by his stick faces his man: so he faces down the ramp; and the fight-on-stage
-// steering (arena_ringstage.c ringstage_ai, run inside the computer player's step) walks -- and, lined up, RUNS -- a man on
+// steering (the exe's native_ringstage.cpp, run inside the computer player's step) walks -- and, lined up, RUNS -- a man on
 // the ramp whose man is by the ring (r1: the first walkers' man was player 1: they ran down, 1.6 jitter events a second;
 // r2: a waiting man up behind the stage -- walked down backwards, facing him); a man up the aisle it leaves alone. So the
 // walk is the computer player's own plan (71, the run-in's walk down the aisle), at a walk, facing the ring. (The hide
@@ -739,7 +856,7 @@ static void lead_in_body(void) {
         // (ljtwitch: on again only once the man ahead is LJ_RAMP_RESUME further off -- with one threshold the walker caught
         //  up, stood a step, walked a step: the trace's intro, a walk and a stand every 8 steps, 61 switch-backs)
         lj[s].iwalk = lj[s].iwalk ? ahead > LJ_RAMP_CLOSE : ahead > LJ_RAMP_CLOSE + LJ_RAMP_RESUME;
-        {   // (ljround8, QA: the user, "they seem to pause in the aisle, and the CPU behind them has to stop behind them too" --
+        {   // (ljround8, QA: they paused in the aisle, and the CPU behind them had to stop behind them too --
             // a stop: standing again (under 2 a step) once he has walked)
             float z = wz(s);
             if (lj[s].iz - z > 2.0f) { if (!lj[s].iwalked) { lj[s].iwalked = 1; q_iwalkers++; } lj[s].istand = 0; if (lj[s].iz - z < 20.0f) { lj[s].iwd += lj[s].iz - z; lj[s].iws++; } }
@@ -754,8 +871,8 @@ static void lead_in_body(void) {
             if (free_state(state_of(s)) && RDS32(rec(s) + LJ_TARGET) != want) { RDS32(rec(s) + LJ_TARGET) = want; lj[s].wr |= LJW_TGT_STEP; } }
     }
     // the next one sets off when the newest is LJ_RAMP_GAP down from the start (or none is walking)
-    // (ljround8, the user: "they seem to pause in the aisle, and the CPU behind them has to stop behind them too, then they
-    //  continue. They should all just walk" -- men walk at their own pace (round 7's trace: 6.0 and 6.7 a step; round 8's:
+    // (ljround8: they paused in the aisle, and the CPU behind them had to stop behind them too, then they
+    //  went on; they should all just walk -- men walk at their own pace (round 7's trace: 6.0 and 6.7 a step; round 8's:
     //  5.2, 5.9, 6.7), so a faster man set off 90 behind a slower one closed on him and stood (LJ_RAMP_CLOSE, then 80 more
     //  before walking on), and the men behind him in turn. The stand-a-step stays only as the guard; the stops are counted.)
     //  (r3: set off biggest first -- the model's size is not the pace (Big Show 5.2 a step, Chyna 6.0, D-Lo Brown 6.7): the
@@ -829,7 +946,7 @@ void lumberjack_setup(void) {
             else if (u < 6 * h) { x = h - (u - 4 * h); z = h; } else { x = -h; z = h - (u - 6 * h); }
             lj[s].px = x; lj[s].pz = z;
             place(s, x, z, facing_to(-x, -z));
-            RDS16(rec(s) + LJ_SPIRIT) = 100;                         // (lumberjack3, the user: full spirit from the start)
+            RDS16(rec(s) + LJ_SPIRIT) = 100;                         // (lumberjack3: full spirit from the start)
         }
     }
     // the man each one watches at his post: the lumberjack whose post is nearest the point across the ring from his own
@@ -1028,7 +1145,7 @@ static void away_step(int c, int n) {
     for (int s = c; s < n; s++) if (match_slots_is_extra(s) && present(s)) health_keep(s);
 }
 
-// ---- no damage among lumberjacks (lumberjack3, the user 2026-11-21) --------------------------------------------------
+// ---- no damage among lumberjacks (lumberjack3, decided 2026-11-21) --------------------------------------------------
 // A lumberjack's move on another lumberjack -- a brawl, or two of them in the swarm round a man -- plays as the game plays
 // it (the move, the bump, the sell), but it does him no damage. The game's damage step (apply_move_damage, func_80112074)
 // takes the attacker from the man hit's own target (its callers pass his step's target record). So after each step: a
@@ -1158,7 +1275,7 @@ static int still_at_post(int o) {
 // (lumberjack4: rounds 2-3 put him in the game's walk to the ring (126) and at its climb switched him to the slide under
 //  the bottom rope (155): the slide takes its way in from the wall record he touches (+0x348), mid-climb not the one in
 //  front of him, and in b13's triple threat it carried Triple H along the apron at ring height and he walked off it at
-//  that height, floating -- the user's "my opponent went off the ring while staying at ring level")
+//  that height, floating -- the reported opponent off the ring while staying at ring level)
 static void send_in(int k, u32 ai) {
     Competitor* m = &lc[k];
     float x = wx(k), z = wz(k), ax = fabs_f(x), az = fabs_f(z);
@@ -1192,7 +1309,7 @@ static void send_in(int k, u32 ai) {
 }
 // QA (lumberjack4), each step of the match: player 1's hits on his opponent -- in the ring, outside, in the ring after a
 // roll-in, in the ring after the lumberjacks had him outside -- and any competitor at ring height off the ring (more than
-// half a second running: the user's floating man) or out of the arena
+// half a second running: the reported floating man) or out of the arena
 static void qa_watch(int c) {
     if (human(0)) q_p1_human = 1;
     if (c >= 2 && present(0)) {
@@ -1216,7 +1333,7 @@ static void qa_watch(int c) {
     }
     for (int k = 0; k < c && k < 4; k++) {
         if (!present(k)) { lj_float_run[k] = 0; continue; }
-        // (ljround10, the user 2026-11-25: "Both must be out" -- a float step needs BOTH his recorded place (+0xFC / +0x104, the
+        // (ljround10, decided 2026-11-25: both must be out -- a float step needs BOTH his recorded place (+0xFC / +0x104, the
         //  record's height +0x100 at ring height above the ground there: the old test) AND his drawn body point (+0x120 / +0x128,
         //  the middle of his model's bones, which the game's own wall and reach tests use) off the ring in the same band, the
         //  ground looked up at the body's x / z; the height stays the record's. The tornado partner's record went 360 out over
@@ -1261,7 +1378,7 @@ static void qa_watch(int c) {
 // QA (lumberjack5, qa_lj_trace): the game's log, to see what moves at the posts and where player 1's strikes go.
 //   & 1  each lumberjack home at his post: a line whenever his state, animation file, facing or place changes (600 lines a
 //        match at most), and every step of the first one for 5 s from 20 s in -- with what his computer player chose, what
-//        went out after our job's buttons, and the step that last ran (the user, b33: "the lumberjacks twitching in place";
+//        went out after our job's buttons, and the step that last ran (a play test of b33: the lumberjacks twitching in place;
 //        the reversed-turn count saw 0.003 a second)
 //   & 2  player 1's strikes: each one started, his target and the nearest lumberjack (how far, how far off his facing, the
 //        lumberjack's +0x80 / +0xF6 bits the game's hit test reads); each hurt on a lumberjack near player 1 (health_check)
@@ -1435,7 +1552,7 @@ void lumberjack_step(void) {
     if (n <= 0 || c <= 0) return;
     {   u32 mf = RD16(NM_MATCH_FRAMES);           // (ljround10, QA: the match's steps over the game's own frame count -- the pacing)
         if (mf != 0xFFFFu) { if (q_vi_first == 0xFFFFFFFFu) q_vi_first = mf; q_vi_last = mf; q_steps_last++; } }
-    // (lumberjack5, the user: "I can't seem to land striking attacks on lumberjacks" -- b13's trace of the hit test: every
+    // (lumberjack5, a play-test report: strikes did not land on lumberjacks -- b13's trace of the hit test: every
     //  lumberjack's body-part radii were 0 (the player's 13.5): the game computes them in state 0 / the Rumble's walk-in
     //  (compute_body_part_radii), which for a lumberjack ran before his model was built. A strike lands when a striking point
     //  comes within the two men's radii, so none ever reached a lumberjack -- nor a grab. Computed here, the game's own
@@ -1500,7 +1617,7 @@ void lumberjack_step(void) {
             // (ljrole, ROUND 7: out there a computer-played competitor is his own computer player's, the stock game's -- the
             //  game makes whoever hits him his man, and he fights back as it chooses. Rounds 4-6 wrote his target here every
             //  step: the nearest lumberjack on him, then his roller -- gone with the steering. A grab from behind is turned
-            //  to the front by the roller's R, the user's way.)
+            //  to the front by the roller's R, the game's way.)
             if (on && sta < m->stamina) { q_hits++; if (m->hits < 255) m->hits++; }   // (hit while they were on him)
             if (k == 0 && player && m->out == 20 * LJ_SECOND) q_p1_long++;            // (QA: the player out 20 s: too long)
             // enough of it (LJ_BEAT_HITS hits or LJ_BEAT_TIME out; beaten already after a failed attempt): the roller gets
@@ -1520,10 +1637,10 @@ void lumberjack_step(void) {
                 if (m->roll == 1 && m->tries_t < 0xFFFF) m->tries_t++;
                 // (the pair: the roller holding (81), he held (82), the two together -- whoever else the roller may have got)
                 int held = state_of(s) == ST_GRAPPLER && st == ST_GRAPPLED && dist1(s, k) < 120.0f;
-                // (lumberjack5, the user: "when they grapple from behind, try to roll the opponent into the ring from the back
-                //  grapple. This actually makes them try to put the opponent on their shoulders ... They should know that if
-                //  they're in a back grapple, they need to flip the opponent to a front grapple first"; and: "I believe it's the
-                //  same button to pick them up from the ground". From behind (the grabber's +0x78 & 0x80) C-up is the shoulder
+                // (lumberjack5, a play-test report: grappling from behind, they tried to roll the opponent into the ring from the back
+                //  grapple, which put the opponent on their shoulders instead; in a back grapple
+                //  they must turn the opponent to a front grapple first, with the
+                //  same button as the pick-up from the ground. From behind (the grabber's +0x78 & 0x80) C-up is the shoulder
                 //  lift for a top-rope team move (129 / 130), not the throw. So a hold from behind is not yet the roll's: the
                 //  roller turns his man round with the pick-up button, R (lumberjack_cpu): the game's turn lets him go facing the
                 //  roller, who grabs him again at once from the front, and the roll goes on.)
@@ -1668,8 +1785,8 @@ void lumberjack_step(void) {
         if (RD8(rec(s) + LJ_ROLE) & 0x10) q_side = 1;                              // (never a side of the match: QA)
         {   // (ROUND 9, QA: lj_x) his grapple moves on a competitor out on the floor -- the game's move (85, the man in 86) as it
             // starts, both men on the floor: all, those with the man by the apron's edge (under 370 out), by the barricade or
-            // the aisle (430 out or more), and those done from behind (a rear grapple's move) -- the user's "regular back
-            // grapple functionality", "CPUs can do whatever moves they want"
+            // the aisle (430 out or more), and those done from behind (a rear grapple's move) -- the required regular back
+            // grapple, the CPUs free to use any move
             s32 tg = RDS32(rec(s) + LJ_TARGET);
             int mv = state_of(s) == 85 && tg >= 0 && tg < c && state_of(tg) == 86;
             if (mv && !L->mv && on_floor(s) && on_floor(tg)) {
@@ -1685,8 +1802,8 @@ void lumberjack_step(void) {
             L->hd = (u8)hd;
         }
         {   // (ljround8, QA) his hold of a competitor from behind, once a hold; on a man heading back in -- his distance out
-            // down 15 or more over the half second before -- the user's loop ("CPU player tries to get into the ring, Lumberjack
-            // tries to back grapple, CPU player knocks back with his elbow to escape the grapple, repeat"); a spell out with two
+            // down 15 or more over the half second before -- the reported loop (the CPU player tries to get into the ring, a lumberjack
+            // tries to back grapple, the CPU player knocks back with his elbow to escape the grapple, repeat); a spell out with two
             // of those is a loop
             s32 tg = RDS32(rec(s) + LJ_TARGET);
             int rk = 0;
@@ -1753,7 +1870,7 @@ void lumberjack_step(void) {
     int want = (n - c) >= 10 ? 3 : 2;
     // (ljround10) first: any lumberjack in reach of a competitor out there -- at his post, on his way back to it, leaving the
     // ring's footprint -- is on him (r5: a lumberjack stood looking at a computer-played man stuck walking on the ramp, the
-    // roll's "sent back in" (roll 3) keeping the swarm off; the user: never idle in striking distance). Not while the roll's
+    // roll's "sent back in" (roll 3) keeping the swarm off; requirement: never idle in striking distance). Not while the roll's
     // own hold / throw is under way (roll 2: the game's move in progress), nor a lumberjack on another job of his own
     for (int k = 0; k < c; k++) {
         if (!present(k) || !on_floor(k) || lc[k].roll == 2) continue;
@@ -1783,8 +1900,8 @@ void lumberjack_step(void) {
     }
     // (ljround10, QA lj_z) a lumberjack idle in striking distance of a competitor out there: on his feet within 85 of him
     // (not in the roll's hold, not held), and not on him -- another job, or his plan the wait (55) or none. A spell of 60
-    // steps (2 s) is counted -- the user 2026-11-24: "Half a second is ok.. I just meant extended idle" (was 15 steps, half
-    // a second, from the user's first "never")
+    // steps (2 s) is counted -- decided 2026-11-24: half a second is fine, only an extended idle counts (was 15 steps, half
+    // a second, from the first requirement, never idle)
     for (int s = c; s < n; s++) {
         if (!match_slots_is_extra(s) || !present(s)) continue;
         Lumberjack* L = &lj[s];
@@ -1847,7 +1964,7 @@ void lumberjack_step(void) {
         }
     }
     // QA: at his post, is he still? -- each step a lumberjack is home in POST: a step in any state but standing (lumberjack5:
-    // a taunt, a run -- what the user saw twitching; b1's trace), a taunt begun, a move over 1 unit; (lumberjack3) a state
+    // a taunt, a run -- what the play test saw twitching; b1's trace), a taunt begun, a move over 1 unit; (lumberjack3) a state
     // change, a turn that reverses the last one (both over 8 / 4096) -- the measure that saw 0.003 a second and missed it
     for (int s = c; s < n; s++) {
         if (!match_slots_is_extra(s) || !present(s)) continue;
@@ -1930,10 +2047,10 @@ static void lj_probe(int s, u32 ai) {
     RD16(ai + 0x0E) = (m->probe_t & 7) == 0 ? B_CUP : 0;
 }
 // ---- ROUND 7 (ljrole, 2026-11-23): the lumberjack, a ROLE of the game's own computer player -------------------------
-// The user, 2026-11-23, after rounds 6 / 6b patched the steering's boundaries one by one: "What if you integrate it into the
-// CPU AI, their role.. but only in Lumberjack matches so it doesn't leak out elsewhere", and: "Perhaps look at special
-// referee mode? ... Also look wrestlers who interfere in matches. At a certain point they go outside the ring and don't
-// return, but stay watching the match. Managers do that too."
+// The plan, 2026-11-23, after rounds 6 / 6b patched the steering's boundaries one by one: build it into the
+// CPU AI as their role, but only in Lumberjack matches so nothing of it reaches other matches; and look at the special
+// referee mode, and at wrestlers who interfere in matches: at a certain point they go outside the ring and don't
+// return, but stay watching the match, as managers do.
 // What the game has (lifted.cpp, read): its computer player's step (run_cpu_step, func_800F03F0) runs the slot's PLAN from
 // the plan table 0x80145A10; with no plan (0) it chooses one -- ai_plan_0_choose -> ai_choose_by_place (func_800F0EF0). Two
 // roles outside the competitors live in that choice: a man with +0xE9 bit 1 and no run-in under way (+0xF1 bit 1 clear) --
@@ -1958,7 +2075,7 @@ static void lj_probe(int s, u32 ai) {
 //                           facing the ring: with his back to it the game's throw lands the man OUTSIDE at ring height (the
 //                           p1 float of 2026-11-23 16:22: held at (33,0,-341), thrown to (30,90,-588)); else a grapple
 //                           move (plan 26) puts him down, and up again from the right side;
-//   from behind             R, the pick-up button: the tie-up's break-off turns him to face the roller (the user's way) --
+//   from behind             R, the pick-up button: the tie-up's break-off turns him to face the roller (the game's way) --
 //                           the role's one button, pressed only while a roller holds his man from behind;
 //   brawl with a rival      as the beating, at the rival;
 //   out of the ring         plan 36 (the game's leave-the-ring), at a lumberjack outside;
@@ -2101,7 +2218,7 @@ static int put_aside(s32 p) {
 }
 static void go_to(int s, u32 ai, int k);
 static int mate_in_way(int s, int k);
-// (ljround8, the user 2026-11-23: "They don't attack enough ... They should be more aggressive in other words") the game's
+// (ljround8, 2026-11-23: the lumberjacks attacked too little and must be more aggressive) the game's
 // own choices that are no attack -- guarding, backing off, sidestepping, taunting, waiting, walking about, running off: on
 // a competitor out there the lumberjack attacks instead
 static int passive_plan(s32 p) {
@@ -2113,9 +2230,9 @@ static int passive_plan(s32 p) {
 }
 // the plans that take hold of the man (a grab, a grab of a runner, a timed grab, the grab and follow-up)
 static int grab_plan(s32 p) { return p == P_GRAB || p == 2 || p == 16 || p == 17 || p == 18 || p == 43; }
-// (ljround9, the user 2026-11-24: "all I wanted was just regular back grapple functionality ... if they're fighting a player
-// on the outside, they might want to back grapple. That's just regular game behavior that needs to stay"; "CPUs can do
-// whatever moves they want") round 8's gates on where and how a lumberjack may grab or do a move -- only from in front of the
+// (ljround9, 2026-11-24: the regular back grapple must stay -- a lumberjack fighting a man
+// on the outside may back grapple him, as in the regular game; and the CPUs may do
+// whatever moves they like) round 8's gates on where and how a lumberjack may grab or do a move -- only from in front of the
 // man, no grab or move with a man's place bits stale, grapple moves only 370-450 out and not on the aisle's side -- are gone:
 // he grabs, from the front or behind, and does the game's own moves, anywhere, as any computer player. Why a move by the
 // barricade, the aisle or the apron's edge left a man at ring height: movex.c keep_place (ROUND 9) -- an imported move's
@@ -2295,7 +2412,7 @@ static void role_roll(int s, u32 ai, s32 plan, int fresh) {
     if (other_blow_on(s, plan, fresh, k)) return;   // (a blow at another, under way)
     if (fresh || RDS32(rec(s) + LJ_TARGET) != k) { set_target(s, k); fresh = 1; }
     if (m->roll != 1) {                                             // (his man sent in by himself: he stands by --
-        // (ljround10: in reach, at him all the same -- the user's "never idle in striking distance"; r6: the roller standing by a
+        // (ljround10: in reach, at him all the same -- never idle in striking distance; r6: the roller standing by a
         //  man stuck walking up the aisle, his walk in (roll 3) under way)
         if (dist2(s, k) <= LJ_STRIKE_NEAR && !mate_in_way(s, k) && hittable(k)) {
             if (plan != P_STRIKE || L->given != P_STRIKE) give_plan(s, ai, state_of(k) == 49 ? 22 : P_STRIKE);
@@ -2324,15 +2441,15 @@ static void role_roll(int s, u32 ai, s32 plan, int fresh) {
     }
     if (RDS32(ai + AI_TGT_SIT) == 15) { give_plan(s, ai, P_PULL_UP); return; }   // (lying: the game's pull up -- R by him)
     // (rising, reeling: ljround10 -- at him, not waiting by him: r6's trace, the roller standing (plan 55) within 46-72 of a man
-    //  reeling or rising, the user's "never idle in striking distance". A strike while he can't be grabbed; the grab once he is up)
+    //  reeling or rising: never idle in striking distance. A strike while he can't be grabbed; the grab once he is up)
     if (d <= LJ_STRIKE_NEAR && !mate_in_way(s, k) && hittable(k)) { if (plan != P_STRIKE || fresh || L->given != P_STRIKE) give_plan(s, ai, P_STRIKE); return; }
     if (strike_other(s, ai, k)) return;   // (ljround10, r8: a roller standing by his man, the other man lying 63 from him)
     if (plan != P_WAIT || fresh) give_plan(s, ai, P_WAIT);           // (reeling, in a move, a mate in the way: he waits by him)
 }
 // his distance out from the ring, as the apron sees it (the larger of |x|, |z|)
 // holding a man in a grapple (state 81)
-#define LJ_THROW_PCT    60                // (ljround8, the user: "They should try to throw them into the ring 60% of the time, but
-                                          //  about 40% of the time should try to do a grapple move to cause damage")
+#define LJ_THROW_PCT    60                // (ljround8: the throw into the ring about 60% of the time,
+                                          //  a grapple move for damage about 40% of the time)
 static void role_grapple(int s, u32 ai, s32 plan) {
     Lumberjack* L = &lj[s];
     int c = match_slots_competitors(); if (c > 4) c = 4;
@@ -2370,10 +2487,10 @@ static void role_grapple(int s, u32 ai, s32 plan) {
     // (ROUND 9) any lumberjack on a man (the swarm's, the roller's) holding a competitor -- from the front or from behind, as
     // the game's grab made it -- decides once a hold, at its start: the throw in (LJ_THROW_PCT) or the game's own grapple move
     // (plan 26, the game's choice: from behind its rear grapple moves). The throw makes him the man's roller (the roll's hold:
-    // lumberjack_step waits it out and sees him in); held from behind, the throw turns him first (R, below: the user's rear ->
+    // lumberjack_step waits it out and sees him in); held from behind, the throw turns him first (R, below: rear ->
     // R -> front), and stays decided for this roll (tdec) through the turn and the grab again from the front. The move puts the
     // man down, and the next attempt takes him again. No place is ruled out: a move anywhere is the game's (round 8's move
-    // zone and its let-go with R are gone, the user 2026-11-24).
+    // zone and its let-go with R are gone, 2026-11-24).
     if ((L->mode == LJ_SWARM || L->mode == LJ_ROLL) && k < c && state_of(k) == ST_GRAPPLED && dist1(s, k) < 120.0f) {
         Competitor* m = &lc[k];
         if (!(L->hdec & 6)) {
@@ -2409,7 +2526,7 @@ static void role_grapple(int s, u32 ai, s32 plan) {
         return;
     }
     if (RDS32(rec(s) + LJ_GRAB_FLAGS) & LJ_GRAB_BEHIND) {
-        // (lumberjack5, the user: "if they're in a back grapple, they need to flip the opponent to a front grapple first" --
+        // (lumberjack5: a lumberjack in a back grapple turns the opponent to a front grapple first --
         //  R, the pick-up button: the tie-up's break-off turns him round to face the roller and lets him go; grabbed again
         //  at once from the front. The role's one button: pressed only while he holds his man from behind, over what the
         //  grapple's own plan would press -- never C-up, the shoulder lift)
@@ -2420,9 +2537,9 @@ static void role_grapple(int s, u32 ai, s32 plan) {
     }
     Competitor* m = &lc[k];
     if (raised(k) || raised(s)) {
-        // (ljround10, the user 2026-11-24: "On stage the lumberjack will try to grapple and bring the player to the ring. This
-        //  is impossible as its too slow. When on ramp or on stage, they should rather try to irish whip them back to the ring
-        //  area") the throw in, on the ramp or the stage, is the game's whip toward the ring: the stick toward the ring's middle
+        // (ljround10, 2026-11-24: on the stage the lumberjack grappled the man to carry him to the ring, which is far too
+        //  slow; on the ramp or the stage he Irish-whips him back toward the ring
+        //  area) the throw in, on the ramp or the stage, is the game's whip toward the ring: the stick toward the ring's middle
         //  and C-up in the hold -- what the game's own whip plan (103) presses once lined up, without its walk to the apron.
         //  The man runs off down toward the ring; the floor's roll-in takes over there
         if (plan != P_THROW || L->given != P_THROW) { give_plan(s, ai, P_THROW); if (m->threw < 255) m->threw++; if (m->threw == 1) q_throws++; }
@@ -2511,7 +2628,7 @@ static void lumberjack_role(s32 s, u32 ai) {
     case LJ_EXIT: role_exit(s, ai, plan, fresh, c); return;
     default: role_post(s, ai, plan, fresh, c); break;
     }
-    // (ljround10, the user: "never idle in striking distance") whatever the job decided, a lumberjack left standing with no
+    // (ljround10: never idle in striking distance) whatever the job decided, a lumberjack left standing with no
     // attack -- the wait, or no plan -- and a competitor out there in reach whom a blow can land on: the blow (r19's twitch5:
     // a swarm lumberjack waiting by his man reeling, the other man standing 58 from him; a roller with no plan, the other
     // man lying 57 from him)
@@ -2563,7 +2680,7 @@ static void lumberjack_cpu_job(s32 s, u32 ai) {
 }
 
 // QA (qa_lj_p1, lumberjack4): player 1 -- slot 0, a controller's man -- pressed at his controller as a player would, so
-// the match is played as the user played it: after his opponent wherever he is (out through the ropes after him, back in
+// the match is played as in the play test: after his opponent wherever he is (out through the ropes after him, back in
 // over the apron when he is back in), striking (B) and grappling (A, then A for the move) when close. With qa_lj_p1 & 2
 // he also goes out by himself every 50 s from 20 s in and stays out there -- the lumberjacks must bring him back in (a
 // trip ends once he is back in the ring, or after 25 s). Called at the controller
@@ -2610,8 +2727,8 @@ void lumberjack_qa_pad(u32 pad) {
             } else if ((area(0) & 4) && across > LJ_APRON + 40.0f) b = in;
             else { b = in; if ((t & 15) < 13) b |= B_CUP; }
         } else if (trip && (qa_lj_p1 & 4)) {
-            // (lumberjack5: out by himself he fights the lumberjacks, as the user tried: "I can't seem to land striking attacks
-            //  on lumberjacks". No Mercy's man always faces his target (+0x24: the standing state turns him to it; a strike
+            // (lumberjack5: out by himself he fights the lumberjacks, as in the play test, where strikes could not land
+            //  on lumberjacks. No Mercy's man always faces his target (+0x24: the standing state turns him to it; a strike
             //  turns him to it too), so he strikes the lumberjack who is his target -- the game makes the one who hits him his
             //  target -- and, with none near, puts his focus on one the game's own way, C-right (retarget_nearest_wrestler:
             //  every man in the match, lumberjacks too). Then to him, and B)
@@ -2726,7 +2843,7 @@ void lumberjack_qa2(u32 q) {
     //  2/3 s or restarted before their end, states switched back within 2/3 s, steps reversed; to 0xFFFF) | the man-seconds
     //  measured << 16)
     //   lj_p  lumberjacks idle outside the ring: standing at the post, or anywhere else on the floor in no job, or walking
-    //         back to the post (the user's "when they're idle outside the ring, thats where I notice most")
+    //         back to the post (the twitching was seen most when they stood idle outside the ring)
     //   lj_q  the intro's walk down the ramp
     //   lj_r  lumberjacks on a man (the swarm, the roll-in's roller), brawling, leaving the ring; down / in a move / whipped
     //   lj_s  the competitors out on the floor
@@ -2767,3 +2884,4 @@ void lumberjack_qa2(u32 q) {
                          (u32)(lj_away & 1) << 25 | (sends > 15u ? 15u : sends) << 26 | (u32)(lj_live & 1) << 30;
     }
 }
+#endif

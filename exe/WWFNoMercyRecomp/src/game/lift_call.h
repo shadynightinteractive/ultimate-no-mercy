@@ -22,7 +22,7 @@ struct LiftFrame {
     u32 size;
     u32 base;
     // The saved registers it kept (keep / keep_double), put back from their slots on the way out as the original's epilogue does
-    // (2026-11-11, the user's decision): if the function itself overwrote a slot -- a loop over a local array run past its end --
+    // (2026-11-11, a project decision): if the function itself overwrote a slot -- a loop over a local array run past its end --
     // the register comes back as what's in the slot, exactly as in the original. Not ra: the converted function returns in C++.
     // Not sp: set from base and size, as the original's addiu. Without an overwrite the slot holds what was kept, so nothing changes.
     // In every build: the game runs exactly what the random tester proves.
@@ -76,7 +76,7 @@ template <class T> inline T lift_plain(T value) { return value; }
 template <class T> inline T lift_plain(Ref<T> value) { return (T)value; }
 template <class U> inline P<U> lift_plain(Ref<P<U>> value) { return (P<U>)value; }
 // (A frame word moved both as an integer and as a float, lift_mem.h Ref<LiftWord<T>>, passed on: as the type m2c declared it
-//  with, which is what m2c's call took it as. 2026-11-12, agent "refused")
+//  with, which is what m2c's call took it as. 2026-11-12, work item "refused")
 template <class T> inline T lift_plain(Ref<LiftWord<T>> value) { return (T)value; }
 
 template <class R> struct LiftCall {
@@ -84,17 +84,17 @@ template <class R> struct LiftCall {
     void (*function)(uint8_t*, recomp_context*);
 
     // One parameter, into the register or stack slot the N64's calling rules give it. I is its number, S its first argument slot
-    // (put_all): the same but for a double, which fills two slots from an even one (2026-11-12, agent "refused2").
+    // (put_all): the same but for a double, which fills two slots from an even one (2026-11-12, work item "refused2").
     template <size_t I, size_t S, bool ALL_FLOATS_BEFORE, class A> void put(A value) const {
         if constexpr (std::is_floating_point_v<A> && I < 2 && ALL_FLOATS_BEFORE) {
             // Floats go in f12 and f14, but only while nothing before them is an integer. A double goes in the pair, f12:f13 or
             // f14:f15: the even register's 64 bits in the context, its high word the odd register's, as the translated code
-            // keeps them (2026-11-12, agent "refused2": libm's frexp and ldexp, func_800325E8 and func_800326C8).
+            // keeps them (2026-11-12, work item "refused2": libm's frexp and ldexp, func_800325E8 and func_800326C8).
             if constexpr (sizeof(A) == 8) (I == 0 ? ctx->f12 : ctx->f14).d = value;
             else (I == 0 ? ctx->f12 : ctx->f14).fl = value;
         } else if constexpr (std::is_floating_point_v<A> && sizeof(A) == 8) {
             // A double after an integer: its two words where two integers in its place would go, the high word first (the N64
-            // is big-endian), from an even slot. (2026-11-12, agent "refused2")
+            // is big-endian), from an even slot. (2026-11-12, work item "refused2")
             uint64_t bits;
             std::memcpy(&bits, &value, 8);
             const u32 words[2] = {(u32)(bits >> 32), (u32)bits};
@@ -105,7 +105,7 @@ template <class R> struct LiftCall {
         } else if constexpr (std::is_floating_point_v<A>) {
             // Any other float goes where an integer in its place would, as its 32 bits: the N64's calling rules once an integer
             // came before it, or from the third parameter on (func_80146D54 passes func_8000E538 floats in its stack slots 6 to
-            // 11). lift.py arg_sources reads a converted function's parameters the same way. (2026-11-12, agent "refused")
+            // 11). lift.py arg_sources reads a converted function's parameters the same way. (2026-11-12, work item "refused")
             u32 word;
             std::memcpy(&word, &value, 4);
             if constexpr (S < 4) (&ctx->r4)[S] = (gpr)(int64_t)(s32)word;

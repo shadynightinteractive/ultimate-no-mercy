@@ -1,5 +1,5 @@
 {
-  "about": "2026-10-30, the user: dynamic pages from select_pages.json, 'the game should not break': qa\\pages_test\\stress.json -- pages of 1-4, one of 12 (on over BIG PAGE 2), unknown names, the same man twice, an ID, a bad ID, an empty page, a long name, more pages than 32 with the MORE ones (Create-a-Wrestler's boxes dropped first). L from the first (to the last), R back and round all 32 with the d-pad on the small pages, then Random (C-up) at the end; the log's [pages] lines; the pages dumped (qa\\pages_dump.py)",
+  "about": "2026-10-30: dynamic pages from select_pages.json; the game must not break: qa\\pages_test\\stress.json -- pages of 1-4, one of 12 (on over BIG PAGE 2), unknown names, the same man twice, an ID, a bad ID, an empty page, a long name, more pages than 32 with the MORE ones (Create-a-Wrestler's boxes dropped first). L from the first (to the last), R back and round all 32 with the d-pad on the small pages, then Random (C-up) at the end; the log's [pages] lines; the pages dumped (qa\\pages_dump.py)",
   "match": "arcade",
   "matches": 0,
   "seconds": 230,

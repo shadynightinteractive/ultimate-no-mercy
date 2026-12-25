@@ -1,0 +1,37 @@
+{
+  "about": "wwe13crowd step 10 (2026-12-01): the arena code into the exe -- lockstep parity of a stock arena with its entrances (RAW IS WAR: its own stage set and fist screens, the entrances' close scene, the ring and stage one area, a Royal Rumble's entrants' start), CPU only (NM_REPLAY_HASH before / after)",
+  "match": "rumble",
+  "wrestlers": [
+    "STEVE AUSTIN"
+  ],
+  "control": [
+    "cpu"
+  ],
+  "arena": "RAW IS WAR",
+  "options": {
+    "rumble_entrants": 4,
+    "rumble_interval": 45,
+    "titantron_screens": true,
+    "titantron_live": true
+  },
+  "matches": 1,
+  "seconds": 300,
+  "shots": 0.1,
+  "expect": [
+    {
+      "name": "the entrances ran",
+      "when": "any",
+      "check": "mode == 0 and screen == 42 and entrance_step >= 1 and entrance_step <= 29"
+    },
+    {
+      "name": "the arena in play",
+      "when": "any",
+      "check": "venue == 0 and stage == 2"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ]
+}

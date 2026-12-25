@@ -14,14 +14,20 @@ constexpr uint32_t MODE_BYTES = 0x50u;
 // The check number: FNV-1a 64 of the 80 bytes, as the ROM holds them (a number, not the bytes).
 constexpr uint64_t MODE_FNV = 0x4C6C685B3652A066ull;
 
+// The 64-bit FNV-1a hash of a block of bytes, used to recognise the video
+// mode table.
 uint64_t fnv1a64(const uint8_t* p, size_t n) {
     uint64_t h = 0xCBF29CE484222325ull;
     for (size_t i = 0; i < n; i++) { h ^= p[i]; h *= 0x100000001B3ull; }
     return h;
 }
+// Reads a big-endian 32-bit value.
 uint32_t be32(const uint8_t* p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
 }  // namespace
 
+// Finds the game's video mode in the ROM at one of its known places, checked
+// by hash, and fills in the mode structure field by field. why says what was
+// wrong when it isn't found; found_at reports where it was.
 bool arcade_vi_mode_from_rom(const uint8_t* rom, size_t size, OSViMode& out, std::string& why, uint32_t* found_at) {
     if (rom == nullptr || size == 0) { why = "no ROM is loaded"; return false; }
     for (const ModePlace& place : MODE_PLACES) {

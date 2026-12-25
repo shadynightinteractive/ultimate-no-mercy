@@ -29,6 +29,7 @@ struct WmCaps {
     std::map<std::pair<int, int>, One> by;
     std::map<std::pair<int, int>, std::pair<std::string, int>> index;   // (k, c) -> (capture file, slot): the folder notes it
 };
+// Makes the rig's match images (wm_models "rig") and reads every capture out of them.
 WmCaps wm_rig_caps(Roms& R, const RiData& D);
 
 // The WrestleMania 2000 handler's model steps on any WrestleMania 2000-engine game (wm2000\game.py build_model_caps;

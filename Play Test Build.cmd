@@ -8,7 +8,7 @@ echo.
 echo  Ultimate No Mercy - TEST BUILD (recorded)
 echo  ------------------------------------------
 echo  The game opens in a moment. Play as normal, then close the game window.
-echo  Your real game is not touched: this runs a copy (Development\qa\game).
+echo  Your real game is not touched: this runs a copy (qa\game).
 echo.
 where pwsh >nul 2>nul
 if %errorlevel%==0 (
@@ -17,7 +17,6 @@ if %errorlevel%==0 (
     powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0qa.ps1" -Record
 )
 echo.
-echo  Done. The recording is in Development\qa\runs (the newest "__record" folder).
-echo  Tell the assistant "I played the test build" and it will read it.
+echo  Done. The recording is in qa\runs (the newest "__record" folder).
 echo.
 pause

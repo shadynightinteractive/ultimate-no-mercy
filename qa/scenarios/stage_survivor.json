@@ -1,5 +1,5 @@
 {
-  "about": "2026-10-31, the user: 'Do the same for all remaining arenas' (as RAW IS WAR's, raw_stage): SURVIVOR SERIES's stage up close in a match (a fixed camera over the aisle near the ring, a little to the side, looking at the whole stage): the close set (gen/arenas_stages.py) where the old one was, the old ramp / aisle as it was. Run with -Installed for the old set from the same camera.",
+  "about": "2026-10-31: the same for all remaining arenas (as RAW IS WAR's, raw_stage): SURVIVOR SERIES's stage up close in a match (a fixed camera over the aisle near the ring, a little to the side, looking at the whole stage): the close set (gen/arenas_stages.py) where the old one was, the old ramp / aisle as it was. Run with -Installed for the old set from the same camera.",
   "wrestlers": [
     "STEVE AUSTIN",
     "THE ROCK"

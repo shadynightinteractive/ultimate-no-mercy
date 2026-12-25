@@ -60,7 +60,7 @@ def make(text, pal_file=0x4617, width=128):
     out[ring & ~body] = 1
     return out, head
 
-# (ljround8, 2026-11-23, the user: the Lumberjack Match row's "text is too small", "it looks odd" -- it was the game's text
+# (ljround8, 2026-11-23, a play-test report: the Lumberjack Match row's text too small and odd-looking -- it was the game's text
 #  maker's condensed lettering. Now cut from the ROM's labels as the rows round it are: L a r "Match" from "Ladder Match",
 #  u m b e from "Royal Rumble", c k from "Smackdown Mall"; the ROM has no j, so it is the i of "Exhibition" with its stem
 #  carried down and turned left as the labels' y and g tails are. Sixteen letters are wider than a 128 label: the word is
@@ -97,8 +97,8 @@ def j_piece(target):
     g[base + 3, 3:] = 0; g[base + 3, 3:5] = v
     return g
 
-# (ljmenu10, 2026-11-24, the user: the Lumberjack MATCH page's settings rows' "text ... needs to match the text of the other
-#  menu items exactly" -- they were the text maker's. Now "Lumberjacks: 12" and "Picked: Random" / "Picked: Select" are cut
+# (ljmenu10, 2026-11-24, requirement: the Lumberjack MATCH page's settings rows' text must match the text of the other
+#  menu items exactly -- they were the text maker's. Now "Lumberjacks: 12" and "Picked: Random" / "Picked: Select" are cut
 #  from the ROM's labels as "Lumberjack Match" is: P from "Pay Per View", i from "Exhibition", d from "Ladder", s from
 #  "Guest Referee", the colon and the space after it from "Ladder: Single", and "Random" / "Select" the ROM's own labels'
 #  words whole. The labels' lettering has no figures (only 1 to 4, smaller, in "CPU 1P 2P 3P 4P"), so the count's figures
@@ -239,7 +239,7 @@ if __name__ == "__main__":
     for i in range(0, len(b), 16): s += "  " + ",".join("0x%02x" % v for v in b[i:i + 16]) + ",\n"
     s += "};\n"
     for r in a[4:30]: print("".join(" .:-=+*#%@ABCDEF"[x] for x in r))
-    # (survivor round 6, the user: "allow user to select random for only opponent CPU team": each team's own row on the
+    # (survivor round 6, requirement: a player may choose Random for the opponent CPU team alone: each team's own row on the
     #  MATCH page -- "Team 1: Random", "Team 1: Select", "Team 2: Random", "Team 2: Select", one after another)
     b = b""
     for t in ("1", "2"):

@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-23 ljtwitch: the user's 11-23 match again -- Steve Austin (player 1 at his controller, qa_lj_p1 3: after his opponent, out by himself now and then) against Kurt Angle, with the same twelve lumberjacks (qa_lj_set 1: Savage, D-Lo Brown, La Parka, Brickowski, Taka Michinoku, British Bulldog, Shane McMahon, Han Zo Mon, Raven, Sting, X-Pac, Dean Malenko -- ten imported men). The user: 'There's still some twitching' / 'Its not just when they're at posts' / 'Check when they're idle outside the ring, thats where I notice most'. qa_lj_trace 4: every man every step in the game's log (ljf lines) -- what he is doing, state, animation, facing, place, target, buttons, this code's writes. The jitter measure (lj_p .. lj_s) for every phase.",
+  "about": "2026-11-23 ljtwitch: the 11-23 play-test match again -- Steve Austin (player 1 at his controller, qa_lj_p1 3: after his opponent, out by himself now and then) against Kurt Angle, with the same twelve lumberjacks (qa_lj_set 1: Savage, D-Lo Brown, La Parka, Brickowski, Taka Michinoku, British Bulldog, Shane McMahon, Han Zo Mon, Raven, Sting, X-Pac, Dean Malenko -- ten imported men). The report: still some twitching, not only at the posts, seen most when they stand idle outside the ring. qa_lj_trace 4: every man every step in the game's log (ljf lines) -- what he is doing, state, animation, facing, place, target, buttons, this code's writes. The jitter measure (lj_p .. lj_s) for every phase.",
   "match": "singles",
   "wrestlers": [
     "STEVE AUSTIN",
@@ -37,12 +37,12 @@
       "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
     },
     {
-      "name": "player 1 (slot 0) is driven by a controller -- the human path, as the user plays it",
+      "name": "player 1 (slot 0) is driven by a controller -- the human path, as a player plays it",
       "when": "match",
       "check": "(lj_o >> 31) == 1"
     },
     {
-      "name": "the user's twelve lumberjacks (qa_lj_set 1): Savage, D-Lo Brown first",
+      "name": "the play test's twelve lumberjacks (qa_lj_set 1): Savage, D-Lo Brown first",
       "when": "match",
       "check": "lj_j == (0x0108 | 0x03BC << 16)"
     }

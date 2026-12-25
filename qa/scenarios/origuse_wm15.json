@@ -1,0 +1,49 @@
+{
+  "about": "wwe13 step 3c (2026-11-29): WRESTLEMANIA XV (WWE '13), the folder arena the game makes from the player's own disc (game_arena on WRESTLEMANIA, venue 7; a picture, no walls of its own), arena 25 (the second folder arena: no arenas\\ folder in the install), the same match as origuse_wm_stock: its play must be venue 7's exactly",
+  "wrestlers": [
+    "THE ROCK",
+    "STEVE AUSTIN"
+  ],
+  "costumes": [
+    0,
+    0
+  ],
+  "arena": 25,
+  "control": [
+    "cpu",
+    "cpu"
+  ],
+  "special": [
+    true,
+    false
+  ],
+  "matches": 1,
+  "seconds": 420,
+  "shots": 4,
+  "options": {
+    "qa_outfight": 600,
+    "qa_walls": 1
+  },
+  "expect": [
+    {
+      "name": "the match started",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "the fight put outside by the barricade (qa_outfight)",
+      "when": "match",
+      "check": "abs(s0_x) > 380 or abs(s0_z) > 380"
+    },
+    {
+      "name": "no position ever went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    },
+    {
+      "name": "in venue 7",
+      "when": "match",
+      "check": "venue == 7"
+    }
+  ]
+}

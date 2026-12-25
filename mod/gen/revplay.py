@@ -39,7 +39,7 @@ M64 = (1 << 64) - 1
 REV_CODE = 0x80000400 - 0x1000            # Revenge's main code: RAM address - this = ROM offset
 BANK_MAGIC = b"N64 PtrTablesV2\x00"      # (the bank's header; vanilla Revenge names it proset.wbk, Revenge Redux leaves it blank)
 # Where the game's own boot code says its music bank and its files are (each a lui / addiu pair: the ROM address it loads).
-# Read from the code, never assumed, so a patched Revenge is played from its own data: WCW/nWo Revenge Redux (the user's
+# Read from the code, never assumed, so a patched Revenge is played from its own data: WCW/nWo Revenge Redux (project
 # decision C, 2026-11-18; gen/reduxmusic.py) moves the bank, its samples and the file table past vanilla's 16 MB.
 BANK_AT = (0x80003134, 0x80003138, 0x3C11, 0x2631)        # the bank's header (lui / addiu s1)
 SAMPLES_AT = (0x800031D4, 0x800031D8, 0x3C02, 0x2442)     # the bank's sample data (lui / addiu v0: the sequencer's set-up)

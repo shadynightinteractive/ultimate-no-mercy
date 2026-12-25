@@ -315,7 +315,7 @@ def static_audit(game):
                 kinds = {slot_kind(NM, None, None, t) for t in tw}
                 k = slot_kind(NM, sid, slot, m)
                 if k not in kinds:
-                    # (whatever Revenge does, the user, 2026-11-21: a move Revenge's own data says ends, played on a move
+                    # (whatever Revenge does, 2026-11-21: a move Revenge's own data says ends, played on a move
                     #  that ends, is the source game's -- checked, not a fault; fixes2's no-struggle slams on 16250 are the
                     #  handler's on purpose. A slam No Mercy's twin takes to the ground grapple (236 / 240 / 244) stays
                     #  flagged: Revenge's byte 15 doesn't say that way on.)
@@ -407,6 +407,7 @@ def cmd_analyze(a):
     for p in glob.glob(os.path.join(a.game, "wrestlers", "*", "*", "wrestler.json")):
         w = json.load(open(p, encoding="utf-8")); id_of[num(str(w.get("id")))] = os.path.basename(os.path.dirname(p))
     out, tot, seen_slots, all_slots = [], collections.Counter(), set(), set()
+    id_rows = []                                       # (revreview: --ids, each forced pick's verdict)
     for run in a.runs:
         rows = list(csv.DictReader(open(os.path.join(run, "state.csv"))))
         if not rows: continue
@@ -429,14 +430,25 @@ def cmd_analyze(a):
             # (the move begins where he is in it: its move number and a move's state -- not the game's measuring of his
             #  moves at the bell, nor what he did before the grab)
             go = next((i for i in range(i0, min(i1, i0 + 600)) if num(rows[i]["s0_move"]) == m and num(rows[i]["s0_phase"]) in MOVE_STATES), None)
-            if go is None: continue
+            if go is None:
+                tot["picked, never began (a grab that missed)"] += 1
+                if a.ids: id_rows.append((sid, e, v, "NOSTART", ""))
+                continue
             i0 = go
+            # (revreview, 2026-11-29) where the two men are while it plays: UNDER -- at the floor's height inside the ring's
+            # ropes (under the ring) at any row; FLOOR -- begun with both on the mat, a man at the floor's height when it is over
+            # (not a fault by itself: judged against what Revenge's move does -- the report lists them)
+            y_start = [num(rows[i0]["s%d_y" % k]) for k in (0, 1)]
+            under = {0: None, 1: None}
             path = {0: [], 1: []}; after = {0: None, 1: None}; moved = {0: False, 1: False}
             end_row = None
             swapped, last_mv, on_gap = False, m, None
             for i in range(i0, min(i1, i0 + 600)):
                 r = rows[i]
                 for k in (0, 1):
+                    yk, xk, zk = num(r["s%d_y" % k]), num(r["s%d_x" % k]), num(r["s%d_z" % k])
+                    if under[k] is None and None not in (yk, xk, zk) and yk < 45 and abs(xk) < 230 and abs(zk) < 230 and (after[k] is None):
+                        under[k] = (yk, xk, zk)
                     ph = num(r["s%d_phase" % k])
                     if not path[k] or path[k][-1] != ph: path[k].append(ph)
                     if ph in MOVE_STATES: moved[k] = True
@@ -452,14 +464,17 @@ def cmd_analyze(a):
             if not (moved[0] or moved[1]): continue           # (the forced pick never started a move: a grab that missed)
             if path[0] and path[0][0] not in ATTACKER and path[0][0] not in range(113, 126):
                 tot["reversed (the man turned it on him)"] += 1
+                if a.ids: id_rows.append((sid, e, v, "SETASIDE", "reversed"))
                 continue
             if swapped:
                 tot["reversed (the man turned it on him)"] += 1
+                if a.ids: id_rows.append((sid, e, v, "SETASIDE", "reversed"))
                 continue
             if end_row is None and i1 < i0 + 600:
                 # (the next forced pick came while this move was still on: the move's own next step -- a way on to another
                 #  entry, +4 -- was picked, and the test forced its next move there: not this move's own ending)
                 tot["chained (its next step forced by the test)"] += 1
+                if a.ids: id_rows.append((sid, e, v, "SETASIDE", "chained"))
                 out.append((sid, e, v, [p for p in path[0] if p is not None][:14], [p for p in path[1] if p is not None][:14], ["(chained: next step forced)"]))
                 continue
             on, ea, ed = expect(NM, m)
@@ -493,6 +508,8 @@ def cmd_analyze(a):
                 #  library's roles, past them No Mercy's own (movex_anim): he ends by any of roles 1 .., the man by none)
                 own_a = {after_pose(h >> 10) for h in L["files"][1:]} | {after_pose(NM.pose(NM.file(m) + r)) for r in range(L["n"], 5)}
                 own_d = set()
+            for k in (0, 1):
+                if under[k]: flags.append("UNDER: slot %d at height %.0f inside the ropes (x %.0f z %.0f)" % ((k,) + under[k]))
             if end_row is None: flags.append("STUCK")
             else:
                 ca, cd = REST.get(after[0][0], "X"), REST.get(after[1][0], "X")
@@ -526,6 +543,9 @@ def cmd_analyze(a):
                 for k in (0, 1):
                     y = num(r["s%d_y" % k])
                     if y is not None and min(abs(y), abs(y - 90)) > 15: flags.append("PLACE: slot %d at height %.0f" % (k, y))
+                    if y is not None and y < 45 and None not in y_start and min(y_start) >= 45 and not under[k]:
+                        flags.append("FLOOR: slot %d at the floor's height after it (begun on the mat)" % k)
+            if a.ids: id_rows.append((sid, e, v, "FLAGGED" if [f for f in flags if not f.startswith("DIFF")] else "ok", "; ".join(flags)))
             for f in flags: tot[f.split(" (")[0].split(":")[0]] += 1
             if not flags: tot["ok"] += 1
             out.append((sid, e, v, [p for p in path[0] if p is not None][:14], [p for p in path[1] if p is not None][:14], flags))
@@ -536,6 +556,9 @@ def cmd_analyze(a):
         lines.append("%s %-24s %3d %-34s him %s | man %s" % ("!!" if flags else "  ", sid, e, v, p0, p1) + ("   " + "; ".join(flags) if flags else ""))
     text = "\n".join(lines) + "\n"
     if a.out: open(a.out, "w", encoding="utf-8").write(text)
+    if a.ids:   # (revreview: one line a forced pick -- man, entry, library ID, verdict, flags -- for a per-move report)
+        with open(a.ids, "w", encoding="utf-8") as f:
+            for row in id_rows: f.write("\t".join(str(x) for x in row) + "\n")
     print("\n".join(lines[:2]))
 
 def main():
@@ -546,6 +569,7 @@ def main():
     s.add_argument("--seconds", type=int, default=360); s.add_argument("--speed", type=int, default=8)
     s = sp.add_parser("analyze"); s.add_argument("game"); s.add_argument("runs", nargs="+"); s.add_argument("--out", default="")
     s.add_argument("--as", dest="as_entry", type=int, default=0, help="the entry a plain force (no qa_fsub) does its picks as")
+    s.add_argument("--ids", default="", help="(revreview) a TSV of every forced pick: man, entry, ID, verdict, flags")
     a = ap.parse_args()
     {"static": cmd_static, "scenarios": cmd_scenarios, "analyze": cmd_analyze}[a.cmd](a)
 

@@ -9,9 +9,13 @@ namespace comm_disc {
 
 namespace {
 
+// Multiplies by x in the AES field GF(2^8).
 uint8_t xtime(uint8_t x) { return (uint8_t)((x << 1) ^ ((x & 0x80) ? 0x1B : 0)); }
+// Multiplies two values in the AES field.
 uint8_t mul(uint8_t a, uint8_t b) {
     uint8_t r = 0;
+    // Shift-and-add multiplication, where adding is exclusive-or in this
+    // field.
     while (b) { if (b & 1) r ^= a; a = xtime(a); b >>= 1; }
     return r;
 }
@@ -34,6 +38,7 @@ struct Tables {
         }
     }
 };
+// The S-box and the other lookup tables, built on first use.
 const Tables& tables() { static const Tables t; return t; }
 
 }  // namespace
@@ -54,6 +59,7 @@ Aes128::Aes128(const uint8_t key[16]) {
     }
 }
 
+// Encrypts one 16-byte block with the expanded key.
 void Aes128::encrypt_block(const uint8_t in[16], uint8_t out[16]) const {
     const Tables& t = tables();
     uint8_t s[16];
@@ -78,6 +84,7 @@ void Aes128::encrypt_block(const uint8_t in[16], uint8_t out[16]) const {
     std::memcpy(out, s, 16);
 }
 
+// Decrypts one 16-byte block with the expanded key.
 void Aes128::decrypt_block(const uint8_t in[16], uint8_t out[16]) const {
     const Tables& t = tables();
     uint8_t s[16];
@@ -101,6 +108,8 @@ void Aes128::decrypt_block(const uint8_t in[16], uint8_t out[16]) const {
     std::memcpy(out, s, 16);
 }
 
+// Decrypts data in place in CBC mode with the given initial vector. Only
+// whole 16-byte blocks are processed.
 void Aes128::cbc_decrypt(uint8_t* data, size_t n, const uint8_t iv[16]) const {
     uint8_t prev[16], cur[16];
     std::memcpy(prev, iv, 16);

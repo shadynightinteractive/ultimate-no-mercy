@@ -1,7 +1,7 @@
 """Per-wrestler face fixes, as data (2026-11-16, womenfix2 round 4).
 
-The user, on Revenge's Elizabeth after the stance, hand and skin fixes: "Her face is still a bit scrunched up, too short ...
-though I'm not sure if that isn't just the Revenge model" -- it is Revenge's model (womenfix2 work\face_round3.txt: No Mercy
+A play-test report on Revenge's Elizabeth after the stance, hand and skin fixes: her face still looked a bit scrunched up, too short,
+perhaps just the Revenge model -- it is Revenge's model (womenfix2 work\face_round3.txt: No Mercy
 draws her head at a uniform 0.97, as Revenge at 0.96; her face mesh is 20 high and 14 wide, 1.43, against No Mercy's Stephanie's
 21 x 14, 1.50). Then: "Yeah let's make it slightly longer. It's ok if we improve things while staying faithful."
 

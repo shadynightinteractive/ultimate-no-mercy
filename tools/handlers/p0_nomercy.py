@@ -3,7 +3,7 @@
 
     python p0_nomercy.py <out folder> [--rom <No Mercy ROM>]
 
-The truth is what the GAME builds, with its own code, run from the user's ROM (rig\\harness\\mipsemu.py on a RAM image made of
+The truth is what the GAME builds, with its own code, run from the player's ROM (rig\\harness\\mipsemu.py on a RAM image made of
 the ROM's main segment; game files served from the ROM by the shared AKI file reader):
   record   for each costume, the ROM's own func_8000B834(id, costume, record) -- the function the game builds a costume record
            with -- into a record full of random bytes; then the folder's record built the way the loader builds it (mod

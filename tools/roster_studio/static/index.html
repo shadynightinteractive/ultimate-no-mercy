@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roster Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2310182a%27/%3E%3Crect y=%2711%27 width=%2716%27 height=%275%27 fill=%27%23e2b33c%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="shell">
+  <nav class="rail" aria-label="Sections">
+    <div class="brand">
+      <span class="brand-top">Ultimate No Mercy</span>
+      <span class="brand-name">Roster Studio</span>
+    </div>
+    <ul class="nav" id="nav">
+      <li><a href="#/roster" data-view="roster">Roster</a></li>
+      <li><a href="#/arenas" data-view="arenas">Arenas</a></li>
+      <li><a href="#/stories" data-view="stories">Stories</a></li>
+      <li><a href="#/checks" data-view="checks">Checks <span class="pill" id="nav-counts" hidden></span></a></li>
+    </ul>
+    <div class="rail-foot">
+      <div class="unsaved" id="unsaved" hidden>Unsaved changes</div>
+      <div class="game-dir" id="game-dir" title=""></div>
+    </div>
+  </nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="modal-root"></div>
+<noscript><p style="padding:2rem">Roster Studio needs JavaScript: it is a page served by server.py on this computer.</p></noscript>
+<script src="story_studio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

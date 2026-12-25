@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "story.schema.json",
  "title": "Ultimate No Mercy custom story",
- "description": "Made by mod/gen/storyschema.py from the compiler's tables (mod/gen/storyc.py). The compiler checks more than this (text limits, who is on screen, names); its messages say what's wrong.",
+ "description": "Made by mod/gen/storyschema.py matching exe/WWFNoMercyRecomp/src/main/arcade_stories.cpp.",
  "type": "object",
  "required": [
   "nodes"
@@ -34,14 +34,13 @@
   },
   "cast": {
    "type": "object",
-   "maxProperties": 4,
    "additionalProperties": {
     "oneOf": [
      {
       "oneOf": [
        {
         "type": "string",
-        "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+        "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
         "examples": [
          "al_snow",
          "albert",
@@ -151,17 +150,41 @@
        },
        {
         "type": "object",
-        "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+        "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
         "minProperties": 1,
         "additionalProperties": false,
         "properties": {
          "id": {
           "type": "string"
          },
+         "who": {
+          "type": "string"
+         },
          "game_number": {
           "type": [
            "string",
            "integer"
+          ]
+         },
+         "attire": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+         },
+         "costume": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+         },
+         "control": {
+          "enum": [
+           "player",
+           "p1",
+           "p2",
+           "p3",
+           "p4",
+           "cpu",
+           "ai"
           ]
          }
         }
@@ -174,7 +197,7 @@
        "oneOf": [
         {
          "type": "string",
-         "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+         "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
          "examples": [
           "al_snow",
           "albert",
@@ -284,17 +307,41 @@
         },
         {
          "type": "object",
-         "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+         "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
          "minProperties": 1,
          "additionalProperties": false,
          "properties": {
           "id": {
            "type": "string"
           },
+          "who": {
+           "type": "string"
+          },
           "game_number": {
            "type": [
             "string",
             "integer"
+           ]
+          },
+          "attire": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 4
+          },
+          "costume": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 3
+          },
+          "control": {
+           "enum": [
+            "player",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "cpu",
+            "ai"
            ]
           }
          }
@@ -310,7 +357,6 @@
   },
   "vars": {
    "type": "object",
-   "maxProperties": 32,
    "additionalProperties": {
     "type": "integer"
    }
@@ -392,7 +438,7 @@
              "oneOf": [
               {
                "type": "string",
-               "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+               "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
                "examples": [
                 "al_snow",
                 "albert",
@@ -502,17 +548,41 @@
               },
               {
                "type": "object",
-               "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+               "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
                "minProperties": 1,
                "additionalProperties": false,
                "properties": {
                 "id": {
                  "type": "string"
                 },
+                "who": {
+                 "type": "string"
+                },
                 "game_number": {
                  "type": [
                   "string",
                   "integer"
+                 ]
+                },
+                "attire": {
+                 "type": "integer",
+                 "minimum": 1,
+                 "maximum": 4
+                },
+                "costume": {
+                 "type": "integer",
+                 "minimum": 0,
+                 "maximum": 3
+                },
+                "control": {
+                 "enum": [
+                  "player",
+                  "p1",
+                  "p2",
+                  "p3",
+                  "p4",
+                  "cpu",
+                  "ai"
                  ]
                 }
                }
@@ -529,7 +599,7 @@
                "oneOf": [
                 {
                  "type": "string",
-                 "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+                 "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
                  "examples": [
                   "al_snow",
                   "albert",
@@ -639,17 +709,41 @@
                 },
                 {
                  "type": "object",
-                 "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+                 "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
                  "minProperties": 1,
                  "additionalProperties": false,
                  "properties": {
                   "id": {
                    "type": "string"
                   },
+                  "who": {
+                   "type": "string"
+                  },
                   "game_number": {
                    "type": [
                     "string",
                     "integer"
+                   ]
+                  },
+                  "attire": {
+                   "type": "integer",
+                   "minimum": 1,
+                   "maximum": 4
+                  },
+                  "costume": {
+                   "type": "integer",
+                   "minimum": 0,
+                   "maximum": 3
+                  },
+                  "control": {
+                   "enum": [
+                    "player",
+                    "p1",
+                    "p2",
+                    "p3",
+                    "p4",
+                    "cpu",
+                    "ai"
                    ]
                   }
                  }
@@ -705,6 +799,16 @@
                 }
                ]
               },
+              "attire": {
+               "type": "integer",
+               "minimum": 1,
+               "maximum": 4
+              },
+              "costume": {
+               "type": "integer",
+               "minimum": 0,
+               "maximum": 3
+              },
               "mark": {
                "type": "integer"
               },
@@ -749,31 +853,81 @@
        }
       ]
      },
+     "show_opening": {
+      "oneOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "enabled": {
+          "type": "boolean"
+         },
+         "when": {
+          "enum": [
+           "scene",
+           "match",
+           "start",
+           "night",
+           "entrances"
+          ]
+         },
+         "show_name": {
+          "type": "string"
+         },
+         "subtitle": {
+          "type": "string"
+         },
+         "theme": {
+          "type": "string"
+         },
+         "ppv": {
+          "type": "boolean"
+         }
+        },
+        "additionalProperties": false
+       }
+      ]
+     },
      "match": {
       "type": "object",
       "properties": {
        "type": {
         "enum": [
-         "single",
-         "tag",
-         "triple",
-         "handicap",
-         "fourway",
-         "rumble",
+         "3v3",
+         "4v4",
+         "6man",
+         "8man",
+         "battle_royal",
          "cage",
+         "fourway",
+         "handicap",
+         "ironman",
          "ladder",
-         "ironman"
+         "lumberjack",
+         "multiman",
+         "rumble",
+         "single",
+         "survivor",
+         "survivor_3v3",
+         "survivor_4v4",
+         "survivor_5v5",
+         "tag",
+         "triple"
         ]
        },
        "slots": {
         "type": "array",
+        "minItems": 2,
+        "maxItems": 32,
         "items": {
          "oneOf": [
           {
            "oneOf": [
             {
              "type": "string",
-             "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+             "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
              "examples": [
               "al_snow",
               "albert",
@@ -883,17 +1037,41 @@
             },
             {
              "type": "object",
-             "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+             "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
              "minProperties": 1,
              "additionalProperties": false,
              "properties": {
               "id": {
                "type": "string"
               },
+              "who": {
+               "type": "string"
+              },
               "game_number": {
                "type": [
                 "string",
                 "integer"
+               ]
+              },
+              "attire": {
+               "type": "integer",
+               "minimum": 1,
+               "maximum": 4
+              },
+              "costume": {
+               "type": "integer",
+               "minimum": 0,
+               "maximum": 3
+              },
+              "control": {
+               "enum": [
+                "player",
+                "p1",
+                "p2",
+                "p3",
+                "p4",
+                "cpu",
+                "ai"
                ]
               }
              }
@@ -906,7 +1084,7 @@
             "oneOf": [
              {
               "type": "string",
-              "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+              "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
               "examples": [
                "al_snow",
                "albert",
@@ -1016,17 +1194,41 @@
              },
              {
               "type": "object",
-              "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+              "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
               "minProperties": 1,
               "additionalProperties": false,
               "properties": {
                "id": {
                 "type": "string"
                },
+               "who": {
+                "type": "string"
+               },
                "game_number": {
                 "type": [
                  "string",
                  "integer"
+                ]
+               },
+               "attire": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+               },
+               "costume": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+               },
+               "control": {
+                "enum": [
+                 "player",
+                 "p1",
+                 "p2",
+                 "p3",
+                 "p4",
+                 "cpu",
+                 "ai"
                 ]
                }
               }
@@ -1040,7 +1242,7 @@
        },
        "teams": {
         "type": "array",
-        "description": "In place of slots: 1 on 1, 2 on 2, 1 on 2, 2 on 1, 1 on 1 on 1, or four of one.",
+        "description": "In place of slots: 1v1, 2v2, 3v3, 4v4, 5v5, 1v2, 2v1, 1v1v1, or 1v1v1v1.",
         "items": {
          "type": "array",
          "items": {
@@ -1049,7 +1251,7 @@
             "oneOf": [
              {
               "type": "string",
-              "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+              "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
               "examples": [
                "al_snow",
                "albert",
@@ -1159,17 +1361,41 @@
              },
              {
               "type": "object",
-              "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+              "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
               "minProperties": 1,
               "additionalProperties": false,
               "properties": {
                "id": {
                 "type": "string"
                },
+               "who": {
+                "type": "string"
+               },
                "game_number": {
                 "type": [
                  "string",
                  "integer"
+                ]
+               },
+               "attire": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+               },
+               "costume": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+               },
+               "control": {
+                "enum": [
+                 "player",
+                 "p1",
+                 "p2",
+                 "p3",
+                 "p4",
+                 "cpu",
+                 "ai"
                 ]
                }
               }
@@ -1182,7 +1408,7 @@
              "oneOf": [
               {
                "type": "string",
-               "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+               "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
                "examples": [
                 "al_snow",
                 "albert",
@@ -1292,17 +1518,41 @@
               },
               {
                "type": "object",
-               "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+               "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
                "minProperties": 1,
                "additionalProperties": false,
                "properties": {
                 "id": {
                  "type": "string"
                 },
+                "who": {
+                 "type": "string"
+                },
                 "game_number": {
                  "type": [
                   "string",
                   "integer"
+                 ]
+                },
+                "attire": {
+                 "type": "integer",
+                 "minimum": 1,
+                 "maximum": 4
+                },
+                "costume": {
+                 "type": "integer",
+                 "minimum": 0,
+                 "maximum": 3
+                },
+                "control": {
+                 "enum": [
+                  "player",
+                  "p1",
+                  "p2",
+                  "p3",
+                  "p4",
+                  "cpu",
+                  "ai"
                  ]
                 }
                }
@@ -1314,7 +1564,7 @@
           ]
          },
          "minItems": 1,
-         "maxItems": 4
+         "maxItems": 5
         },
         "minItems": 2,
         "maxItems": 4
@@ -1346,7 +1596,7 @@
            "oneOf": [
             {
              "type": "string",
-             "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+             "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
              "examples": [
               "al_snow",
               "albert",
@@ -1456,17 +1706,41 @@
             },
             {
              "type": "object",
-             "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+             "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
              "minProperties": 1,
              "additionalProperties": false,
              "properties": {
               "id": {
                "type": "string"
               },
+              "who": {
+               "type": "string"
+              },
               "game_number": {
                "type": [
                 "string",
                 "integer"
+               ]
+              },
+              "attire": {
+               "type": "integer",
+               "minimum": 1,
+               "maximum": 4
+              },
+              "costume": {
+               "type": "integer",
+               "minimum": 0,
+               "maximum": 3
+              },
+              "control": {
+               "enum": [
+                "player",
+                "p1",
+                "p2",
+                "p3",
+                "p4",
+                "cpu",
+                "ai"
                ]
               }
              }
@@ -1477,7 +1751,7 @@
            "oneOf": [
             {
              "type": "string",
-             "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+             "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
              "examples": [
               "al_snow",
               "albert",
@@ -1587,17 +1861,41 @@
             },
             {
              "type": "object",
-             "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+             "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
              "minProperties": 1,
              "additionalProperties": false,
              "properties": {
               "id": {
                "type": "string"
               },
+              "who": {
+               "type": "string"
+              },
               "game_number": {
                "type": [
                 "string",
                 "integer"
+               ]
+              },
+              "attire": {
+               "type": "integer",
+               "minimum": 1,
+               "maximum": 4
+              },
+              "costume": {
+               "type": "integer",
+               "minimum": 0,
+               "maximum": 3
+              },
+              "control": {
+               "enum": [
+                "player",
+                "p1",
+                "p2",
+                "p3",
+                "p4",
+                "cpu",
+                "ai"
                ]
               }
              }
@@ -1630,7 +1928,7 @@
        },
        "arena": {
         "type": "string",
-        "description": "An arena's name, any capitals.",
+        "description": "An arena's name or string ID, any capitals.",
         "examples": [
          "RAW IS WAR",
          "NO MERCY",
@@ -1684,6 +1982,13 @@
          "world"
         ]
        },
+       "commit_title": {
+        "type": [
+         "boolean",
+         "string"
+        ],
+        "description": "Optional: commit championship result to save."
+       },
        "location": {
         "enum": [
          "boiler room",
@@ -1691,6 +1996,40 @@
          "pool hall",
          "ring"
         ]
+       },
+       "lumberjacks": {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 28
+       },
+       "elimination": {
+        "type": "boolean"
+       },
+       "rumble_order": {
+        "enum": [
+         "fixed",
+         "random"
+        ]
+       },
+       "player_entry": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 30
+       },
+       "entrants": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 30
+       },
+       "in_ring": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 30
+       },
+       "interval": {
+        "type": "integer",
+        "minimum": 5,
+        "maximum": 120
        },
        "runins": {
         "type": "array",
@@ -1704,7 +2043,7 @@
            "oneOf": [
             {
              "type": "string",
-             "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+             "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
              "examples": [
               "al_snow",
               "albert",
@@ -1814,11 +2153,14 @@
             },
             {
              "type": "object",
-             "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+             "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
              "minProperties": 1,
              "additionalProperties": false,
              "properties": {
               "id": {
+               "type": "string"
+              },
+              "who": {
                "type": "string"
               },
               "game_number": {
@@ -1826,10 +2168,41 @@
                 "string",
                 "integer"
                ]
+              },
+              "attire": {
+               "type": "integer",
+               "minimum": 1,
+               "maximum": 4
+              },
+              "costume": {
+               "type": "integer",
+               "minimum": 0,
+               "maximum": 3
+              },
+              "control": {
+               "enum": [
+                "player",
+                "p1",
+                "p2",
+                "p3",
+                "p4",
+                "cpu",
+                "ai"
+               ]
               }
              }
             }
            ]
+          },
+          "attire": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 4
+          },
+          "costume": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 3
           },
           "helps": {
            "enum": [
@@ -1931,7 +2304,7 @@
                 "oneOf": [
                  {
                   "type": "string",
-                  "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+                  "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
                   "examples": [
                    "al_snow",
                    "albert",
@@ -2041,17 +2414,41 @@
                  },
                  {
                   "type": "object",
-                  "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+                  "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
                   "minProperties": 1,
                   "additionalProperties": false,
                   "properties": {
                    "id": {
                     "type": "string"
                    },
+                   "who": {
+                    "type": "string"
+                   },
                    "game_number": {
                     "type": [
                      "string",
                      "integer"
+                    ]
+                   },
+                   "attire": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                   },
+                   "costume": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                   },
+                   "control": {
+                    "enum": [
+                     "player",
+                     "p1",
+                     "p2",
+                     "p3",
+                     "p4",
+                     "cpu",
+                     "ai"
                     ]
                    }
                   }
@@ -2068,7 +2465,7 @@
                   "oneOf": [
                    {
                     "type": "string",
-                    "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+                    "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
                     "examples": [
                      "al_snow",
                      "albert",
@@ -2178,17 +2575,41 @@
                    },
                    {
                     "type": "object",
-                    "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+                    "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
                     "minProperties": 1,
                     "additionalProperties": false,
                     "properties": {
                      "id": {
                       "type": "string"
                      },
+                     "who": {
+                      "type": "string"
+                     },
                      "game_number": {
                       "type": [
                        "string",
                        "integer"
+                      ]
+                     },
+                     "attire": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4
+                     },
+                     "costume": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                     },
+                     "control": {
+                      "enum": [
+                       "player",
+                       "p1",
+                       "p2",
+                       "p3",
+                       "p4",
+                       "cpu",
+                       "ai"
                       ]
                      }
                     }
@@ -2243,6 +2664,16 @@
                     "maximum": 60
                    }
                   ]
+                 },
+                 "attire": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                 },
+                 "costume": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3
                  },
                  "mark": {
                   "type": "integer"
@@ -2343,7 +2774,7 @@
          "oneOf": [
           {
            "type": "string",
-           "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+           "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
            "examples": [
             "al_snow",
             "albert",
@@ -2453,17 +2884,41 @@
           },
           {
            "type": "object",
-           "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+           "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
            "minProperties": 1,
            "additionalProperties": false,
            "properties": {
             "id": {
              "type": "string"
             },
+            "who": {
+             "type": "string"
+            },
             "game_number": {
              "type": [
               "string",
               "integer"
+             ]
+            },
+            "attire": {
+             "type": "integer",
+             "minimum": 1,
+             "maximum": 4
+            },
+            "costume": {
+             "type": "integer",
+             "minimum": 0,
+             "maximum": 3
+            },
+            "control": {
+             "enum": [
+              "player",
+              "p1",
+              "p2",
+              "p3",
+              "p4",
+              "cpu",
+              "ai"
              ]
             }
            }
@@ -2480,7 +2935,7 @@
            "oneOf": [
             {
              "type": "string",
-             "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+             "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
              "examples": [
               "al_snow",
               "albert",
@@ -2590,17 +3045,41 @@
             },
             {
              "type": "object",
-             "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+             "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
              "minProperties": 1,
              "additionalProperties": false,
              "properties": {
               "id": {
                "type": "string"
               },
+              "who": {
+               "type": "string"
+              },
               "game_number": {
                "type": [
                 "string",
                 "integer"
+               ]
+              },
+              "attire": {
+               "type": "integer",
+               "minimum": 1,
+               "maximum": 4
+              },
+              "costume": {
+               "type": "integer",
+               "minimum": 0,
+               "maximum": 3
+              },
+              "control": {
+               "enum": [
+                "player",
+                "p1",
+                "p2",
+                "p3",
+                "p4",
+                "cpu",
+                "ai"
                ]
               }
              }
@@ -2655,6 +3134,16 @@
              "maximum": 60
             }
            ]
+          },
+          "attire": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 4
+          },
+          "costume": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 3
           },
           "mark": {
            "type": "integer"
@@ -2736,132 +3225,771 @@
      "tron": {
       "oneOf": [
        {
-        "type": "string",
-        "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
-        "examples": [
-         "al_snow",
-         "albert",
-         "andre_the_giant",
-         "big_boss_man",
-         "big_show",
-         "booker_t",
-         "booker_t_b",
-         "bradshaw",
-         "bret_hart",
-         "bret_hart_b",
-         "british_bulldog",
-         "buh_buh_ray_dudley",
-         "bull_buchanan",
-         "cactus_jack",
-         "chris_benoit",
-         "chris_jericho",
-         "christian",
-         "chyna",
-         "crash",
-         "d_von_dudley",
-         "dean_malenko",
-         "dlo_brown",
-         "droz",
-         "earl_hebner",
-         "eddie_guerrero",
-         "edge",
-         "eric_bischoff",
-         "essa_rios",
-         "faarooq",
-         "funaki",
-         "gangrel",
-         "godfather",
-         "goldberg",
-         "grand_master_sexay",
-         "hardcore_holly",
-         "ho",
-         "hollywood_hogan",
-         "ivory",
-         "jeff_hardy",
-         "jeff_jarrett",
-         "jim_neidhart",
-         "jim_ross",
-         "joey_abs",
-         "kane",
-         "ken_shamrock",
-         "kevin_nash",
-         "kurt_angle",
-         "lex_luger",
-         "linda_mcmahon",
-         "lita",
-         "mae_young",
-         "mankind",
-         "mark_henry",
-         "matt_hardy",
-         "mick_foley",
-         "mideon",
-         "mosh",
-         "mr_ass",
-         "mr_perfect",
-         "perry_saturn",
-         "pete_gas",
-         "randy_savage",
-         "randy_savage_b",
-         "raven",
-         "rey_mysterio",
-         "rey_mysterio_b",
-         "rick_steiner",
-         "rikishi",
-         "road_dogg",
-         "roddy_piper",
-         "rodney",
-         "scott_hall",
-         "scott_steiner",
-         "scott_steiner_b",
-         "scotty_too_hotty",
-         "shane_mcmahon",
-         "shawn_michaels",
-         "stephanie_mcmahon",
-         "steve_austin",
-         "steve_blackman",
-         "steven_richards",
-         "stevie_ray",
-         "stevie_ray_b",
-         "sting",
-         "taka_michinoku",
-         "tazz",
-         "terri",
-         "test",
-         "the_blue_meanie",
-         "the_giant",
-         "the_kat",
-         "the_rock",
-         "thrasher",
-         "tiger_ali_singh",
-         "tori",
-         "triple_h",
-         "trish_stratus",
-         "undertaker",
-         "undertaker_1999",
-         "val_venis",
-         "vince_mcmahon",
-         "viscera",
-         "william_regal",
-         "x_pac"
+        "oneOf": [
+         {
+          "oneOf": [
+           {
+            "type": "string",
+            "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
+            "examples": [
+             "al_snow",
+             "albert",
+             "andre_the_giant",
+             "big_boss_man",
+             "big_show",
+             "booker_t",
+             "booker_t_b",
+             "bradshaw",
+             "bret_hart",
+             "bret_hart_b",
+             "british_bulldog",
+             "buh_buh_ray_dudley",
+             "bull_buchanan",
+             "cactus_jack",
+             "chris_benoit",
+             "chris_jericho",
+             "christian",
+             "chyna",
+             "crash",
+             "d_von_dudley",
+             "dean_malenko",
+             "dlo_brown",
+             "droz",
+             "earl_hebner",
+             "eddie_guerrero",
+             "edge",
+             "eric_bischoff",
+             "essa_rios",
+             "faarooq",
+             "funaki",
+             "gangrel",
+             "godfather",
+             "goldberg",
+             "grand_master_sexay",
+             "hardcore_holly",
+             "ho",
+             "hollywood_hogan",
+             "ivory",
+             "jeff_hardy",
+             "jeff_jarrett",
+             "jim_neidhart",
+             "jim_ross",
+             "joey_abs",
+             "kane",
+             "ken_shamrock",
+             "kevin_nash",
+             "kurt_angle",
+             "lex_luger",
+             "linda_mcmahon",
+             "lita",
+             "mae_young",
+             "mankind",
+             "mark_henry",
+             "matt_hardy",
+             "mick_foley",
+             "mideon",
+             "mosh",
+             "mr_ass",
+             "mr_perfect",
+             "perry_saturn",
+             "pete_gas",
+             "randy_savage",
+             "randy_savage_b",
+             "raven",
+             "rey_mysterio",
+             "rey_mysterio_b",
+             "rick_steiner",
+             "rikishi",
+             "road_dogg",
+             "roddy_piper",
+             "rodney",
+             "scott_hall",
+             "scott_steiner",
+             "scott_steiner_b",
+             "scotty_too_hotty",
+             "shane_mcmahon",
+             "shawn_michaels",
+             "stephanie_mcmahon",
+             "steve_austin",
+             "steve_blackman",
+             "steven_richards",
+             "stevie_ray",
+             "stevie_ray_b",
+             "sting",
+             "taka_michinoku",
+             "tazz",
+             "terri",
+             "test",
+             "the_blue_meanie",
+             "the_giant",
+             "the_kat",
+             "the_rock",
+             "thrasher",
+             "tiger_ali_singh",
+             "tori",
+             "triple_h",
+             "trish_stratus",
+             "undertaker",
+             "undertaker_1999",
+             "val_venis",
+             "vince_mcmahon",
+             "viscera",
+             "william_regal",
+             "x_pac"
+            ]
+           },
+           {
+            "type": "object",
+            "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "who": {
+              "type": "string"
+             },
+             "game_number": {
+              "type": [
+               "string",
+               "integer"
+              ]
+             },
+             "attire": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
+             },
+             "costume": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+             },
+             "control": {
+              "enum": [
+               "player",
+               "p1",
+               "p2",
+               "p3",
+               "p4",
+               "cpu",
+               "ai"
+              ]
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "object",
+          "required": [
+           "who"
+          ],
+          "properties": {
+           "who": {
+            "oneOf": [
+             {
+              "type": "string",
+              "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
+              "examples": [
+               "al_snow",
+               "albert",
+               "andre_the_giant",
+               "big_boss_man",
+               "big_show",
+               "booker_t",
+               "booker_t_b",
+               "bradshaw",
+               "bret_hart",
+               "bret_hart_b",
+               "british_bulldog",
+               "buh_buh_ray_dudley",
+               "bull_buchanan",
+               "cactus_jack",
+               "chris_benoit",
+               "chris_jericho",
+               "christian",
+               "chyna",
+               "crash",
+               "d_von_dudley",
+               "dean_malenko",
+               "dlo_brown",
+               "droz",
+               "earl_hebner",
+               "eddie_guerrero",
+               "edge",
+               "eric_bischoff",
+               "essa_rios",
+               "faarooq",
+               "funaki",
+               "gangrel",
+               "godfather",
+               "goldberg",
+               "grand_master_sexay",
+               "hardcore_holly",
+               "ho",
+               "hollywood_hogan",
+               "ivory",
+               "jeff_hardy",
+               "jeff_jarrett",
+               "jim_neidhart",
+               "jim_ross",
+               "joey_abs",
+               "kane",
+               "ken_shamrock",
+               "kevin_nash",
+               "kurt_angle",
+               "lex_luger",
+               "linda_mcmahon",
+               "lita",
+               "mae_young",
+               "mankind",
+               "mark_henry",
+               "matt_hardy",
+               "mick_foley",
+               "mideon",
+               "mosh",
+               "mr_ass",
+               "mr_perfect",
+               "perry_saturn",
+               "pete_gas",
+               "randy_savage",
+               "randy_savage_b",
+               "raven",
+               "rey_mysterio",
+               "rey_mysterio_b",
+               "rick_steiner",
+               "rikishi",
+               "road_dogg",
+               "roddy_piper",
+               "rodney",
+               "scott_hall",
+               "scott_steiner",
+               "scott_steiner_b",
+               "scotty_too_hotty",
+               "shane_mcmahon",
+               "shawn_michaels",
+               "stephanie_mcmahon",
+               "steve_austin",
+               "steve_blackman",
+               "steven_richards",
+               "stevie_ray",
+               "stevie_ray_b",
+               "sting",
+               "taka_michinoku",
+               "tazz",
+               "terri",
+               "test",
+               "the_blue_meanie",
+               "the_giant",
+               "the_kat",
+               "the_rock",
+               "thrasher",
+               "tiger_ali_singh",
+               "tori",
+               "triple_h",
+               "trish_stratus",
+               "undertaker",
+               "undertaker_1999",
+               "val_venis",
+               "vince_mcmahon",
+               "viscera",
+               "william_regal",
+               "x_pac"
+              ]
+             },
+             {
+              "type": "object",
+              "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
+              "minProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+               "id": {
+                "type": "string"
+               },
+               "who": {
+                "type": "string"
+               },
+               "game_number": {
+                "type": [
+                 "string",
+                 "integer"
+                ]
+               },
+               "attire": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+               },
+               "costume": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+               },
+               "control": {
+                "enum": [
+                 "player",
+                 "p1",
+                 "p2",
+                 "p3",
+                 "p4",
+                 "cpu",
+                 "ai"
+                ]
+               }
+              }
+             }
+            ]
+           },
+           "do": {
+            "oneOf": [
+             {
+              "enum": [
+               "arms up",
+               "bring it",
+               "down",
+               "drink",
+               "entrance",
+               "fall",
+               "fist up",
+               "get up",
+               "hold out mic",
+               "hurt",
+               "interview",
+               "laugh",
+               "mic",
+               "point",
+               "punch",
+               "rub face",
+               "run",
+               "shout",
+               "shrug",
+               "stand",
+               "swing",
+               "tag entrance",
+               "talk",
+               "taunt",
+               "taunt 1",
+               "taunt 2",
+               "taunt 3",
+               "taunt 4",
+               "turn away",
+               "walk",
+               "win taunt"
+              ]
+             },
+             {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 60
+             }
+            ]
+           },
+           "attire": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+           },
+           "costume": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+           }
+          },
+          "additionalProperties": false
+         }
         ]
        },
        {
-        "type": "object",
-        "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
-        "minProperties": 1,
-        "additionalProperties": false,
-        "properties": {
-         "id": {
-          "type": "string"
-         },
-         "game_number": {
-          "type": [
-           "string",
-           "integer"
-          ]
-         }
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 8,
+        "items": {
+         "oneOf": [
+          {
+           "oneOf": [
+            {
+             "type": "string",
+             "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
+             "examples": [
+              "al_snow",
+              "albert",
+              "andre_the_giant",
+              "big_boss_man",
+              "big_show",
+              "booker_t",
+              "booker_t_b",
+              "bradshaw",
+              "bret_hart",
+              "bret_hart_b",
+              "british_bulldog",
+              "buh_buh_ray_dudley",
+              "bull_buchanan",
+              "cactus_jack",
+              "chris_benoit",
+              "chris_jericho",
+              "christian",
+              "chyna",
+              "crash",
+              "d_von_dudley",
+              "dean_malenko",
+              "dlo_brown",
+              "droz",
+              "earl_hebner",
+              "eddie_guerrero",
+              "edge",
+              "eric_bischoff",
+              "essa_rios",
+              "faarooq",
+              "funaki",
+              "gangrel",
+              "godfather",
+              "goldberg",
+              "grand_master_sexay",
+              "hardcore_holly",
+              "ho",
+              "hollywood_hogan",
+              "ivory",
+              "jeff_hardy",
+              "jeff_jarrett",
+              "jim_neidhart",
+              "jim_ross",
+              "joey_abs",
+              "kane",
+              "ken_shamrock",
+              "kevin_nash",
+              "kurt_angle",
+              "lex_luger",
+              "linda_mcmahon",
+              "lita",
+              "mae_young",
+              "mankind",
+              "mark_henry",
+              "matt_hardy",
+              "mick_foley",
+              "mideon",
+              "mosh",
+              "mr_ass",
+              "mr_perfect",
+              "perry_saturn",
+              "pete_gas",
+              "randy_savage",
+              "randy_savage_b",
+              "raven",
+              "rey_mysterio",
+              "rey_mysterio_b",
+              "rick_steiner",
+              "rikishi",
+              "road_dogg",
+              "roddy_piper",
+              "rodney",
+              "scott_hall",
+              "scott_steiner",
+              "scott_steiner_b",
+              "scotty_too_hotty",
+              "shane_mcmahon",
+              "shawn_michaels",
+              "stephanie_mcmahon",
+              "steve_austin",
+              "steve_blackman",
+              "steven_richards",
+              "stevie_ray",
+              "stevie_ray_b",
+              "sting",
+              "taka_michinoku",
+              "tazz",
+              "terri",
+              "test",
+              "the_blue_meanie",
+              "the_giant",
+              "the_kat",
+              "the_rock",
+              "thrasher",
+              "tiger_ali_singh",
+              "tori",
+              "triple_h",
+              "trish_stratus",
+              "undertaker",
+              "undertaker_1999",
+              "val_venis",
+              "vince_mcmahon",
+              "viscera",
+              "william_regal",
+              "x_pac"
+             ]
+            },
+            {
+             "type": "object",
+             "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
+             "minProperties": 1,
+             "additionalProperties": false,
+             "properties": {
+              "id": {
+               "type": "string"
+              },
+              "who": {
+               "type": "string"
+              },
+              "game_number": {
+               "type": [
+                "string",
+                "integer"
+               ]
+              },
+              "attire": {
+               "type": "integer",
+               "minimum": 1,
+               "maximum": 4
+              },
+              "costume": {
+               "type": "integer",
+               "minimum": 0,
+               "maximum": 3
+              },
+              "control": {
+               "enum": [
+                "player",
+                "p1",
+                "p2",
+                "p3",
+                "p4",
+                "cpu",
+                "ai"
+               ]
+              }
+             }
+            }
+           ]
+          },
+          {
+           "type": "object",
+           "required": [
+            "who"
+           ],
+           "properties": {
+            "who": {
+             "oneOf": [
+              {
+               "type": "string",
+               "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
+               "examples": [
+                "al_snow",
+                "albert",
+                "andre_the_giant",
+                "big_boss_man",
+                "big_show",
+                "booker_t",
+                "booker_t_b",
+                "bradshaw",
+                "bret_hart",
+                "bret_hart_b",
+                "british_bulldog",
+                "buh_buh_ray_dudley",
+                "bull_buchanan",
+                "cactus_jack",
+                "chris_benoit",
+                "chris_jericho",
+                "christian",
+                "chyna",
+                "crash",
+                "d_von_dudley",
+                "dean_malenko",
+                "dlo_brown",
+                "droz",
+                "earl_hebner",
+                "eddie_guerrero",
+                "edge",
+                "eric_bischoff",
+                "essa_rios",
+                "faarooq",
+                "funaki",
+                "gangrel",
+                "godfather",
+                "goldberg",
+                "grand_master_sexay",
+                "hardcore_holly",
+                "ho",
+                "hollywood_hogan",
+                "ivory",
+                "jeff_hardy",
+                "jeff_jarrett",
+                "jim_neidhart",
+                "jim_ross",
+                "joey_abs",
+                "kane",
+                "ken_shamrock",
+                "kevin_nash",
+                "kurt_angle",
+                "lex_luger",
+                "linda_mcmahon",
+                "lita",
+                "mae_young",
+                "mankind",
+                "mark_henry",
+                "matt_hardy",
+                "mick_foley",
+                "mideon",
+                "mosh",
+                "mr_ass",
+                "mr_perfect",
+                "perry_saturn",
+                "pete_gas",
+                "randy_savage",
+                "randy_savage_b",
+                "raven",
+                "rey_mysterio",
+                "rey_mysterio_b",
+                "rick_steiner",
+                "rikishi",
+                "road_dogg",
+                "roddy_piper",
+                "rodney",
+                "scott_hall",
+                "scott_steiner",
+                "scott_steiner_b",
+                "scotty_too_hotty",
+                "shane_mcmahon",
+                "shawn_michaels",
+                "stephanie_mcmahon",
+                "steve_austin",
+                "steve_blackman",
+                "steven_richards",
+                "stevie_ray",
+                "stevie_ray_b",
+                "sting",
+                "taka_michinoku",
+                "tazz",
+                "terri",
+                "test",
+                "the_blue_meanie",
+                "the_giant",
+                "the_kat",
+                "the_rock",
+                "thrasher",
+                "tiger_ali_singh",
+                "tori",
+                "triple_h",
+                "trish_stratus",
+                "undertaker",
+                "undertaker_1999",
+                "val_venis",
+                "vince_mcmahon",
+                "viscera",
+                "william_regal",
+                "x_pac"
+               ]
+              },
+              {
+               "type": "object",
+               "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
+               "minProperties": 1,
+               "additionalProperties": false,
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "who": {
+                 "type": "string"
+                },
+                "game_number": {
+                 "type": [
+                  "string",
+                  "integer"
+                 ]
+                },
+                "attire": {
+                 "type": "integer",
+                 "minimum": 1,
+                 "maximum": 4
+                },
+                "costume": {
+                 "type": "integer",
+                 "minimum": 0,
+                 "maximum": 3
+                },
+                "control": {
+                 "enum": [
+                  "player",
+                  "p1",
+                  "p2",
+                  "p3",
+                  "p4",
+                  "cpu",
+                  "ai"
+                 ]
+                }
+               }
+              }
+             ]
+            },
+            "do": {
+             "oneOf": [
+              {
+               "enum": [
+                "arms up",
+                "bring it",
+                "down",
+                "drink",
+                "entrance",
+                "fall",
+                "fist up",
+                "get up",
+                "hold out mic",
+                "hurt",
+                "interview",
+                "laugh",
+                "mic",
+                "point",
+                "punch",
+                "rub face",
+                "run",
+                "shout",
+                "shrug",
+                "stand",
+                "swing",
+                "tag entrance",
+                "talk",
+                "taunt",
+                "taunt 1",
+                "taunt 2",
+                "taunt 3",
+                "taunt 4",
+                "turn away",
+                "walk",
+                "win taunt"
+               ]
+              },
+              {
+               "type": "integer",
+               "minimum": 0,
+               "maximum": 60
+              }
+             ]
+            },
+            "attire": {
+             "type": "integer",
+             "minimum": 1,
+             "maximum": 4
+            },
+            "costume": {
+             "type": "integer",
+             "minimum": 0,
+             "maximum": 3
+            }
+           },
+           "additionalProperties": false
+          }
+         ]
         }
        }
+      ]
+     },
+     "tron_mode": {
+      "enum": [
+       "live",
+       "video",
+       "stage"
       ]
      },
      "commentary": {
@@ -2874,7 +4002,7 @@
       "oneOf": [
        {
         "type": "string",
-        "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+        "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
         "examples": [
          "al_snow",
          "albert",
@@ -2984,17 +4112,41 @@
        },
        {
         "type": "object",
-        "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+        "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
         "minProperties": 1,
         "additionalProperties": false,
         "properties": {
          "id": {
           "type": "string"
          },
+         "who": {
+          "type": "string"
+         },
          "game_number": {
           "type": [
            "string",
            "integer"
+          ]
+         },
+         "attire": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+         },
+         "costume": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+         },
+         "control": {
+          "enum": [
+           "player",
+           "p1",
+           "p2",
+           "p3",
+           "p4",
+           "cpu",
+           "ai"
           ]
          }
         }
@@ -3054,7 +4206,7 @@
       "oneOf": [
        {
         "type": "string",
-        "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+        "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
         "examples": [
          "al_snow",
          "albert",
@@ -3164,17 +4316,41 @@
        },
        {
         "type": "object",
-        "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+        "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
         "minProperties": 1,
         "additionalProperties": false,
         "properties": {
          "id": {
           "type": "string"
          },
+         "who": {
+          "type": "string"
+         },
          "game_number": {
           "type": [
            "string",
            "integer"
+          ]
+         },
+         "attire": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+         },
+         "costume": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+         },
+         "control": {
+          "enum": [
+           "player",
+           "p1",
+           "p2",
+           "p3",
+           "p4",
+           "cpu",
+           "ai"
           ]
          }
         }
@@ -3219,7 +4395,7 @@
         "oneOf": [
          {
           "type": "string",
-          "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+          "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
           "examples": [
            "al_snow",
            "albert",
@@ -3329,17 +4505,41 @@
          },
          {
           "type": "object",
-          "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+          "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
           "minProperties": 1,
           "additionalProperties": false,
           "properties": {
            "id": {
             "type": "string"
            },
+           "who": {
+            "type": "string"
+           },
            "game_number": {
             "type": [
              "string",
              "integer"
+            ]
+           },
+           "attire": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+           },
+           "costume": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+           },
+           "control": {
+            "enum": [
+             "player",
+             "p1",
+             "p2",
+             "p3",
+             "p4",
+             "cpu",
+             "ai"
             ]
            }
           }
@@ -3352,7 +4552,7 @@
          "oneOf": [
           {
            "type": "string",
-           "description": "A role (player, partner, champion, champion2, or one of \"cast\") or a Superstar's string ID (\"the_rock\", a wrestler folder's name).",
+           "description": "A role (player, partner, champion, champion2, or one of \"cast\"), a Superstar's string ID (\"the_rock\"), or optional attire suffix (\"the_rock#2\").",
            "examples": [
             "al_snow",
             "albert",
@@ -3462,17 +4662,41 @@
           },
           {
            "type": "object",
-           "description": "A Superstar by his string ID and his game number: the number when it is his, else the string ID.",
+           "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
            "minProperties": 1,
            "additionalProperties": false,
            "properties": {
             "id": {
              "type": "string"
             },
+            "who": {
+             "type": "string"
+            },
             "game_number": {
              "type": [
               "string",
               "integer"
+             ]
+            },
+            "attire": {
+             "type": "integer",
+             "minimum": 1,
+             "maximum": 4
+            },
+            "costume": {
+             "type": "integer",
+             "minimum": 0,
+             "maximum": 3
+            },
+            "control": {
+             "enum": [
+              "player",
+              "p1",
+              "p2",
+              "p3",
+              "p4",
+              "cpu",
+              "ai"
              ]
             }
            }
@@ -3590,9 +4814,54 @@
    "type": "object",
    "description": "Variables: a number sets it, \"+1\" / \"-1\" adds. Roles: another role (\"rival\": \"partner\") or a Superstar.",
    "additionalProperties": {
-    "type": [
-     "integer",
-     "string"
+    "oneOf": [
+     {
+      "type": "integer"
+     },
+     {
+      "type": "string"
+     },
+     {
+      "type": "object",
+      "description": "A Superstar reference with optional attire (1..4) / costume (0..3) and optional per-slot control.",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "who": {
+        "type": "string"
+       },
+       "game_number": {
+        "type": [
+         "string",
+         "integer"
+        ]
+       },
+       "attire": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4
+       },
+       "costume": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3
+       },
+       "control": {
+        "enum": [
+         "player",
+         "p1",
+         "p2",
+         "p3",
+         "p4",
+         "cpu",
+         "ai"
+        ]
+       }
+      }
+     }
     ]
    }
   }

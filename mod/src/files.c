@@ -87,6 +87,7 @@ static const ExtPhoto ext_photos[] = {
 // (A folder wrestler's photo: its palette, then its picture. roster.c)
 const u8* roster_folder_photo(int photo);
 const u8* roster_stock_photo_pic(int photo);   // (folderdata 2026-11-26: a built-in's own folder's photo -- roster.c)
+#ifdef ARCADE_TEST
 static const u8* photo_tlut(int p) {
     { const u8* mine = roster_folder_photo(p); if (mine) return mine; }
     { const u8* his = roster_stock_photo_pic(p); if (his) return his; }
@@ -107,7 +108,7 @@ static const u8 ci4_header[8] = { 0x3F, 0x3F, 0x00, 0x20, 0x00, 0x00, 0x06, 0x06
 // The mod's own files (not an arena folder's, nor a folder wrestler's model's): file -> its size and a writer (0: not one
 // of ours). (2026-11-13, filepool: apart from ext_file below, so files_pool_send can ask it which numbers are taken.)
 static u32 ext_file_own(u32 file, u32 dest) {
-    { u32 n = announce_file(file, dest); if (n) return n; }   // the announcers' chairs (announce.c)
+    { u32 n = plat_announce_file(file, dest); if (n) return n; }   // the announcers' chairs (the exe's: native_announce.cpp)
     { extern u32 storylist_file(u32 file, u32 dest); u32 n = storylist_file(file, dest); if (n) return n; }   // Custom Story's labels (logic.c)
     { int p = -1, part = 0;   // (a photo's file: 0 its TEX, 1 its palette, 2 its picture -- photos 100-127, then 128-255)
       if (file >= FILE_PHOTO_TEX(PHOTO_EXT0) && file < FILE_PHOTO_TEX(PHOTO_EXT0 + PHOTO_EXT_N)) p = PHOTO_EXT0 + (int)(file - FILE_PHOTO_TEX(PHOTO_EXT0));
@@ -144,35 +145,30 @@ static u32 ext_file_own(u32 file, u32 dest) {
     }
     return parts_file(file, dest);    // the new body parts' (parts.c)
 }
+#endif
 
 // ---- the numbers no file has, for folder wrestlers' models (2026-11-13, filepool) -------------------------------------
-// The exe gives a folder wrestler's model files game numbers only while the game loads that model (exe
-// arcade_wrestlers.cpp: "game file numbers, held only while a model loads"), from every number below 0x8000 that no other
-// file has. This file map is the one place that knows which those are: the blocks between the files above, each number
-// asked of them once more (files_pool_send) so a block can never take a file that's there.
-//   Left out: 0x4C03-0x4DFF (photos 100-127, two list labels, No Mercy Plus's body parts -- whose tables name numbers
-// that aren't all in the lists here: a palette's picture is its number + 1), the WrestleMania 2000 / Revenge pack, the
-// folder arenas' labels (arena.c FOLDER_LABEL_FILE0 0x7000 + FOLDER_ARENAS_MAX 233), photos 128-255 and FILES_END itself.
-// The story list's labels and the Rumble captions (logic.c FILE_STORY_LABEL0 0x4E00, 32 + 3) are in the first block and
-// taken out by the check.
 #define POOL_RANGES_MAX 64
 static const u32 pool_blocks[][2] = {
     { 0x4E00u, WMP_FILE0 },
     { WMP_FILE0 + WMP_FILES_N, 0x7000u },
-    { 0x7000u + 233u, FILE_PHOTO2_TEX(PHOTO_EXT2) },
+    { 0x7000u + 233u, 0x7100u },
+    { 0x7100u + 6u * 233u, FILE_PHOTO2_TEX(PHOTO_EXT2) },
     { FILE_PHOTO2_CI4(PHOTO_EXT2 + PHOTO_EXT2_N - 1) + 1u, FILES_END },
 };
+u32 dbg_pool_taken;           // (numbers of the blocks that a file already has: the check took them out)
+extern void plat_files_pool_send(void);
+extern u32 plat_files_ext_read(u32 file, u32 dest);
+void files_share(void);
+#ifdef ARCADE_TEST
 static int files_in_pool(u32 file) {
     for (u32 b = 0; b < sizeof pool_blocks / sizeof pool_blocks[0]; b++)
         if (file >= pool_blocks[b][0] && file < pool_blocks[b][1]) return 1;
     return 0;
 }
 static u32 pool_ranges[2 * POOL_RANGES_MAX] __attribute__((aligned(8)));
-u32 dbg_pool_taken;           // (numbers of the blocks that a file already has: the check took them out)
 extern void plat_wrestler_file_pool(u32 ranges, u32 count);
 extern u32 arena_file(u32 file, u32 dest);
-// Tells the exe the pool: the blocks, less every number a file of the mod's or an arena folder's has. Once, before the
-// first folder model (parts.c).
 void files_pool_send(void) {
     u32 n = 0;
     dbg_pool_taken = 0;
@@ -190,8 +186,6 @@ void files_pool_send(void) {
     plat_wrestler_file_pool((u32)pool_ranges, n);
 }
 
-// file -> its size and a writer (0: not one of ours). A number of the pool is a folder wrestler's model's while the game
-// loads it, before anything else (2026-11-13, filepool: an arena folder's files.bin could otherwise name one).
 static u32 ext_file(u32 file, u32 dest) {
     if (files_in_pool(file)) {
         extern u32 plat_wrestler_file(u32 file, u32 dest);
@@ -202,11 +196,51 @@ static u32 ext_file(u32 file, u32 dest) {
     return ext_file_own(file, dest);
 }
 
-// (2026-11-12, handlers) One of the added files by number, for parts.c's QA twin check: its size, and the file at dest.
 u32 files_ext_read(u32 file, u32 dest) { return file >= FILES_N ? ext_file(file & 0xFFFFu, dest) : 0; }
+#else
+void files_pool_send(void) { files_share(); plat_files_pool_send(); }
+u32 files_ext_read(u32 file, u32 dest) { files_share(); return plat_files_ext_read(file, dest); }
+#endif
+
+// On PC, func_80003C94 (files_read) runs natively in exe/WWFNoMercyRecomp/src/main/native/native_files.cpp.
+extern void plat_files_share(u32 ptrs);
+extern void parts_files_share_fill(u32* ptrs);
+extern void storylist_files_share_fill(u32* ptrs);
+extern void roster_files_share_fill(u32* ptrs);
+extern void media_files_share_fill(u32* ptrs);
+static u32 files_share_ptrs[82] __attribute__((aligned(8)));
+static int files_shared;
+void files_share(void) {
+    if (files_shared) return;
+    files_shared = 1;
+    files_share_ptrs[0]  = (u32)ext_photos;
+    files_share_ptrs[1]  = (u32)(sizeof ext_photos / sizeof ext_photos[0]);
+    files_share_ptrs[2]  = (u32)sizeof(ext_photos[0]);
+    files_share_ptrs[3]  = (u32)nm_photos;
+    files_share_ptrs[4]  = NM_PHOTOS_N;
+    files_share_ptrs[5]  = (u32)sizeof(nm_photos[0]);
+    files_share_ptrs[6]  = WMP_FILE0;
+    files_share_ptrs[7]  = WMP_FILES_N;
+    files_share_ptrs[8]  = (u32)wmp_files;
+    files_share_ptrs[9]  = (u32)pool_blocks;
+    files_share_ptrs[10] = (u32)(sizeof pool_blocks / sizeof pool_blocks[0]);
+    parts_files_share_fill(files_share_ptrs);
+    storylist_files_share_fill(files_share_ptrs);
+    roster_files_share_fill(files_share_ptrs);
+    media_files_share_fill(files_share_ptrs);
+    files_share_ptrs[79] = RMA_FIRST;
+    files_share_ptrs[80] = RMA_FILES_N;
+    files_share_ptrs[81] = (u32)&dbg_pool_taken;
+    plat_files_share((u32)files_share_ptrs);
+#ifndef ARCADE_TEST
+    { extern void roster_share(void); roster_share(); }
+#endif
+}
 
 // func_80003BD0(info, file): { ROM start, ROM end, size, packed size (0: not packed) }
+#ifdef ARCADE_TEST
 void files_info(u32 info, u32 file) {
+    files_share();
     file &= 0xFFFFu;
     if (file >= FILES_N) {
         u32 n = ext_file(file, 0);
@@ -232,6 +266,8 @@ void files_info(u32 info, u32 file) {
     RD32(info + 8) = size;
     RD32(info + 12) = (start & 1u) ? RD32(info + 4) - RD32(info) : 0;
 }
+#endif
+#ifdef ARCADE_TEST
 // func_80003C94(info, file, dest): the file read into dest
 u32 files_read(u32 info, u32 file, u32 dest) {
     u32 i[4];
@@ -260,3 +296,6 @@ u32 files_read(u32 info, u32 file, u32 dest) {
     media_file_post();
     return info;
 }
+#else
+u32 files_read(u32 info, u32 file, u32 dest) { files_share(); func_80003C94(info, file, dest); return info; }
+#endif

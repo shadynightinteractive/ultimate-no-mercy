@@ -11,12 +11,12 @@
 // encoder; the same order of operations, the same truncations and clamps), so the bytes are the same: an encoded theme
 // is what the developer's build made.
 //
-// CREDIT (relcheck 2026-11-19; publishing approved by the user on 2026-11-19: "I looked at your list you needed from me and
-// I concur with your recommendations"). Ported from the N64 SDK tools' reconstruction in the Super Mario 64 decompilation,
+// CREDIT (relcheck 2026-11-19; publishing approved on 2026-11-19.)
+// Ported from the N64 SDK tools' reconstruction in the Super Mario 64 decompilation,
 // n64decomp/sm64 (https://github.com/n64decomp/sm64), tools/sdk-tools/tabledesign (tabledesign.c, estimate.c, codebook.c,
 // print.c) and tools/sdk-tools/adpcm (vpredictor.c, vencode.c, quant.c, vdecode.c, sampleio.c) -- released under CC0 1.0
 // Universal. EXCEPT the frame's linear solve (lu_decompose / lu_solve below), which is OUR OWN code (relclean 2026-11-19,
-// the user's decision of 2026-11-19): estimate.c's two routines for it (lud / lubksb) are marked there as derived from
+// a project decision of 2026-11-19): estimate.c's two routines for it (lud / lubksb) are marked there as derived from
 // Numerical Recipes in C, whose licence restricts redistributing its code, so they were rewritten from the mathematics (an LU
 // factorisation with partial pivoting and its substitutions), not from that code -- same results, every theme the same bytes.
 // See CREDITS.md at the repository's root.
@@ -56,7 +56,10 @@ inline int32_t cvt_i32(double x) {
 inline int16_t low16(int32_t v) { return (int16_t)(uint16_t)(uint32_t)v; }
 // 32-bit integer sums and products wrap around (what the tools' int arithmetic does on the machine).
 inline int32_t wadd(int32_t a, int32_t b) { return (int32_t)((uint32_t)a + (uint32_t)b); }
+// 32-bit subtraction that wraps, as the reference encoder's integer
+// arithmetic does.
 inline int32_t wsub(int32_t a, int32_t b) { return (int32_t)((uint32_t)a - (uint32_t)b); }
+// 32-bit multiplication that wraps.
 inline int32_t wmul(int32_t a, int32_t b) { return (int32_t)((uint32_t)a * (uint32_t)b); }
 
 // =====================================================================================================================
@@ -421,6 +424,8 @@ void clamp16(float* e, int32_t* ie) {
 }
 
 // quant.c clip
+// Clamps a quantised value to the range from llevel to ulevel, as the
+// reference encoder does.
 int32_t clip(int32_t ix, int32_t llevel, int32_t ulevel) {
     if (ix < llevel) return llevel;
     if (ix > ulevel) return ulevel;
@@ -606,6 +611,9 @@ std::vector<int16_t> vadpcm_decode(const Bytes& data, const Bytes& book, size_t 
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+// Command-line test for the encoder and decoder: encodes a raw PCM file or
+// decodes one, for comparison with the reference tools. Returns 2 for bad
+// usage and 1 on an error.
 int main(int argc, char** argv) {
     try {
         std::string cmd = argc > 1 ? argv[1] : "";

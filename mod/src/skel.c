@@ -22,6 +22,10 @@
 #include "gamefn.h"
 #include "skel.h"
 
+// (native migration: func_80015D8C, func_80014F5C, func_80014E44, func_80016464 run natively in
+//  exe/WWFNoMercyRecomp/src/main/native/native_skel.cpp. Legacy MIPS bodies kept under ARCADE_TEST
+//  for mod/test/hooks_test.c and mod/gen/checkskel.py.)
+#ifdef ARCADE_TEST
 GAMEFN(void, func_8000C58C, 0x8000C58Cu, (u32 bone, u32 part, u32 pool, s32 mesh, u32 parent, u32 child, u32 next));
 GAMEFN(void, func_8000D284, 0x8000D284u, (u32 bone, u32 part, u32 first, u32 second));
 GAMEFN(void, func_80015D54, 0x80015D54u, (u32 bone));
@@ -393,18 +397,22 @@ void skel_textures(u32 desc, s32 slot, s32 phase) {
     func_80036710(pal, RD32(PART(20) + 0x24), 0x200);
     func_8000093C(pal);
 }
+#endif
 
 int skel_origin(u32 desc) {
     u32 m = RD32(desc + SKEL_MAGIC_AT);
     return m == SKEL_MAGIC_WM ? SKEL_WM : SKEL_NM;
 }
 
+#ifdef ARCADE_TEST
 // func_80015D8C(descriptor, slot)
 void skel_setup(u32 desc, s32 slot) {
     slot = (s16)slot;
+    hands_wm_reset(slot);
     if (skel_origin(desc) == SKEL_WM) setup_wm(desc, slot);
     else setup_nm(desc, slot);
 }
+#endif
 
 // func_8000CAF8(part, picture file, palette file, at, n, shift, z): a decal put into a part's picture -- its n colours
 // into the part's palette from colour `at` on (2 * at bytes in, 2 * n bytes, up to 256 colours' end), its pixels into
@@ -414,8 +422,23 @@ void skel_setup(u32 desc, s32 slot) {
 // own colours only, the next thing right after -- and the skin's colours went over the end of one of its display lists
 // (2026-10-27: Jeff Jarrett's chest, its list without its end, the renderer drawing it over and over, the game slowing
 // to a stop; QA's write-watch named this). Made before a match, a model's palettes have the 256 colours' room: unchanged.
+#ifndef ARCADE_TEST
+GAMEFN(void, func_8000CAF8, 0x8000CAF8u, (u32 part, s32 tex, s32 pal, s32 at, s32 n, s32 shift, s32 z));
+#endif
 #define HEAP_MARK 0xCAFE4ABEu   // (the game's heap: each block's header ends with it)
 u32 dbg_pal_skipped, dbg_pal_calls, dbg_pal_wm, dbg_pal_room;   // tests: decals not put in; all asked for; of them a ported model's; skipped for room
+static u32 skel_pal_ptrs[3] __attribute__((aligned(8)));
+static int skel_pal_shared;
+extern void plat_skel_pal_share(u32 ptrs);
+void skel_share(void) {
+    if (skel_pal_shared) return;
+    skel_pal_shared = 1;
+    skel_pal_ptrs[0] = (u32)&dbg_pal_skipped;
+    skel_pal_ptrs[1] = (u32)&dbg_pal_calls;
+    skel_pal_ptrs[2] = (u32)&dbg_pal_room;
+    plat_skel_pal_share((u32)skel_pal_ptrs);
+}
+#ifdef ARCADE_TEST
 void pal_group_guard(u32 part, s32 tex, s32 pal, s32 at, s32 n, s32 shift, s32 z) {
     u32 p = RD32(part + 0x24);
     dbg_pal_calls++;
@@ -436,3 +459,4 @@ void pal_group_guard(u32 part, s32 tex, s32 pal, s32 at, s32 n, s32 shift, s32 z
     }
     func_8000CAF8(part, tex, pal, at, n, shift, z);
 }
+#endif

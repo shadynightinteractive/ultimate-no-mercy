@@ -12,7 +12,7 @@ The pipeline has two halves:
    audio-microcode CPU translation.
 2. **Port build** — compile the generated C plus the runtime stack
    (ultramodern + librecomp + RecompFrontend + RT64) with **clang-cl** into
-   `NoMercyRecompiled.exe`.
+   `UltimateNoMercy.exe`.
 
 Like its sisters Revenge and VPW64, there is no `patches/` pipeline yet, so no
 MIPS-capable clang or GNU make is needed — the toolchain list is short.
@@ -130,22 +130,22 @@ PATH for the current shell):
 ```powershell
 . .\tools\env-msvc.ps1
 cmake -S . -B build-msvc -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release
-cmake --build build-msvc --target NoMercyRecompiled
+cmake --build build-msvc --target UltimateNoMercy
 ```
 
-The exe lands at `build-msvc\NoMercyRecompiled.exe`, with `assets/`,
+The exe lands at `build-msvc\UltimateNoMercy.exe`, with `assets/`,
 `recompcontrollerdb.txt`, and the SDL2/DXC DLLs copied next to it — that folder is
 a complete, runnable install.
 
 Build types: `Release` is the shipping configuration (windowed app; stdio goes to
-`%LOCALAPPDATA%\NoMercyRecompiled\NoMercyRecompiled.log`, or launch with
+`%LOCALAPPDATA%\UltimateNoMercy\UltimateNoMercy.log`, or launch with
 `--show-console`); `Debug` keeps the console.
 
 ## 6. Run
 
-Double-click `NoMercyRecompiled.exe`. First run: **Load ROM** → pick your ROM →
+Double-click `UltimateNoMercy.exe`. First run: **Load ROM** → pick your ROM →
 it is validated and stored → **Start Game**. Saves and config live in
-`%LOCALAPPDATA%\NoMercyRecompiled\` (create an empty `portable.txt` next to the
+`%LOCALAPPDATA%\UltimateNoMercy\` (create an empty `portable.txt` next to the
 exe for a portable install).
 
 Dev conveniences:
@@ -153,10 +153,10 @@ Dev conveniences:
 - `WCW_AUTOBOOT=<path|1>` — skip the launcher and boot straight into the game
   (`1` uses the stored ROM).
 - When testing, capture **both** stdio streams
-  (`.\NoMercyRecompiled.exe > out.log 2> err.log`) — recompiler `switch_error`
+  (`.\UltimateNoMercy.exe > out.log 2> err.log`) — recompiler `switch_error`
   aborts print to stdout only.
 - Crash backtraces print RVAs that resolve against `build-msvc\
-  NoMercyRecompiled.map` (always emitted): `python tools\symbolize.py --log <log>`.
+  UltimateNoMercy.map` (always emitted): `python tools\symbolize.py --log <log>`.
 - Env-gated diagnostics: `WCW_HEALTH_LOG=1` (1/s frame-rate + message-queue
   health), `WCW_AUDIO_LOG=1`, `WCW_VI_LOG=1`, plus deeper hunt tooling
   (`WCW2K_WRITEWATCH`, `WCW2K_TASKWATCH`, `WCW2K_VTXLOG`, `WCW2K_MTXLOG`) —

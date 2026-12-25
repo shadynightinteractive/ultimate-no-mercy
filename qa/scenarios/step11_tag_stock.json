@@ -1,0 +1,33 @@
+{
+  "about": "wwe13crowd step 11 (2026-12-02): a tag team's entrance in the full arena -- the partners walk out together (the game's partner walk: path 3), the close shots on the arena's own stage must hold and frame both. A story of two tag matches (qa/stories_test/011_tag_entrance.json): EDGE and CHRISTIAN vs MATT and JEFF HARDY, at RAW IS WAR, then SMACKDOWN; the CPU plays (qa_story 3); screenshots through the entrances",
+  "match": "arcade",
+  "wrestlers": [
+    "EDGE",
+    null
+  ],
+  "matches": 0,
+  "seconds": 300,
+  "shots": 1.0,
+  "options": {
+    "free_play": true,
+    "attract_demos": false,
+    "custom_story": 1,
+    "qa_story": 3
+  },
+  "shot_when": "$c.mode -eq 0 -and $c.screen -eq 42 -and $c.entrance_step -ge 3 -and $c.entrance_step -le 28",
+  "expect": [
+    {
+      "name": "the entrances ran",
+      "when": "any",
+      "check": "mode == 0 and screen == 42 and entrance_step >= 1 and entrance_step <= 29"
+    },
+    {
+      "name": "a match at RAW IS WAR (0)",
+      "when": "any",
+      "check": "mode == -2 and venue == 0"
+    }
+  ],
+  "stories": [
+    "011_tag_entrance.json"
+  ]
+}

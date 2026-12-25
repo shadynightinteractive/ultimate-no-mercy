@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The gameplay A/B's verdicts (modwhole, 2026-11-14; the user's decision "B now, C later").
+"""The gameplay A/B's verdicts (modwhole, 2026-11-14; the decision: option B now, option C later).
 
 A native function the random tester has not proved counts as GAMEPLAY-VERIFIED only if
   (1) it compiles natively under the same flags (it is in mod_native.json's "gameplay": mod_native.py release --whole), and
@@ -13,7 +13,7 @@ The proved tier (mod_native.json's "functions", both seeds) is counted apart, ne
 Reads ab_queue.log (ab_queue.ps1's lines) and each run's ab_<tag>_<mode>_<scenario>.txt beside it (qa.ps1's output, UTF-16).
 Prints the verdicts; --out writes them as JSON (gameplay_verified, ran_but_unverified, never_ran, scenarios).
 
-The replay hook (agent "replay", due 2026-11-15): NM_REPLAY_COMPARE = a command with {a} and {b} for the two runs' folders,
+The replay hook (work item "replay", due 2026-11-15): NM_REPLAY_COMPARE = a command with {a} and {b} for the two runs' folders,
 exit 0 = the same per-frame hashes, 1 = different, anything else = not comparable; without it, two runs that both have
 frame_hashes.txt are compared line by line. No hashes: the verdict says "hashes pending" -- the QA tier only.
 """
@@ -47,13 +47,13 @@ def checks_of(path):
 # (2026-11-15) Not compared: "ram" (all of memory as the PC holds it: the native code's own stack slots differ by design) and "host"
 # (a digest of each host export's index and v0 AFTER the call: a void export leaves v0 as its caller had it, which native and
 # translated callers leave differently -- in the first hash A/B, versus, "host" differed at every other retrace while "host_calls",
-# the pictures, the pad reads and all nine engine structures agreed at all 4,764). Proposed to agent "replay": hash v0 only for an
+# the pictures, the pad reads and all nine engine structures agreed at all 4,764). Proposed to work item "replay": hash v0 only for an
 # export with a result.
 SKIP_COLUMNS = ('ram', 'host')
 
 
 def hash_rows(path):
-    """{retrace: (structure hashes...)} of a replay's hashes.csv (agent "replay"'s nm_replay.cpp format: '#' header lines, a
+    """{retrace: (structure hashes...)} of a replay's hashes.csv (work item "replay"'s nm_replay.cpp format: '#' header lines, a
     column line, then `retrace, pictures, pad_reads, host_calls, host, <one column per structure>, ram`), without the "ram"
     column -- all of memory as the PC holds it, a same-build check: the native code's own stack slots differ there by design."""
     cols, rows = None, {}
@@ -73,7 +73,7 @@ def hash_rows(path):
 def replay_verdict(dir_a, dir_b):
     """'same' / 'different (...)' / 'pending' for two runs' replay hashes (ab_queue.ps1 -Replay: <dir>/hashes.csv): every retrace
     both have, every column but "ram". NM_REPLAY_COMPARE = a command with {a} and {b} (the two hashes.csv) instead: exit 0 the
-    same, 1 different, else not comparable -- e.g. agent "replay"'s tools/replay_diff.py, which also names the member."""
+    same, 1 different, else not comparable -- e.g. work item "replay"'s tools/replay_diff.py, which also names the member."""
     fa, fb = [os.path.join(d, 'hashes.csv') if d else '' for d in (dir_a, dir_b)]
     if not (fa and fb and os.path.exists(fa) and os.path.exists(fb)):
         return 'pending'

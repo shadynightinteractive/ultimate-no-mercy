@@ -280,30 +280,147 @@ def _colors(pal):
         out.append(((v >> 11) << 3, ((v >> 6) & 31) << 3, ((v >> 1) & 31) << 3))
     return out
 def _lum(c): return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
-def rev_fingers(wm_tex, wm_pal, palm_tex, palm_pal):
-    """a Revenge model's finger picture as WrestleMania 2000's (hands.c draws its fingers with WM2000's
-    meshes, whose texture coordinates are laid out for WM2000's finger pictures: Revenge's own, its red
-    creases across where WM2000's knuckles are, came out as orange-and-red striped fists): WM2000's picture
-    (CI8), its colours replaced by the model's own skin, light for light -- each WM2000 colour by the palm's
-    colour at the same place in the order of brightness (pixel for pixel)"""
+def _deep_skin(c, own):
+    if _skin(c): return True
+    if own is None: return False
+    import colorsys
+    r, g, b = c
+    hh, ss, vv = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+    h = hh * 360.0; h = h - 360.0 if h > 345.0 else h
+    h0 = colorsys.rgb_to_hsv(own[0] / 255.0, own[1] / 255.0, own[2] / 255.0)[0] * 360.0
+    h0 = h0 - 360.0 if h0 > 345.0 else h0
+    return ss > 0.78 and vv >= 0.15 and r > b + 25 and 5.0 <= h < 25.0 and abs(h - h0) <= 6.0
+
+def _estimate_got_skin(got):
+    import colorsys
+    def hsv_h(c):
+        h = colorsys.rgb_to_hsv(c[0] / 255.0, c[1] / 255.0, c[2] / 255.0)[0] * 360.0
+        return h - 360.0 if h > 345.0 else h
+    first = lambda c: _skin(c) and 5.0 <= hsv_h(c) < 25.0
+    def scan(strict):
+        fa, fn, ha, hn = [0.0, 0.0, 0.0], 0, [0.0, 0.0, 0.0], 0
+        for k, (m, tex, pal) in got.items():
+            if k < 1 or k >= 20 or k in (4, 5) or not tex or not pal: continue
+            cs = _colors(pal); px = _pix(tex)
+            sk = [cs[i] for i in px if i < len(cs) and (first(cs[i]) if strict else _skin(cs[i]))]
+            frac = len(sk) / max(1, len(px))
+            if frac >= 0.95 and k not in NM_HAND_MESH:
+                for c in sk:
+                    for j in range(3): fa[j] += c[j]
+                fn += len(sk)
+            if frac >= 0.5:
+                for c in sk:
+                    for j in range(3): ha[j] += c[j]
+                hn += len(sk)
+        if fn: return tuple(a / fn for a in fa)
+        if hn: return tuple(a / hn for a in ha)
+        return None
+    own = scan(True)
+    face = None
+    acc, n = [0.0, 0.0, 0.0], 0
+    for k in (4, 5, 20):
+        if k not in got or not got[k][1] or not got[k][2]: continue
+        cs = _colors(got[k][2])
+        for i in _pix(got[k][1]):
+            if i < len(cs) and first(cs[i]):
+                for j in range(3): acc[j] += cs[i][j]
+                n += 1
+    if n >= 150: face = tuple(a / n for a in acc)
+    if own is None and face is not None: own = face
+    if own is None: own = scan(False)
+    return own
+
+def wm_pose0_meshes(kind=2):
+    """WM2000's pose-0 hand meshes (parts 9, 10, 17, 18) from match_ram.bin (kind=2 standard man, 0 woman)"""
+    p = nmp("/home/devbox/work/wmport/wm/match_ram.bin")
+    if not os.path.exists(p): return None
+    wram = open(p, "rb").read()
+    r32 = lambda a: struct.unpack_from(">I", wram, a & 0x7FFFFF)[0]
+    r16 = lambda a: struct.unpack_from(">H", wram, a & 0x7FFFFF)[0]
+    return {
+        9:  wfile(r16(r32(r32(0x80041CAC + 4 * 0) + 4 * kind))),
+        10: wfile(r16(r32(0x80041C5C + 4 * 0))),
+        17: wfile(r16(r32(r32(0x80041CAC + 4 * 1) + 4 * kind))),
+        18: wfile(r16(r32(0x80041C5C + 4 * 1))),
+    }
+
+def rev_fingers(wm_tex, wm_pal, src_tex, src_pal, own=None):
+    """a Revenge/World Tour/VPW64 model's finger picture (part 10 / 18) remapped into WrestleMania 2000's 32x64 CI8
+    finger UV layout:
+      - solid gloves (< 15% skin): 100% non-skin glove colors, zero skin blotches
+      - bare fingers (> 85% skin): 100% clean skin colors
+      - two-tone fingerless / half-taped gloves (15%..85% skin): crisp WM2000 knuckle-band separation (x=0..7 glove,
+        x=8..31 bare fingers, matching WM2000 Undertaker/Shamrock; or mid-finger band x=12..19 for finger-only tape)"""
     w, h = wm_tex[0] + 1, wm_tex[1] + 1
     wpx = wm_tex[8:8 + w * h]
-    wc = _colors(wm_pal); pc = _colors(palm_pal)
-    pw, ph = palm_tex[0] + 1, palm_tex[1] + 1
-    ppx = palm_tex[8:8 + pw * ph]
-    palm = sorted((_lum(pc[i]), pc[i]) for i in ppx)
-    order = sorted(set(wpx), key=lambda i: _lum(wc[i]))
-    count = {i: 0 for i in order}
-    for i in wpx: count[i] += 1
-    newpal = bytearray(wm_pal)
-    seen = 0
-    for i in order:
-        mid = (seen + count[i] / 2) / len(wpx); seen += count[i]
-        r, g, b = palm[min(len(palm) - 1, int(mid * len(palm)))][1]
-        struct.pack_into(">H", newpal, 2 * i, ((r >> 3) << 11) | ((g >> 3) << 6) | ((b >> 3) << 1) | 1)
-    return wm_tex, bytes(newpal)
+    wc = _colors(wm_pal); sc = _colors(src_pal)
+    sw, sh = src_tex[0] + 1, src_tex[1] + 1
+    spx = _pix(src_tex)
+    sc_skin = [_deep_skin(c, own) for c in sc]
+    skin_px, nonskin_px = [], []
+    knuckle_nonskin = knuckle_total = 0
+    for idx, pi in enumerate(spx):
+        if pi >= len(sc): continue
+        c = sc[pi]
+        pl = (_lum(c), c)
+        in_knuckle = ((idx % sw) * 2 >= sw) if sw else False
+        if in_knuckle: knuckle_total += 1
+        if sc_skin[pi]: skin_px.append(pl)
+        else:
+            nonskin_px.append(pl)
+            if in_knuckle: knuckle_nonskin += 1
+    skin_px.sort(); nonskin_px.sort()
+    total_src = len(skin_px) + len(nonskin_px)
+    skin_frac = len(skin_px) / total_src if total_src else 1.0
+    total_count = {}
+    for i in wpx: total_count[i] = total_count.get(i, 0) + 1
+    order = sorted(total_count.keys(), key=lambda i: _lum(wc[i]))
+    max_idx = max(total_count.keys()) if total_count else 0
 
-# ---- No Mercy's hands and skin on them (the user's call, 0.35.12) -----------------------------------------
+    def map_region(pal, idx_off, cnts, tot, src):
+        if not src: return
+        denom = max(1, tot)
+        seen = 0
+        for i in order:
+            cn = cnts.get(i, 0)
+            mid = (seen + cn / 2.0) / denom; seen += cn
+            r, g, b = src[min(len(src) - 1, int(mid * len(src)))][1]
+            po = 2 * (i + idx_off)
+            if po + 1 < len(pal):
+                struct.pack_into(">H", pal, po, ((r >> 3) << 11) | ((g >> 3) << 6) | ((b >> 3) << 1) | 1)
+
+    newpal = bytearray(wm_pal)
+    if len(newpal) < 512: newpal += bytes(512 - len(newpal))
+    if skin_frac < 0.15 or not skin_px:
+        map_region(newpal, 0, total_count, len(wpx), nonskin_px or skin_px)
+        return wm_tex, bytes(newpal)
+    if skin_frac > 0.85 or not nonskin_px:
+        map_region(newpal, 0, total_count, len(wpx), skin_px)
+        return wm_tex, bytes(newpal)
+    knuckle_glove = (knuckle_nonskin * 2 >= knuckle_total)
+    band_x0 = 0 if knuckle_glove else (w * 3) // 8
+    band_x1 = min(w, w // 4) if knuckle_glove else min(w, (w * 5) // 8)
+    off = 16 if max_idx < 16 else 128
+    if max_idx + off >= 256:
+        map_region(newpal, 0, total_count, len(wpx), skin_px)
+        return wm_tex, bytes(newpal)
+    new_tex = bytearray(wm_tex)
+    skin_cnts, band_cnts = {}, {}
+    skin_tot = band_tot = 0
+    for idx, pi in enumerate(wpx):
+        x = (idx % w) if w else 0
+        if band_x0 <= x < band_x1:
+            new_tex[8 + idx] = pi + off
+            band_cnts[pi] = band_cnts.get(pi, 0) + 1
+            band_tot += 1
+        else:
+            skin_cnts[pi] = skin_cnts.get(pi, 0) + 1
+            skin_tot += 1
+    map_region(newpal, 0, skin_cnts, skin_tot, skin_px)
+    map_region(newpal, off, band_cnts, band_tot, nonskin_px)
+    return bytes(new_tex), bytes(newpal)
+
+# ---- No Mercy's hands and skin on them (decided in 0.35.12) -----------------------------------------
 # Each ported model's hands (parts 9 10 17 18) are No Mercy's own: its hand meshes, drawn by hands.c No
 # Mercy's way (SKEL_WM_NMHANDS), with its hand picture in the No Mercy skin tone nearest the model's skin.
 # No Mercy keeps one set of skin pictures and picks the tone by a palette row (its descriptor's byte 0x255:
@@ -320,7 +437,8 @@ NM_SKIN_PIC = {1: (0x2962, 0x2961), 2: (0x2960, 0x295F), 3: (0x295E, 0x295D), 6:
                13: (0x2972, 0x2971), 14: (0x2970, 0x296F), 15: (0x2974, 0x2973), 16: (0x296C, 0x296B),
                19: (0x296A, 0x2969)}      # (No Mercy's descriptor of a bare-chested costume: gen/nmhands notes)
 SKIN_KEEP = (4, 5, 20)                    # the head: its own
-REV_SKIN = ("goldberg", "nash")           # (the user, 2026-11-03, a try: Revenge's own skin and hands, all costumes; no nm_skin. no2k15: the 2K15 slots gone)
+REV_SKIN = ("goldberg", "nash")           # (2026-11-03, a try: Revenge's own skin and hands, all costumes; no nm_skin. no2k15: the 2K15 slots gone)
+HAND_BARE = 0.9                           # (revreview: a palm picture with less skin than this is a glove, tape, a band: kept)
 def _rgb(v): return ((v >> 11) << 3, ((v >> 6) & 31) << 3, ((v >> 1) & 31) << 3)
 def _pix(tex):
     """a picture's pixels as palette indices"""
@@ -391,9 +509,26 @@ def nm_skin(model, F, name, report, skins=None, who=None):
     row = min(range(8), key=lambda r: sum((a - b) ** 2 for a, b in zip(tones[r], have)))
     tone = tones[row]
     gain = [tone[j] / max(1.0, have[j]) for j in range(3)]
+    # (revreview, 2026-11-29) a costume whose own hands aren't bare -- gloves, tape, a band or a mark on the hand: any hand
+    # part (9, 10, 17, 18) under HAND_BARE skin -- keeps them as its source draws them (no SKEL_WM_NMHANDS: hands.c poses them
+    # as Goldberg's), with only its bare-skin palette entries recolored by gain so wrists match the forearm seamlessly.
+    gloved = any(k in parts and parts[k]["frac"] < HAND_BARE for k in (9, 10, 17, 18))
     for k, mesh in NM_HAND_MESH.items():                 # the hands
         t, q = F.pair(nmf(NM_HAND_PIC[0]), _bake(nmf(NM_HAND_PIC[1]), row))
-        struct.pack_into(">HHH", d, 8 * k, mesh, t, q)
+        if not gloved: struct.pack_into(">HHH", d, 8 * k, mesh, t, q)
+    if gloved:
+        for k in (9, 10, 17, 18):
+            p = parts.get(k)
+            if not p or p["n"] == 0: continue
+            m = struct.unpack_from(">H", d, 8 * k)[0]
+            pal = bytearray(p["pal"])
+            for i, c in enumerate(p["cs"]):
+                if not _skin(c): continue
+                v = struct.unpack_from(">H", pal, 2 * i)[0]
+                r, g, b = [min(255, int(c[j] * gain[j])) for j in range(3)]
+                struct.pack_into(">H", pal, 2 * i, ((r >> 3) << 11) | ((g >> 3) << 6) | ((b >> 3) << 1) | (v & 1))
+            t, q = F.pair(p["tex"], bytes(pal))
+            struct.pack_into(">HHH", d, 8 * k, m, t, q)
     done = []
     for k, p in parts.items():
         if k in NM_HAND_MESH or p["frac"] < 0.3: continue        # (under that: other colours that look like skin)
@@ -401,7 +536,7 @@ def nm_skin(model, F, name, report, skins=None, who=None):
         nt = NM_SKIN_PIC.get(k)
         # bare skin, a picture the same size -- and opaque all over: No Mercy's thigh picture (0x2970) has a 12 x 13
         # transparent corner its own mesh never samples, and a ported thigh's UVs (laid out for its own picture) do:
-        # The Giant's singlet costumes had a hole in the top of each thigh (the user, 0.38.12). Such a part keeps its
+        # The Giant's singlet costumes had a hole in the top of each thigh (play test, 0.38.12). Such a part keeps its
         # own picture, recoloured to No Mercy's skin as the part-skin ones are.
         if p["frac"] >= 0.95 and nt and nmf(nt[0])[:2] == p["tex"][:2] and _opaque(nmf(nt[0]), _bake(nmf(nt[1]), row)):
             t, q = F.pair(nmf(nt[0]), _bake(nmf(nt[1]), row)); done.append((k, "No Mercy's"))
@@ -414,7 +549,7 @@ def nm_skin(model, F, name, report, skins=None, who=None):
                 struct.pack_into(">H", pal, 2 * i, ((r >> 3) << 11) | ((g >> 3) << 6) | ((b >> 3) << 1) | (v & 1))
             t, q = F.pair(p["tex"], bytes(pal)); done.append((k, "recoloured %.0f%%" % (100 * p["frac"])))
         struct.pack_into(">HHH", d, 8 * k, m, t, q)
-    struct.pack_into(">I", d, SKEL_WM_FLAGS, struct.unpack_from(">I", d, SKEL_WM_FLAGS)[0] | SKEL_WM_NMHANDS)
+    if not gloved: struct.pack_into(">I", d, SKEL_WM_FLAGS, struct.unpack_from(">I", d, SKEL_WM_FLAGS)[0] | SKEL_WM_NMHANDS)
     report.append("%s: skin %s -> No Mercy's tone %d %s; %s" % (name, tuple(int(x) for x in have), row,
                   tuple(int(x) for x in tone), done))
     return bytes(d)
@@ -425,7 +560,7 @@ def rev_capture(ram, calls, slot):
     r32 = lambda a: struct.unpack_from(">I", ram, a & 0x7FFFFF)[0]
     def rb(a, n): a &= 0x7FFFFF; return bytes(ram[a:a + n])
     # The match's load is the log's last pass (each starts with part 1). An earlier pass's part it doesn't load isn't his: a masked head (Rey's: 4 and 5 the
-    # whole head, no 20) would keep the part 20 of the head the slot held before (Sting's hair, 0xA63, the user 2026-11-03; attires/ATTIRES.md).
+    # whole head, no 20) would keep the part 20 of the head the slot held before (Sting's hair, 0xA63, play test 2026-11-03; attires/ATTIRES.md).
     mesh = {}
     for tag, a0, a1, a2 in calls:
         if tag != 2: continue
@@ -444,17 +579,18 @@ def rev_capture(ram, calls, slot):
     return out
 
 # Revenge has no Titantron videos. Bret Hart's and Jim Neidhart's were once made of their own entrances in it (emulator
-# screenshots: a frame every quarter second of each walking to the ring, 72 each); the user (2026-11-18) REMOVED them: like
+# screenshots: a frame every quarter second of each walking to the ring, 72 each); they were REMOVED (2026-11-18): like
 # any wrestler without one, they have no Titantron unless the player puts one in their folder (the folder-driven Titantron,
 # media.c). Their 144 frame files stay in the pack as EMPTY files, so no other file's number moves (the headers hold the
 # numbers); nothing reads them. (A turntable render of each, REV_TRON_RENDERED, was tried and retired the same day.)
-REV_TRON_RETIRED = 144
+REV_TRON_RETIRED = 0
+RMA_ROW = 0x74B
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools", "romrender"))
 def nm_files_reader():
     import rr_model
     return rr_model.nm_file_reader(os.path.dirname(nmp("/tmp/devbox-0/nmfiles/f/0000.bin")))
 
-def rev_port_desc(name, c, F, wm_ref):
+def rev_port_desc(name, c, F, wm_ref, wm_pose0=None):
     """a Revenge port's descriptor, costume c (REV_PORTED's capture), its files into F (build_all's loop, and the scratch
     pack tools/romrender/mkportphotos.py renders his select photo from)"""
     caps = REV_PORTED[name]
@@ -462,17 +598,18 @@ def rev_port_desc(name, c, F, wm_ref):
     ram, calls = rev_ensure(tag)
     nm = bytearray(0x270)
     got = rev_capture(ram, calls, slot)
+    own = _estimate_got_skin(got)
     for k, (m, tex, pal) in got.items():
         if k in (9, 10, 17, 18) and tex:                  # (its hands: WM2000's, hands.c)
             tex, pal = ci8(tex, pal)
             if k in (9, 17): tex = mirror(tex)
-            if k in (10, 18):                             # (the fingers: WM2000's, in his skin)
-                palm_t, palm_p = ci8(got[k - 1][1], got[k - 1][2])
-                tex, pal = rev_fingers(wm_ref[k][0], wm_ref[k][1], palm_t, palm_p)
+            if k in (10, 18):                             # (the fingers: WM2000's layout from his ACTUAL fingers)
+                tex, pal = rev_fingers(wm_ref[k][0], wm_ref[k][1], tex, pal, own=own)
         t, q = F.pair(tex, pal) if tex else (0, 0)
-        struct.pack_into(">HHH", nm, 8 * k, F.one(open(REV_FILES % m, "rb").read()), t, q)
+        mesh_b = wm_pose0[k] if (wm_pose0 and k in wm_pose0) else open(REV_FILES % m, "rb").read()
+        struct.pack_into(">HHH", nm, 8 * k, F.one(mesh_b), t, q)
     struct.pack_into(">I", nm, SKEL_WM_FLAGS, SKEL_WM_REV)
-    nm[SKEL_WM_HANDS] = 0
+    nm[SKEL_WM_HANDS] = 2
     struct.pack_into(">I", nm, SKEL_MAGIC_AT, SKEL_MAGIC_WM)
     return bytes(nm)
 
@@ -519,10 +656,11 @@ def build_all():
             video_of[name] = VIDEO_PORT0 + len(videos)
             videos.append((name, wv, [(frames.index(f), t) for f, t in lst], back, ids))
     wm_ref = {p["k"]: (p["tex"], p["pal"]) for p in capture(ensure_capture(PORTED[0][1], 0), 0)[1]}   # (WM2000's fingers: Jarrett's)
-    F.data += [b""] * REV_TRON_RETIRED          # (Bret's / Neidhart's retired Titantron frames: empty, above)
+    wm_pose0 = wm_pose0_meshes()
+    F.data += [b""] * REV_TRON_RETIRED
     for name, caps in REV_PORTED.items():     # Revenge's
         for c in range(4):
-            models[(name, c)] = rev_port_desc(name, c, F, wm_ref)
+            models[(name, c)] = rev_port_desc(name, c, F, wm_ref, wm_pose0)
     # (no2k15, 2026-11-23) The two WWE 2K15 test slots' stand-in models (Goldberg's parts, No Mercy's hands: src/hd.c drew their
     # full-detail models over them) are removed with the slots. The one pair of files they were the first to make -- No Mercy's
     # hand picture, its palette baked (3) -- stays at its rows: the Revenge ports' No Mercy hands (nm_skin, below) use it, and so
@@ -534,7 +672,18 @@ def build_all():
         for key in list(models):
             if key[0] in REV_SKIN: continue
             models[key] = nm_skin(models[key], F, "%s %d" % key, report, skins, revbanks.BY[key[0]]["base"] if key[0] in revbanks.BY else key[0])
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools", "handlers"))
+        from handlers.aki import handfit as HF
+        class _FilesPool:
+            def ours(self, n): return n >= WMP_FILE0 and (n - WMP_FILE0) < len(F.data)
+            def get(self, n): return F.data[n - WMP_FILE0]
+            def one(self, b): return F.one(b)
+        fp = _FilesPool()
+        for key in list(models):
+            models[key] = HF.fit_wrists([models[key]], fp, report, "%s %d" % key, nmf)[0]
         print("\n".join(report))
+    assert len(F.data) <= RMA_ROW, "wmport: move animations would start at 0x%X > RMA_ROW 0x%X" % (len(F.data), RMA_ROW)
+    F.data += [b""] * (RMA_ROW - len(F.data))
     rev_anims = {}
     pairs = [(name, fa, fd, None, None) for name, (fa, fd) in REV_MOVE_ANIMS.items()]
     if os.path.exists(REV_ANIMS_JSON):

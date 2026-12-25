@@ -54,6 +54,12 @@ typedef signed int s32;
 #define NM_DEMO_SINGLES_END   11
 #define NM_DEMO_SET_SINGLES   1
 #define NM_VENUE           0x800A10F1u // u8: venue the match loads (0-9 ring arenas)
+// (wwe13 step 3, 2026-11-29) the arena's walls in play, as the exe has them (native/native_arena_walls.cpp): arena.c's own
+// set, or a folder arena's own copies made natively -- the one place they are taken from (arena.c arena_wall_in_play)
+#define ARENA_WALL_Q       0
+#define ARENA_WALL_LOOK    1
+#define ARENA_WALL_REC_TOP 7
+u32 arena_wall_in_play(int which);
 #define NM_MATCH_FLAGS     0x80097EC0u // u32: bit0 = slot 0 is CPU, bit1 = slot 1 is CPU,
 #define NM_FLAG_DEMO       0x03000000u //   0x02000000 attract demo, 0x01000000 demo (no HUD)
 #define NM_FLAG_ATTRACT    0x02000000u
@@ -91,8 +97,7 @@ typedef signed int s32;
 #define NM_WR_FLAG_LYING   0x40
 #define NM_WR_ANIM_LEFT    0x9A        // s16: frames left in the current animation
 #define NM_WR_ANIM_ID      0x9E        // u16
-// entrances
-#define NM_ENTRANT_MTX     (SIXA_80071DA0 + 0x1D4u) // float[16] model matrix of the wrestler walking out (stage walk)
+// the camera
 #define NM_CAMERA_MATRIX   0x80062BA8u // float[16] view x projection, built by func_80001580
 
 #define WR_AUSTIN 0x0002
@@ -141,15 +146,21 @@ enum { RO_BIG_SHOW, RO_MEDIA, RO_EXT0, RO_BENOIT = RO_EXT0 + 4, RO_JARRETT, RO_D
 #define RO_BANK0 RO_BRET_B     //  their own -- each follows his base's, logic.c arcade_roster_opt)
 #define ROSTER_BANKS_N 6
 int arcade_roster_opt(int i);
-void announce_frame(void);   // announce.c: JR and King at the table
-void announce_scene(void);
-void announce_table_frame(void);
-void announce_watch(void);
-void announce_table_move(void);   // the table moved up toward the ring (its pieces' places, its collision)
-u32 announce_file(u32 file, u32 dest);
-u32 announce_owner(u32 node);   // whose a model node is (QA)
-void announce_qa(u32 out);       // JR's and King's bones and roots (QA)
-extern int ann_on, comm_speaker;
+// JR and King at the announce table: the exe's (exe src/main/native/native_announce.cpp, wwe13crowd step 10 S5). The mod's
+// features that aren't native yet reach them through this one interface (recomp/hooks_recomp.c: the exe's
+// recomp_arcade_announce_*; docs/WWE13.md "JR and King, the exe's"):
+void plat_announce_frame(void);              // logic.c's frame: the table top kept, a man on the table kept on it, hidden with it
+u32 plat_announce_file(u32 file, u32 dest);  // files.c: the chairs' meshes (files 0xFFF0 / 0xFFF1): size, written to dest (not 0)
+int plat_announce_where(float* xyz);         // story.c: their middle at the table (0: not built)
+u32 plat_announce_owner(u32 node);           // whose a model node is: 1 / 2 JR / King, 3 / 4 their chairs, 0x10 + k a slot's, 0x20 the table
+int plat_announce_free(void);                // tron.c: on their feet without a table (drawn by the ring's side)
+int plat_arena_has_screens(void);            // tron.c: active WWE '13 arena has live movie screen draws
+int plat_announce_zbuf_wanted(void);         // tron.c: their own depth buffer to be cleared this frame
+u32 plat_announce_zdl_orig(u32 dl);          // tron.c: the game's own list of one of their pieces
+void plat_announce_qa(u32 out);              // QA: their bones, roots, draw flags, King's head pictures and body
+u32 plat_announce_listed(void);              // QA: the frame's draw-list entries that are theirs
+void plat_announce_table_qa(u32 out);        // QA (qa_table): the table's walls moved, its top's corners, men kept on it
+extern int ann_on;                           // (F2 > JR & KING AT THE TABLE: the option "announcers", which the exe reads)
 void arcade_roster_service(int on);   // each frame (the controller read): the roster as the options have it
 // roster_frame's mask: bits 0-3 the new Superstars (No Mercy Plus's four); bits 4 and 5 unused since 2026-11-19 (roster: Benoit
 // is always in -- his own box, or among the new ones while Big Show has his ordinal: roster.c asks bigshow_is_on)
@@ -255,10 +266,8 @@ void story_menu_label(const char* s); // the championship list's Custom Story ro
 void story_save_swap(int before);    // round the game's save write (save.c): no story of ours goes into it
 s32 story_scene_cond(u32 cmd);       // replaces func_8010D1E0 (ovl_b): a scene's op 0x7F test (ours: the scene ops)
 void tron_story(s32 v); int tron_screen_place(int a, float* xyz, float* width);
-int announce_where(float* xyz);
 s32 story_tron_video(void);          // a story scene's Titantron cut: the video for the next effect 4 (0: none)
 void story_qa(u32 q);                // QA: the story's numbers into state.csv (logic.c, qa_story)
-int announce_where(float* xyz);      // JR's and King's middle at the table (0: not built; announce.c)
 s32 plat_game_call(int fn, u32 a0, u32 a1, u32 a2);
 // The single-player Royal Rumble, in the game's own functions (hooks_recomp.c / tramp.S):
 s32 arcade_elim_check(s32 slot);     // replaces func_8011723C: the slot is eliminated -> 1: the match is over
@@ -291,12 +300,10 @@ int nm_arcade(void);                 // nm_mode() == MODE_ARCADE
 void arcade_pad_hook(void);          // after the game reads the controllers
 void arcade_frame(u32 task);         // once per rendered frame, before the gfx task starts
 void arcade_demo_setup_done(void);   // after the game picked the attract demo match
-int arcade_entrance_cam(void);       // the stage-walk camera may run
 int arcade_story_page(void);        // a story page waits for the player (each frame): 1 = move on
 void arcade_menu_sprites(void);      // the menus are about to draw their sprite queue
 
 // ---- gameplay.c ---------------------------------------------------------------------------
-void arcade_camera(const float* proj, float* out); // after the game built CAMERA_MATRIX
 s32 arcade_down_anim(u32 w, int on);      // ovl_e func_8013FEF4: the lying animation of a knocked-down wrestler (on: FAST GET UP may apply)
 int arcade_fast_getup(void);         // (the operator's FAST GET UP)
 void arcade_match_step(void);
@@ -352,7 +359,6 @@ static inline int arcade_extras(void) { return arcade_extras_in != 0; }
 enum { EXTRAS_REVENGE = 1, EXTRAS_WM2000 = 2, EXTRAS_NMPLUS = 4, EXTRAS_REDUX = 8, EXTRAS_ALL = 15 };
 static inline int arcade_extras_has(u32 need) { return arcade_extras_in != 0 && (arcade_extras_in & need) == need; }
 u32 arcade_ro_needs(int i);        // the sources roster option i needs (extras.c)
-u32 arcade_arena_needs(int k);     // ... the arcade's arena 10 + k
 // The content packs, by number: must match PACK_FILES in the exe's src/main/arcade_packs.cpp. After them, a wrestler folder's
 // own full-detail model (hd.bin: hd.c, PACK_COUNT + its number), then the folders' themes and videos.
 // (no2k15, 2026-11-23: PACK_HD_AUSTIN / PACK_HD_ROCK, hd.bin and hd_rock.bin -- the two 2K15 test slots' models -- removed)

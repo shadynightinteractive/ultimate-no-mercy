@@ -6,10 +6,13 @@
 #include "ri_roms.h"
 #include <optional>
 
+// revplay.cpp's entry points: a Revenge or Redux song rendered to PCM (false, and err, when it can't).
 namespace revplay {
 typedef std::vector<uint8_t> Bytes;
+// The rendered sound: its samples, loop start and rate, and the renderer's own figures (S, U, tempo, Lr).
 struct Result { std::vector<int16_t> pcm; int64_t loop_start = 0; double rate = 0; int64_t S = 0, U = 0, tempo = 0, Lr = 0; };
 bool theme(const Bytes& rom, int file, Result& res, std::string& err);       // Revenge's song file (0x214 ...)
+bool bgm(const Bytes& rom, int file, Result& res, std::string& err, double fallback_seconds = 120.0); // Full native-rate gameplay BGM
 bool clip_theme(const Bytes& rom, int song, Result& res, std::string& err);  // Revenge Redux's song (0x18 .. 0x41)
 }
 
@@ -24,6 +27,7 @@ ThemeFiles revenge_theme_files(const Bytes& revenge_rom, int song_file = 0x214);
 ThemeFiles redux_theme_files(const Bytes& redux_rom, int song);                    // theme.py redux_files
 
 // reduxmusic.py's tables
+// One Revenge port: his name, the folder IDs he goes by, his model code and attire.
 struct ReduxPort { const char* name; std::vector<const char*> folder_ids; uint32_t code; int attire; };
 const std::vector<ReduxPort>& redux_ports();
 std::string norm_name(const std::string& s);                  // mp3theme.norm: lower case, letters and digits only

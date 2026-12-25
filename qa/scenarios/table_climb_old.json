@@ -1,5 +1,5 @@
 {
-  "about": "The bug as it was (qa_table 2: the table's back collision plane left at -690, as before the fix) -- this one is EXPECTED to FAIL its height check: 2026-10-30, the user: 'There is a bug on the announce table with JR and King. If you run up holding run and quickly dash up on top, to the side of JR and King ... it brings you up not only to the table, but you can stay at that height and clip out completely of any boundaries' -- every 10 s THE ROCK (the CPU) is put beside the announce table, at the announcers' depth or its front, from the right or the left, and runs at it (qa_table). Never up at the table's height (y 90) away from the ring and the table's top",
+  "about": "The bug as it was (qa_table 2: the table's back collision plane left at -690, as before the fix) -- this one is EXPECTED to FAIL its height check: 2026-10-30, bug: running and dashing up onto the announce table beside JR and King lifted a wrestler to the table's height, where he could stay and walk out of every boundary -- every 10 s THE ROCK (the CPU) is put beside the announce table, at the announcers' depth or its front, from the right or the left, and runs at it (qa_table). Never up at the table's height (y 90) away from the ring and the table's top",
   "wrestlers": [
     "THE ROCK",
     "KANE"

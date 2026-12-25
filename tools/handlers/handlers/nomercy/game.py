@@ -1,4 +1,4 @@
-"""The WWF No Mercy handler (2026-11-13, nmhandler): No Mercy is one more AKI source game. This reads the user's own No Mercy
+"""The WWF No Mercy handler (2026-11-13, nmhandler): No Mercy is one more AKI source game. This reads the player's own No Mercy
 ROM and says, for every stock Superstar, what the game builds for him -- so each can be written as a standard wrestler folder
 (aki/folder.py, rosterids' format) and the game can load him from it, the built-in tables only the fallback.
 
@@ -29,7 +29,7 @@ from ..aki import romtable as RT
 GAME = "WWF No Mercy"
 
 def rom_path(given=None):
-    """the user's own No Mercy ROM, found the way the project's scripts find it (nmpaths: Development\\roms); never copied"""
+    """the player's own No Mercy ROM, found the way the project's scripts find it (nmpaths: Development\\roms); never copied"""
     p = given or nmp("/home/devbox/work/nomercy.z64")
     if not os.path.exists(p): sys.exit("No Mercy ROM not found: %s (give --rom)" % p)
     return p
@@ -59,7 +59,7 @@ assert sorted(APP_TO_LOOKS) == list(range(0x26)) and sorted(APP_TO_LOOKS.values(
 PHOTO_FIELD = LOOK_OFFSETS.index(0x3C)         # (the last of the 38: the photo number)
 
 class NoMercy:
-    """The user's No Mercy ROM: its files (aki romtable) and the roster tables of its main segment."""
+    """The player's No Mercy ROM: its files (aki romtable) and the roster tables of its main segment."""
     def __init__(self, path=None):
         self.path = rom_path(path)
         self.files = RT.RomFiles(self.path, "nomercy")
@@ -175,3 +175,39 @@ class Code:
         E.wbytes(BUF_UN, bytes(un) + b"\0"); E.wbytes(BUF_MODEL, bytes(0x270))
         E.call(BUILD_MODEL, [BUF_UN, BUF_MODEL], max_steps=5_000_000)
         return E.rbytes(BUF_MODEL, 0x270)
+
+# ---- (worldtour, 2026-12-01) one of the game's own songs as a folder theme -------------------------------------------------
+# An imported man with no theme of his own and no Revenge ROM to take one from gets No Mercy's song of a stock record (the
+# owner's rule: the song The Undertaker's record plays) -- the SONG alone, as his folder's theme files: his folder keeps its
+# own music slot, so his entrance lights stay the plain ones. Every step from the ROM: the record by its name (the names file
+# through his costume struct), its music slot, the slot's song (the entrance table), the song's music bank sound (the song
+# table), the sound's samples (the music bank as the sound start-up leaves it: tools/romimport/banks.py), made a theme the
+# exe's player plays (handlers/baddblood/game.py sound_folder: decoded, resampled, levelled, VADPCM again).
+SONG_TABLE = 0x800480D8              # s16 per song: its music bank sound (func_80017C64 plays songs 0..79 from it)
+BANK_WORD = 0x80062BFC               # where the sound start-up keeps the music bank's address (start_sound_system)
+
+def record_by_name(rom, files, name, costume=0):
+    """the first stock ordinal (1-64) whose costume's full name is `name` -> (ordinal, his costume struct's music slot)"""
+    main = lambda a, n: rom[a - MAIN_VRAM + MAIN_ROM:a - MAIN_VRAM + MAIN_ROM + n]
+    names = files(FILE_NAMES)
+    for o in STOCK_ORDINALS:
+        ptr = struct.unpack(">I", main(ROSTER_TABLE + 16 * o + 4 * costume, 4))[0]
+        cs = main(ptr, 0x14)
+        entry = struct.unpack_from(">H", cs, 16)[0]
+        at = struct.unpack_from(">H", names, 2 * entry)[0]
+        if names[at:names.index(b"\0", at)] == name.encode("latin1"): return o, cs[4]
+    raise SystemExit("No Mercy's roster has no record named %s" % name)
+
+def record_song_theme(rom, files, name, costume=0):
+    """-> (theme.bin, theme.meta, about): the song No Mercy's record `name` (costume `costume`) plays, as a folder theme"""
+    import banks
+    from ..baddblood import game as BB
+    o, slot = record_by_name(rom, files, name, costume)
+    song = struct.unpack(">h", rom[ENTRANCE - OVL_A_VRAM + OVL_A_ROM:ENTRANCE - OVL_A_VRAM + OVL_A_ROM + 2 + 12 * slot][12 * slot:])[0]
+    sound = struct.unpack(">h", rom[SONG_TABLE - MAIN_VRAM + MAIN_ROM + 2 * song:SONG_TABLE - MAIN_VRAM + MAIN_ROM + 2 * song + 2])[0]
+    if not 0 <= sound < 0x2C0: raise SystemExit("No Mercy's song %d plays no music bank sound" % song)
+    img = bytearray(0x800000)
+    B, C = banks.place(img, rom, "nomercy")
+    struct.pack_into(">I", img, BANK_WORD & 0x7FFFFF, B)
+    data, meta, about, _ = BB.sound_folder(rom, img, sound, dict(record=name, ordinal=o, slot=slot, song=song), BANK_WORD)
+    return data, meta, about

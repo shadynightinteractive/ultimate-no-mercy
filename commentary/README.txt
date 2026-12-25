@@ -1,13 +1,13 @@
 THE COMMENTARY, AS A SPREADSHEET
 
-(2026-11-18, the user's decision: the transcripts are not published, and the game's move names are its own text, so the
+(2026-11-18, a project decision: the transcripts are not published, and the game's move names are its own text, so the
 spreadsheet and its files are the developer's own, in the private folder: data\commentary_text\ -- commentary.csv,
 _export_lines.tsv, moves.txt, the clips, and wwe13_text.tsv, the transcripts. What the repository has is the recipe the
 game builds the pack from: exe\WWFNoMercyRecomp\assets\commentary\wwe13\ -- tags where the text was, and the moves
 table as references into the player's ROM. See tools\commentary\README.md.)
 
 commentary.csv: every line JR and King can say in a match (6583 rows; one clip can be on several rows, one per
-moment it fits). Open it in Excel, change what you like, save it (as CSV), and tell the assistant, or run:
+moment it fits). Open it in Excel, change what you like, save it (as CSV), then run:
 
     python mod\gen\comcsv.py import        (checks it, makes mod\build\commentary.pak)
     .\deploy.ps1 -Commentary               (backs up the game's pack, puts this one in)

@@ -1,0 +1,38 @@
+{
+  "about": "wwe13scale (2026-11-30): the entrances in RAW IS WAR '98 (WWE '13) with its outside at the men's true scale -- a Royal Rumble's first entrances under the game's own entrance cameras, each man walking out on the stage and down the ramp (the folder arena made from the player's own disc, arena 24 as the ARENA page picks it). Shots through the entrances, for judging the man against the stage, the ramp and the set: on the ramp, not floating or sunk, nothing through him.",
+  "match": "rumble",
+  "wrestlers": [
+    "STEVE AUSTIN"
+  ],
+  "control": [
+    "cpu"
+  ],
+  "arena": 24,
+  "options": {
+    "rumble_entrants": 4,
+    "rumble_interval": 60,
+    "titantron_screens": true,
+    "titantron_live": true
+  },
+  "matches": 1,
+  "seconds": 120,
+  "shots": 0.5,
+  "shot_when": "$c.mode -eq 0 -and $c.screen -eq 42 -and $c.entrance_step -ge 1 -and $c.entrance_step -le 29",
+  "expect": [
+    {
+      "name": "the entrances ran",
+      "when": "any",
+      "check": "mode == 0 and screen == 42 and entrance_step >= 1 and entrance_step <= 29"
+    },
+    {
+      "name": "in Raw '98 playing as RAW IS WAR (venue 0)",
+      "when": "any",
+      "check": "venue == 0 and stage == 2"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ]
+}

@@ -1,8 +1,8 @@
 """The customs handler (2026-11-12): DESIGNED, NOT WRITTEN YET. Mods of No Mercy (No Mercy Plus V3 is the one in hand) and
 of the other AKI games, texture packs among them.
 
-A mod of No Mercy is No Mercy's own formats, so it needs no conversion, only a diff against the user's clean ROM:
-  - apply the mod's patch (xdelta, IPS) to a copy of the user's ROM, in memory (data/nmplus: NM+ V3 is an xdelta against
+A mod of No Mercy is No Mercy's own formats, so it needs no conversion, only a diff against the player's clean ROM:
+  - apply the mod's patch (xdelta, IPS) to a copy of the player's ROM, in memory (data/nmplus: NM+ V3 is an xdelta against
     v1.0; mkovr/mkparts/mkroster read it as nmfile());
   - its file table: the mod may move it (NM+ V3: ROM 0x2BBC4D0, 0x7802 entries) -- aki.romtable with the mod's numbers,
     found by scanning for the table's shape (an increasing run of offsets with bit 0 flags) rather than hard-coded;

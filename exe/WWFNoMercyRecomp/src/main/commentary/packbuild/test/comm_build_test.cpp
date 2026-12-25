@@ -9,6 +9,10 @@
 
 using namespace comm_build;
 
+// Test program: builds a commentary pack from a recipe folder and a disc into
+// a file, optionally on a given number of threads. Exit code 0 means the pack
+// is the same as the recipe's target, 1 that it differs; 2 is bad usage, 3 a
+// recipe that won't load, 4 a disc that won't open, 5 a failed build.
 int main(int argc, char** argv) {
     if (argc < 4) { std::fprintf(stderr, "usage: comm_build_test <recipe dir> <disc> <out.pak> [threads]\n"); return 2; }
     Recipe r;

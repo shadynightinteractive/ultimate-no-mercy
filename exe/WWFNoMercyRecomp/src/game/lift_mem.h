@@ -33,6 +33,15 @@ typedef s32 M2C_UNK32;
 typedef s64 M2C_UNK64;
 
 extern uint8_t* lift_rdram;   // The start of game memory; address 0x80000000 is byte 0.
+// (2026-12-03, auditfix): set lift_rdram without concurrent non-atomic stores across N64 OS threads.
+inline void lift_set_rdram(uint8_t* rdram) {
+#if defined(__GNUC__) || defined(__clang__)
+    if (__builtin_expect(__atomic_load_n(&lift_rdram, __ATOMIC_RELAXED) != rdram, 0))
+        __atomic_store_n(&lift_rdram, rdram, __ATOMIC_RELAXED);
+#else
+    if (lift_rdram != rdram) lift_rdram = rdram;
+#endif
+}
 
 #ifdef ARCADE_LIFT_TWIN
 // The proof build's versions, in lift_twin.cpp: a byte is read through this function's list of writes.
@@ -90,7 +99,7 @@ template <class T> struct P {
     P(u64 address) : a((u32)address) {}
     template <class U> P(P<U> other) : a(other.a) {}
     template <class U> P(Ref<U> value) : a((u32)(U)value) {}
-    template <class U> P(Ref<P<U>> value) : a(lift_read32(value.a)) {}
+    template <class U> P(Ref<P<U>> value) : a(lift_read32(value.ref_addr_)) {}
 
     Ref<T> operator*() const { return Ref<T>(a); }
     Ref<T> operator[](s32 i) const { return Ref<T>(a + (u32)i * LiftSize<T>::value); }
@@ -140,21 +149,23 @@ template <class T> struct Ref {
 
 // The same when the value is itself a pointer: it can be followed and moved without first being read into a variable.
 template <class U> struct Ref<P<U>> {
-    u32 a;
-    explicit Ref(u32 address) : a(address) {}
-    P<P<U>> operator&() const { return P<P<U>>(a); }
-    operator P<U>() const { return P<U>(lift_read32(a)); }
-    const Ref& operator=(P<U> v) const { lift_write32(a, v.a); return *this; }
-    const Ref& operator=(const Ref& other) const { lift_write32(a, lift_read32(other.a)); return *this; }
+    // Kept private (named ref_addr_) so `.a` on a Ref<P<U>> is a compile error rather than
+    // silently returning the field/global's own RDRAM address instead of the stored pointer.
+    u32 ref_addr_;
+    explicit Ref(u32 address) : ref_addr_(address) {}
+    P<P<U>> operator&() const { return P<P<U>>(ref_addr_); }
+    operator P<U>() const { return P<U>(lift_read32(ref_addr_)); }
+    const Ref& operator=(P<U> v) const { lift_write32(ref_addr_, v.a); return *this; }
+    const Ref& operator=(const Ref& other) const { lift_write32(ref_addr_, lift_read32(other.ref_addr_)); return *this; }
     Ref<U> operator*() const { return *(P<U>)*this; }
     Ref<U> operator[](s32 i) const { return ((P<U>)*this)[i]; }
     P<U> operator+(s32 n) const { return (P<U>)*this + n; }
     P<U> operator-(s32 n) const { return (P<U>)*this - n; }
     // Moving a pointer kept in memory (a stack local, sp34 += 6): in bytes, as P's own +=. (2026-11-07)
-    const Ref& operator+=(s32 n) const { lift_write32(a, lift_read32(a) + (u32)n); return *this; }
-    const Ref& operator-=(s32 n) const { lift_write32(a, lift_read32(a) - (u32)n); return *this; }
-    explicit operator bool() const { return lift_read32(a) != 0; }
-    template <class I, class = std::enable_if_t<std::is_integral_v<I>>> explicit operator I() const { return (I)lift_read32(a); }
+    const Ref& operator+=(s32 n) const { lift_write32(ref_addr_, lift_read32(ref_addr_) + (u32)n); return *this; }
+    const Ref& operator-=(s32 n) const { lift_write32(ref_addr_, lift_read32(ref_addr_) - (u32)n); return *this; }
+    explicit operator bool() const { return lift_read32(ref_addr_) != 0; }
+    template <class I, class = std::enable_if_t<std::is_integral_v<I>>> explicit operator I() const { return (I)lift_read32(ref_addr_); }
     friend bool operator==(Ref x, P<U> y) { return (P<U>)x == y; }
     friend bool operator!=(Ref x, P<U> y) { return (P<U>)x != y; }
 };
@@ -166,7 +177,7 @@ template <class U> struct Ref<P<U>> {
 // stored into it is stored as its bits (sw, swc1). So nothing is converted between the two, where an s32 local would turn
 // 1.5f into 1. T is the type m2c declared it with, which m2c's C reads it as where it says nothing else (a call's argument:
 // lift_call.h lift_plain). Anything else -- arithmetic on it, a comparison -- has no single meaning and does not compile, so
-// lift.py refuses the function. lift.py exact_spill_slots declares it. (2026-11-12, agent "refused")
+// lift.py refuses the function. lift.py exact_spill_slots declares it. (2026-11-12, work item "refused")
 template <class T> struct LiftWord;
 template <class T> struct Ref<LiftWord<T>> {
     u32 address;        // (not `a`, as the other Refs: code that takes any Ref's address by its `a` must not compile for this)
@@ -182,7 +193,7 @@ template <class T> struct Ref<LiftWord<T>> {
     template <class U> const Ref& operator=(const Ref<LiftWord<U>>& other) const { lift_write32(address, lift_read32(other.address)); return *this; }
     const Ref& operator=(const Ref& other) const { lift_write32(address, lift_read32(other.address)); return *this; }
 };
-// (PROPOSED 2026-11-14 by agent "reach2", part 2 -- compile-checked on func_801089E8's text only, not yet through the converter
+// (PROPOSED 2026-11-14 by work item "reach2", part 2 -- compile-checked on func_801089E8's text only, not yet through the converter
 //  or the tester.) A LiftWord beside a FLOAT in arithmetic is the float it holds. On the N64 a word meets a float in
 //  arithmetic only after lwc1 moved its bits into a float register (an integer would be converted first, mtc1 + cvt.s.w, which
 //  m2c writes as a cast of the integer value), so `sp80 + x` and `*p - sp80` with a float on the other side read the word's
@@ -296,7 +307,7 @@ template <class H, class L> inline f64 GLUE_F64(const H& high, const L& low) {
 // A div or divu that no compiler check guards (hand-written code: m2c's --n64-division, lift.py unchecked_divisions), with the
 // N64's results where C++'s / and % would stop the PC: by zero the quotient is -1 (1 for a negative number; all ones for divu)
 // and the remainder the number itself; the most negative number by -1 gives itself and 0 (the division is made in 64 bits, as
-// the translated original's). The same as the random tester's originals (fuzz.h FUZZ_DIV). (2026-11-12, agent "refused")
+// the translated original's). The same as the random tester's originals (fuzz.h FUZZ_DIV). (2026-11-12, work item "refused")
 inline s32 LIFT_DIV(s32 a, s32 b) { return b == 0 ? (a < 0 ? 1 : -1) : (s32)((s64)a / (s64)b); }
 inline s32 LIFT_REM(s32 a, s32 b) { return b == 0 ? a : (s32)((s64)a % (s64)b); }
 inline u32 LIFT_DIVU(u32 a, u32 b) { return b == 0 ? 0xFFFFFFFFu : a / b; }
@@ -312,7 +323,16 @@ inline s32 LIFT_TRUNC_W_D(f64 x) { return (x > -2147483649.0 && x < 2147483648.0
 // A float compare whose branch must stay a branch (lift.py every_compilers_cpp puts it round a clamp at zero,
 // `if (x < 0.0f) { x = 0.0f; }`): clang for ARM64 turns that select into fmax, which gives +0.0 for -0.0 where the compare
 // keeps -0.0 (func_800FD6DC: 1,015 of 200,000 tests on ARM64). (2026-11-13, the ARM64 proof)
-#define LIFT_BRANCH(c) __builtin_expect(!!(c), 0)
+// (2026-12-03, auditfix): __builtin_expect is only a branch-prediction hint and does not forbid if-conversion / fmax.
+// An empty volatile asm operand makes the boolean opaque to SSA select/fmax folding on every target and optimization level
+// without emitting any extra instruction.
+inline bool lift_branch_barrier(bool c) {
+#if defined(__GNUC__) || defined(__clang__)
+    __asm__ volatile("" : "+r"(c));
+#endif
+    return c;
+}
+#define LIFT_BRANCH(c) lift_branch_barrier(!!(c))
 // The top half of a multiplication, which is how the N64's compiler divides by a constant.
 inline s32 MULT_HI(s32 a, s32 b) { return (s32)(((s64)a * (s64)b) >> 32); }
 inline u32 MULTU_HI(u32 a, u32 b) { return (u32)(((u64)a * (u64)b) >> 32); }

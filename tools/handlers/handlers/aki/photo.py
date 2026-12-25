@@ -54,7 +54,7 @@ def photo_from_picture(tex, pal):
     ci4 = bytes(((idx[i] + 1) << 4) | (idx[i + 1] + 1) for i in range(0, 4096, 2))
     return struct.pack(">16H", *tlut) + ci4
 
-# ---- (romrender, 2026-11-18) the photo RENDERED by our own renderer (tools\romrender: the user's decision A) ---------------
+# ---- (romrender, 2026-11-18) the photo RENDERED by our own renderer (tools\romrender: decision A) ---------------
 # His model as the folder has it (costume 1), drawn by rr_model.photo_from_model: head and shoulders, one framing and light for
 # every import -- no screenshot, the same bytes everywhere. The importers write the folder's model first, then this.
 _NM = {}

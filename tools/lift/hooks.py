@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The game functions the mods hook without replacing them, converted with the hook calls in (2026-11-12, scratch/agents/modhooks).
+"""The game functions the mods hook without replacing them, converted with the hook calls in (2026-11-12, scratch/work/modhooks).
 
 A mod's RECOMP_HOOK / RECOMP_HOOK_RETURN does not change the game's function: the loader translates the function again with a
 call of the hook place's slot at its entry and/or at each of its returns (regenerate_with_hooks; Stage 1 links the same thing,
@@ -9,7 +9,7 @@ the converted body makes its frame, the return hook after the body has released 
 mod_aot_hooked.c has at its calls (its entry hook is the first statement; its return hook is after the delay slot, sp released,
 ra and the saved registers back, v0 set). The wrapper, not m2c's body, because m2c's returns are not the MIPS jr $ra's.
 
-What is compared (the user's approval of 2026-11-12, mod-functions-decisions: the "hook" stand-in). The original in the tester is
+What is compared (approved 2026-11-12: the "hook" stand-in). The original in the tester is
 the function as the loader runs it: mod_aot_hooked.c's, which this checks is the translated original (RecompiledFuncs) line for
 line with only its calls spelled LOOKUP_FUNC(address) and the hook calls added -- so the tester runs the translated original with
 lift_run_hook lines exactly where mod_aot_hooked.c has nm_aot_run_hook. Both sides call the same stand-in at each hook place
@@ -226,7 +226,7 @@ def reads_at(name, section, vram, at_return, nrms):
     return sorted(regs)
 
 
-# ---- The mod's copies that something also hooks (kind D: scratch/agents/modnative PLAN.md; 2026-11-12, kindd) ----
+# ---- The mod's copies that something also hooks (kind D: scratch/work/modnative PLAN.md; 2026-11-12, kindd) ----
 #
 # A game function the mod replaces with its copy AND something hooks: the loader does not translate the game's function again
 # then; it puts the hook calls into the mod's copy itself as it translates the mod (load_mod_code: entry_func_hooks /

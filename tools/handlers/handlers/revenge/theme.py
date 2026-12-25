@@ -48,7 +48,7 @@ def write(folder, song=SONG):
     return about
 
 # ---- (2026-11-14, revfix) a theme the project gave him: the 24 ports' music files ------------------------------------------
-# The built-in ports' themes were music files the user gave (mod\music\<his name>.mp3: gen/mkcontent.py USER_MUSIC, matched
+# The built-in ports' themes were music files supplied for them (mod\music\<his name>.mp3: gen/mkcontent.py USER_MUSIC, matched
 # by name -- 17 of them), else Revenge's 0x214 (Jim Neidhart). In his folder they are made the way tools\wrestler_theme.py
 # makes any music file a folder theme (gen/mp3theme.py: mono, the game's theme rate and level, its loop).
 MUSIC_DIR = os.path.join(DEV, "mod", "music")
@@ -70,7 +70,7 @@ def write_file(folder, path):
     open(os.path.join(folder, "theme.meta"), "wb").write(meta)
     return "the theme the project gave him: mod\music\%s (%.1f s, looping from %.1f s)" % (os.path.basename(path), ns / rate, ls / rate)
 
-# ---- (2026-11-18, reduxthemes) the theme WCW/nWo Revenge Redux gives him -- the user's decision C -----------------------------
+# ---- (2026-11-18, reduxthemes) the theme WCW/nWo Revenge Redux gives him -- decision C -----------------------------
 # Revenge Redux (a third-party patch over the Revenge ROM) gives each of the Superstars the project once took its themes for
 # (gen/reduxmusic.py WRESTLERS: the ports' 15 + their second looks) an entrance song of his own. Those themes are built from
 # the player's own patch (roms\: the patched ROM, or Revenge + its xdelta, by fingerprint), played as Redux plays it

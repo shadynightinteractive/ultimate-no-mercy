@@ -1,6 +1,6 @@
 """VCDIFF (xdelta3) patches applied in memory (2026-11-13, modcheck).
 
-A mod often comes as an xdelta against the user's clean ROM (No Mercy Plus V3, Badd Blood). The checker needs the patched
+A mod often comes as an xdelta against the player's clean ROM (No Mercy Plus V3, Badd Blood). The checker needs the patched
 ROM to diff its tables, and the rules say a ROM is never copied: so the patch is applied here, in memory, and nothing is
 written. RFC 3284 with xdelta3's one addition (an Adler-32 of each target window, checked when present). Secondary
 compression (xdelta3 -S djw/fgk/lzma) is not handled: such a patch stops with a plain message rather than a wrong ROM.

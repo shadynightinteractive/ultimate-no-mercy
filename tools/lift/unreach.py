@@ -67,25 +67,25 @@ def ranged(lo, hi):
     return (lo, hi, frozenset()) if LOW <= lo <= hi <= HIGH else None
 
 
-# ---- Rule A (proposed 2026-11-10; reviewed, approved by the user 2026-11-10): multiples of a power of two ----
+# ---- Rule A (proposed 2026-11-10; reviewed, approved 2026-11-10): multiples of a power of two ----
 # For a register r, st['#' + r] = k says: r's value is a multiple of 2**k (its low k bits are 0). No entry means k = 0, which
 # says nothing. It is kept beside the range, and used in one place only: when a branch narrows r's range, the ends are moved
 # inward to the nearest multiples, and a range with no multiple left in it is impossible. A compiled `switch (x & 0xFF00)` is
 # what this is for: between the cases 0x1100 and 0x1200 there is no multiple of 0x100, so the "none of these" jump never runs.
 # Every proposed rule is OFF until it has been reviewed: with RULE_A, RULE_B, RULE_D and RULE_M all False (as here) this is
 # exactly the checker as reviewed (checked on every function of the tester: the same dead instructions, 2026-11-10).
-RULE_A = True        # (approved by the user 2026-11-10, after review)
+RULE_A = True        # (approved 2026-11-10, after review)
 RULE_B = False       # (a word read back from where it was just stored: see `remember_store`)
-RULE_D = True        # (approved by the user 2026-11-10, after review)  # (slt / sltu with the constant on the left: see transfer)
-RULE_M = True        # (approved by the user 2026-11-10, after review)  # (a product that fits in 32 bits: see transfer)
-# ---- Rule S (proposed 2026-11-12 by agent "partial"; approved by the user 2026-11-12 once the two thread stacks below were
+RULE_D = True        # (approved 2026-11-10, after review)  # (slt / sltu with the constant on the left: see transfer)
+RULE_M = True        # (approved 2026-11-10, after review)  # (a product that fits in 32 bits: see transfer)
+# ---- Rule S (proposed 2026-11-12 by work item "partial"; approved 2026-11-12 once the two thread stacks below were
 #      checked; on): the stack pointer is a multiple of 8 ----
 # At the function's start and at every other way in, and again after every call, $sp is a multiple of 8 (st['#sp'] = 3, rule A's
 # form; nothing about its range). Why it holds: the MIPS calling rules (o32) keep $sp 8-aligned at every call, and every
 # instruction in the game and the mod's copies that writes $sp is `addiu $sp, $sp, K` with K a multiple of 8, but the entry
-# point's `lui $sp, 0x800A` (+ -0x220): scratch/agents/partial/sp_writes.py; and the mod's built code (mod.elf) has only such
+# point's `lui $sp, 0x800A` (+ -0x220): scratch/work/partial/sp_writes.py; and the mod's built code (mod.elf) has only such
 # `addiu`s too (sp_writes_mips.py). A thread starts on the stack top it is given: five of the game's seven osCreateThread calls
-# give a fixed multiple of 16, and the other two were checked in the MIPS (agent "final080", 2026-11-12):
+# give a fixed multiple of 16, and the other two were checked in the MIPS (work item "final080", 2026-11-12):
 #   - 0x80000C88 (in func_80000A90) gives $fp, which func_80000A90 sets only once, to its second parameter (`addu $fp, $a1,
 #     $zero` at 0x80000AB0); its only caller, func_800004D0, passes 0x80059410 (`lui $a1, 0x8006; addiu $a1, $a1, -0x6BF0`
 #     at 0x8000054C, 0x80000550): a multiple of 16;
@@ -99,7 +99,7 @@ RULE_M = True        # (approved by the user 2026-11-10, after review)  # (a pro
 # back with $sp moved would have broken its caller's every frame access, which the tester's own check (the original must give
 # the stack pointer back) would show. Used through rule A only, so it needs RULE_A.
 RULE_S = True
-# ---- Rule C (proposed 2026-11-12 by agent "partial"; NOT approved, held by the user 2026-11-12: off): a callee known to give the saved registers back ----
+# ---- Rule C (proposed 2026-11-12 by work item "partial"; NOT approved, held 2026-11-12: off): a callee known to give the saved registers back ----
 # After `jal F`, what was known of s0-s7 and fp (their ranges, rule A's low zero bits, links between them) is kept when F is in
 # TRUSTED_CALLEES: a game function the mod doesn't patch or hook, with no call through a register, all of whose callees are in
 # TRUSTED_CALLEES too (a greatest fixed point over the call graph: trusted_callees below). Every other call still forgets
@@ -132,7 +132,7 @@ def trusted_callees(fs, patched):
                 changed = True
     return frozenset(ok)
 
-# ---- Rules F, N and H (proposed 2026-11-12 by agent "tail"; APPROVED by the user 2026-11-12 ("Do your recommendation"): on) ----
+# ---- Rules F, N and H (proposed 2026-11-12 by work item "tail"; APPROVED 2026-11-12, as recommended: on) ----
 # Rule F: a square is never negative, so the root of a sum of squares is never NaN. st['F' + f] = 'nonneg' says float register f
 #   (single precision) holds +0, a positive number or +infinity -- never a NaN, never negative. Made by `mul.s $d, $a, $a` (one
 #   register times itself), by `add.s $d, $a, $b` of two such, by `sqrt.s $d, $a` of one, and copied by `mov.s`. What it rests
@@ -146,11 +146,11 @@ def trusted_callees(fs, patched):
 #   what was known (forget), any other c.cond or ctc1 drops Fcc, and a call drops everything (after_call). This is the sqrtf idiom
 #   `r = sqrt.s(x); if (r != r) r = sqrtf(x)` -- the libm fallback that sets errno -- in func_80034B50, func_80034D1C,
 #   func_80035040 and func_800353C0, where x is always a sum of squares.
-RULE_F = False       # (approved 2026-11-12; OFF for 0.81: the independent review (scratch/agents/review) found NAN_CHECK is compiled out in Release, so a NaN can reach the fallback F calls dead -- for the user to decide)
+RULE_F = False       # (approved 2026-11-12; OFF for 0.81: the independent review (scratch/work/review) found NAN_CHECK is compiled out in Release, so a NaN can reach the fallback F calls dead -- for a project decision)
 # Rule N: `andi $d, $a, K` of a register known to be one value is that value & K; of one known not negative it is at most both
 #   a's largest value and K. (Plain arithmetic of the 32-bit values: x & K <= x when x >= 0, x & K <= K.) Before, the checker
 #   said 0..K whatever a held (func_8013655C: a flag only ever set to 1, tested with andi 0xFF).
-RULE_N = True        # (approved by the user 2026-11-12; on since 0.81.0, final081)
+RULE_N = True        # (approved 2026-11-12; on since 0.81.0, final081)
 # Rule H: what a division leaves in HI and LO. `div $zero, $x, $y` / `divu` with what is known of x and y then gives, in
 #   st['%hi'] / st['%lo'] = (y, range): the remainder's and the quotient's ranges for y != 0. They are used by `mfhi` / `mflo`
 #   only while y still holds the same value (forget drops them when y or HI/LO is written) AND y is then known not to be 0
@@ -162,12 +162,12 @@ RULE_N = True        # (approved by the user 2026-11-12; on since 0.81.0, final0
 #   And a link: after `mfhi $r` of a signed division by y known > 0, st['<' + r] = y says -y < r < y, so `slt $d, $r, $y` is 1
 #   and `subu $d, $y, $r` is 1 .. 2y - 1 (that one only for y < 2**30: no overflow). Dropped when r or y is written.
 #   (func_80009B30: `x % t6` with t6 14 or 24, then t6 - rem - 1 >= 0; func_80134C74: `rand() % n < n`.)
-RULE_H = True        # (approved by the user 2026-11-12; on since 0.81.0, final081)
+RULE_H = True        # (approved 2026-11-12; on since 0.81.0, final081)
 
 
-RULE_R = True        # (rule R, proposed 2026-11-12, approved by the user 2026-11-12: the mod's copies checked too, with no other ways in -- lift.py unreach_dead)
+RULE_R = True        # (rule R, proposed 2026-11-12, approved 2026-11-12: the mod's copies checked too, with no other ways in -- lift.py unreach_dead)
 
-# ---- Rule E (proposed 2026-11-12 by agent "partial2"; APPROVED by the user 2026-11-12: on): no other ways into a game function ----
+# ---- Rule E (proposed 2026-11-12 by work item "partial2"; APPROVED 2026-11-12: on): no other ways into a game function ----
 # Rule R's reason holds for the game's own functions too: in the port, code reaches a translated function's middle only from
 # that function's own C. lift.py unreach_dead then runs the checker with no other ways in (unreach_roots.json unused):
 #   - a call or jump through a register is LOOKUP_FUNC(address) -> get_function (librecomp overlays.cpp), an exact look-up of
@@ -178,12 +178,12 @@ RULE_R = True        # (rule R, proposed 2026-11-12, approved by the user 2026-1
 #   - every branch, jump, call and jump-table entry of the game that unreach_roots counts as a way into another function lands
 #     on one of the source's own instructions too -- the source's own label, a goto in its own C (overlays sharing addresses,
 #     a function and its pieces) -- never only in the target's C: 4,484 branches and jumps and 3,351 table entries, none
-#     outside (scratch/agents/partial2/e_roots.py, 2026-11-12). No call lands inside another function.
+#     outside (scratch/work/partial2/e_roots.py, 2026-11-12). No call lands inside another function.
 # So a snapshot word, a built address or another function's branch is never a way into the middle of a function's C: the
 # lifted C++ that replaces it is entered at its start, as the original is.
-RULE_E = True        # (approved by the user 2026-11-12; on since 0.81.0, final081)
+RULE_E = True        # (approved 2026-11-12; on since 0.81.0, final081)
 
-# ---- Rule W (proposed 2026-11-12 by agent "loopbounds"; NOT approved, left out by the user 2026-11-12 (no gain): off): an index into a local, bounded by the checker ----
+# ---- Rule W (proposed 2026-11-12 by work item "loopbounds"; NOT approved, left out 2026-11-12 (no gain): off): an index into a local, bounded by the checker ----
 # In rule P's walk (below), an address made by adding a register to a followed address -- `addu $d, $p, $i` (or `subu`) with
 # p = ('X', r, k), r's entry value plus k exactly -- is r's entry value plus k plus i. If the checker's own ranges (analyse, run
 # on this function from its first instruction with the rules that are on) say i is in [lo, hi] at that instruction on every
@@ -208,7 +208,7 @@ P_RANGE_JOIN = 0x40         # (the widest hull a join keeps: wider loses the win
 P_RANGES = {}               # {(id of the function, which of its calls are to members): analyse states} -- what rule W reads
 P_RANGES_FS = None          # (the functions those ids are of, kept alive while the cache is)
 
-# ---- Rule I (proposed 2026-11-12 by agent "loopbounds"; APPROVED by the user 2026-11-12: on): float ranges ----
+# ---- Rule I (proposed 2026-11-12 by work item "loopbounds"; APPROVED 2026-11-12: on): float ranges ----
 # st['I' + f] = (kind, lo, hi) says float register f holds, as kind 's' (a single), 'd' (a double, f and f+1) or 'w' (a 32-bit
 # integer's bits, from mtc1), a value in [lo, hi] -- never a NaN or an infinity. Made by
 #   `mtc1 $r, $f` with r's range (as the word's integer value; a word known exactly is also that single's value, and two known
@@ -226,9 +226,9 @@ P_RANGES_FS = None          # (the functions those ids are of, kept alive while 
 # the same kind. It takes nothing on trust: no NaN ever enters (a range is only made from known numbers by operations on finite
 # ranges that stay finite), so it does not rest on NAN_CHECK. (func_800DD5F4: 255 - k * 9.0 with k in 0..26, and 255 - k * q
 # with q = 255 / x, both far below 2**31, so the "too big for a signed int" conversions never run.)
-RULE_I = True        # (approved by the user 2026-11-12; on since 0.81.0, final081)
+RULE_I = True        # (approved 2026-11-12; on since 0.81.0, final081)
 # ---- Rule I's words (proposed 2026-11-14, part 1 of the reach job's proposals; re-derived and put
-#      behind a switch by rules084. The user approved the extension 2026-11-14; OFF unless LIFT_RULE_I_WORDS=1, and nothing
+#      behind a switch by rules084. The extension was approved 2026-11-14; OFF unless LIFT_RULE_I_WORDS=1, and nothing
 #      counts from it until an independent review approves it: REVIEW_I_WORDS.txt. APPROVED by reviewr084 2026-11-15;
 #      the 0.84 night run sets LIFT_RULE_I_WORDS=1) ----
 # A float register holding a word known only as a range wholly inside 0 .. 0x7F7FFFFF (kind 'w': a join of several `mtc1`
@@ -237,7 +237,7 @@ RULE_I = True        # (approved by the user 2026-11-12; on since 0.81.0, final0
 # then the fraction, most significant first). No NaN and no infinity is among them (they start at 0x7F800000). A low end that is
 # a denormal (a word under 0x00800000) is taken as 0, so a CPU that flushes denormal operands to zero is covered too.
 RULE_I_WORDS = os.environ.get('LIFT_RULE_I_WORDS') == '1'
-# ---- Rule "break ends the way" (proposed 2026-11-14, part 1 of the reach job; re-derived by rules084. The user approved it
+# ---- Rule "break ends the way" (proposed 2026-11-14, part 1 of the reach job; re-derived by rules084. Approved
 #      2026-11-14; OFF unless LIFT_RULE_BREAK=1, nothing counts from it until an independent review: REVIEW_BREAK.txt. APPROVED by
 #      reviewr084 2026-11-15; the 0.84 night run sets LIFT_RULE_BREAK=1) ----
 # No run goes on from a `break` to the instruction after it: the translated original calls do_break there, which in the port
@@ -246,8 +246,8 @@ RULE_I_WORDS = os.environ.get('LIFT_RULE_I_WORDS') == '1'
 # What it gives: after the compiler's `bne $y, $zero; break 7`, y is not 0 on every way on, so a later check of the same y can
 # never break.
 RULE_BREAK = os.environ.get('LIFT_RULE_BREAK') == '1'
-# ---- Rules K and O (2026-11-13, scratch/agents/modnative5: the user's item (7) of 2026-11-13, "andi/sltiu ranges and the mod's
-# read-only image as known memory -- implement, list for an independent review; don't count lines from them until reviewed").
+# ---- Rules K and O (2026-11-13, scratch/work/modnative5: project item (7) of 2026-11-13: andi/sltiu ranges and the mod's
+# read-only image as known memory -- implemented, listed for an independent review; no lines counted from them until reviewed).
 # PROPOSED, NOT REVIEWED: both False here, so this is exactly the checker as reviewed. (Not "repeated loads": rule B stays off.)
 #   K: slti / sltiu whose operand's range settles the comparison -- every value of it below the constant, or none -- gives 1 or
 #      0 rather than "0 or 1". (andi's range, [0, K] and rule N's narrowing, is already here; K is what lets a compare after an
@@ -263,7 +263,7 @@ RULE_K = False
 RULE_O = False
 MOD_IMAGE = None     # (rule O: (start address as linked, bytes, set of byte offsets of relocated words))
 
-# ---- Rule P (proposed 2026-11-12 by agent "partial2"; APPROVED by the user 2026-11-12, part 1: on -- parts 2 and 3, P_COPIES and P_NATIVE, stay off): a callee PROVED to give s0-s7, fp and sp back ----
+# ---- Rule P (proposed 2026-11-12 by work item "partial2"; APPROVED 2026-11-12, part 1: on -- parts 2 and 3, P_COPIES and P_NATIVE, stay off): a callee PROVED to give s0-s7, fp and sp back ----
 # Rule C's place, with a proof from the callee's own MIPS in place of tests. After `jal F`, what was known of s0-s7, fp and sp
 # (ranges, rule A's low zero bits, links between them) is kept when every function that call can run is in PRESERVING.
 #
@@ -325,9 +325,9 @@ MOD_IMAGE = None     # (rule O: (start address as linked, bytes, set of byte off
 # A test cannot show anything this proves false: the tester's stand-ins for callees never change a kept register (fuzz_main.cpp
 # CALL_REG), so every line this calls dead was already out of every test's reach.
 # (merge084b, 2026-11-15: rules084's fixed form of rule P -- LIFT_RULE_P, P_USER_ENTRY_STRICT, P_LENT_STALE, p_compared,
-#  decides and the 11-13 fixes -- was REJECTED by the independent review (scratch/agents/reviewr084) and dropped by the user
+#  decides and the 11-13 fixes -- was REJECTED by the independent review (scratch/work/reviewr084) and dropped
 #  for good 2026-11-15: not merged. Rule P stays off, as in 0.83.)
-RULE_P = False       # (approved 2026-11-12; OFF for 0.81: the independent review (scratch/agents/review, cex_new.py) found 4 counter-examples -- swl/swr partial words, a frame address through a float register, a tail call, an address below sp -- fix and re-review first)
+RULE_P = False       # (approved 2026-11-12; OFF for 0.81: the independent review (scratch/work/review, cex_new.py) found 4 counter-examples -- swl/swr partial words, a frame address through a float register, a tail call, an address below sp -- fix and re-review first)
 P_LEND = True               # (False: the strict form -- a frame address may never leave $sp at all; proves fewer)
 # (Measurement only, NOT proposed as sound: P_INBOUNDS takes every store through a frame address it can't place to stay inside
 #  the local it was made for, so a save slot -- the compiler's own word, no local's -- is written only by its owner's exact
@@ -1168,14 +1168,14 @@ def float_ranges(mn, ops, st, new):
     return new
 
 
-# ==== PROPOSED 2026-11-14 by agent "reach2" (part 2) -- NOT approved, NOT reviewed: all four OFF. For independent review. ====
+# ==== PROPOSED 2026-11-14 by work item "reach2" (part 2) -- NOT approved, NOT reviewed: all four OFF. For independent review. ====
 # (merge084b, 2026-11-15: all four REVIEWED and APPROVED by reviewr084 -- T with its fix in table_index. Still OFF by default;
 #  the 0.84 night run (run_084.ps1) sets LIFT_RULE_T/Q/L/U=1.)
 # With RULE_T, RULE_Q, RULE_L and RULE_U all False (as here) this file is exactly the checker it was (the same dead instructions on
 # every function of fuzz/report.txt: results/checker/compare_off.txt).
 # (Rebased onto 0.83's unreach.py by collect084, 2026-11-14: reach2's rule O renamed Q, as 0.83 has modnative5's rule O; reach2's
 #  rule J left out, as rules084's RULE_I_WORDS is the same rule, and its rule K, as 0.83's rule K (modnative5's) gives the same
-#  dead lines on every function. Checked again on 0.83: scratch/agents/collect084/INTEGRATION.md.)
+#  dead lines on every function. Checked again on 0.83: scratch/work/collect084/INTEGRATION.md.)
 #
 # ---- Rule T: a jump table's entries, no further than the index can go ----
 # The checker takes every entry of a jump table as a way on from its `jr` (analyse). With rule T it takes only the entries
@@ -1223,7 +1223,7 @@ RULE_L = os.environ.get('LIFT_RULE_L') == '1'      # (reach2's rule, rebased ont
 RULE_U = os.environ.get('LIFT_RULE_U') == '1'      # (reach2's rule, rebased onto 0.83 by collect084; OFF unless LIFT_RULE_U=1 -- nothing counts from it until an independent review: rules084's REVIEW_REACH2.txt. rules084, 2026-11-15. APPROVED by reviewr084 2026-11-15; the 0.84 night run sets LIFT_RULE_U=1.)
 
 
-# ---- Rule "path ranges" (2026-11-22, convert2: the user approved "Use your recommendations", 2026-11-22 -- the rule as stated
+# ---- Rule "path ranges" (2026-11-22, convert2: approved as recommended, 2026-11-22 -- the rule as stated
 #      there: it reasons only from values the function computes in registers, never re-reading memory. OFF unless
 #      LIFT_RULE_RANGES=1; nothing counts from it until an independent review approves it) ----
 # analyse joins every way into an instruction into one state: a register that is 0..3 one way and 8..9 the other becomes
@@ -1352,7 +1352,7 @@ def forget(st, regs):
     return out
 
 
-# ---- Rule B (proposed 2026-11-10; NOT approved, the user 2026-11-10: off): a word read back from where it was just stored ----
+# ---- Rule B (proposed 2026-11-10; NOT approved 2026-11-10: off): a word read back from where it was just stored ----
 # st['M' + place] = (range, low zero bits) says: the 32-bit word at `place` holds a value in that range. A place is a base
 # register and an offset, 'sp+16', or, when the base register holds one known value, the address itself, '@8008D294'.
 # Made by `sw`; used by `lw` from the same place; and dropped
@@ -1471,7 +1471,7 @@ def transfer_ranges(mn, ops, st):
                 if mn == 'mfhi' and known[2] and known[0] != r[0]:
                     new['<' + r[0]] = known[0]
             return new
-        # (2026-11-12, agent "loopbounds": nothing from a division -- HI/LO came from mult/multu or mthi/mtlo: go on to rule
+        # (2026-11-12, work item "loopbounds": nothing from a division -- HI/LO came from mult/multu or mthi/mtlo: go on to rule
         #  M's mflo below, as without rule H. Before, this returned here, and with rule H on the checker lost what rule M proves:
         #  func_80114AB8's 80114C58.)
     if RULE_H and mn in ('slt', 'subu') and len(r) == 3 and st.get('<' + (r[1] if mn == 'slt' else r[2])) == (r[2] if mn == 'slt' else r[1]):
@@ -1484,7 +1484,7 @@ def transfer_ranges(mn, ops, st):
             new[r[0]] = (1, 2 * y[1] - 1, frozenset())
             return new
     if RULE_M and mn == 'mult' and len(r) == 2:
-        # Rule M (proposed 2026-11-10; reviewed, approved by the user 2026-11-10): `mult $a, $b` multiplies two signed 32-bit values into 64 bits and leaves
+        # Rule M (proposed 2026-11-10; reviewed, approved 2026-11-10): `mult $a, $b` multiplies two signed 32-bit values into 64 bits and leaves
         # the low 32 in LO. When every product of a value in a's range by one in b's fits in a signed 32-bit number, LO is that
         # product, so its range is the smallest and largest of the four corner products. `lo` is kept like a register: mips.py
         # lists it as written by mult, multu, div, divu and mtlo, so `forget` drops it at each of those, and a call drops
@@ -1584,7 +1584,7 @@ def transfer_ranges(mn, ops, st):
         if b[0] == b[1] and a0 != d:
             new['@' + d] = ('slt' if mn == 'slt' else 'sltu', a0, b[0] if mn == 'slt' else b[0] & 0xFFFFFFFF)
         elif RULE_D and a[0] == a[1] and b0 != d and b0 != 'zero':
-            # Rule D (proposed 2026-11-10; reviewed, approved by the user 2026-11-10): the constant is on the LEFT, `slt $d, $c, $x` with c one known value K
+            # Rule D (proposed 2026-11-10; reviewed, approved 2026-11-10): the constant is on the LEFT, `slt $d, $c, $x` with c one known value K
             # (read from the state BEFORE this instruction, so it doesn't matter that $d is often $c itself: `slt $v0, $v0,
             # $v1`). d is 1 exactly when K < x. The link is on x, which this instruction doesn't write.
             new['@' + d] = ('gt' if mn == 'slt' else 'gtu', b0, a[0] if mn == 'slt' else a[0] & 0xFFFFFFFF)

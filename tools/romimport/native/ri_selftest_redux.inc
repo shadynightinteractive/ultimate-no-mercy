@@ -1,4 +1,4 @@
-// ri_selftest_redux.inc (phase3, 2026-11-19): reduxthemes.py's --selftest, in C++ (included by ri_cli.cpp): the user's rules
+// ri_selftest_redux.inc (phase3, 2026-11-19): reduxthemes.py's --selftest, in C++ (included by ri_cli.cpp): the project's rules
 // on made-up folders (theme files made here), with the real ROMs: no patch -> nothing written; the patch -> the importer's
 // themes replaced, the player's kept, a taken-out theme not put back; a second start -> nothing written; a new input later
 // -> the player's changed theme kept, this step's own still its own.

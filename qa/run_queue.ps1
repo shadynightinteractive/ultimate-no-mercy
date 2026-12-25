@@ -13,7 +13,7 @@ while ($true) {
     if ($lines.Count -eq 0) { Say "QUEUE EMPTY"; break }
     $s = $lines[0].Trim()
     Set-Content $list ($lines | Select-Object -Skip 1)
-    # (the user's own game open: wait for it)
+    # (the player's own game open: wait for it)
     while (Get-Process -Name 'Ultimate No Mercy', 'NoMercy Arcade' -ErrorAction SilentlyContinue) { Start-Sleep 20 }
     Say "START $s"
     $out = try { & "$dev\qa.ps1" $s 2>&1 | Out-String } catch { "RESULT: DID NOT RUN: $_" }

@@ -24,6 +24,7 @@
 #include <psapi.h>
 #include <dxgi1_4.h>
 #include "arcade_host.h"   // (arcade::shown: paths for the log, privacy 2026-11-13)
+#include "native/nm_host_bridge.h"
 
 extern std::atomic_int wcw_viswaps_total;
 extern std::atomic_bool exited;   // (the runtime's: the game is stopping -- librecomp recomp.cpp)
@@ -35,9 +36,11 @@ uint8_t* g_rdram = nullptr;
 std::filesystem::path g_dir;
 std::mutex g_lock;
 std::atomic_bool g_writing{ false };
-std::atomic_bool g_stop{ false }, g_qa_reading{ false }, g_wd_reading{ false };   // (shutdown: the game's RAM is about to go)
+std::atomic_bool g_stop{ false }, g_quitting{ false }, g_qa_reading{ false }, g_wd_reading{ false };   // (shutdown: the game's RAM is about to go)
 DWORD g_watchdog_tid = 0;
 
+// Writes one line of a call stack to the report: the frame number, its
+// address, and the module (with the offset inside it) the address belongs to.
 void frame_line(FILE* f, HANDLE proc, int i, DWORD64 addr) {
     char modname[MAX_PATH] = "?";
     HMODULE mod = nullptr;
@@ -64,6 +67,7 @@ void frame_line(FILE* f, HANDLE proc, int i, DWORD64 addr) {
         fprintf(f, "  #%2d  %s+0x%llX\n", i, modname, off);
 }
 
+// A short word for a memory page's protection.
 const char* prot_name(DWORD p) {
     switch (p & 0xFF) {
     case PAGE_NOACCESS: return "noaccess"; case PAGE_READONLY: return "r"; case PAGE_READWRITE: return "rw";
@@ -71,6 +75,8 @@ const char* prot_name(DWORD p) {
     case PAGE_EXECUTE_READWRITE: return "rwx"; case PAGE_EXECUTE_WRITECOPY: return "xwc"; default: return "?";
     }
 }
+// Writes one line describing the memory region an address is in: its bounds,
+// state, protection and type.
 void mem_line(FILE* f, const char* what, uintptr_t a) {
     MEMORY_BASIC_INFORMATION m{};
     if (!VirtualQuery((void*)a, &m, sizeof(m))) { fprintf(f, "%s %p: (no memory info)\n", what, (void*)a); return; }
@@ -79,6 +85,8 @@ void mem_line(FILE* f, const char* what, uintptr_t a) {
             m.State == MEM_COMMIT ? "committed" : m.State == MEM_FREE ? "FREE" : "reserved",
             prot_name(m.Protect), m.Type == MEM_IMAGE ? "image" : m.Type == MEM_PRIVATE ? "private" : "mapped");
 }
+// Whether a value points into committed, executable memory, that is, whether
+// it could be a return address.
 bool is_code(uintptr_t v) {
     MEMORY_BASIC_INFORMATION m{};
     if (v < 0x10000 || !VirtualQuery((void*)v, &m, sizeof(m)) || m.State != MEM_COMMIT) return false;
@@ -112,6 +120,8 @@ void stack_scan(FILE* f, HANDLE proc, const CONTEXT& c) {
     fflush(f);
 }
 
+// Walks the call stack from a thread's context and writes up to 48 frames to
+// the report.
 void walk(FILE* f, HANDLE proc, HANDLE thread, CONTEXT ctx) {
     STACKFRAME64 sf{};
     sf.AddrPC.Offset = ctx.Rip;    sf.AddrPC.Mode = AddrModeFlat;
@@ -149,6 +159,8 @@ void walk_others(FILE* f, HANDLE proc, DWORD skip) {
     CloseHandle(snap);
 }
 
+// Writes the game's memory to a file beside the report: the game's own 8 MB,
+// then the mods' memory as far as it is there.
 void dump_memory(const std::filesystem::path& path) {
     if (!g_rdram) return;
     FILE* f = _wfopen(path.c_str(), L"wb");
@@ -166,6 +178,9 @@ void dump_memory(const std::filesystem::path& path) {
     fclose(f);
 }
 
+// Keeps the reports folder from growing without end: of the reports whose
+// names start with the given prefix only the newest four stay, and each
+// removed report's memory dump goes with it.
 void prune(const wchar_t* kind_prefix) {
     std::error_code ec;
     std::vector<std::filesystem::path> txt;
@@ -174,6 +189,8 @@ void prune(const wchar_t* kind_prefix) {
         if (n.rfind(kind_prefix, 0) == 0 && e.path().extension() == L".txt") txt.push_back(e.path());
     }
     std::sort(txt.begin(), txt.end());
+    // The names carry the date and time, so the sorted list has the oldest
+    // first.
     while (txt.size() > 4) {
         auto p = txt.front(); txt.erase(txt.begin());
         std::filesystem::remove(p, ec);
@@ -183,9 +200,12 @@ void prune(const wchar_t* kind_prefix) {
 }
 
 // The arcade mod's log of what it and the game were doing (N64 0x807F2000, logic.c flight_*), read out.
-uint32_t rd(uint32_t n64) { return g_rdram ? *reinterpret_cast<uint32_t*>(g_rdram + (n64 - 0x80000000u)) : 0; }
+uint32_t rd(uint32_t n64) { return g_rdram ? *reinterpret_cast<uint32_t*>(g_rdram + (n64 - nm::host::mem_addr::rdram_base)) : 0; }
+// Writes the arcade's own log to the report from where the mod keeps it in
+// game memory: frame, phase, mode, menus, credits, the draw list and the
+// heap. Says so when the log isn't there.
 void arcade_log(FILE* f) {
-    const uint32_t F = 0x807F2000u;
+    const uint32_t F = nm::host::qa_addr::flight_log;
     if (!g_rdram || rd(F) != 0x4152434Cu) { fprintf(f, "(no arcade log in the game's RAM)\n"); return; }
     fprintf(f, "arcade: frame %u, phase %u, game mode %u, menus mode %d screen %d, Royal Rumble state %u, credits %u\n",
             rd(F + 4), rd(F + 8), rd(F + 0x24), (int)rd(F + 0x1C), (int)rd(F + 0x20), rd(F + 0xC), rd(F + 0x2C));
@@ -211,6 +231,9 @@ void arcade_log(FILE* f) {
 }
 
 extern "C" void wcw_gpu_status(char* out, size_t size);     // (plume_d3d12.cpp)
+// Writes one report file: the kind, the time, the exception if there is one,
+// the stacks and the arcade's log. Only one report is written at a time; a
+// second caller returns at once.
 void write_report(const char* kind, EXCEPTION_POINTERS* ep) {
     bool expected = false;
     if (!g_writing.compare_exchange_strong(expected, true)) return;
@@ -241,7 +264,7 @@ void write_report(const char* kind, EXCEPTION_POINTERS* ep) {
                 const auto kind_ = ep->ExceptionRecord->ExceptionInformation[0];
                 fprintf(f, ", %s 0x%llX", kind_ == 8 ? "EXECUTING (DEP) at" : kind_ ? "write of" : "read of", a);
                 if (g_rdram && a >= (unsigned long long)(uintptr_t)g_rdram && a < (unsigned long long)(uintptr_t)g_rdram + 0x100000000ull)
-                    fprintf(f, " (N64 address 0x%08llX)", 0x80000000ull + (a - (unsigned long long)(uintptr_t)g_rdram));
+                    fprintf(f, " (N64 address 0x%08llX)", static_cast<unsigned long long>(nm::host::mem_addr::rdram_base) + (a - (unsigned long long)(uintptr_t)g_rdram));
             }
             fprintf(f, "\n");
             {
@@ -271,6 +294,8 @@ void write_report(const char* kind, EXCEPTION_POINTERS* ep) {
 // The program's memory and what it uses of the graphics card's, now: "ws 812 MB, private 1350 MB, card 3100 MB"
 // (privacy 2026-11-13: not the card's budget, which says how much memory it has)
 IDXGIAdapter3* g_adapter = nullptr;
+// Fills in a one-line summary of memory use: the process's own and the
+// graphics adapter's.
 void mem_status(char* out, size_t n) {
     PROCESS_MEMORY_COUNTERS_EX pm{}; pm.cb = sizeof(pm);
     K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&pm, sizeof(pm));
@@ -304,18 +329,21 @@ void mem_status(char* out, size_t n) {
 bool g_glitch_bad = false, g_glitch_stall = false, g_glitch_pose = false;
 uint32_t g_last_badmtx = 0, g_last_modframe = 0;
 int g_last_swaps = 0, g_modframe_still = 0;
+// Watches the arcade's log for signs of a visual glitch (a jump in the count
+// of bad matrices, a pose that isn't a number) and writes a report with a
+// memory dump the first time one is seen.
 void glitch_watch() {
-    if (!g_rdram || rd(0x807F2000u) != 0x4152434Cu) return;   // ('ARCL': the arcade's log is there)
-    uint32_t bad = rd(0x807F206Cu), modframe = rd(0x807F2004u);
+    if (!g_rdram || rd(nm::host::qa_addr::flight_log) != 0x4152434Cu) return;   // ('ARCL': the arcade's log is there)
+    uint32_t bad = rd(nm::host::qa_addr::flight_badmtx), modframe = rd(nm::host::qa_addr::flight_frame);
     int swaps = wcw_viswaps_total.load();
     if (!g_glitch_bad && bad - g_last_badmtx > 100) {
         g_glitch_bad = true;
-        fprintf(stderr, "[arcade] glitch: %u bad matrices in a second (last node 0x%08X)\n", bad - g_last_badmtx, rd(0x807F2070u)); fflush(stderr);
+        fprintf(stderr, "[arcade] glitch: %u bad matrices in a second (last node 0x%08X)\n", bad - g_last_badmtx, rd(nm::host::qa_addr::flight_badmtx_node)); fflush(stderr);
         write_report("glitch", nullptr);
     }
     // the announcers' pose not a number the first time (announce.c pose_kept, 'ADIA' at 0x807F3240: what went into
     // it): the RAM then, the arcade's own memory with it, before whatever made it goes further
-    if (!g_glitch_pose && rd(0x807F3240u) == 0x41444941u) {
+    if (!g_glitch_pose && rd(nm::host::qa_addr::announce_diag_state) == 0x41444941u) {
         g_glitch_pose = true;
         fprintf(stderr, "[arcade] glitch: an announcer's pose wasn't numbers (his last good one used)\n"); fflush(stderr);
         write_report("pose", nullptr);
@@ -347,34 +375,44 @@ LONG CALLBACK guard_lift(EXCEPTION_POINTERS* ep) {
     g_guard_at = nullptr;
     return EXCEPTION_CONTINUE_EXECUTION;
 }
+// For testing (WCW_GUARD_MOD): makes the memory range the mod names
+// read-only, so a stray write to it is caught at once.
 void guard_packs() {
-    if (g_guarded || !g_rdram || !getenv("WCW_GUARD_MOD") || rd(0x807F2F00u) != 0x47415244u) return;   // 'GARD'
+    if (g_guarded || !g_rdram || !getenv("WCW_GUARD_MOD") || rd(nm::host::qa_addr::pack_guard_magic) != 0x47415244u) return;   // 'GARD'
     g_guarded = true;
-    uint32_t a = (rd(0x807F2F04u) + 0xFFFu) & ~0xFFFu, b = rd(0x807F2F08u) & ~0xFFFu;
+    uint32_t a = (rd(nm::host::qa_addr::pack_guard_start) + 0xFFFu) & ~0xFFFu, b = rd(nm::host::qa_addr::pack_guard_end) & ~0xFFFu;
     DWORD was = 0;
-    BOOL ok = a >= 0x81000000u && b > a && VirtualProtect(g_rdram + (a - 0x80000000u), b - a, PAGE_READONLY, &was);
-    if (ok) { g_guard_at = g_rdram + (a - 0x80000000u); g_guard_size = b - a; AddVectoredExceptionHandler(1, guard_lift); }
+    BOOL ok = a >= nm::host::mem_addr::mod_ram_base && b > a && VirtualProtect(g_rdram + (a - nm::host::mem_addr::rdram_base), b - a, PAGE_READONLY, &was);
+    if (ok) { g_guard_at = g_rdram + (a - nm::host::mem_addr::rdram_base); g_guard_size = b - a; AddVectoredExceptionHandler(1, guard_lift); }
     fprintf(stderr, "[arcade] guard: 0x%08X..0x%08X read-only: %s\n", a, b, ok ? "yes" : "NO"); fflush(stderr);
 }
 
+// The watchdog thread. Once a second it runs the pack guard and the glitch
+// watch, logs memory use every 15 seconds, and checks that the game is still
+// presenting frames: once the game is running, twelve seconds without a new
+// frame write one "freeze" report. Ends when the game is closing.
 void watchdog() {
     int last = -1, still = 0;
     bool reported = false;
     for (;;) {
         std::this_thread::sleep_for(std::chrono::seconds(1));
         g_wd_reading = true;
-        if (g_stop) { g_wd_reading = false; return; }
+        if (g_stop || exited.load() || g_quitting.load()) { g_wd_reading = false; return; }
         struct Done { ~Done() { g_wd_reading = false; } } done;   // (every way out of this pass)
         guard_packs();
         glitch_watch();
         static int tick = 0;
         if (++tick % 15 == 0) {      // (the log: how the memory goes, every 15 s)
             char m[200]; mem_status(m, sizeof(m));
-            fprintf(stderr, "[mem] %s; bad matrices %u\n", m, rd(0x807F206Cu)); fflush(stderr);
+            fprintf(stderr, "[mem] %s; bad matrices %u\n", m, rd(nm::host::qa_addr::flight_badmtx)); fflush(stderr);
         }
         int n = wcw_viswaps_total.load();
+        // A new frame since the last look: the game is alive, so the count
+        // starts again.
         if (n != last) { last = n; still = 0; reported = false; continue; }
         if (n < 300) continue;                               // (not running yet)
+        // Twelve looks a second apart with no new frame: one report for this
+        // freeze.
         if (++still >= 12 && !reported) { reported = true; write_report("freeze", nullptr); }
     }
 }
@@ -387,7 +425,7 @@ void qa_state_writer(std::string path) {
     // 3 / 4 their chairs, 0x10 + k slot k's bones, 0x20 the table, 0 other)
     fprintf(f, "ms,swaps,frame,stage,matches,mode,screen,match_frames,match_state,entrance_step,venue,flags,clock,slots,"
                "bad_mtx,bad_owner,bad_frame,forced,jr_bones,jr_x,jr_y,jr_z,king_bones,king_x,king_y,king_z,bad_node,bad_parent,eye_z,ann_draw,king_pic0,king_sum0,king_pic1,king_sum1,king_hips_x,king_hips_y,king_hips_z,king_head_x,king_head_y,king_head_z,ann_fallbacks,bs_tries,bs_grabs,bs_step,pal_wm_skipped,pal_room_skipped,pal_calls,g_part,g_pal,g_room,g_at_n,g_slot,rr_put_out,rr_kept_out");
-    // (2026-11-12, agent "names4", noted by final081: "s<k>_state" is the wrestler's PREVIOUS state (his record's +0x1C) and
+    // (2026-11-12, work item "names4", noted by final081: "s<k>_state" is the wrestler's PREVIOUS state (his record's +0x1C) and
     //  "s<k>_phase" his state (+0x14): mod src/logic.c reads W + 0x14 and W + 0x0C, and W is the record + 8. The labels are kept:
     //  37 scenarios' checks were written against these values as they are, so their verdicts stay what they meant.)
     for (int s = 0; s < 6; s++)
@@ -397,6 +435,9 @@ void qa_state_writer(std::string path) {
     fprintf(f, ",present,in_ring,ann_listed,rr_next");
     // (New feature (Ultimate No Mercy) -- lumberjack2, 2026-11-21: the Lumberjack match's eight words, mod src/lumberjack.c lumberjack_qa2)
     fprintf(f, ",lj_a,lj_b,lj_c,lj_d,lj_e,lj_f,lj_g,lj_h,lj_i,lj_j,lj_k,lj_l,lj_m,lj_n,lj_o,lj_p,lj_q,lj_r,lj_s,lj_t,lj_u,lj_v,lj_w,lj_x,lj_y,lj_z,lj_area");   // (lj_area: areaslots, the area changes; lj_i .. lj_m: lumberjack3; lj_n, lj_o: lumberjack4; lj_p .. lj_s: ljtwitch, the jitter measure; lj_t .. lj_w: ljround8, aggression / escape loop / intro stops; lj_x / lj_y: ljround9, the lumberjacks' grapple moves outside, the aggression over the run)
+    fprintf(f, ",mt_conf,m7_walk");   // (svladder: what the last MATCH page gave as the menus left it; the drivers' presses -- logic.c)
+    fprintf(f, ",nat_menus,nat_calls");   // (menus: the menu system's native overrides reached, a bit each; their calls -- src/main/native/native_menus.cpp)
+    fprintf(f, ",mn_tables,mn_state,mn_drawn,mn_wrong");   // (menus: the stock tables against the ROM, the menu system's state, our picture rows drawn, rows drawn on a page they are not on -- native_menus.cpp)
     fprintf(f, "\n"); fflush(f);
     const auto t0 = std::chrono::steady_clock::now();
     uint32_t last = 0xFFFFFFFFu;
@@ -406,7 +447,7 @@ void qa_state_writer(std::string path) {
         g_qa_reading = true;
         if (g_stop) { g_qa_reading = false; break; }
         struct Done { ~Done() { g_qa_reading = false; } } done;   // (every way out of this pass)
-        const uint32_t Q = 0x807F3000u;
+        const uint32_t Q = nm::host::qa_addr::qa_state;
         if (!g_rdram || rd(Q) != 0x51415354u) continue;   // 'QAST'
         uint32_t frame = rd(Q + 4);
         if (frame == last) continue;
@@ -431,7 +472,7 @@ void qa_state_writer(std::string path) {
         fprintf(f, ",%u,%u,%u", rd(Q + 0x220), rd(Q + 0x224), rd(Q + 0x228));
         fprintf(f, ",%u,%u,%u", rd(Q + 0x22C) & 0xFF, (rd(Q + 0x22C) >> 8) & 0xFF, rd(Q + 0x22C) >> 16);
         // (skel.c pal_group_guard's last call: part, palette, room, at | n << 16, slot | its flag << 8)
-        fprintf(f, ",0x%08X,0x%08X,0x%08X,0x%08X,0x%X", rd(0x807F2F30u), rd(0x807F2F34u), rd(0x807F2F38u), rd(0x807F2F3Cu), rd(0x807F2F48u));
+        fprintf(f, ",0x%08X,0x%08X,0x%08X,0x%08X,0x%X", rd(nm::host::qa_addr::pal_guard_part), rd(nm::host::qa_addr::pal_guard_palette), rd(nm::host::qa_addr::pal_guard_room), rd(nm::host::qa_addr::pal_guard_at_n), rd(nm::host::qa_addr::pal_guard_slot));
         // (the Rumble: CPU Superstars QA put outside (qa_rr_out); eliminated men kept out, no entrant for them -- logic.c)
         fprintf(f, ",%u,%u", rd(Q + 0x230) & 0xFFFF, rd(Q + 0x230) >> 16);   // palette groups skel.c's pal_group_guard didn't load (no room), of all
         for (uint32_t s = 0; s < 6; s++) {
@@ -444,6 +485,9 @@ void qa_state_writer(std::string path) {
         fprintf(f, ",%u,%u,%u", rd(Q + 0x238) & 0xFF, (rd(Q + 0x238) >> 8) & 0xFF, rd(Q + 0x23C));
         fprintf(f, ",0x%08X", rd(Q + 0x240));   // (+0x240: the Rumble results table's automatic Next -- what it gave | tries << 16)   // (+0x23C: the announcers' draw-list entries)
         for (uint32_t a = 0x244; a <= 0x2AC; a += 4) fprintf(f, ",%u", rd(Q + a));   // (areaslots: lj_area, +0x2AC; lumberjack2: lj_a .. lj_h; lumberjack3: lj_i .. lj_m; lumberjack4: lj_n, lj_o; ljtwitch: lj_p .. lj_s; ljround8: lj_t .. lj_w; ljround9: lj_x, lj_y; ljround10: lj_z)
+        fprintf(f, ",0x%08X,0x%08X", rd(Q + 0x2C8), rd(Q + 0x2CC));   // (svladder: mt_conf, m7_walk)
+        fprintf(f, ",0x%02X,%u", rd(Q + 0x2D0), rd(Q + 0x2D4));       // (menus: nat_menus, nat_calls)
+        fprintf(f, ",0x%08X,0x%08X,%u,0x%08X", rd(Q + 0x2D8), rd(Q + 0x2DC), rd(Q + 0x2E0), rd(Q + 0x2E4));   // (menus: mn_tables, mn_state, mn_drawn, mn_wrong)
         fprintf(f, "\n"); fflush(f);
     }
     fclose(f);
@@ -454,6 +498,8 @@ void qa_state_writer(std::string path) {
 // that read it (the QA writer, the watchdog) stop reading first -- reading it after it's gone was a crash on closing
 // the window (0.36.6; and ~1 quit in 4 in QA till 2026-10-29, when this still ran only after recomp::start returned).
 extern std::atomic_bool g_mw_stop, g_mw_reading;   // (main.cpp: the QA write-watch; 2026-11-02: it read the freed RAM when the game quit by itself)
+// Called before the game's memory is released: stops the watching threads and
+// waits until none of them is reading it.
 void crash_report_shutdown() {
     g_stop = true;
     g_mw_stop = true;
@@ -464,15 +510,21 @@ void crash_report_shutdown() {
 // A QA run's RAM as it ends (WCW_QUIT_AFTER, before the game stops): next to its state -- the arcade's own records
 // (skel.c's guard's last calls, ...) read afterwards.
 void crash_report_qa_snapshot() {
+    g_quitting = true;
     if (const char* qa = getenv("WCW_QA_STATE")) dump_memory(std::filesystem::path(qa).replace_extension(".rdram.bin"));
 }
 extern void (*wcw_rdram_release_hook)();   // (librecomp recomp.cpp: called before the game's RAM is freed)
+// Starts crash reporting: reports go to crash_reports in the settings folder,
+// the watchdog thread is started, and the state writer too when WCW_QA_STATE
+// asks for it.
 void crash_report_init(const std::filesystem::path& app_folder) {
     wcw_rdram_release_hook = crash_report_shutdown;
     g_dir = app_folder / "crash_reports";
     std::thread(watchdog).detach();
     if (const char* qa = getenv("WCW_QA_STATE")) std::thread(qa_state_writer, std::string(qa)).detach();
 }
+// Tells the reporter where the game's memory is.
 void crash_report_set_rdram(uint8_t* rdram) { g_rdram = rdram; }
+// Writes a crash report for an exception.
 void crash_report_crash(EXCEPTION_POINTERS* ep) { write_report("crash", ep); }
 #endif

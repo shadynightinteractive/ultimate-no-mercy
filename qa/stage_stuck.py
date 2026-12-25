@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stuck and shaking CPU wrestlers in a QA run's state.csv (stages agent, 2026-11-20). A measure, not a pass condition:
+"""Stuck and shaking CPU wrestlers in a QA run's state.csv (stages work, 2026-11-20). A measure, not a pass condition:
 it reads a run's rows and counts, for each CPU-controlled slot of the first two, the time he spends free to walk (his state
 1 stand, 2 walk, 3 run) outside the ring, away from his man (more than NEAR apart), and making no progress.
 
@@ -11,7 +11,7 @@ them free / outside / away, the window counted when it spans at least 0.9 WIN. I
   - path  = the sum of his moves row to row (frame-to-frame jitter adds up here, standing still does not);
   - flips = how many times his direction of travel turned round (the dot product of two moves in a row < 0).
   STILL   : net < NET_MIN and path < PATH_SHAKE        (standing where he wants to walk)
-  SHAKING : net < NET_MIN and path >= PATH_SHAKE        (moving to and fro and getting nowhere: the user's "shake")
+  SHAKING : net < NET_MIN and path >= PATH_SHAKE        (moving to and fro and getting nowhere: shaking)
 Stuck frames = the match frames covered by STILL or SHAKING windows (a frame counted once). Also: the longest stuck
 stretch, the episodes (stuck stretches with gaps < WIN between them joined), where they were (x, z), and how far up the
 stage he got (max z). The CPU slots: s<k>_pad == 0 (no controller)."""

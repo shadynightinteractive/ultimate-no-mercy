@@ -8,7 +8,7 @@
 //     meshes and pictures (hands.c), their Titantron video frames;
 //   - WCW/nWo Revenge's built-in ports (Bret Hart ... Bischoff and their second IDs): each costume's parts as Revenge's own
 //     match loader leaves them (ri_models' Revenge captures), the hands made WM2000's (hands.c);
-//   - No Mercy's hands and skin on every ported model (nm_skin: the user's call 0.35.12);
+//   - No Mercy's hands and skin on every ported model (nm_skin: decided in 0.35.12);
 //   - the Revenge move animations' file numbers (with WMPORT_REV_ANIMS their bytes too: the "with_rma" pack revlib reads);
 //   - the arcade's arenas (ri_wmarenas.cpp: Revenge's six, WrestleMania 2000's seven, No Mercy's own ten made detailed).
 // The headers (mod src\*.h) are the tables the mod is compiled with: here their TEXT, exactly as the Python writes them
@@ -23,12 +23,14 @@
 
 namespace ri {
 
+// The first file number the pack hands out (the same as ri_akimodel's POOL0).
 constexpr uint32_t WMP_FILE0 = 0x5000;
 
 // The arenas' collision results (mod\gen\arenas_collide.py result_of, as data\stagecollide\result\<n>.json holds them), one
 // per arena 0..22 (the game's ten, then the arcade's): what the walls' headers are made from. The JSON text of each.
 typedef std::function<std::map<int, std::string>(const Bytes& pack, const std::map<std::string, std::string>& headers)> CollideFn;
 
+// make_wmport's inputs besides the ROMs.
 struct WmportIn {
     std::string rev_anims_json;   // data\gen_data\rev_anims.json (gen/revanims.py's output: an input of this step)
     bool with_rma = false;        // WMPORT_REV_ANIMS=1: the Revenge move animations' bytes in the pack (revlib's pack)
@@ -39,6 +41,7 @@ struct WmportIn {
     const HdrFill* shape = nullptr;
 };
 
+// What make_wmport returns.
 struct WmportOut {
     Bytes pack;                                              // build\wmport.bin
     std::vector<std::pair<std::string, std::string>> headers;   // (file name, text with CRLF line ends) in the Python's order
@@ -78,6 +81,7 @@ struct PortModel { std::string name; Bytes desc; Pool files; };
 std::vector<PortModel> port_photo_models(Roms& R, const RiData& D);
 
 // ---- shared with the arenas' part (ri_wmarenas.cpp) ------------------------------------------------------------------
+// The build's working state, shared by the wrestlers' part and the arenas' part.
 struct WmCtx {
     Roms& R;
     const RiData& D;
@@ -89,11 +93,13 @@ struct WmCtx {
     std::map<std::string, Bytes> images;        // RAM images by name (make_image), made once
     std::vector<std::pair<std::string, std::string>> headers;   // (name, LF text) as written
     std::vector<std::string> log;
+    // The named RAM image (made once), and file i of No Mercy / WrestleMania 2000 / Revenge.
     const Bytes& image(const std::string& name);
     const Bytes& nmf(uint32_t i) const { return (*nm)(i); }
     const Bytes& wmf(uint32_t i) const { return (*wm)(i); }
     const Bytes& revf(uint32_t i) const { return (*rev)(i); }
     const HdrFill* shape = nullptr;             // (arenasplit: WmportIn::shape)
+    // Records a header's text as written.
     void header(const std::string& name, const std::string& text) { headers.push_back({ name, text }); }
 };
 
@@ -104,5 +110,13 @@ struct WmCtx {
 void wm_arenas(WmCtx& C);
 // gen/arenas_walls.py build: arena_walls_files.h and arena_ringstage_files.h from the collision results (JSON text per arena)
 void wm_walls_headers(WmCtx& C, const std::map<int, std::string>& results);
+
+// (wwe13crowd step 10 S4) The arcade's own arenas (arenas.py ARENAS: an arena's number is 10 + its row): how many, and the source
+// game each is made from, as the first start's extras bit (1 WCW/nWo Revenge, 2 WrestleMania 2000) -- the exe's arena choice
+// (src/main/arcade_arenas.cpp) offers one only when its game is in.
+int wm_arena_count();
+uint32_t wm_arena_source(int k);
+int wm_arena_rev_idx(int k);
+int wm_arena_wm_idx(int k);
 
 }  // namespace ri

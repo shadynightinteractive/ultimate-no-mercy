@@ -13,11 +13,13 @@
 
 namespace ri {
 
+// A picture (its texture file's and palette file's bytes), and a named piece (a mesh file with its picture).
 struct WmPic { Bytes tex, pal; };
 struct WmPiece { std::string name; Bytes mesh; WmPic pic; };
 // a crowd list item: its mesh and its two frames' pictures (a static list: the same picture twice)
 struct WmCrowdItem { Bytes mesh; WmPic a, b; };
 
+// Everything one venue gives the arena build.
 struct WmVenue {
     int v = 0;
     std::string name;                         // VENUES[v]["name"]

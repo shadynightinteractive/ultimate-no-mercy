@@ -15,6 +15,7 @@
 //
 // The renderer calls these from one thread: the one reading the game's lists.
 #include <algorithm>
+#include <atomic>
 #include <cinttypes>
 #include <cstdint>
 #include <cstdio>
@@ -28,11 +29,17 @@
 #include "arcade_host.h"
 
 namespace {
+std::atomic<bool> g_texpacks_enabled{ true };
 bool scanned = false;
 std::filesystem::path dump_folder;                                  // Empty: not saving pictures.
 std::unordered_map<uint64_t, std::filesystem::path> replacements;   // Picture name -> its PNG.
 std::unordered_set<uint64_t> dumped;                                // Saved this run: the file check is only done once.
 
+// Reads the texture packs, once: every subfolder of the packs folder
+// (WCW_TEXTURE_PACKS_DIR when set) whose name doesn't start with an
+// underscore, in name order, so a later pack's picture replaces an earlier
+// one's. A replacement is a .png named by the picture's 16-digit hexadecimal
+// number. A "_dump" folder there turns on saving every picture the game uses.
 void scan() {
     if (scanned) return;
     scanned = true;
@@ -47,6 +54,7 @@ void scan() {
     for (const auto& entry : std::filesystem::directory_iterator(root, ec)) {
         if (entry.is_directory(ec) && entry.path().filename().string()[0] != '_') packs.push_back(entry.path());
     }
+    // In name order: a later pack's picture replaces an earlier pack's.
     std::sort(packs.begin(), packs.end());
     for (const auto& pack : packs) {
         size_t count = 0;
@@ -68,7 +76,16 @@ void scan() {
 // Called with a picture the game is using for the first time, as RGBA bytes. Saves it if that's switched on, and if a pack
 // has a replacement, puts that in w, h and rgba instead. Returns true if it did. A PNG that can't be read is reported
 // once, and the game's own picture stays.
+void arcade_texpacks_set_enabled(int on) {
+    g_texpacks_enabled.store(on != 0, std::memory_order_relaxed);
+}
+
+bool arcade_texpacks_enabled() {
+    return g_texpacks_enabled.load(std::memory_order_relaxed);
+}
+
 bool arcade_texpacks_apply(uint64_t name, uint32_t& w, uint32_t& h, std::vector<uint8_t>& rgba) {
+    if (!g_texpacks_enabled.load(std::memory_order_relaxed)) return false;
     scan();
     if (!dump_folder.empty() && dumped.insert(name).second) {
         char file[32];

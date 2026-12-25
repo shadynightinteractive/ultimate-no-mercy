@@ -88,7 +88,9 @@ namespace recomp {
     bool register_game(const recomp::GameEntry& entry);
     void check_all_stored_roms();
     bool load_stored_rom(std::u8string& game_id);
-    RomValidationError select_rom(const std::filesystem::path& rom_path, std::u8string& game_id);
+    // store: write the checked ROM into the config folder (the launcher's Load ROM, remembered for later runs); false: hold it
+    // for this run only (the standalone game, which finds the player's ROM on every start) -- load_stored_rom hands it out
+    RomValidationError select_rom(const std::filesystem::path& rom_path, std::u8string& game_id, bool store = true);
     bool is_rom_valid(std::u8string& game_id);
     bool is_rom_loaded();
     void set_rom_contents(std::vector<uint8_t>&& new_rom);

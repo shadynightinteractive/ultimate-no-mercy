@@ -1,0 +1,43 @@
+{
+  "about": "svladder 2026-11-28, the control: Regular, the Survivor Series MATCH page by presses only, Teams 4 on 4, back UP to Tag Match and A -- the way the release tests went. On 0.87.0: a tag match (0x2) with the Survivor Series asked for.",
+  "match": "arcade",
+  "wrestlers": [
+    "STEVE AUSTIN",
+    "THE ROCK",
+    "TRIPLE H",
+    "UNDERTAKER"
+  ],
+  "matches": 0,
+  "seconds": 300,
+  "speed": 6,
+  "shots": 6.0,
+  "options": {
+    "game_mode": "Regular",
+    "settings_version": 5,
+    "qa_modes": 1,
+    "qa_reg": 13,
+    "qa_sv_menu": 1,
+    "qa_sv_size": 4,
+    "qa_m7_walk": 1,
+    "qa_m7_key": 0,
+    "qa_m7_row": 0
+  },
+  "shot_when": "($c.mode -eq 0 -and $c.screen -in 2,6,7,21) -or ($c.mode -eq -2 -and $c.match_frames -ne 65535)",
+  "expect": [
+    {
+      "name": "the walk: DOWN from Tag Match landed on Teams, Teams set to 4 by RIGHT, the press made on row 0",
+      "when": "any",
+      "check": "((m7_walk >> 4) & 0xF) == 1 and ((m7_walk >> 8) & 0xF) == 0 and ((lj_n >> 24) & 0xF) == 4"
+    },
+    {
+      "name": "A on Tag Match left the MATCH page for PLAYER as a tag match (0x2), the Survivor Series asked for",
+      "when": "any",
+      "check": "(mt_conf & 0xFFFF) == 0x2 and ((mt_conf >> 16) & 0xFF) == 6 and ((mt_conf >> 24) & 1) == 1 and ((mt_conf >> 28) & 0xF) == 0"
+    },
+    {
+      "name": "the match that followed started (the Ladder match)",
+      "when": "any",
+      "check": "mode == -2 and match_frames != 0xFFFF and match_frames > 30"
+    }
+  ]
+}

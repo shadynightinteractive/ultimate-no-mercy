@@ -1,5 +1,5 @@
 {
-  "about": "ctrlmap round 2 (2026-11-26), the user: pressing A to bind 'started mapping again'. ALL CONTROLLERS: BUTTONS & STICK, the scripted pad's A: the page opened in the QA Royal Rumble's match (qa_op 22), row A's capture asked for (qa_bind_row 1); then every 3 s the same control twice -- held 150 ms, then a 60 ms tap. Each press must either bind row A (to that same control) or ask for row A again, never both: whenever no capture is on, captures started == bindings set. bs_* = qa_ctlmap's (logic.c qa_state). With the user's kind of controls_n64.json (player 1's own rows) in the copy.",
+  "about": "ctrlmap round 2 (2026-11-26), a play-test report: pressing A to bind started mapping again. ALL CONTROLLERS: BUTTONS & STICK, the scripted pad's A: the page opened in the QA Royal Rumble's match (qa_op 22), row A's capture asked for (qa_bind_row 1); then every 3 s the same control twice -- held 150 ms, then a 60 ms tap. Each press must either bind row A (to that same control) or ask for row A again, never both: whenever no capture is on, captures started == bindings set. bs_* = qa_ctlmap's (logic.c qa_state). With a player's kind of controls_n64.json (player 1's own rows) in the copy.",
   "match": "rumble",
   "wrestlers": [
     "STEVE AUSTIN"

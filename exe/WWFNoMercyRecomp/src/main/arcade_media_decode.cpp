@@ -121,6 +121,7 @@ const char* const NO_FFMPEG = "can't be played: FFmpeg's DLLs aren't beside the 
 const char* const NO_FFMPEG = "can't be played: FFmpeg's libraries aren't in lib/ beside the game";
 #endif
 
+// FFmpeg's text for one of its error codes.
 std::string av_error(int code) {
     char text[AV_ERROR_MAX_STRING_SIZE] = {};
     av_strerror(code, text, sizeof text);
@@ -176,6 +177,7 @@ AVPixelFormat hardware_format_of(const AVCodec* codec) {
 // ---- a video ------------------------------------------------------------------------------------------------------------
 class FfmpegVideo final : public MediaVideo {
 public:
+    // Closes the file and frees the decoder when the video goes.
     ~FfmpegVideo() override { close(); }
 
     bool open(const std::filesystem::path& file, const VideoOptions& options) {
@@ -265,6 +267,10 @@ public:
     }
 
 private:
+    // Opens the video file with FFmpeg and finds its picture stream and size.
+    // On failure why_ says what was wrong. Only the picture is read through
+    // this handle; the sound has one of its own, so a slow picture never
+    // holds the sound up.
     bool open_file() {
         const std::string name = utf8_of(file_);
         int r = avformat_open_input(&format_, name.c_str(), nullptr, nullptr);
@@ -431,6 +437,7 @@ private:
 // ---- the sound of a video (or of a sound file the small decoders don't read) --------------------------------------------
 class FfmpegAudio final : public MediaAudio {
 public:
+    // Closes the file and frees the decoder when the sound goes.
     ~FfmpegAudio() override { close(); }
 
     bool open(const std::filesystem::path& file, std::string& why) {
@@ -549,6 +556,9 @@ private:
 // Each reads from the file's bytes in memory and hands out 16-bit samples in the file's own channels; stereo is made here.
 class SmallDecoder : public MediaAudio {
 public:
+    // Hands out sound as stereo whatever the file has: stereo passes straight
+    // through, mono is doubled, and of more than two channels the first two
+    // are kept.
     size_t read(int16_t* out, size_t frames) override {
         if (channels_ == 2) return read_own(out, frames);
         // Mono is doubled; more than two channels keep the first two.
@@ -573,6 +583,7 @@ private:
 
 class Mp3Theme final : public SmallDecoder {
 public:
+    // Closes the MP3 decoder if it was opened.
     ~Mp3Theme() override { if (open_) drmp3_uninit(&mp3_); }
     bool open(std::vector<uint8_t>&& bytes) {
         bytes_ = std::move(bytes);
@@ -583,6 +594,7 @@ public:
     bool rewind() override { return drmp3_seek_to_pcm_frame(&mp3_, 0) != 0; }
     const char* decoder() const override { return "dr_mp3"; }
 protected:
+    // Reads frames from the MP3 in the file's own channel count.
     size_t read_own(int16_t* out, size_t frames) override { return size_t(drmp3_read_pcm_frames_s16(&mp3_, frames, out)); }
 private:
     drmp3 mp3_{}; bool open_ = false;
@@ -590,6 +602,7 @@ private:
 
 class FlacTheme final : public SmallDecoder {
 public:
+    // Closes the FLAC decoder if it was opened.
     ~FlacTheme() override { if (flac_) drflac_close(flac_); }
     bool open(std::vector<uint8_t>&& bytes) {
         bytes_ = std::move(bytes);
@@ -601,6 +614,7 @@ public:
     bool rewind() override { return drflac_seek_to_pcm_frame(flac_, 0) != 0; }
     const char* decoder() const override { return "dr_flac"; }
 protected:
+    // Reads frames from the FLAC in the file's own channel count.
     size_t read_own(int16_t* out, size_t frames) override { return size_t(drflac_read_pcm_frames_s16(flac_, frames, out)); }
 private:
     drflac* flac_ = nullptr;
@@ -608,6 +622,7 @@ private:
 
 class WavTheme final : public SmallDecoder {
 public:
+    // Closes the WAV reader if it was opened.
     ~WavTheme() override { if (open_) drwav_uninit(&wav_); }
     bool open(std::vector<uint8_t>&& bytes) {
         bytes_ = std::move(bytes);
@@ -618,6 +633,7 @@ public:
     bool rewind() override { return drwav_seek_to_pcm_frame(&wav_, 0) != 0; }
     const char* decoder() const override { return "dr_wav"; }
 protected:
+    // Reads frames from the WAV in the file's own channel count.
     size_t read_own(int16_t* out, size_t frames) override { return size_t(drwav_read_pcm_frames_s16(&wav_, frames, out)); }
 private:
     drwav wav_{}; bool open_ = false;
@@ -625,6 +641,7 @@ private:
 
 class VorbisTheme final : public SmallDecoder {
 public:
+    // Closes the Vorbis decoder if it was opened.
     ~VorbisTheme() override { if (vorbis_) stb_vorbis_close(vorbis_); }
     bool open(std::vector<uint8_t>&& bytes) {
         bytes_ = std::move(bytes);
@@ -638,6 +655,8 @@ public:
     bool rewind() override { return stb_vorbis_seek_start(vorbis_) != 0; }
     const char* decoder() const override { return "stb_vorbis"; }
 protected:
+    // Reads frames from the Ogg Vorbis file. The decoder hands out a block at
+    // a time, so it is asked again until the buffer is full or the file ends.
     size_t read_own(int16_t* out, size_t frames) override {
         // (it hands out a block at a time: asked again until the buffer's full or the file ends)
         size_t done = 0;
@@ -656,7 +675,26 @@ private:
 // theme.bin + theme.meta and video.bin (tools/wrestler_theme.py, tools/wrestler_video.py) used to be played only by the
 // game's sound bank and video lists, through the mod's FOLDER_THEMES / FOLDER_VIDEOS tables of 64 each, after being
 // loaded whole into the 128 MB content window at start-up. Played here instead, like a theme.mp3, they cost nothing until
-// a wrestler enters and there's no count to run out of (the user: "I def don't want any limits whatsoever").
+// a wrestler enters and there's no count to run out of (the requirement: no limits whatsoever).
+
+// Reads a whole file into out with a single pre-sized read; returns false if
+// the file can't be opened or read cleanly.
+bool read_file_bytes(const std::filesystem::path& p, std::vector<uint8_t>& out) {
+    out.clear();
+    std::ifstream f(p, std::ios::binary | std::ios::ate);
+    if (!f.good()) return false;
+    const std::streamoff sz = f.tellg();
+    if (sz < 0) return false;
+    if (sz == 0) return true;
+    out.resize(static_cast<size_t>(sz));
+    f.seekg(0, std::ios::beg);
+    f.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(sz));
+    if (f.gcount() != static_cast<std::streamsize>(sz)) {
+        out.clear();
+        return false;
+    }
+    return true;
+}
 
 // theme.bin: VADPCM, mono, at the rate the game plays a theme's samples. theme.meta: the game's 0xD0-byte wave record
 // (the ADPCM book at 0x18, the loop at 0xA0: start, end, count), then level, loops, two spare bytes, tuning.
@@ -664,11 +702,12 @@ class GameTheme final : public SmallDecoder {
 public:
     static constexpr int RATE = 10787;      // (mod/gen/mp3theme.py THEME_RATE: every theme is made at this rate, within 0.1%)
     bool open(const std::filesystem::path& sound, std::string& why) {
-        std::ifstream meta_file(sound.parent_path() / "theme.meta", std::ios::binary);
-        std::vector<uint8_t> meta((std::istreambuf_iterator<char>(meta_file)), std::istreambuf_iterator<char>());
-        std::ifstream sound_file(sound, std::ios::binary);
-        data_.assign((std::istreambuf_iterator<char>(sound_file)), std::istreambuf_iterator<char>());
-        if (meta.size() < 0xD0 + 8) { why = "has no theme.meta of 216 bytes beside it"; return false; }
+        std::vector<uint8_t> meta;
+        if (!read_file_bytes(sound.parent_path() / "theme.meta", meta) || meta.size() < 0xD0 + 8) {
+            why = "has no theme.meta of 216 bytes beside it";
+            return false;
+        }
+        read_file_bytes(sound, data_);
         const auto be32 = [&](size_t at) { return int32_t(uint32_t(meta[at]) << 24 | uint32_t(meta[at + 1]) << 16 | uint32_t(meta[at + 2]) << 8 | meta[at + 3]); };
         const auto be16 = [&](size_t at) { return int16_t(uint16_t(meta[at] << 8 | meta[at + 1])); };
         order_ = be32(0x18); predictors_ = be32(0x1C);
@@ -687,7 +726,19 @@ public:
         if (loop_end > 0 && size_t(loop_end) < end_) end_ = size_t(loop_end);
         loops_ = meta[0xD0 + 1] != 0 && loop_start >= 0 && size_t(loop_start) < end_;
         loop_start_ = loops_ ? size_t(loop_start) : 0;
-        rate_ = RATE;
+        const uint32_t tune_bits = static_cast<uint32_t>(be32(0xD4));
+        if (tune_bits != 0u && tune_bits != 0xC2400000u) {
+            float tune_f = -48.0f;
+            std::memcpy(&tune_f, &tune_bits, 4);
+            if (isfinite(tune_f) && tune_f > -96.0f && tune_f < 48.0f) {
+                const double sr = 28818.9 * pow(2.0, (double(tune_f) + 48.0) / 12.0);
+                rate_ = std::clamp(static_cast<int>(sr + 0.5), 4000, 48000);
+            } else {
+                rate_ = RATE;
+            }
+        } else {
+            rate_ = RATE;
+        }
         channels_ = 1;
         if (end_ == 0) { why = "theme.bin holds no sound"; return false; }
         return true;
@@ -709,9 +760,11 @@ protected:
         return done;
     }
 private:
+    // One entry of the ADPCM prediction table: predictor p, vector k, element
+    // j.
     int32_t& t(int p, int k, int j) { return table_[(size_t(p) * 8 + size_t(k)) * size_t(order_ + 8) + size_t(j)]; }
     // The next 9-byte frame into 16 samples, as the N64 SDK's vadpcm_dec makes them (checked sample for sample against it:
-    // scratch\agents\nolimits\vadpcm_check).
+    // scratch\work\nolimits\vadpcm_check).
     void decode_frame() {
         const size_t f = pcm_.size() / 16;
         const uint8_t* b = data_.data() + f * 9;
@@ -795,6 +848,7 @@ private:
     std::string why_;
 };
 
+// A file's extension in lower case (ASCII), dot included.
 std::string lower_extension(const std::filesystem::path& file) {
     std::string e = file.extension().string();
     for (char& c : e) if (c >= 'A' && c <= 'Z') c = char(c + 32);
@@ -803,6 +857,9 @@ std::string lower_extension(const std::filesystem::path& file) {
 
 }  // namespace
 
+// Opens a video file for the player. A .bin is the game's own format and
+// needs no FFmpeg; anything else goes to FFmpeg, if it could be loaded.
+// Returns null with a reason in why when the file can't be played.
 std::unique_ptr<MediaVideo> open_video(const std::filesystem::path& file, const VideoOptions& options, std::string& why) {
     if (lower_extension(file) == ".bin") {     // (2026-11-12: a folder's video.bin, the game's own format: no FFmpeg needed)
         auto v = std::make_unique<GameVideo>();
@@ -816,6 +873,8 @@ std::unique_ptr<MediaVideo> open_video(const std::filesystem::path& file, const 
     return v;
 }
 
+// Opens the sound of a video file on its own FFmpeg handle. Returns null with
+// a reason when FFmpeg isn't available or the file has no usable sound.
 std::unique_ptr<MediaAudio> open_video_sound(const std::filesystem::path& file, std::string& why) {
     if (!ffmpeg_ready()) { why = NO_FFMPEG; return nullptr; }
     auto a = std::make_unique<FfmpegAudio>();
@@ -823,6 +882,9 @@ std::unique_ptr<MediaAudio> open_video_sound(const std::filesystem::path& file, 
     return a;
 }
 
+// Opens a theme file. theme.bin is the game's own format; .mp3, .flac, .wav
+// and .ogg are read by the small built-in decoders first; anything they can't
+// read, and every other kind of sound file, is passed to FFmpeg.
 std::unique_ptr<MediaAudio> open_theme(const std::filesystem::path& file, std::string& why) {
     const std::string ext = lower_extension(file);
     if (ext == ".bin") {      // (2026-11-12: a folder's theme.bin with its theme.meta, the game's own format)
@@ -831,9 +893,8 @@ std::unique_ptr<MediaAudio> open_theme(const std::filesystem::path& file, std::s
         return nullptr;
     }
     if (ext == ".mp3" || ext == ".flac" || ext == ".wav" || ext == ".ogg") {
-        std::ifstream in(file, std::ios::binary);
-        if (!in.good()) { why = "can't be opened"; return nullptr; }
-        std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::vector<uint8_t> bytes;
+        if (!read_file_bytes(file, bytes)) { why = "can't be opened"; return nullptr; }
         if (ext == ".mp3") { auto t = std::make_unique<Mp3Theme>(); if (t->open(std::move(bytes))) return t; }
         else if (ext == ".flac") { auto t = std::make_unique<FlacTheme>(); if (t->open(std::move(bytes))) return t; }
         else if (ext == ".wav") { auto t = std::make_unique<WavTheme>(); if (t->open(std::move(bytes))) return t; }

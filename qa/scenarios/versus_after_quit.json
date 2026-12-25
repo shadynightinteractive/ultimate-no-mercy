@@ -15,7 +15,7 @@
   },
   "seconds": 150,
   "shots": 1.0,
-  "about": "2026-10-29, the user: Versus's MATCH page came up with no rows -- after a single-player game, back on the championship list, player 2 joining there. A Rumble, F2 QUIT MATCH 25 s in (back to the championship list), player 2's Start 60 s into the game (qa_p2 3600)",
+  "about": "2026-10-29, bug: Versus's MATCH page came up with no rows -- after a single-player game, back on the championship list, player 2 joining there. A Rumble, F2 QUIT MATCH 25 s in (back to the championship list), player 2's Start 60 s into the game (qa_p2 3600)",
   "matches": 0,
   "expect": [
     {

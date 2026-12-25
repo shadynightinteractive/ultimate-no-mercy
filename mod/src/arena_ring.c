@@ -6,7 +6,7 @@
 // 0x80050000 + o) is filled here once, from the generated lists: the patched builders (gen/patches.py ARENA_LUIS) read it
 // through arena_lists while that arena is built. Nothing of the game's is written: the game's own arenas read their
 // own data in place. (Until 2026-11-01 the shared lists were written over for the build and put back, the collision
-// records moved in the match overlay and put back: the user's RAW after a Revenge arena, PENDING (bulk).)
+// records moved in the match overlay and put back: the play test's RAW after a Revenge arena, PENDING (bulk).)
 //
 // The walls: every arena's own (gen/arenas_walls.py, step 4b; arena.c walls_take).
 #include "arcade.h"
@@ -42,6 +42,43 @@ extern int arena_current(void);      // arena.c: 0-9 the game's, 10 + k the arca
 #define O_ROPE_R      0x2860u
 #define BH(b, o) (*(u16*)((b) + (o)))
 #define BW(b, o) (*(u32*)((b) + (o)))
+void arena_ring_share_fill(u32* ptrs) {
+    ptrs[74]  = XRING_N;
+    ptrs[75]  = (u32)xring_logo;
+    ptrs[76]  = (u32)xring_apron_mesh;
+    ptrs[77]  = (u32)xring_apron_mesh_cage;
+    ptrs[78]  = (u32)xring_apron_pal;
+    ptrs[79]  = (u32)xring_floor_mesh;
+    ptrs[80]  = (u32)xring_floor_pal;
+    ptrs[81]  = (u32)xring_barricade_mesh;
+    ptrs[82]  = (u32)xring_barricade_pal;
+    ptrs[83]  = (u32)xring_corner_mesh;
+    ptrs[84]  = (u32)xring_corner_pal;
+    ptrs[85]  = (u32)xring_stands_mesh;
+    ptrs[86]  = (u32)xring_stands_pal_a;
+    ptrs[87]  = (u32)xring_g1_mesh;
+    ptrs[88]  = (u32)xring_g1_pal_a;
+    ptrs[89]  = (u32)xring_g1_pal_b;
+    ptrs[90]  = (u32)xring_g2_mesh;
+    ptrs[91]  = (u32)xring_g2_pal_a;
+    ptrs[92]  = (u32)xring_g2_pal_b;
+    ptrs[93]  = (u32)xring_g3_mesh;
+    ptrs[94]  = (u32)xring_g3_pal_a;
+    ptrs[95]  = (u32)xring_g3_pal_b;
+    ptrs[96]  = (u32)xring_g4_mesh;
+    ptrs[97]  = (u32)xring_g4_pal_a;
+    ptrs[98]  = (u32)xring_g4_pal_b;
+    ptrs[99]  = (u32)xring_upper_mesh;
+    ptrs[100] = (u32)xring_upper_pal;
+    ptrs[101] = (u32)xring_truss_mesh;
+    ptrs[102] = (u32)xring_rope_rgb;
+    ptrs[103] = (u32)xring_table;
+    ptrs[104] = (u32)xring_set_n;
+    ptrs[105] = (u32)xring_set_mesh;
+    ptrs[106] = (u32)xring_set_pal;
+    ptrs[107] = (u32)sizeof(xring_set_mesh[0]);
+}
+#ifdef ARCADE_TEST
 static void bhn(u8* b, u32 o, const u16* v, int n) { for (int i = 0; i < n; i++) BH(b, o + 2u * (u32)i) = v[i]; }
 
 void arena_ring_fill(u8* b, int k) {             // k: the arcade's arena (gen/arenas.py ARENAS' order)
@@ -83,13 +120,15 @@ int arena_ring_table(int k) { return k >= 0 && k < XRING_N && xring_table[k]; }
 // the arena's own (arena.c's arena_zone_q) | the stage set's parts built << 16
 static s16 rz(u32 r, int q) { return RDS16(r + (u32)q * 6u + 4u); }
 void arena_ring_qa(u32 q) {
-    extern u32 arena_zone_q; extern s32 arena_set_built;
+    extern s32 arena_set_built;
+    const u32 arena_zone_q = arena_wall_in_play(ARENA_WALL_Q);   // (the walls in play, as the exe has them)
     RD32(q) = 0; RD32(q + 4u) = 0;
     RD32(q + 8u) = (u32)arena_current() | (arena_zone_q ? 1u << 8 : 0u) | (u32)(arena_set_built & 0xFFFF) << 16;
     s32 mode = RDS32(NM_MODE);
     if (mode != -2 && mode != -6) return;
     u32 zl = arena_zone_q ? RD32(arena_zone_q + 8u) : RD32(0x8014D290u + 8u);
-    if (zl < 0x80000400u || zl >= 0x88000000u) return;          // (the arcade's own walls are in the mod's memory, 0x83..)
+    if (zl < 0x80000400u || zl >= 0xA0000000u) return;          // (the arcade's own walls are in the mod's memory, 0x83..; a folder
+                                                                  //  arena's own copies in the exe's block at the content area's top)
     u32 sp = RD32(zl);
     if (sp < 0x80000400u) return;
     u32 r = RD32(sp), last = RD32(sp + 4u);
@@ -106,3 +145,7 @@ void arena_ring_qa(u32 q) {
     RD32(q) = (u32)(u16)z24 | (u32)(u16)z14 << 16;
     RD32(q + 4u) = (u32)(u16)zmin | (u32)n << 16;
 }
+#else
+extern void plat_arena_ring_qa(u32 q);
+void arena_ring_qa(u32 q) { plat_arena_ring_qa(q); }
+#endif

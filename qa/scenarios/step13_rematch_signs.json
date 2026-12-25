@@ -1,0 +1,45 @@
+{
+  "about": "wwe13crowd step 13 (2026-12-02): RAW IS WAR '98 (WWE '13), THE ROCK v STEVE AUSTIN (CPU v CPU), TWO matches in a row -- the same men on the same arena (a rematch): the crowd's signs are chosen again at the second match's stage load (the log's \"[crowd] signs ...\" lines: one a match); the camera on the west front rows' fans, as wwe13_raw98_signs.",
+  "wrestlers": [
+    "THE ROCK",
+    "STEVE AUSTIN"
+  ],
+  "costumes": [
+    0,
+    0
+  ],
+  "arena": 24,
+  "control": [
+    "cpu",
+    "cpu"
+  ],
+  "matches": 2,
+  "seconds": 1500,
+  "shots": 12,
+  "expect": [
+    {
+      "name": "the match started",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ],
+  "shot_when": "$c.stage -eq 2 -and $c.match_frames -gt 30 -and $c.match_frames -ne 0xFFFF",
+  "camera": {
+    "eye": [
+      -420,
+      230,
+      -760
+    ],
+    "at": [
+      -665,
+      60,
+      300
+    ]
+  },
+  "speed": 6
+}

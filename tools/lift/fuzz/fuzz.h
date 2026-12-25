@@ -64,12 +64,12 @@ void fuzz_args_next(u32 skip, u32 stack);
 // The function under test's outgoing stack-parameter words (readcheck.py outgoing_words): lift.py writes it; 16 without.
 u32 fuzz_args_outgoing(const char* function);
 #endif
-// (2026-11-12, scratch/agents/modglue) The stand-in for one of the mod's own functions (modfn_<address>), which a C patch's glue
+// (2026-11-12, scratch/work/modglue) The stand-in for one of the mod's own functions (modfn_<address>), which a C patch's glue
 // calls: fuzz_stand_in exactly, unless the function under test keeps the mod's private data in PC memory (a table from
 // fuzz_private_table) -- then it also notes that data as it is at the call, and may change it, as a real callee may.
 void fuzz_mod_stand_in(u32 which, u32 parameter_mask, u32 stack_words, recomp_context* ctx);
 #if FUZZ_MOD_NATIVE     // (the mod's native functions only: see FUZZ_MOD_NATIVE above)
-// One symbol of the mod's private data, for that rule (confirmed by the user 2026-11-12): see
+// One symbol of the mod's private data, for that rule (confirmed 2026-11-12): see
 // "The mod's private data in PC memory" in fuzz_main.cpp.
 struct FuzzPrivate {
     u32 address;          // its N64 place (mod.map, as the tester puts the mod: see fuzz_mod_region)
@@ -77,11 +77,11 @@ struct FuzzPrivate {
     const u8* widths;     // the N64 layout: each scalar's width in bytes (1, 2, 4 or 8), in order, adding up to `bytes`
     u32 width_count;
     u8* host;             // the converted side's object: the same layout, the PC's byte order
-    // (2026-11-13, scratch/agents/modnative5: the user's rule (2) of 2026-11-13) 1 for a byte the mod's compiler shrank a variable
+    // (2026-11-13, scratch/work/modnative5: project rule (2) of 2026-11-13) 1 for a byte the mod's compiler shrank a variable
     // to (it holds 0 for the variable's initial value, 1 for its one other): the tester fills it with 0 or 1 only. 0, as every
     // table written before this has it, for everything else.
     u32 zero_or_one;
-    // (2026-11-14, scratch/agents/modnative7: the PROPOSED rule NM_RULE_WRITES -- not approved; lift.py writes these only while
+    // (2026-11-14, scratch/work/modnative7: the PROPOSED rule NM_RULE_WRITES -- not approved; lift.py writes these only while
     // that switch is set, so every table is as before without it) For a scalar: the only values the mod's own writes can give it
     // -- value_kind 1: a list of value_count values, 2: the range values[0]..values[1]. The tester starts it at one of them
     // and a stand-in that changes it writes one of them. Null for every other symbol.
@@ -90,8 +90,8 @@ struct FuzzPrivate {
     u32 value_kind;
 };
 const FuzzPrivate* fuzz_private_table(const char* function, int* count);
-// ---- The mod's own functions made native: the user's rules of 2026-11-13 (scratch/agents/modnative5) ----
-// lift.py gives each native candidate (and nothing else) its rules, fuzz_native_rules; see "The user's rules of 2026-11-13" in
+// ---- The mod's own functions made native: the project rules of 2026-11-13 (scratch/work/modnative5) ----
+// lift.py gives each native candidate (and nothing else) its rules, fuzz_native_rules; see "The project rules of 2026-11-13" in
 // fuzz_main.cpp for what each does. A place is a GPR's number (0-31), 32 + a float register's, or 0x100 + an offset from the
 // stack pointer the test starts with (a parameter past the fourth). Kinds: narrow 'b' / 'B' 8 bits zero- / sign-extended,
 // 'h' / 'H' 16 bits, '1' a bool (0 or 1); fast 'i' an integer, 'w' a pointer, 'f' a float. Lists end with place -1.
@@ -116,7 +116,7 @@ void lift_fuzz_note_outside(u32 address, u32 bytes);
 extern bool lift_fuzz_watching_mod;
 void lift_fuzz_note_mod_access(uint64_t offset);
 #endif  // FUZZ_MOD_NATIVE
-// ---- The step limit (2026-11-14, scratch/agents/rules084: the user's approval of 2026-11-14 for 0.84, TESTER CHANGE; nothing
+// ---- The step limit (2026-11-14, scratch/work/rules084: approved 2026-11-14 for 0.84, TESTER CHANGE; nothing
 //      counts from it until an independent review approves it, REVIEW_STEPLIMIT.txt. APPROVED, strict form only, by
 //      reviewr084 2026-11-15) ----
 // One step is one pass of a loop of the version that is running: in the original each backward jump (lift.py
@@ -135,7 +135,7 @@ static inline void lift_fuzz_step() { if (++lift_fuzz_steps > lift_fuzz_step_lim
 void fuzz_stand_in_abi(u32 which, u32 parameter_mask, u32 stack_words, uint64_t extra_reads, uint64_t may_write, uint64_t must_write,
                        recomp_context* ctx);
 
-// In place of a mod's hook (2026-11-12, scratch/agents/modhooks; the "hook" stand-in the user approved 2026-11-12, its decisions
+// In place of a mod's hook (2026-11-12, scratch/work/modhooks; the "hook" stand-in approved 2026-11-12, its decisions
 // on the mod-touched functions): both versions of a function the mods hook call it at each hook place (lift.py, tools/lift/hooks.py
 // lift_run_hook). It notes which place and the registers the hooks there read (`reads`, abi_out's bits), may change memory as any
 // stand-in does, and changes no register -- the loader puts the context back after a hook (librecomp mod_hooks.cpp run_hook).
@@ -219,7 +219,7 @@ extern bool lift_fuzz_nan_noted;
 [[noreturn]] void lift_fuzz_nan_seen();
 #undef NAN_CHECK
 #define NAN_CHECK(val) do { if ((val) != (val)) { lift_fuzz_nan_noted = true; if (lift_fuzz_nan_stops) lift_fuzz_nan_seen(); } } while (0)
-// (2026-11-13, final082. TESTER CHANGE, approved by the user) And a NaN the original's float arithmetic MAKES from operands that
+// (2026-11-13, final082. TESTER CHANGE, approved) And a NaN the original's float arithmetic MAKES from operands that
 // are numbers: an invalid operation -- 0 / 0, infinity - infinity, 0 x infinity, the square root of a negative. The N64 stops
 // there as well (libultra turns the invalid-operation exception on), so no game state goes on with such a NaN, and which NaN
 // comes out is the CPU's, not the game's: x86 hands back a negative quiet NaN, ARM64 a positive one (the ARM64 proof's 30

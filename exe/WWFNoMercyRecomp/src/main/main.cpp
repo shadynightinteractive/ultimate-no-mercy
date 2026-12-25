@@ -27,8 +27,13 @@
 #include "ultramodern/ultramodern.hpp"
 #include "arcade_host.h"
 #include "arcade_startup_status.h"   // (startup 2026-11-19)
+#include "arcade_mod_importer.h"
 #include "arcade_platform.h"
+#include "wwe13/wwe13_arena.h"
+#include "lodepng/lodepng.h"
 #include "nm_replay.h"                     // [replay 2026-11-14]
+#include "native/nm_host_bridge.h"
+#include "native/native_qa_cli.h"
 #include "ultramodern/lockstep.hpp"        // [replay 2026-11-14]
 #include "recompinput/recompinput.h"
 #include "recompinput/profiles.h"
@@ -124,6 +129,9 @@ void crash_report_init(const std::filesystem::path& app_folder);
 void crash_report_set_rdram(uint8_t* rdram);
 void crash_report_shutdown();
 void crash_report_qa_snapshot();
+// The last-chance exception filter: writes a crash report and the exception's
+// code and address to the log. If the game had already stopped, the process
+// simply ends quietly.
 static LONG WINAPI wcw_unhandled_filter(EXCEPTION_POINTERS* ep) {
     if (g_game_stopped.load()) { fflush(stderr); TerminateProcess(GetCurrentProcess(), 0); }
     crash_report_crash(ep);   // [arcade] crash_reports\crash_<date>_<time>.txt + the game's RAM
@@ -206,6 +214,9 @@ static void arcade_vi_mode_or_quit(std::u8string& game_id) {
     exit(1);
 }
 
+// Called once the game's memory exists: tells the crash reporter where it is
+// and turns the ROM the runtime holds into the six-man game's, word by word,
+// as the note inside explains.
 static void six_engine_init(uint8_t* rdram, recomp_context* ctx) {
     (void)ctx;
 #ifdef _WIN32
@@ -219,7 +230,7 @@ static void six_engine_init(uint8_t* rdram, recomp_context* ctx) {
         std::vector<uint8_t> rom(cur.begin(), cur.end());
         size_t applied = 0, mismatched = 0;
         // [portable 2026-11-15] The table holds the six-man words only, no stock word (that is the ROM's own data, and nothing the
-        // game ships may hold any: the user, 2026-11-14). Each word the six-man engine changes is read from the player's ROM, and
+        // game ships may hold any: project rule, 2026-11-14). Each word the six-man engine changes is read from the player's ROM, and
         // a hash of them all (six_rom_stock_fnv: FNV-1a 64 over the stock words in table order -- a number, no ROM bytes) says
         // whether it is the stock ROM the table was made against. The stock ROM: every word applied, as before. Any other ROM: a
         // word is changed only where it already is the six-man word's (it was: where it was neither, it was left), so a ROM
@@ -249,7 +260,7 @@ static void six_engine_init(uint8_t* rdram, recomp_context* ctx) {
         size_t boot_words = 0;
         for (const auto& p : six_rom_patch) {
             if (p[0] < 0x1000 || p[0] >= 0x101000) continue;
-            uint32_t* w = reinterpret_cast<uint32_t*>(rdram + (0x80000400u + (p[0] - 0x1000) - 0x80000000u));
+            uint32_t* w = reinterpret_cast<uint32_t*>(rdram + (nm::host::mem_addr::rdram_min + (p[0] - 0x1000) - nm::host::mem_addr::rdram_base));
             // ([portable 2026-11-15] the stock word: the player's ROM's own at that place, read before the ROM is changed)
             if (*w == rom_word(p[0]) || *w == p[1]) { *w = p[1]; boot_words++; }
         }
@@ -258,9 +269,9 @@ static void six_engine_init(uint8_t* rdram, recomp_context* ctx) {
         recomp::set_rom_contents(std::move(rom));
     }
     for (size_t i = 0; i < sizeof(six_blob_words) / sizeof(six_blob_words[0]); i++)
-        *reinterpret_cast<uint32_t*>(rdram + (six_blob_vram - 0x80000000u) + i * 4) = six_blob_words[i];
-    uint32_t* bss_end = reinterpret_cast<uint32_t*>(rdram + (0x80052E2Cu - 0x80000000u));
-    if (*bss_end == 0x8016B9F0u) *bss_end = SIX_OVLE_BSS_END;
+        *reinterpret_cast<uint32_t*>(rdram + (six_blob_vram - nm::host::mem_addr::rdram_base) + i * 4) = six_blob_words[i];
+    uint32_t* bss_end = reinterpret_cast<uint32_t*>(rdram + (nm::host::mem_addr::ovl_e_bss_end_slot - nm::host::mem_addr::rdram_base));
+    if (*bss_end == nm::host::mem_addr::stock_ovl_e_bss_end) *bss_end = SIX_OVLE_BSS_END;
     // The blob's functions must be in the runtime's function map like a loaded overlay's: code the runtime
     // recompiles live (mods' hooked functions) reaches them through a lookup by address ("Failed to find function").
     // The game never DMAs it (it is put in RDRAM here), so it is registered here, at its ROM and RAM place.
@@ -327,13 +338,25 @@ template <typename... Ts>
 void arcade_firstrun_build();
 void arcade_defaults_sync();      // (packstamp 2026-11-27: arcade_defaults.cpp)
 bool arcade_commentary_will_build();   // (startup 2026-11-19: commentary/arcade_commentary_build.cpp)
+void arcade_wwe13_media_build();      // ([wwe13 2026-11-28] wwe13/arcade_wwe13_media.cpp)
+void arcade_aki_arenas_build();       // (arcade_aki_arenas.cpp: VPW2 / World Tour / VPW64 arenas from player's ROMs)
+void arcade_arena_gfx_build();        // (arcade_arena_gfx.cpp: native HD thumbnails, VS backdrops, nameplates & show-open art)
+void arcade_wrestlers_pre_scan();     // (arcade_wrestlers.cpp: scan wrestler folders while startup_status is active)
+void arcade_wrestlers_shutdown();     // (arcade_wrestlers.cpp: cleanly stop background select prefetcher on exit)
+std::filesystem::path arcade_caw_root();  // (arcade_wrestlers.cpp: auto-harvest CAW parts while startup_status is active)
 // The six-man engine's words (six_rompatch.h), for the first start's builder: the mod's patched copies are of the six-man ROM.
 std::span<const uint32_t[2]> arcade_six_rom_patch() { return six_rom_patch; }
 
 #if NOMERCY_STANDALONE
-// [standalone] The ROM, without the launcher's "Load ROM": the copy stored on an earlier run (wwf.nomercy.us.z64 in the
-// app folder) or a ROM file put in the game's folder (any .z64 / .n64 / .v64; it's validated and stored the first time,
-// as the launcher's Load ROM does). Without one: a message saying where to put it, and the program ends.
+// [standalone] The ROM, without the launcher's "Load ROM": the copy an earlier version stored (wwf.nomercy.us.z64 in the
+// app folder) or a ROM file put in the game's roms folder or its folder (any .z64 / .n64 / .v64), validated.
+// Changed for new features (Ultimate No Mercy) -- starthang, 2026-11-29: held for this run only (select_rom's store = false),
+// no longer stored in the app folder as the launcher's Load ROM does. The launcher stores it to remember the player's pick;
+// this game finds the ROM where the player put it on every start, so the stored copy was never needed -- and in the
+// portable game the app folder is the game's folder, where the first start's importer (arcade_firstrun.cpp list_inputs)
+// counts ROM files as the player's inputs: the copy, written just after the first start's record, was a "new" ROM at the
+// second start, and the importer ran again for nothing (the start-up stand of QA runs 2026-11-29_091742 / _110513 / _115121).
+// Without one: a message saying where to put it, and the program ends.
 static void standalone_select_rom(std::u8string& game_id) {
     std::vector<std::filesystem::path> candidates;
     const std::filesystem::path app_folder = arcade::app_folder();
@@ -357,7 +380,7 @@ static void standalone_select_rom(std::u8string& game_id) {
     }
     bool wrong_version = false;
     for (const std::filesystem::path& rom : candidates) {
-        const recomp::RomValidationError err = recomp::select_rom(rom, game_id);
+        const recomp::RomValidationError err = recomp::select_rom(rom, game_id, /*store=*/false);
         fprintf(stderr, "[standalone] ROM %s: %d\n", arcade::shown(rom).c_str(), (int)err);   // (privacy 2026-11-13: relative to the game folder)
         if (err == recomp::RomValidationError::Good) {
             return;
@@ -393,12 +416,33 @@ std::atomic_bool g_mw_stop{ false }, g_mw_reading{ false };   // (the QA write-w
 std::vector<recomp::GameEntry> supported_games;
 void arcade_host_register_exports();
 std::unique_ptr<ultramodern::renderer::RendererContext> arcade_view_make_renderer();
+void arcade_view_set_window(void* native_hwnd);
 
+// Sets up SDL for the game (hints, subsystems) before a window is made. See
+// the notes inside on scripted test runs.
 ultramodern::gfx_callbacks_t::gfx_data_t create_gfx() {
 #ifdef _WIN32
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+    // Avoid Windows.Gaming.Input double-enumerating DirectInput/HID retro adapters (e.g. Mayflash N64)
+    // alongside DirectInput/RawInput/HIDAPI, unless explicitly overridden via SDL_JOYSTICK_WGI.
+    if (!SDL_GetHint(SDL_HINT_JOYSTICK_WGI)) {
+        SDL_SetHint(SDL_HINT_JOYSTICK_WGI, "0");
+    }
 #endif
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    // [arcade 2026-12-01] The input source: WCW_INPUT=script (the tests -- qa.ps1 sets it for every scripted run, never for
+    // a recording) is a run that reads its script alone: the script's keys and virtual pads (update_virtual_pads), never
+    // the PC's keyboard, mouse or controllers (recompinput input_state.h). Players never set it: the PC's input, as always.
+    // (A hidden test once took a two-frame press from the PC -- a controller's events reach a window in the background.)
+    if (const char* src = getenv("WCW_INPUT"); src && !strcmp(src, "script")) {
+        recompinput::set_scripted_input(true);
+        fprintf(stderr, "[input] a scripted run: the script's keys and virtual pads only, nothing from the PC\n");
+    }
+    // [qaquiet 2026-12-01] The presentation: WCW_OUTPUT=none (the tests -- qa.ps1 sets it with WCW_INPUT=script) is a run nobody
+    // sees or hears: its window is made hidden and never shown, the picture still drawn into it (create_window, the renderer's
+    // backend), and its sound made and mixed as ever but given to the device as silence (queue_samples). arcade_host.h.
+    if (arcade::output_hidden())
+        fprintf(stderr, "[output] a test run's presentation: the window hidden, the sound device given silence (all drawn and mixed as ever)\n");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK) > 0) {
         exit_error("Failed to initialize SDL2: %s\n", SDL_GetError());
     }
@@ -406,6 +450,8 @@ ultramodern::gfx_callbacks_t::gfx_data_t create_gfx() {
     return {};
 }
 
+// Makes the game's window and returns the handle the renderer draws into. On
+// a hidden test run the window is made hidden and never shown.
 ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::gfx_data_t) {
     fprintf(stderr, "[wcw] create_window\n");
     uint32_t flags = SDL_WINDOW_RESIZABLE;
@@ -413,6 +459,9 @@ ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::
     flags |= SDL_WINDOW_VULKAN;      // [xplat 2026-11-12] ARCADE_VIEW_VULKAN (CMake, Linux): the picture is drawn into this window by Vulkan (arcade_view_vulkan.cpp)
 #endif
     if (nm_headless()) flags |= SDL_WINDOW_HIDDEN;     // [replay 2026-11-14] the no-graphics mode: the window is there (its events, the pads) but never shown
+    // [qaquiet 2026-12-01] a test run (arcade::output_hidden): made hidden and never shown -- the renderer draws and presents into
+    // it as into a shown one (its picture is the tests' shots), but nothing appears on the PC's screen
+    if (arcade::output_hidden()) flags |= SDL_WINDOW_HIDDEN;
 #if NOMERCY_STANDALONE
     window = SDL_CreateWindow("Ultimate No Mercy",   // ([portable 2026-11-15] the name the player sees)
 #else
@@ -426,6 +475,7 @@ ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::
     SDL_SysWMinfo wmInfo;
     SDL_VERSION(&wmInfo.version);
     SDL_GetWindowWMInfo(window, &wmInfo);
+    arcade_view_set_window(wmInfo.info.win.window);
     return ultramodern::renderer::WindowHandle{ wmInfo.info.win.window, GetCurrentThreadId() };
 #else
     return ultramodern::renderer::WindowHandle{ window };
@@ -454,6 +504,10 @@ static uint32_t fast_forward_speed() {
     static const uint32_t v = [] { const char* s = getenv("WCW_SPEED"); long n = s ? strtol(s, nullptr, 10) : 1; return (uint32_t)(n < 1 ? 1 : n > 16 ? 16 : n); }();
     return v;
 }
+// Fast-forward policy for test runs: the full fast-forward speed only while a
+// match is being played (by the game's mode and match frame counter), and the
+// menus' own speed (WCW_SPEED_MENUS, 2 by default) everywhere else. Changes
+// of speed are logged, up to a limit.
 static void arcade_speed_policy() {
     const uint32_t fast = fast_forward_speed();
     if (fast <= 1) return;
@@ -461,16 +515,18 @@ static void arcade_speed_policy() {
     extern uint8_t* g_ww_rdram;
     uint32_t want = menus;
     if (g_ww_rdram) {
-        const int32_t mode = *reinterpret_cast<const int32_t*>(g_ww_rdram + (0x800457A0u - 0x80000000u));        // NM_MODE
-        const uint16_t frames = *reinterpret_cast<const uint16_t*>(g_ww_rdram + ((0x801532C0u ^ 2u) - 0x80000000u));   // NM_MATCH_FRAMES
+        const int32_t mode = nm::host::front_end_mode();
+        const uint16_t frames = nm::host::match_frames();
+        // In a match, with its frame counter running: the full fast-forward
+        // speed.
         if ((mode == -2 || mode == -6) && frames != 0xFFFF) want = fast;
     }
     static uint32_t last = 0;
     if (want != last) {
         static int logged = 0;
         if (logged++ < 40) fprintf(stderr, "[speed] x%u (game mode %d, match frames %d)\n", want,
-            g_ww_rdram ? *reinterpret_cast<const int32_t*>(g_ww_rdram + (0x800457A0u - 0x80000000u)) : 99,
-            g_ww_rdram ? (int)*reinterpret_cast<const uint16_t*>(g_ww_rdram + ((0x801532C0u ^ 2u) - 0x80000000u)) : -1);
+            g_ww_rdram ? nm::host::front_end_mode() : 99,
+            g_ww_rdram ? (int)nm::host::match_frames() : -1);
         last = want;
     }
     ultramodern::set_speed_multiplier(want);
@@ -481,10 +537,15 @@ static void arcade_speed_policy() {
 #include "ultramodern/perf.hpp"
 extern std::atomic<uint64_t> wcw_vi_given, wcw_vi_skipped;     // (ultramodern events.cpp)
 static std::atomic<int64_t> qa_busy_ns{ 0 }, qa_frame_ns{ 0 };
+// Performance test sink: adds up the time the game thread was busy and the
+// time of whole frames.
 static void qa_perf_sink(const char* phase, int64_t start_ns, int64_t end_ns) {
     if (!strcmp(phase, "game_busy")) qa_busy_ns.fetch_add(end_ns - start_ns, std::memory_order_relaxed);
     else if (!strcmp(phase, "game_frame")) qa_frame_ns.fetch_add(end_ns - start_ns, std::memory_order_relaxed);
 }
+// With WCW_QA_PERF=1, starts a thread that logs every five seconds how fast
+// the game went: pictures and retraces against real time, and how busy the
+// game's threads were.
 static void qa_perf_start() {
     const char* e = getenv("WCW_QA_PERF");
     if (!e || e[0] != '1') return;
@@ -498,6 +559,8 @@ static void qa_perf_start() {
             const double dt = std::chrono::duration<double>(t1 - t0).count();
             const int pics = wcw_viswaps_total.load(); const uint64_t given = wcw_vi_given.load(), skipped = wcw_vi_skipped.load(), ret = ultramodern::lockstep::retraces();
             const int64_t busy = qa_busy_ns.exchange(0), frame = qa_frame_ns.exchange(0);
+            // In lockstep the retrace count is the game's own clock;
+            // otherwise the retraces actually given to the game are counted.
             const double vis = ultramodern::lockstep::on() ? double(ret - ret0) : double(given - given0);
             fprintf(stderr, "[qa-perf] x%u asked: pictures %.2fx, retraces %.2fx (%.0f let go), the game's threads busy %.0f%%%s\n",
                 ultramodern::get_speed_multiplier(), (pics - pics0) / 30.0 / dt, vis / 60.0 / dt, double(skipped - skipped0),
@@ -517,7 +580,33 @@ static std::vector<VkeyPress> g_vkey_presses;
 // a script's stick half ("-lefty": the left stick up, "+rightx": the right stick right), after the buttons and the axes pushed
 // positive (the triggers' place): the axes pushed negative
 constexpr int vpad_neg_axis = SDL_CONTROLLER_BUTTON_MAX + SDL_CONTROLLER_AXIS_MAX, vpad_slots = vpad_neg_axis + SDL_CONTROLLER_AXIS_MAX;
+// (ctrlwiz 2026-11-29) WCW_VPADS_RAW=1: the pads are joysticks WITHOUT a layout -- an Xbox pad as its raw joystick reads (SDL's
+// XInput order): buttons 0-10 A B X Y LB RB BACK START L3 R3 GUIDE, the d-pad hat 0, axes 0-5 left x / y, the left trigger
+// (resting at -32768), right x / y, the right trigger. The script's names go on those (a raw joystick's mapping wizard).
+static bool vpads_raw() { static const bool v = [] { const char* e = getenv("WCW_VPADS_RAW"); return e && e[0] == '1'; }(); return v; }
+constexpr int vraw_axes = 6, vraw_buttons = 11;
+// Maps an SDL controller button to the button number a virtual raw joystick
+// reports it as; -1 for the d-pad's buttons and anything unknown.
+static int vraw_button(int b) {          // (an SDL button's raw joystick button, -1 the d-pad's / none)
+    switch (b) {
+    case SDL_CONTROLLER_BUTTON_A: return 0;            case SDL_CONTROLLER_BUTTON_B: return 1;
+    case SDL_CONTROLLER_BUTTON_X: return 2;            case SDL_CONTROLLER_BUTTON_Y: return 3;
+    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return 4; case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return 5;
+    case SDL_CONTROLLER_BUTTON_BACK: return 6;         case SDL_CONTROLLER_BUTTON_START: return 7;
+    case SDL_CONTROLLER_BUTTON_LEFTSTICK: return 8;    case SDL_CONTROLLER_BUTTON_RIGHTSTICK: return 9;
+    case SDL_CONTROLLER_BUTTON_GUIDE: return 10;       default: return -1;
+    }
+}
+// Maps an SDL controller axis to the axis number a virtual raw joystick
+// reports it as; -1 for an unknown axis.
+static int vraw_axis(int a) {            // (an SDL axis' raw joystick axis)
+    static const int at[SDL_CONTROLLER_AXIS_MAX] = { 0, 1, 3, 4, 2, 5 };   // (leftx lefty rightx righty lefttrigger righttrigger)
+    return a >= 0 && a < SDL_CONTROLLER_AXIS_MAX ? at[a] : -1;
+}
 
+// Reads a virtual pad script: lines of presses with their times, on buttons,
+// triggers or stick directions. Also returns from when and at what period the
+// script repeats, if it says so.
 static std::vector<VpadPress> load_vpad_script(const char* path, double& repeat_from, double& repeat_period) {
     std::vector<VpadPress> presses;
     repeat_from = -1.0;
@@ -569,6 +658,9 @@ static std::vector<VpadPress> load_vpad_script(const char* path, double& repeat_
     return presses;
 }
 
+// Test support: makes SDL virtual joysticks (WCW_VPADS), plays the pad script
+// on them in the game's own time, and plugs and unplugs them as the script
+// asks. Does nothing on an ordinary run.
 static void update_virtual_pads() {
     static int vpad_count = -1;
     static SDL_Joystick* vpads[4] = {};
@@ -578,10 +670,11 @@ static void update_virtual_pads() {
     static uint32_t start_ticks = 0;
     static size_t next_plug = 0;
     auto attach = [](int i) {
-        int dev = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
+        int dev = vpads_raw() ? SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_UNKNOWN, vraw_axes, vraw_buttons, 1)
+                              : SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
                                             SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
         if (dev >= 0) vpads[i] = SDL_JoystickOpen(dev);
-        fprintf(stderr, "[wcw] virtual pad %d attached (dev=%d joy=%p)\n", i + 1, dev, (void*)vpads[i]);
+        fprintf(stderr, "[wcw] virtual pad %d attached (dev=%d joy=%p%s)\n", i + 1, dev, (void*)vpads[i], vpads_raw() ? ", a joystick without a layout" : "");
     };
     if (vpad_count < 0) {
         const char* env = getenv("WCW_VPADS");
@@ -634,6 +727,22 @@ static void update_virtual_pads() {
         }
         for (int i = 0; i < vpad_count; i++) {
             if (vpads[i] == nullptr) continue;
+            if (vpads_raw()) {           // (the raw joystick's buttons, hat and axes: vraw_*)
+                bool held[vraw_buttons] = {};
+                for (int b = 0; b < SDL_CONTROLLER_BUTTON_MAX; b++) if (down[i][b] && vraw_button(b) >= 0) held[vraw_button(b)] = true;
+                for (int b = 0; b < vraw_buttons; b++) SDL_JoystickSetVirtualButton(vpads[i], b, held[b] ? SDL_PRESSED : SDL_RELEASED);
+                Uint8 hat = SDL_HAT_CENTERED;
+                if (down[i][SDL_CONTROLLER_BUTTON_DPAD_UP]) hat |= SDL_HAT_UP;
+                if (down[i][SDL_CONTROLLER_BUTTON_DPAD_DOWN]) hat |= SDL_HAT_DOWN;
+                if (down[i][SDL_CONTROLLER_BUTTON_DPAD_LEFT]) hat |= SDL_HAT_LEFT;
+                if (down[i][SDL_CONTROLLER_BUTTON_DPAD_RIGHT]) hat |= SDL_HAT_RIGHT;
+                SDL_JoystickSetVirtualHat(vpads[i], 0, hat);
+                for (int a : { (int)SDL_CONTROLLER_AXIS_TRIGGERLEFT, (int)SDL_CONTROLLER_AXIS_TRIGGERRIGHT })
+                    SDL_JoystickSetVirtualAxis(vpads[i], vraw_axis(a), down[i][SDL_CONTROLLER_BUTTON_MAX + a] ? 32767 : -32768);
+                for (int a = SDL_CONTROLLER_AXIS_LEFTX; a <= SDL_CONTROLLER_AXIS_RIGHTY; a++)
+                    SDL_JoystickSetVirtualAxis(vpads[i], vraw_axis(a), down[i][SDL_CONTROLLER_BUTTON_MAX + a] ? 32767 : down[i][vpad_neg_axis + a] ? -32768 : 0);
+                continue;
+            }
             for (int b = 0; b < SDL_CONTROLLER_BUTTON_MAX; b++) {
                 SDL_JoystickSetVirtualButton(vpads[i], b, down[i][b] ? SDL_PRESSED : SDL_RELEASED);
             }
@@ -643,8 +752,10 @@ static void update_virtual_pads() {
                 SDL_JoystickSetVirtualAxis(vpads[i], a, down[i][SDL_CONTROLLER_BUTTON_MAX + a] ? 32767 : down[i][vpad_neg_axis + a] ? -32768 : 0);
         }
         if (!g_vkey_presses.empty()) {
-            int count = 0;
-            Uint8* keys = const_cast<Uint8*>(SDL_GetKeyboardState(&count));   // (SDL's own state: what every reader of the keyboard sees)
+            // (a scripted run's own keyboard -- what every reader of the keyboard sees then, recompinput::keyboard_state; a
+            //  script with the PC's input kept, QA_KEEP_PADS, puts them in SDL's own state as before)
+            int count = SDL_NUM_SCANCODES;
+            Uint8* keys = recompinput::scripted_input() ? recompinput::scripted_keys() : const_cast<Uint8*>(SDL_GetKeyboardState(&count));
             for (const VkeyPress& k : g_vkey_presses) if (keys != nullptr && (int)k.key < count) keys[k.key] = 0;
             for (const VkeyPress& k : g_vkey_presses)
                 if (keys != nullptr && (int)k.key < count && now >= k.at && now < k.at + k.hold_ms / 1000.0) keys[k.key] = 1;
@@ -660,13 +771,21 @@ static void update_virtual_pads() {
 }
 
 int arcade_view_window_mode();
+void arcade_cont_sample_highrate();
+// Called by the runtime every frame on the window's thread: applies a change
+// between window and full screen, updates the virtual pads and handles SDL's
+// events.
 void update_gfx(void*) {
     { static int was = 0; const int now = arcade_view_window_mode();      // (the operator menu's PICTURE page: a window, or all of the screen)
-      if (now != was && window && !nm_headless()) { was = now; SDL_SetWindowFullscreen(window, now ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); } }
+      // ([qaquiet 2026-12-01] nor in a test run's hidden window: it keeps its size, and nothing is put on the screen)
+      if (now != was && window && !nm_headless() && !arcade::output_hidden()) { was = now; SDL_SetWindowFullscreen(window, now ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); } }
     update_virtual_pads();
     recompinput::handle_events();
+    arcade_cont_sample_highrate();
 }
 
+// Tells the game what is plugged into a controller port (see the note
+// inside).
 ultramodern::input::connected_device_info_t get_connected_device_info(int controller_num) {
     // All four ports report a controller so the game considers every player slot joinable
     // (unassigned players read as neutral input, like an idle plugged-in pad). Only port 1
@@ -676,12 +795,28 @@ ultramodern::input::connected_device_info_t get_connected_device_info(int contro
                                                     : ultramodern::input::Pak::None };
 }
 
-// ---------------- audio (minimal: queue as-is, 16-bit stereo) ----------------
+// ---------------- audio (48 kHz Hi-Fi host mixer + N64 synth upsampler) ----------------
 static SDL_AudioDeviceID g_audio_device = 0;
-static uint32_t g_sample_rate = 32000;
+static uint32_t g_n64_rate = 32000;      // sample rate requested by the N64 ROM (e.g. 28805 / 32000)
+static uint32_t g_sample_rate = 48000;   // actual host output sample rate (48000 in Hi-Fi mode, else g_n64_rate)
 static uint32_t g_requested_rate = 0;
+static std::atomic<bool> g_audio_48k{ []() {
+    const char* e = std::getenv("WCW_AUDIO_48K");
+    return (e && e[0] == '0' && e[1] == '\0') ? false : true;
+}() };
+static std::atomic<bool> g_audio_reopen_pending{ false };
+static double g_resamp_phase = 0.0;
+static float g_resamp_prev[2] = { 0.0f, 0.0f };
+static bool g_resamp_have_prev = false;
 constexpr uint32_t input_channels = 2;
 constexpr uint32_t bytes_per_frame = input_channels * sizeof(int16_t);
+
+void arcade_audio_set_48k_native(int on) {
+    const bool want = (on != 0);
+    if (g_audio_48k.exchange(want, std::memory_order_acq_rel) != want) {
+        g_audio_reopen_pending.store(true, std::memory_order_release);
+    }
+}
 
 // With no audio endpoint (headless/unattended session) queued audio used to vanish:
 // get_frames_remaining()==0 forever, so the game's AI-full throttle never engages and the
@@ -689,6 +824,8 @@ constexpr uint32_t bytes_per_frame = input_channels * sizeof(int16_t);
 // the queue in real time so pacing works endpoint or not.
 static uint64_t g_virtual_frames = 0;
 static uint64_t g_virtual_last_ms = 0;
+// With no sound device (fast-forward), drains the virtual queue as a speaker
+// would have played it at the game's speed.
 static void virtual_drain() {
     uint64_t now = SDL_GetTicks64();
     if (g_virtual_last_ms) {
@@ -699,25 +836,36 @@ static void virtual_drain() {
     g_virtual_last_ms = now;
 }
 
+// Opens the sound device at a frequency, closing the one before. Returns
+// false if no device could be opened. In fast-forward none is opened and a
+// virtual queue stands in.
 static bool reset_audio(uint32_t freq) {
-    // Diagnostic: every open/close drops the whole SDL queue, so frequent calls here
-    // zero osAiGetLength and free-run the game's audio generator (bringup-plan session 4).
-    { static int n = 0; fprintf(stderr, "[audio] reset_audio #%d freq=%u driver=%s (had_device=%d)\n",
-        n++, freq, SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "none", g_audio_device != 0); }
+    g_n64_rate = freq ? freq : 32000u;
+    const bool hifi = g_audio_48k.load(std::memory_order_acquire);
+    const uint32_t target_freq = hifi ? 48000u : g_n64_rate;
+    // If already open at the exact target host rate (e.g., 48 kHz Hi-Fi locked while ROM changes
+    // 32000 -> 48000 -> 28805 on boot), keep the device open so there is zero audio drop/click.
+    if (g_audio_device && g_sample_rate == target_freq && !g_audio_reopen_pending.load(std::memory_order_acquire)) {
+        fprintf(stderr, "[audio] keeping %u Hz device open (N64 synth rate -> %u Hz)\n", g_sample_rate, g_n64_rate);
+        g_resamp_phase = 0.0;
+        g_resamp_have_prev = false;
+        return true;
+    }
+    g_audio_reopen_pending.store(false, std::memory_order_release);
+    g_resamp_phase = 0.0;
+    g_resamp_have_prev = false;
+    { static int n = 0; fprintf(stderr, "[audio] reset_audio #%d n64=%u out=%u driver=%s (had_device=%d)\n",
+        n++, g_n64_rate, target_freq, SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "none", g_audio_device != 0); }
     SDL_AudioSpec want{}, have{};
-    want.freq = (int)freq;
+    want.freq = (int)target_freq;
     want.format = AUDIO_S16SYS;
     want.channels = (Uint8)input_channels;
-    // 512-frame chunks (23ms @ 22050) — with 1024 (46ms) the device drained more per pull
-    // than the game's ~25ms audio bursts could cover, guaranteeing periodic underruns.
-    want.samples = 512;
+    // Scale chunk size cleanly with output rate (~18-21 ms) so WASAPI never drains past a game burst.
+    want.samples = (target_freq >= 44100u) ? 1024 : 512;
     want.callback = nullptr;
     if (g_audio_device) { SDL_CloseAudioDevice(g_audio_device); g_audio_device = 0; }
-    // [arcade] fast-forward (WCW_SPEED > 1, the tests): no sound device -- the game makes its sound n times as fast as a
-    // speaker plays it, and SDL's queue would grow without end. The virtual queue below drains at the game's speed
-    // instead, so the game sees its sound go out as it would at 1x.
     if (fast_forward_speed() > 1) {
-        g_sample_rate = freq;
+        g_sample_rate = target_freq;
         g_virtual_frames = 0;
         fprintf(stderr, "[audio] fast-forward x%u: no sound device (a virtual one, drained at the game's speed)\n",
             fast_forward_speed());
@@ -726,21 +874,21 @@ static bool reset_audio(uint32_t freq) {
     g_audio_device = SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);
     if (g_audio_device == 0) {
         fprintf(stderr, "SDL_OpenAudioDevice failed: %s\n", SDL_GetError());
-        g_sample_rate = freq; // keep the virtual-drain model at the game's real rate
+        g_sample_rate = target_freq;
         return false;
     }
     g_sample_rate = (uint32_t)have.freq;
     g_virtual_frames = 0;
-    fprintf(stderr, "[audio] device opened id=%u have.freq=%d have.samples=%u\n",
-        (unsigned)g_audio_device, have.freq, (unsigned)have.samples);
+    fprintf(stderr, "[audio] device opened id=%u have.freq=%d (n64=%u) have.samples=%u\n",
+        (unsigned)g_audio_device, have.freq, g_n64_rate, (unsigned)have.samples);
     SDL_PauseAudioDevice(g_audio_device, 0);
     return true;
 }
 
+// The game's request for an output frequency. A repeat of the current one is
+// ignored, since reopening the device would drop what is queued.
 void set_frequency(uint32_t freq) {
-    // Reopening the device discards SDL's entire queued buffer, so skip redundant calls
-    // (WM2000 re-sets 28800 on menu transitions — each one was an audible drop).
-    if (g_audio_device && freq == g_requested_rate) return;
+    if (g_audio_device && freq == g_requested_rate && !g_audio_reopen_pending.load(std::memory_order_acquire)) return;
     g_requested_rate = freq;
     reset_audio(freq);
 }
@@ -748,48 +896,92 @@ void set_frequency(uint32_t freq) {
 size_t get_frames_remaining();
 void arcade_commentary_mix(int16_t* buf, size_t frames, uint32_t rate, float main_volume);
 void arcade_media_mix(int16_t* buf, size_t frames, uint32_t rate, float main_volume);     // (arcade_media.cpp)
+void arcade_sfx_mix(int16_t* buf, size_t frames, uint32_t rate, float main_volume);       // (arcade_sfx.cpp)
 
+// Takes a batch of the game's sound, applies the main volume, mixes in the
+// commentary and entrance media, and queues it to the device (or to the
+// virtual queue, or nowhere on a silent test run).
 void queue_samples(int16_t* audio_data, size_t sample_count) {
-    // audio_data is interleaved stereo; swap L/R to correct for endianness handling, and apply
-    // Settings > Sound > Main Volume (0-100, linear like BMHero's; read per batch so the slider
-    // takes effect immediately).
+    // Apply live 48 kHz Hi-Fi toggle safely on the audio thread.
+    if (g_audio_reopen_pending.load(std::memory_order_acquire)) {
+        reset_audio(g_n64_rate);
+    }
     static std::vector<int16_t> buf;
-    buf.resize(sample_count);
     const float volume = std::clamp(static_cast<float>(arcade::main_volume()) / 100.0f, 0.0f, 1.0f);
-    if (volume >= 1.0f) {
-        for (size_t i = 0; i + 1 < sample_count; i += 2) {
-            buf[i + 0] = audio_data[i + 1];
-            buf[i + 1] = audio_data[i + 0];
+    const size_t in_frames = sample_count / 2;
+    size_t out_frames = in_frames;
+    if (g_sample_rate != g_n64_rate && in_frames > 0 && g_n64_rate > 0) {
+        // Smoothly upsample N64 stereo stream (e.g. 28,805 Hz) to locked 48,000 Hz host rate
+        // with continuous phase across batches so commentary, themes, and SFX mix at full 48 kHz!
+        const double step = double(g_n64_rate) / double(g_sample_rate);
+        buf.clear();
+        buf.reserve(static_cast<size_t>(double(in_frames) / step) * 2u + 8u);
+        double pos = g_resamp_phase;
+        while (pos < double(in_frames)) {
+            const int64_t i0 = static_cast<int64_t>(std::floor(pos));
+            const float frac = static_cast<float>(pos - double(i0));
+            float l0, r0, l1, r1;
+            if (i0 < 0) {
+                l0 = g_resamp_have_prev ? g_resamp_prev[0] : float(audio_data[1]);
+                r0 = g_resamp_have_prev ? g_resamp_prev[1] : float(audio_data[0]);
+            } else {
+                const size_t k0 = static_cast<size_t>(i0);
+                l0 = float(audio_data[k0 * 2 + 1]);
+                r0 = float(audio_data[k0 * 2 + 0]);
+            }
+            const size_t k1 = static_cast<size_t>(std::min<int64_t>(i0 + 1, int64_t(in_frames) - 1));
+            l1 = float(audio_data[k1 * 2 + 1]);
+            r1 = float(audio_data[k1 * 2 + 0]);
+            const float sl = (l0 + (l1 - l0) * frac) * volume;
+            const float sr = (r0 + (r1 - r0) * frac) * volume;
+            buf.push_back(static_cast<int16_t>(std::clamp(std::lround(sl), -32768l, 32767l)));
+            buf.push_back(static_cast<int16_t>(std::clamp(std::lround(sr), -32768l, 32767l)));
+            pos += step;
+        }
+        g_resamp_phase = pos - double(in_frames);
+        g_resamp_prev[0] = float(audio_data[(in_frames - 1) * 2 + 1]);
+        g_resamp_prev[1] = float(audio_data[(in_frames - 1) * 2 + 0]);
+        g_resamp_have_prev = true;
+        out_frames = buf.size() / 2;
+    } else {
+        buf.resize(sample_count);
+        if (volume >= 1.0f) {
+            for (size_t i = 0; i + 1 < sample_count; i += 2) {
+                buf[i + 0] = audio_data[i + 1];
+                buf[i + 1] = audio_data[i + 0];
+            }
+        } else {
+            for (size_t i = 0; i + 1 < sample_count; i += 2) {
+                buf[i + 0] = static_cast<int16_t>(std::lround(audio_data[i + 1] * volume));
+                buf[i + 1] = static_cast<int16_t>(std::lround(audio_data[i + 0] * volume));
+            }
         }
     }
-    else {
-        for (size_t i = 0; i + 1 < sample_count; i += 2) {
-            buf[i + 0] = static_cast<int16_t>(std::lround(audio_data[i + 1] * volume));
-            buf[i + 1] = static_cast<int16_t>(std::lround(audio_data[i + 0] * volume));
-        }
-    }
-    // [arcade] the commentary's voice mixed in (Main Volume applies to it too)
-    arcade_commentary_mix(buf.data(), sample_count / 2, g_sample_rate, volume);
-    // [arcade] 2026-11-10: a folder wrestler's theme (or his video's own sound) from a common-format file, mixed in the same
-    // way. Not in the tests' fast-forward: the game makes its sound n times as fast there and nothing plays it.
-    if (fast_forward_speed() <= 1) arcade_media_mix(buf.data(), sample_count / 2, g_sample_rate, volume);
-    // QA: WCW_AUDIO_RECORD=file keeps everything that goes to the speakers, as raw 16-bit stereo, so a test can check that
-    // a sound really played.
+    const size_t out_samples = out_frames * 2;
+    // [arcade] the commentary's voice mixed in at full host output rate (Main Volume applies to it too)
+    arcade_commentary_mix(buf.data(), out_frames, g_sample_rate, volume);
+    // [arcade] 2026-11-10: a folder wrestler's theme (or his video's own sound) mixed in at full host output rate.
+    if (fast_forward_speed() <= 1) arcade_media_mix(buf.data(), out_frames, g_sample_rate, volume);
+    // [Phase 6] Native 48 kHz polyphonic host SFX overrides mixed directly alongside commentary & entrance media.
+    arcade_sfx_mix(buf.data(), out_frames, g_sample_rate, volume);
+    // QA: WCW_AUDIO_RECORD=file keeps everything that goes to the speakers, as raw 16-bit stereo.
     {
         static const char* record_path = getenv("WCW_AUDIO_RECORD");
         static FILE* record_file = record_path ? fopen(record_path, "wb") : nullptr;
-        if (record_file) fwrite(buf.data(), sizeof(int16_t), sample_count, record_file);
+        if (record_file && out_samples > 0) {
+            fwrite(buf.data(), sizeof(int16_t), out_samples, record_file);
+            extern std::atomic<uint64_t> g_qa_audio_record_frames;
+            g_qa_audio_record_frames.fetch_add(out_frames, std::memory_order_relaxed);
+        }
     }
     uint32_t queued_frames_before = (uint32_t)get_frames_remaining();
-    // [replay 2026-11-14] In lockstep run as fast as it goes (a replay, the no-graphics mode) the game makes its sound many
-    // times faster than a speaker plays it: none goes to the device, whose queue would only grow. (The game's driver
-    // doesn't ask the device in lockstep: ultramodern audio.cpp.)
     if (ultramodern::lockstep::on() && !ultramodern::lockstep::paced()) {
     } else if (g_audio_device) {
-        SDL_QueueAudio(g_audio_device, buf.data(), (Uint32)(sample_count * sizeof(int16_t)));
+        if (arcade::output_hidden()) std::fill(buf.begin(), buf.end(), int16_t(0));
+        if (out_samples > 0) SDL_QueueAudio(g_audio_device, buf.data(), (Uint32)(out_samples * sizeof(int16_t)));
     } else {
         virtual_drain();
-        g_virtual_frames += sample_count / input_channels;
+        g_virtual_frames += out_frames;
     }
     // Diagnostic (1/s): audio health. queued_frames_before==0 means the device ran dry and
     // SDL fed silence (an audible pop); minlvl is the low-water mark in frames; maxgap the
@@ -813,12 +1005,20 @@ void queue_samples(int16_t* audio_data, size_t sample_count) {
     }
 }
 
+// How many frames of sound are still waiting to be played (reported in N64 synth rate units
+// so N64 audio pacing stays exact even when host output is locked at 48,000 Hz).
 size_t get_frames_remaining() {
+    uint64_t dev_frames = 0;
     if (!g_audio_device) {
         virtual_drain();
-        return (size_t)g_virtual_frames;
+        dev_frames = g_virtual_frames;
+    } else {
+        dev_frames = SDL_GetQueuedAudioSize(g_audio_device) / bytes_per_frame;
     }
-    return SDL_GetQueuedAudioSize(g_audio_device) / bytes_per_frame;
+    if (g_sample_rate != g_n64_rate && g_sample_rate > 0 && g_n64_rate > 0) {
+        return static_cast<size_t>((dev_frames * g_n64_rate) / g_sample_rate);
+    }
+    return static_cast<size_t>(dev_frames);
 }
 
 // ---------------- RSP ucode (audio) ----------------
@@ -838,6 +1038,9 @@ static RspExitReason wcw_null_ucode(uint8_t* rdram, uint32_t ucode_addr) {
 extern RspUcodeFunc arcade_audio_ucode;      // (src/main/arcade_audio.cpp: the game's sound commands)
 void arcade_audio_task(const void* task);
 
+// Chooses the native function for a task the game gives the sound chip: the
+// sound commands for a sound task, a do-nothing one otherwise. The first few
+// tasks are logged.
 RspUcodeFunc* get_rsp_microcode(const OSTask* task) {
     static int n = 0;
     if (n++ < 4) {
@@ -883,12 +1086,12 @@ static void wcw_setup_logging(bool show_console) {
     std::filesystem::path app_folder = arcade::app_folder();
     std::error_code ec;
     std::filesystem::create_directories(app_folder, ec);
-    std::filesystem::path log_path = app_folder / "NoMercyRecompiled.log";
+    std::filesystem::path log_path = app_folder / "UltimateNoMercy.log";
     if (qa_log) {
         log_path = std::filesystem::u8path(qa_log);
     } else {
         // [arcade] the last session's log is kept (a crash's backtrace is in it)
-        std::filesystem::rename(log_path, app_folder / "NoMercyRecompiled.prev.log", ec);
+        std::filesystem::rename(log_path, app_folder / "UltimateNoMercy.prev.log", ec);
     }
     // Open with read sharing (freopen would deny it) so the log can be copied/viewed while
     // the game is running; route both streams through dups of the same fd (shared offset).
@@ -933,16 +1136,32 @@ static void install_bundled_mods(const std::filesystem::path& app_folder) {
     }
     const fs::path dst_dir = app_folder / "mods";
     fs::create_directories(dst_dir, ec);
-    auto read_all = [](const fs::path& p) {
+    auto read_all = [](const fs::path& p, uintmax_t size, std::vector<char>& buf) -> bool {
         std::ifstream f(p, std::ios::binary);
-        return std::vector<char>(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+        if (!f.good()) {
+            return false;
+        }
+        buf.resize(static_cast<size_t>(size));
+        if (size > 0) {
+            f.read(buf.data(), static_cast<std::streamsize>(size));
+            if (f.gcount() != static_cast<std::streamsize>(size)) {
+                return false;
+            }
+        }
+        return true;
     };
+    std::vector<char> src_buf, dst_buf;
     for (const auto& entry : fs::directory_iterator(src_dir, ec)) {
         if (entry.path().extension() != ".nrm") {
             continue;
         }
         const fs::path dst = dst_dir / entry.path().filename();
-        if (fs::exists(dst, ec) && read_all(dst) == read_all(entry.path())) {
+        std::error_code sz_ec, dst_ec;
+        const uintmax_t src_sz = entry.file_size(sz_ec);
+        const uintmax_t dst_sz = fs::file_size(dst, dst_ec);
+        if (!sz_ec && !dst_ec && src_sz == dst_sz &&
+            read_all(dst, dst_sz, dst_buf) && read_all(entry.path(), src_sz, src_buf) &&
+            dst_buf == src_buf) {
             continue;
         }
         fs::copy_file(entry.path(), dst, fs::copy_options::overwrite_existing, ec);
@@ -1056,12 +1275,14 @@ static void mod_get_right_analog_x(uint8_t* rdram, recomp_context* ctx) {
     _return(ctx, x);
 }
 
+// Mod export: the right stick's vertical position.
 static void mod_get_right_analog_y(uint8_t* rdram, recomp_context* ctx) {
     float x, y;
     recompinput::get_right_analog(0, &x, &y);
     _return(ctx, y);
 }
 
+// Mod export: stops (or allows again) the right stick reaching the game.
 static void mod_set_right_analog_suppressed(uint8_t* rdram, recomp_context* ctx) {
     recompinput::set_right_analog_suppressed(_arg<0, uint32_t>(rdram, ctx) != 0);
 }
@@ -1076,6 +1297,7 @@ static void mod_get_right_stick_click(uint8_t* rdram, recomp_context* ctx) {
 // d-pad direction is rotated and snapped back to the nearest of its 8 directions. 0 = off.
 static std::atomic<float> mod_movement_rotation{0.0f};
 
+// Mod export: sets the angle the movement stick's direction is rotated by.
 static void mod_set_movement_rotation(uint8_t* rdram, recomp_context* ctx) {
     mod_movement_rotation.store(_arg<0, float>(rdram, ctx));
 }
@@ -1084,6 +1306,9 @@ void arcade_pads_special(int player, uint16_t buttons, float* x, float* y);   //
 void arcade_pads_player_profile(int player);                                    // (arcade_pads.cpp: a player's bindings on his pad)
 void arcade_pads_snapback(int player, uint16_t* buttons);                       // (arcade_pads.cpp: a stick's spring-back)
 void arcade_pads_capture_hold(int player, uint16_t* buttons, float* x, float* y);  // (arcade_pads.cpp: a control being set)
+// One player's N64 buttons and stick for the game, after the arcade's own
+// handling: his own bindings, the snap-back guard, the SPECIAL control, a
+// control being set in the operator menu, and the movement rotation.
 static bool get_n64_input_for_mods(int controller_num, uint16_t* buttons, float* x, float* y) {
     arcade_pads_player_profile(controller_num);   // [arcade 2026-11-19] the player's own bindings, whatever pad is his
     const bool ok = recompinput::profiles::get_n64_input(controller_num, buttons, x, y);
@@ -1124,35 +1349,48 @@ static float mod_mouse_dx = 0.0f;
 static float mod_mouse_dy = 0.0f;
 static int32_t mod_mouse_wheel = 0;
 
-static void mod_get_key_down(uint8_t* rdram, recomp_context* ctx) {
-    const uint32_t scancode = _arg<0, uint32_t>(rdram, ctx);
+// Whether a key (by scancode) is held; never while game input is switched
+// off.
+int arcade_key_down_native(int scancode) {
+    if (scancode < 0) return 0;
     int count = 0;
-    const Uint8* keys = SDL_GetKeyboardState(&count);
-    // Nothing while a menu has the input, so typing in it doesn't drive the mod.
-    const bool down = !recompinput::game_input_disabled() && (keys != nullptr) && (scancode < uint32_t(count)) && keys[scancode];
-    _return(ctx, uint32_t(down ? 1 : 0));
+    const Uint8* keys = recompinput::keyboard_state(&count);
+    return (!recompinput::game_input_disabled() && (keys != nullptr) && (scancode < count) && keys[scancode]) ? 1 : 0;
 }
 
+// Mod export wrapping arcade_key_down_native.
+static void mod_get_key_down(uint8_t* rdram, recomp_context* ctx) {
+    const uint32_t scancode = _arg<0, uint32_t>(rdram, ctx);
+    _return(ctx, uint32_t(arcade_key_down_native(static_cast<int>(scancode))));
+}
+
+// Mod export: takes the mouse movement and wheel since the last call, for the
+// three getters below.
 static void mod_take_mouse_motion(uint8_t* rdram, recomp_context* ctx) {
     recompinput::take_raw_mouse_motion(&mod_mouse_dx, &mod_mouse_dy, &mod_mouse_wheel);
 }
 
+// Mod export: the taken mouse movement across.
 static void mod_get_mouse_dx(uint8_t* rdram, recomp_context* ctx) {
     _return(ctx, mod_mouse_dx);
 }
 
+// Mod export: the taken mouse movement up and down.
 static void mod_get_mouse_dy(uint8_t* rdram, recomp_context* ctx) {
     _return(ctx, mod_mouse_dy);
 }
 
+// Mod export: the taken mouse wheel movement.
 static void mod_get_mouse_wheel(uint8_t* rdram, recomp_context* ctx) {
     _return(ctx, int32_t(mod_mouse_wheel));
 }
 
+// Mod export: asks for the mouse to be captured or released.
 static void mod_set_mouse_captured(uint8_t* rdram, recomp_context* ctx) {
     recompinput::set_mouse_capture_requested(_arg<0, uint32_t>(rdram, ctx) != 0);
 }
 
+// Mod export: stops (or allows again) the keyboard reaching the game.
 static void mod_set_keyboard_suppressed(uint8_t* rdram, recomp_context* ctx) {
     recompinput::set_keyboard_suppressed(_arg<0, uint32_t>(rdram, ctx) != 0);
 }
@@ -1163,6 +1401,39 @@ void arcade_pads_bindings_init();     // [arcade 2026-11-19] every N64 input bin
 void arcade_pads_bindings_apply();
 void arcade_stories_register_exports();
 void arcade_pages_register_exports();
+void arcade_menus_register_exports();   // (menus 2026-11-29: arcade_menus.cpp)
+void arcade_teams_register_exports();   // (auditfix 2026-12-03: native/native_teams.cpp)
+void arcade_gameplay_register_exports(); // (native/native_gameplay.cpp)
+void arcade_skel_register_exports();     // (native/native_skel.cpp)
+void arcade_hands_register_exports();    // (native/native_hands.cpp)
+void arcade_movex_register_exports();    // (native/native_movex.cpp)
+void arcade_audio_dma_register_exports(); // (native/native_audio_dma.cpp)
+void arcade_rumble_register_exports();   // (native/native_rumble.cpp)
+void arcade_parts_register_exports();    // (native/native_parts.cpp)
+void arcade_roster_register_exports();   // (native/native_roster.cpp)
+void arcade_media_native_register_exports(); // (native/native_media.cpp)
+void arcade_bigshow_register_exports();      // (native/native_bigshow.cpp)
+void arcade_files_register_exports();        // (native/native_files.cpp)
+void arcade_story_native_register_exports(); // (native/native_story.cpp)
+void arcade_draw_register_exports();         // (native/native_draw.cpp)
+void arcade_arcctl_register_exports();       // (native/native_arcctl.cpp)
+void arcade_guestref_register_exports();     // (native/native_guestref.cpp)
+void arcade_commentary_native_register_exports(); // (native/native_commentary.cpp)
+void arcade_hd_native_register_exports();    // (native/native_hd.cpp)
+void arcade_lumberjack_register_exports();   // (native/native_lumberjack.cpp)
+void arcade_teams_rt_register_exports();     // (native/native_teams_rt.cpp)
+void arcade_variants_register_exports();     // (native/native_variants.cpp)
+void arcade_save_register_exports();         // (native/native_save.cpp)
+void arcade_slots_register_exports();        // (native/native_slots.cpp)
+void arcade_tron_register_exports();         // (native/native_tron.cpp)
+void arcade_story_rt_register_exports();     // (native/native_story_rt.cpp)
+void arcade_arena_rt_register_exports();     // (native/native_arena_rt.cpp)
+void arcade_logic_rt_register_exports();     // (native/native_logic_rt.cpp)
+void arcade_logic_rumble_register_exports();   // (native/native_logic_rumble.cpp)
+void arcade_logic_settings_register_exports(); // (native/native_logic_settings.cpp)
+void arcade_logic_menus_register_exports();    // (native/native_logic_menus.cpp)
+void arcade_logic_core_register_exports();     // (native/native_logic_core.cpp)
+namespace menus { void load(); }
 void arcade_hd_register_exports();
 void arcade_scene_register_exports();
 void arcade_view_register_exports();
@@ -1170,16 +1441,54 @@ void arcade_bones_register_exports();
 void arcade_commentary_init();
 void arcade_commentary_build();   // [commentary2 2026-11-18]
 void arcade_commentary_register_exports();
+// Registers every function the mod imports from the game's program: each
+// arcade file's own exports and the input ones above.
 static void register_mod_input_exports() {
     arcade_pads_register_exports();
     arcade_stories_register_exports();
     arcade_pages_register_exports();
+    arcade_menus_register_exports();
+    arcade_teams_register_exports();
+    arcade_gameplay_register_exports();
+    arcade_skel_register_exports();
+    arcade_hands_register_exports();
+    arcade_movex_register_exports();
+    arcade_audio_dma_register_exports();
+    arcade_rumble_register_exports();
+    arcade_parts_register_exports();
+    arcade_roster_register_exports();
+    arcade_media_native_register_exports();
+    arcade_bigshow_register_exports();
+    arcade_files_register_exports();
+    arcade_story_native_register_exports();
+    arcade_draw_register_exports();
+    arcade_arcctl_register_exports();
+    arcade_guestref_register_exports();
+    arcade_commentary_native_register_exports();
+    arcade_hd_native_register_exports();
+    arcade_lumberjack_register_exports();
+    arcade_teams_rt_register_exports();
+    arcade_variants_register_exports();
+    arcade_save_register_exports();
+    arcade_slots_register_exports();
+    arcade_tron_register_exports();
+    arcade_story_rt_register_exports();
+    arcade_arena_rt_register_exports();
+    arcade_logic_rt_register_exports();
+    arcade_logic_rumble_register_exports();
+    arcade_logic_settings_register_exports();
+    arcade_logic_menus_register_exports();
+    arcade_logic_core_register_exports();
     arcade_hd_register_exports();
     arcade_scene_register_exports();
     arcade_view_register_exports();
     arcade_bones_register_exports();
     arcade_host_register_exports();
     { extern void arcade_cont_register_exports(); arcade_cont_register_exports(); } { extern void arcade_packs_register_exports(); arcade_packs_register_exports(); } { extern void arcade_wrestlers_register_exports(); arcade_wrestlers_register_exports(); } { extern void arcade_arenas_register_exports(); arcade_arenas_register_exports(); }
+    { extern void native_arena_walls_register_exports(); native_arena_walls_register_exports(); }   // (wwe13 step 3: native/native_arena_walls.cpp, the arenas' walls)
+    { extern void native_arena_build_register_exports(); native_arena_build_register_exports(); }   // (wwe13: native/native_arena_build.cpp, the arena's stage set and crowd)
+    { extern void native_ringstage_register_exports(); native_ringstage_register_exports(); }   // (wwe13crowd step 10 S3: native/native_ringstage.cpp, the ring and stage one area)
+    { extern void native_announce_register_exports(); native_announce_register_exports(); }   // (wwe13crowd step 10 S5: native/native_announce.cpp, JR and King at the table)
     arcade_commentary_register_exports();
     { extern void arcade_media_register_exports(); arcade_media_register_exports(); }     // (2026-11-10: themes and Titantron videos from common files)
     recomp::overlays::register_base_export("recomp_get_key_down", mod_get_key_down);
@@ -1205,17 +1514,170 @@ static void register_mod_input_exports() {
 // said loudly in the log if they are wrong (src/game/lift_canary.cpp).
 extern "C" void lift_canaries();
 
+// The program's entry point: reads the command line, sets the program's
+// identity and folders, starts logging and crash reporting, runs the
+// first-start builders, registers the game and its mod with the runtime, and
+// hands over to the runtime until the game ends.
 int main(int argc, char** argv) {
     lift_canaries();
     bool show_console = false;
     bool dump_textures = false;
+    auto set_env_var = [](const char* k, const char* v) {
+#ifdef _WIN32
+        _putenv_s(k, v);
+#else
+        setenv(k, v, 1);
+#endif
+    };
+    auto lower_str = [](std::string s) {
+        for (char& ch : s) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+        return s;
+    };
+    auto& qacli = native::qa_cli();
     for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--show-console") == 0) {
+        if (std::strcmp(argv[i], "--mod-rom-extract") == 0) {
+            return arcade_mod_importer_rom_extract_cli(argc, argv);
+        }
+        if (std::strcmp(argv[i], "--render-w13a") == 0) {
+            // Usage: --render-w13a <arena.w13> <out.png> <w> <h> <ex> <ey> <ez> <ax> <ay> <az> <rr> <rg> <rb> <ss> [draw_crowd]
+            if (i + 14 >= argc) {
+                fprintf(stderr, "Usage: --render-w13a <w13> <out.png> <w> <h> <ex> <ey> <ez> <ax> <ay> <az> <rr> <rg> <rb> <ss> [draw_crowd]\n");
+                return 2;
+            }
+            const char* in_path = argv[i + 1];
+            const char* out_path = argv[i + 2];
+            const int out_w = std::atoi(argv[i + 3]);
+            const int out_h = std::atoi(argv[i + 4]);
+            const float eye[3] = { float(std::atof(argv[i + 5])), float(std::atof(argv[i + 6])), float(std::atof(argv[i + 7])) };
+            const float at[3]  = { float(std::atof(argv[i + 8])), float(std::atof(argv[i + 9])), float(std::atof(argv[i + 10])) };
+            wwe13_arena::RingMade ring{};
+            ring.made = true;
+            const int rr = std::atoi(argv[i + 11]), rg = std::atoi(argv[i + 12]), rb = std::atoi(argv[i + 13]);
+            for (auto& c : ring.ropes) c = { rr, rg, rb };
+            const int ss = std::atoi(argv[i + 14]);
+            const bool draw_crowd = (i + 15 < argc) ? (std::atoi(argv[i + 15]) != 0) : true;
+
+            std::ifstream ifs(in_path, std::ios::binary | std::ios::ate);
+            if (!ifs) { fprintf(stderr, "[render-w13a] cannot open %s\n", in_path); return 1; }
+            const auto sz = ifs.tellg();
+            ifs.seekg(0);
+            std::vector<uint8_t> w13a(static_cast<size_t>(sz));
+            if (sz <= 0 || !ifs.read(reinterpret_cast<char*>(w13a.data()), sz)) {
+                fprintf(stderr, "[render-w13a] read failed: %s\n", in_path);
+                return 1;
+            }
+            std::vector<uint8_t> rgba;
+            std::string why;
+            if (!wwe13_arena::render_w13a_shot_rgba(w13a, out_w, out_h, ss, &ring, eye, at, draw_crowd, rgba, why)) {
+                fprintf(stderr, "[render-w13a] render failed (%s): %s\n", in_path, why.c_str());
+                return 1;
+            }
+            const unsigned err = lodepng_encode32_file(out_path, rgba.data(), unsigned(out_w), unsigned(out_h));
+            if (err != 0u) {
+                fprintf(stderr, "[render-w13a] png write failed (%s): %s\n", out_path, lodepng_error_text(err));
+                return 1;
+            }
+            return 0;
+        }
+    }
+    for (int i = 1; i < argc; i++) {
+        const std::string arg = argv[i];
+        if (arg == "--help" || arg == "-h") {
+            fprintf(stderr,
+                "Ultimate No Mercy CLI options:\n"
+                "  --show-console              Attach a console window for logs\n"
+                "  --dump-textures             Dump game textures to texture_dump/pack\n"
+                "  --fast                      Fast QA pacing (8x match, 4x menus)\n"
+                "  --speed=<1..16>             Set fast-forward speed multiplier\n"
+                "  --headless, --hidden        Run renderer offscreen (hidden window)\n"
+                "  --quit-after=<seconds>      Gracefully exit after N game seconds\n"
+                "  --cpu                       Let CPU control all slots in launched scenario\n"
+                "  --royal-rumble              Boot straight into a Royal Rumble match\n"
+                "  --match=<type>              Boot straight into mode: singles|tag|triple|handicap|cage|hardcore|ladder|\n"
+                "                              ironman|guest_ref|lumberjack|survivor|rumble|kotr|ppv|championship|\n"
+                "                              survival|career|caw|options|roster_groups|arcade\n"
+                "  --arena=<id|name>           Select arena by choice index or name substring (QA)\n"
+                "  --caw                       Boot straight into SmackDown Mall (CAW/Edit Mode)\n"
+                "  --qa-caw=<spec>             Automated 3D CAW QA sweep (e.g. upper_body:20,ring_attire:20)\n"
+                "  --qa-out=<dir>              Output directory for --qa-caw screenshots & manifest.json\n"
+                "  --qa-views=<front,back>     Camera views for --qa-caw (default: front,back)\n"
+                "  --hiac-qa=<mode>            Hell in a Cell QA sandbox: climb|autoclimb|roof|ring\n");
+            return 0;
+        } else if (arg == "--show-console") {
             show_console = true;
-        }
-        else if (strcmp(argv[i], "--dump-textures") == 0) {
+        } else if (arg == "--dump-textures") {
             dump_textures = true;
+        } else if (arg == "--fast") {
+            qacli.fast = true;
+        } else if (arg.rfind("--speed=", 0) == 0) {
+            qacli.speed = std::clamp(atoi(arg.c_str() + 8), 1, 16);
+        } else if (arg == "--speed" && i + 1 < argc) {
+            qacli.speed = std::clamp(atoi(argv[++i]), 1, 16);
+        } else if (arg == "--headless" || arg == "--hidden") {
+            qacli.headless = true;
+        } else if (arg.rfind("--quit-after=", 0) == 0) {
+            qacli.quit_after = atoi(arg.c_str() + 13);
+        } else if (arg == "--quit-after" && i + 1 < argc) {
+            qacli.quit_after = atoi(argv[++i]);
+        } else if (arg == "--cpu") {
+            qacli.cpu_all = true;
+        } else if (arg == "--royal-rumble" || arg == "--rumble") {
+            qacli.scenario = "rumble";
+        } else if (arg.rfind("--match=", 0) == 0 || arg.rfind("--mode=", 0) == 0) {
+            const size_t pos = arg.find('=');
+            qacli.scenario = lower_str(arg.substr(pos + 1));
+            if (qacli.scenario == "royal-rumble" || qacli.scenario == "royal_rumble") qacli.scenario = "rumble";
+        } else if ((arg == "--match" || arg == "--mode") && i + 1 < argc) {
+            qacli.scenario = lower_str(argv[++i]);
+            if (qacli.scenario == "royal-rumble" || qacli.scenario == "royal_rumble") qacli.scenario = "rumble";
+        } else if (arg.rfind("--arena=", 0) == 0) {
+            qacli.arena = arg.substr(8);
+        } else if (arg == "--arena" && i + 1 < argc) {
+            qacli.arena = argv[++i];
+        } else if (arg == "--caw") {
+            qacli.scenario = "caw";
+        } else if (arg.rfind("--qa-caw=", 0) == 0) {
+            qacli.caw_spec = arg.substr(9);
+            if (qacli.scenario.empty()) qacli.scenario = "caw";
+        } else if (arg == "--qa-caw" && i + 1 < argc) {
+            qacli.caw_spec = argv[++i];
+            if (qacli.scenario.empty()) qacli.scenario = "caw";
+        } else if (arg.rfind("--qa-out=", 0) == 0) {
+            qacli.qa_out = arg.substr(9);
+        } else if (arg == "--qa-out" && i + 1 < argc) {
+            qacli.qa_out = argv[++i];
+        } else if (arg.rfind("--qa-views=", 0) == 0) {
+            const std::string vs = lower_str(arg.substr(11));
+            qacli.view_front = (vs.find("front") != std::string::npos);
+            qacli.view_back  = (vs.find("back")  != std::string::npos);
+            if (!qacli.view_front && !qacli.view_back) qacli.view_front = true;
+        } else if (arg.rfind("--hiac-qa=", 0) == 0) {
+            qacli.hiac_qa = lower_str(arg.substr(10));
+            if (qacli.hiac_qa.empty()) qacli.hiac_qa = "climb";
+        } else if (arg == "--hiac-qa") {
+            if (i + 1 < argc && argv[i + 1][0] != '-') {
+                qacli.hiac_qa = lower_str(argv[++i]);
+            } else {
+                qacli.hiac_qa = "climb";
+            }
         }
+    }
+    if (!qacli.caw_spec.empty() && qacli.speed == 0 && !qacli.fast) {
+        qacli.fast = true;  // automated CAW screenshot sweep runs fast by default
+    }
+    if (qacli.speed > 0 || qacli.fast) {
+        const int sp = qacli.speed > 0 ? qacli.speed : 8;
+        const int sm = std::clamp(sp, 1, 4);
+        char b1[16], b2[16];
+        snprintf(b1, sizeof b1, "%d", sp);
+        snprintf(b2, sizeof b2, "%d", sm);
+        if (!getenv("WCW_SPEED")) set_env_var("WCW_SPEED", b1);
+        if (!getenv("WCW_SPEED_MENUS")) set_env_var("WCW_SPEED_MENUS", b2);
+    }
+    if (qacli.headless) set_env_var("WCW_OUTPUT", "none");
+    if (qacli.quit_after > 0) {
+        char qb[16]; snprintf(qb, sizeof qb, "%d", qacli.quit_after);
+        set_env_var("WCW_QUIT_AFTER", qb);
     }
     (void)show_console;
 #if NOMERCY_STANDALONE
@@ -1223,7 +1685,7 @@ int main(int argc, char** argv) {
 #endif
 
     // Program identity. The program id names the config/save folder
-    // (%LOCALAPPDATA%\NoMercyRecompiled on Windows) — keep it matched to the exe name.
+    // (%LOCALAPPDATA%\UltimateNoMercy on Windows) — keep it matched to the exe name.
     // Set before anything that resolves the app folder (logging below, config path later).
 #ifdef _WIN32
     wcw_setup_logging(show_console);
@@ -1350,7 +1812,7 @@ int main(int argc, char** argv) {
     // macros compute `rdram + (addr - 0xFFFFFFFF80000000)`. The bare literal 0x80000400 is
     // unsigned and zero-extends to 0x0000000080000400, which yields a bogus +4GB rdram offset
     // in the initial boot DMA. Cast through int32_t so it sign-extends to 0xFFFFFFFF80000400.
-    game.entrypoint_address = (gpr)(int32_t)0x80000400;
+    game.entrypoint_address = (gpr)(int32_t)nm::host::mem_addr::rdram_min;
     game.entrypoint = recomp_entrypoint;
     game.on_init_callback = six_engine_init;
     supported_games.push_back(game);
@@ -1372,12 +1834,32 @@ int main(int argc, char** argv) {
     // (packstamp 2026-11-27) first the files a player may edit, from the release's defaults\ where they aren't there (or are a
     // release's unchanged copy); an edited one is kept and the new default put beside it as <name>.new (arcade_defaults.cpp)
     startup_status::run([] {
+        startup_status::status("Checking default files and menus");
         arcade_defaults_sync();
+        menus::load();   // (menus 2026-11-29: menus\menus.json, after its default is in place)
+        startup_status::status("Checking ROMs and game packs");
         arcade_firstrun_build();
+        // [wwe13 2026-11-28] Titantron videos and themes from the player's WWE '13 disc in roms\, once: after the first-start
+        // builder (it writes the built-in wrestlers' folders). ([wwe13 2026-11-30] As options in each folder's wwe13\, which
+        // the media player never reads: the player moves one up to use it)
+        startup_status::status("Checking WWE '13 media and arenas");
+        arcade_wwe13_media_build();
+        arcade_aki_arenas_build();
+        startup_status::status("Checking arena thumbnails and VS backdrops");
+        arcade_arena_gfx_build();
+        startup_status::status("Checking mods and texture packs");
+        arcade_mod_importer_startup_check();
         if (arcade_commentary_will_build())
             startup_status::say(startup_status::Kind::Making, "the commentary pack from the disc image in roms\\ -- in the background, while you play");
+        if (const char* only = getenv("NM_FIRSTRUN_ONLY"); !(only && strcmp(only, "1") == 0)) {
+            arcade_wrestlers_pre_scan();
+            (void)arcade_caw_root();
+        }
     });
-    if (const char* only = getenv("NM_FIRSTRUN_ONLY"); only && strcmp(only, "1") == 0) return 0;   // (QA: the first-start builder alone)
+    if (const char* only = getenv("NM_FIRSTRUN_ONLY"); only && strcmp(only, "1") == 0) {
+        arcade_wrestlers_shutdown();
+        return 0;   // (QA: the first-start builder alone)
+    }
     install_bundled_mods(app_folder);
     repair_bundled_mods_config(app_folder);   // (before recomp::start reads mods.json, 2026-11-13)
     // [commentary2 2026-11-18] the commentary pack from the player's WWE '13 disc image in roms\, the first time it is
@@ -1484,6 +1966,9 @@ int main(int argc, char** argv) {
             -> std::unique_ptr<ultramodern::renderer::RendererContext> {
             extern uint8_t* g_ww_rdram;          // write-watch diag ([nomercy][ww] block below)
             g_ww_rdram = rdram;
+#ifdef _WIN32
+            if (window_handle.window) arcade_view_set_window(window_handle.window);
+#endif
             return arcade_view_make_renderer();
         },
     };
@@ -1498,20 +1983,23 @@ int main(int argc, char** argv) {
     // update_rumble runs every VI to ramp/decay the host controller's rumble motor toward the
     // state last set via set_rumble (BMHero registers it the same way). [arcade] And the tests' fast-forward's speed:
     // arcade_speed_policy.
-    ultramodern::events::callbacks_t events_callbacks{ .vi_callback = [] { recompinput::update_rumble(); arcade_speed_policy(); }, .gfx_init_callback = nullptr };
+    // Dev auto-boot (and standalone): kick off the game from gfx_init_callback, which fires after
+    // mods are scanned/configured and the renderer context is valid, avoiding any startup sleep or race.
+    static std::u8string autoboot_game_id;
+    ultramodern::events::callbacks_t events_callbacks{
+        .vi_callback = [] { recompinput::update_rumble(); arcade_speed_policy(); },
+        .gfx_init_callback = nullptr,
+    };
+    if (boot_now) {
+        autoboot_game_id = game_id;
+        events_callbacks.gfx_init_callback = [] {
+            if (!ultramodern::is_game_started()) {
+                recomp::start_game(autoboot_game_id, "");
+            }
+        };
+    }
     ultramodern::error_handling::callbacks_t error_callbacks{ .message_box = arcade::message_box };
     ultramodern::threads::callbacks_t threads_callbacks{ .get_game_thread_name = [](const OSThread*) -> std::string { return "game"; } };
-
-    // Dev auto-boot (and standalone): kick off the game once the runtime is up. In the normal flow the
-    // launcher's Start Game option calls recomp::start_game from its click handler.
-    if (boot_now) {
-        std::thread starter([game_id]() {
-            std::this_thread::sleep_for(std::chrono::milliseconds(250));
-            std::u8string gid = game_id;
-            recomp::start_game(gid, "");
-        });
-        starter.detach();
-    }
 
 #ifdef _WIN32
     // DIAGNOSTIC watchdog (opt-in): set WCW_SAMPLE=<seconds> to dump all thread stacks that
@@ -1566,7 +2054,7 @@ int main(int argc, char** argv) {
     // RIP of whoever writes the word — built for the deterministic post-attract crash where
     // func_800E2704's saved-s0 stack slot (0x80083900) is stomped with 1 by an actor every
     // indirect probe (mesg sends, RSP tasks, scheduler clients, fb clears) has acquitted.
-    // Symbolize logged RIPs offline: rip - base == the NoMercyRecompiled+0x... offset used by
+    // Symbolize logged RIPs offline: rip - base == the UltimateNoMercy+0x... offset used by
     // tools/annotate_stacks.py.
     // [arcade] QA's write-watch, the mod's addresses (WCW_WATCH_MOD, set by qa.ps1): up to four words the arcade
     // names at 0x807F2F10 ('WTCH', then the four, 0: none), watched with the CPU's debug registers on every thread
@@ -1594,9 +2082,9 @@ int main(int argc, char** argv) {
             if (g_mw_stop) { ep->ContextRecord->Dr6 = 0; ep->ContextRecord->Dr7 = 0; return EXCEPTION_CONTINUE_EXECUTION; }   // (shutting down: the RAM may be gone)
             if (mw_fixed && (dr6 & 8) && mw_base) {
                 const uint64_t base = (uint64_t)GetModuleHandleA(nullptr);
-                fprintf(stderr, "[nomercy][ww] watch hit: rip=NoMercyRecompiled+0x%llX tid=%lu value_now=%08X\n",
+                fprintf(stderr, "[nomercy][ww] watch hit: rip=UltimateNoMercy+0x%llX tid=%lu value_now=%08X\n",
                     (unsigned long long)(ep->ContextRecord->Rip - base), GetCurrentThreadId(),
-                    *(volatile uint32_t*)(mw_base + (mw_fixed - 0x80000000u)));
+                    *(volatile uint32_t*)(mw_base + (mw_fixed - nm::host::mem_addr::rdram_base)));
                 fflush(stderr);
             }
             // The caught write is only noted here (no printing, no file: the game's own thread is the one usually
@@ -1607,10 +2095,10 @@ int main(int argc, char** argv) {
                 if (i < MW_KEEP) {
                     MwHit& h = mw_hit[i];
                     for (int k = 0; k < 4; k++) if (dr6 & (1ull << k)) { h.addr = mw_vram[k]; break; }
-                    h.now = mw_base && h.addr ? *(volatile uint32_t*)(mw_base + (h.addr - 0x80000000u)) : 0;
+                    h.now = mw_base && h.addr ? *(volatile uint32_t*)(mw_base + (h.addr - nm::host::mem_addr::rdram_base)) : 0;
                     h.tid = GetCurrentThreadId();
                     if (mw_base) {   // (skel.c pal_group_guard's last call: part, palette, room, at | n << 16, files, picture)
-                        const volatile uint32_t* g = (const volatile uint32_t*)(mw_base + 0x7F2F30u);
+                        const volatile uint32_t* g = (const volatile uint32_t*)(mw_base + (nm::host::qa_addr::pal_guard_part - nm::host::mem_addr::rdram_base));
                         for (int k = 0; k < 6; k++) h.guard[k] = g[k];
                     }
                     CONTEXT c = *ep->ContextRecord;
@@ -1640,7 +2128,7 @@ int main(int argc, char** argv) {
                 DWORD64 dr7 = c->Dr7 & ~0xFFFF00FFull;
                 for (int k = 0; k < 4; k++) {
                     const uint32_t v = mw_vram[k];
-                    *dr[k] = v ? (DWORD64)(mw_base + (v - 0x80000000u)) : 0;
+                    *dr[k] = v ? (DWORD64)(mw_base + (v - nm::host::mem_addr::rdram_base)) : 0;
                     if (v) dr7 |= (1ull << (2 * k)) | (0b01ull << (16 + 4 * k)) | (0b11ull << (18 + 4 * k));   // local, write, 4 bytes
                 }
                 c->Dr7 = dr7;
@@ -1677,9 +2165,9 @@ int main(int argc, char** argv) {
                 }
                 g_mw_reading = true;
                 if (g_mw_stop) { g_mw_reading = false; return; }
-                const uint32_t* blk = (const uint32_t*)(mw_base + 0x7F2F10u);
+                const uint32_t* blk = (const uint32_t*)(mw_base + (nm::host::qa_addr::qa_watch_magic - nm::host::mem_addr::rdram_base));
                 uint32_t want[4] = {};
-                if (blk[0] == 0x57544348u) for (int k = 0; k < 4; k++) { uint32_t v = blk[1 + k]; want[k] = (v >= 0x80000400u && v < 0x80800000u) ? (v & ~3u) : 0; }
+                if (blk[0] == 0x57544348u) for (int k = 0; k < 4; k++) { uint32_t v = blk[1 + k]; want[k] = (v >= nm::host::mem_addr::rdram_min && v < nm::host::mem_addr::rdram_watch_end) ? (v & ~3u) : 0; }
                 g_mw_reading = false;
                 if (mw_fixed) want[3] = mw_fixed;   // (WCW2K_WRITEWATCH's: the last register, from the start; see above)
                 if (memcmp(want, armed_for, sizeof(want)) != 0) {
@@ -1689,7 +2177,7 @@ int main(int argc, char** argv) {
                     fprintf(stderr, "[arcade][watch] watching %08X %08X %08X %08X\n", want[0], want[1], want[2], want[3]); fflush(stderr);
                     looks_left = 0;   // (new words: every thread again, now)
                 }
-                // (2026-11-13, agent "perf": the snapshot below is of every thread of every process on the PC, ~0.35 s of CPU
+                // (2026-11-13, work item "perf": the snapshot below is of every thread of every process on the PC, ~0.35 s of CPU
                 //  a second on a busy one -- more than the game itself used, in every QA run. Taken every 2 s, not every
                 //  100 ms, unless the words just changed: a thread the game starts is armed within 2 s; the hits are still
                 //  printed every 100 ms.)
@@ -1713,7 +2201,7 @@ int main(int argc, char** argv) {
                             DWORD64 dr7 = c.Dr7 & ~0xFFFF00FFull;
                             DWORD64* dr[4] = { &c.Dr0, &c.Dr1, &c.Dr2, &c.Dr3 };
                             for (int k = 0; k < 4; k++) {
-                                *dr[k] = armed_for[k] ? (DWORD64)(mw_base + (armed_for[k] - 0x80000000u)) : 0;
+                                *dr[k] = armed_for[k] ? (DWORD64)(mw_base + (armed_for[k] - nm::host::mem_addr::rdram_base)) : 0;
                                 if (armed_for[k]) dr7 |= (1ull << (2 * k)) | (0b01ull << (16 + 4 * k)) | (0b11ull << (18 + 4 * k));   // local, write, 4 bytes
                             }
                             c.Dr7 = dr7;
@@ -1738,11 +2226,11 @@ int main(int argc, char** argv) {
             if (ep->ExceptionRecord->ExceptionCode == EXCEPTION_SINGLE_STEP) {
                 uint64_t base = (uint64_t)GetModuleHandleA(nullptr);
                 uint64_t rip = ep->ContextRecord->Rip;
-                fprintf(stderr, "[nomercy][ww] watch hit: rip=NoMercyRecompiled+0x%llX tid=%lu value_now=%08X\n",
+                fprintf(stderr, "[nomercy][ww] watch hit: rip=UltimateNoMercy+0x%llX tid=%lu value_now=%08X\n",
                     (unsigned long long)(rip - base), GetCurrentThreadId(), ww_word ? *ww_word : 0);
                 // [nomercy diag] host backtrace for the first hits: recomp functions are real
                 // host functions, so the return-address chain IS the game call chain
-                // (symbolize each NoMercyRecompiled+0x offset against the .map). Needed for
+                // (symbolize each UltimateNoMercy+0x offset against the .map). Needed for
                 // the rope-matrix hunt: the RIP alone landed in guMtxF2L (a leaf converter);
                 // the culprit is the caller that hands it an identity float matrix.
                 static volatile long ww_bt_n = 0;
@@ -1753,7 +2241,7 @@ int main(int argc, char** argv) {
                     CONTEXT c = *ep->ContextRecord;
                     for (int i = 0; i < 14 && c.Rip; i++) {
                         if (c.Rip >= base && c.Rip < base + 0x10000000ull)
-                            fprintf(stderr, "[nomercy][ww]   bt[%d]=NoMercyRecompiled+0x%llX\n", i, (unsigned long long)(c.Rip - base));
+                            fprintf(stderr, "[nomercy][ww]   bt[%d]=UltimateNoMercy+0x%llX\n", i, (unsigned long long)(c.Rip - base));
                         DWORD64 imgBase = 0;
                         PRUNTIME_FUNCTION fe = RtlLookupFunctionEntry(c.Rip, &imgBase, nullptr);
                         if (fe == nullptr) { // leaf frame: return address sits at Rsp
@@ -1775,7 +2263,7 @@ int main(int argc, char** argv) {
             extern uint8_t* g_ww_rdram;
             while (g_ww_rdram == nullptr) { Sleep(100); }
             uint8_t* rdram_base = g_ww_rdram;
-            uint64_t watch_addr = (uint64_t)(rdram_base + (ww_vram - 0x80000000u));
+            uint64_t watch_addr = (uint64_t)(rdram_base + (ww_vram - nm::host::mem_addr::rdram_base));
             ww_word = (volatile uint32_t*)watch_addr;
             fprintf(stderr, "[nomercy][ww] watching vram 0x%08X at host %p\n", ww_vram, (void*)watch_addr);
             std::set<DWORD> armed;
@@ -1836,6 +2324,8 @@ int main(int argc, char** argv) {
     // statics and libraries after main -- that freed the live-recompiled code while a thread of the port's could
     // still be in it, an access violation at nearly one quit in four in QA (2026-10-27/28: "recomp::start returned",
     // then the crash, its report empty).
+    arcade_wrestlers_shutdown();
+    nm_replay_shutdown();
     fflush(stdout);
     fflush(stderr);
     std::_Exit(0);

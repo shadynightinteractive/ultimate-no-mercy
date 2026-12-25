@@ -23,7 +23,7 @@ def s16(v):
 def rows_of(run):
     stock = os.path.join(run, "stock_cam.csv")
     if os.path.exists(stock):
-        # (the stock game's, from the rig -- private\scratch\guestref\stockref.py: the final camera c0..c5 as floats, the
+        # (the stock game's, from the rig: the final camera c0..c5 as floats, the
         #  men's places s<k>_x / _y / _z; put in the probe's words so the same measures apply)
         out = []
         with open(stock, newline="") as f:

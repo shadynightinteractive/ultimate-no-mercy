@@ -43,7 +43,7 @@ REV_RECS, REV_REC0 = 0x020F, 0xE39
 NM_RECS, NM_REC0, NM_RECN = 0x2BF, 0x2DD9, 0x169B
 FRAME_AT = (15, 16, 18, 20, 22, 24, 26, 28, 30, 32)
 SOUND_AT = (20, 22, 24, 26, 28, 30)
-REC_SOUND = {0x1545: {0x8D: 0x1D}}       # (ours: Nash's jackknife's thud, the user 2026-10-30)
+REC_SOUND = {0x1545: {0x8D: 0x1D}}       # (ours: Nash's jackknife's thud, 2026-10-30)
 
 def most(c):
     """Counter.most_common(1)[0][0]: the largest count, the first inserted among equals"""
@@ -119,19 +119,30 @@ def xref(NM, RV):
         d = RV(f)
         if len(d) <= 8 or d[1:] not in T: continue
         rr = RT[36 * (f - REV_REC0):36 * (f - REV_REC0) + 36]
+        src_nz = any(rr)
         best = None
         for g in T[d[1:]]:
             nr = NT[36 * (g - NM_REC0):36 * (g - NM_REC0) + 36]
-            s = ((nr[0] & 15) == (rr[0] & 15), sum(a == b for a, b in zip(nr, rr)))
+            if src_nz and not any(nr): continue
+            s = ((nr[0] & 15) == (rr[0] & 15), (nr[1] & 0x80) == (rr[1] & 0x80), sum(a == b for a, b in zip(nr, rr)))
             if best is None or s > best[0]: best = (s, g)
-        X[f] = best[1]
+        if best is not None: X[f] = best[1]
     return X
 
 KEY = 0x62               # (an animation is its 4-byte header, then its key poses, 0x62 bytes each: revanims.py _keys)
 def pose_class(k):
-    """what state_after_animation makes of end pose k: L lying (20-47: 49), R rising (4: 50), C the corner (7, 8, 10: 24 /
-    52), S standing (any other: 48, 51 or 1)"""
-    return "L" if 20 <= k <= 47 else "R" if k == 4 else "C" if k in (7, 8, 10) else "S"
+    """what the game makes of end pose k: L lying (20-47: state_after_animation 49), R rising (4: 50), C the corner (7, 8, 10:
+    24 / 52), S standing (0-19 but those: 48, 51 or 1), X a link pose (48 and up).
+    (2026-11-29, revreview) The game reads an end pose in two places: state_after_animation (the classes above: 48 and up
+    stand him up, state 1 / 48) and roll_move_aftermath (a pose of 20 and up is lying: a daze, state 46, then gets him up
+    with the file the getting-up table 0x8014DA98 has for the pose -- files for 20-49 only; 50 and up have 0, and the
+    game's file lookup loops for good on file 0). No Mercy's own link poses, 48 and up, end only moves that go on or have
+    no daze (all 166 of its moves that end in one: record byte 0x0A 0), so its own play never reaches that. A Revenge file
+    converted to one -- Revenge's code 23 (revenge:1342_1343: its standing end, kind 0, the last key that of No Mercy's
+    1070 tie-up, kind 52), on a move that ends with a daze (1310) -- froze the game when the daze came up. So the link
+    poses are a class of their own: a converted file of Revenge's standing kinds gets a standing kind. ri_movelib.cpp the
+    same."""
+    return "X" if k >= 48 else "L" if 20 <= k <= 47 else "G" if k == 6 else "R" if k == 4 else "C" if k in (7, 8, 10) else "S"
 
 def last_key(d):
     n = (len(d) - 4) // KEY
@@ -236,7 +247,7 @@ def build(R=None):
         if bk:
             block_ix = len(anims)
             ix = [anim_ix.get(a) for a in bk]
-            if all(i is not None for i in ix) and ix == list(range(ix[0], ix[0] + 8)): block_ix = ix[0]
+            if all(i is not None for i in ix) and ix == list(range(ix[0], ix[0] + len(bk))): block_ix = ix[0]
             else: anims += list(bk)
         else: block_ix = 0xFFFFFFFF
         rows.append((x, pair_ix, block_ix))
@@ -259,6 +270,8 @@ def build(R=None):
         data += b + bytes(-len(b) % 8)
     stamp = int(hashlib.md5(bytes(mv) + bytes(strings)).hexdigest()[:8], 16)
     ext = (b"NMLIBX01" + struct.pack("<I", len(more)) + b"".join(struct.pack("<III", *m) for m in more)) if more else b""
+    short = [(i, len(x["cont"])) for i, (x, p, b) in enumerate(rows) if x.get("cont") and len(x["cont"]) != 8]
+    if short: ext += b"NMLIBX02" + struct.pack("<I", len(short)) + b"".join(struct.pack("<II", *m) for m in short)
     return b"NMMOVLIB" + struct.pack("<IIIIII", 1, len(rows), len(anims), stamp, len(strings), len(data)) + mv + an + strings + data + ext
 
 if __name__ == "__main__":

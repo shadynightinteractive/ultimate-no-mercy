@@ -162,7 +162,7 @@ def label(text):
     flat = out.reshape(-1)
     return head + bytes(int(flat[i]) << 4 | int(flat[i + 1]) for i in range(0, flat.size, 2))
 
-# (romrender 2026-11-18, the user's decision A: the page's photo and the VS backdrop are RENDERED by our own renderer,
+# (romrender 2026-11-18, project decision A: the page's photo and the VS backdrop are RENDERED by our own renderer,
 #  tools/romrender/rr_arena.py, from the arena's own meshes and pictures as the pack gets them (arenas_ring.scene) -- no
 #  screenshots. One camera and light for every arena; the page's layout as before, its resampling and palettes rr's.)
 _os_ = __import__("os"); _sys_ = __import__("sys")
@@ -242,7 +242,7 @@ def build(F, file0):
          "#define XARENA_N %d" % len(rows), "#define XARENA_BASE %d   // (the base arena: the game's venue)" % BASE,
          "#define XARENA_SET_MAX %d   // (src/arena.c ARENA_SET_MAX: the stage set's parts)" % SET_MAX,
          "static const char* const xarena_names[XARENA_N] = { %s };" % ", ".join('"%s"' % r[0] for r in rows)]
-    # the ARENA page's order (the user, 2026-11-01: WrestleMania 2000's after No Mercy's, then Revenge's last) -- each
+    # the ARENA page's order (decided 2026-11-01: WrestleMania 2000's after No Mercy's, then Revenge's last) -- each
     # game's in its own venue order; an arena's number (10 + its row) stays as it is
     wm_v = lambda v: 0 if v == "wm" else int(v[2:])
     page = sorted(range(len(rows)), key=lambda k: (0, wm_v(rows[k][1])) if isinstance(rows[k][1], str) else (1, rows[k][1]))

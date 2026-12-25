@@ -1,12 +1,12 @@
 """legacy_in.py (romimport, 2026-11-18): copies the few inputs no ROM holds into the ROM-only data folder -- ONLY so the chain
-can prove everything else equal to today's build. Each is replaced by the user's decisions of 2026-11-17 (a new reference):
+can prove everything else equal to today's build. Each is replaced by the decisions of 2026-11-17 (a new reference):
 
   gen_data\\rev_songs\\0214.wav            an emulator audio recording of Revenge's song 0x214               -> B: we play it (done)
 
 (revmusic, 2026-11-18: decision B -- Revenge's song 0x214 is played by us from its sequence in the ROM, mod/gen/revplay.py;
 the recording is no longer copied in: INPUTS is empty. It stays in the legacy folder as the record.)
 
-(romrender, 2026-11-18: the user REMOVED Bret Hart's and Jim Neidhart's Titantron -- revport\\cap\\tron_bret, tron_neidhart,
+(romrender, 2026-11-18: Bret Hart's and Jim Neidhart's Titantron REMOVED -- revport\\cap\\tron_bret, tron_neidhart,
 screenshots of Revenge's entrances: like any wrestler without one, they have none unless the player's folder gives one;
 gen/wmport.py keeps their frame files' places as empty files. No longer copied in.)
 
@@ -18,7 +18,7 @@ ROM-built models and meshes instead. They stay in the legacy folder as the devel
 They live in private\\romonly\\legacy_inputs\\data (the developer's copies), never in the player's build.
 
 The music files (reduxthemes, 2026-11-18): the ROM-only tree's mod\\music (link_romonly.ps1: romonly\\player_music) gets only
-the player's OWN songs -- PLAYER_SONGS, the 3 real-world songs the user supplied (optional for a player, in no ROM) -- and
+the player's OWN songs -- PLAYER_SONGS, the 3 real-world songs supplied to the project (optional for a player, in no ROM) -- and
 never the 15 MP3s the project once rendered from Revenge Redux: decision C builds those themes from the player's Redux patch
 in roms\\ (gen/reduxmusic.py). Any other music file found there is taken out (the folder is this tree's own).
 
@@ -28,7 +28,7 @@ import os, shutil, sys
 INPUTS = []                  # (0214.wav was here: decision B, played by us)
 INPUT_FOLDERS = []           # (the Titantron shots were here: removed, above)
 
-# the player's own songs (real-world recordings the user supplied: no ROM has them), copied from the developer's music folder
+# the player's own songs (real-world recordings supplied to the project: no ROM has them), copied from the developer's music folder
 PLAYER_SONGS = ["Bret Hart.mp3", "Mr Perfect.mp3", "Undertaker.mp3"]
 MUSIC_EXT = (".mp3", ".wav", ".ogg", ".flac", ".m4a")
 def player_music(music, supplied):

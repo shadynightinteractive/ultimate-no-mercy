@@ -8,19 +8,26 @@
 #include <shlobj.h>
 #include "arcade_platform.h"
 
+// The full path of the running program.
 std::filesystem::path arcade::platform::executable_path() {
     wchar_t here[MAX_PATH] = {}; GetModuleFileNameW(nullptr, here, MAX_PATH);
     return std::filesystem::path(here);
 }
+// The per-player data folder, %LOCALAPPDATA%. Empty if Windows can't say
+// where it is.
 std::filesystem::path arcade::platform::local_data_folder() {
     PWSTR known = nullptr; std::filesystem::path out;
     if (SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &known) == S_OK) out = std::filesystem::path(known);
     CoTaskMemFree(known);
     return out;
 }
+// Shows an error message box.
 void arcade::platform::message_box(const char* title, const char* text) { MessageBoxA(nullptr, text, title, MB_OK | MB_ICONERROR); }
+// The high-resolution performance counter's reading.
 uint64_t arcade::platform::ticks() { LARGE_INTEGER now; QueryPerformanceCounter(&now); return uint64_t(now.QuadPart); }
+// The performance counter's units: how many ticks make a second.
 uint64_t arcade::platform::ticks_per_second() { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return uint64_t(f.QuadPart); }
+// A path as UTF-8 text.
 std::string arcade::platform::utf8(const std::filesystem::path& p) { const auto u = p.u8string(); return std::string(u.begin(), u.end()); }
 // [portable 2026-11-15] CreateProcessW with each argument quoted the way the C runtime splits them again
 int arcade::platform::run_and_wait(const std::filesystem::path& program, const std::vector<std::string>& args) {

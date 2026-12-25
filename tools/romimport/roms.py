@@ -1,8 +1,8 @@
 """roms.py (romimport, 2026-11-17): the player's ROMs, found by fingerprint -- the one place the ROM-only builders get them.
 
-The user's rule (2026-11-17): everything is populated from the ROM files the player puts in roms\\. A ROM is known by the
+The rule (2026-11-17): everything is populated from the ROM files the player puts in roms\\. A ROM is known by the
 SHA-1 of its bytes in big-endian (.z64) order, whatever its file name, byte order (.z64 / .v64 / .n64) or whether it sits
-in a .zip. No Mercy Plus V3 is accepted either way (the user's decision D): the patched ROM itself (its fingerprint), or
+in a .zip. No Mercy Plus V3 is accepted either way (decision D): the patched ROM itself (its fingerprint), or
 No Mercy v1.0 plus the third-party "No Mercy Plus V3.xdelta" (applied in memory by the project's own VCDIFF decoder, the
 result checked against the same fingerprint).
 
@@ -30,9 +30,13 @@ SHA1 = {
     "wm2000":    "442d417a52ed672ca1a47e7261a5414debb1e27a",   # WWF WrestleMania 2000 (USA)
     "baddblood": "aa8efede5a93cbd943b34fc2a46fe780a1e54825",   # WWF WarZone - Badd Blood (USA) (v1.0)
     "revenge_redux": "0695b127b654a1d6b79ffe7e62fb8f2981c26d5c",   # WCW/nWo Revenge Redux 05/20/2026 (Revenge + its xdelta), 67,346,744 bytes
+    # (worldtour, 2026-12-01) the other AKI wrestling games released before No Mercy
+    "worldtour": "5ad2d8359058c8bb71f08e3d3433b7a50d3bb645",   # WCW vs. nWo: World Tour (USA) v1.0
+    "vpw64":     "f9e9fa2ed819c3a39db5cb6afeca186f021db5ed",   # Virtual Pro Wrestling 64 (Japan)
+    "vpw2":      "82dd25a044689eab57ab362fe10c0da6388c217a",   # Virtual Pro Wrestling 2 (Japan), version 0
 }
 NMPLUS_PATCH = "No Mercy Plus V3.xdelta"
-# WCW/nWo Revenge Redux (a third-party patch over the Revenge ROM; the user's decision C, 2026-11-18: its entrance themes are
+# WCW/nWo Revenge Redux (a third-party patch over the Revenge ROM; decision C, 2026-11-18: its entrance themes are
 # built from it, gen/reduxmusic.py). Accepted as the patched ROM itself (its fingerprint above), or as WCW/nWo Revenge (USA)
 # plus its xdelta -- found by the xdelta's own fingerprint, alone in roms\ or inside a .zip there (the release as it is
 # downloaded: the member is read in memory, never extracted, and nothing else in the archive is opened or run). The patch

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstring>
 #include <mutex>
 #include <span>
 #include <atomic>
@@ -31,9 +32,37 @@ static struct {
     InputArray<bool> rumble_active{};
 } InputState;
 
+// [arcade 2026-12-01] the input source (input_state.h): the PC's, or a scripted run's own
+static std::atomic_bool scripted = false;
+static Uint8 script_keys[SDL_NUM_SCANCODES] = {};
+
+void recompinput::set_scripted_input(bool on) {
+    scripted.store(on);
+}
+
+bool recompinput::scripted_input() {
+    return scripted.load();
+}
+
+const Uint8* recompinput::keyboard_state(int* numkeys) {
+    if (scripted.load()) {
+        if (numkeys != nullptr) *numkeys = SDL_NUM_SCANCODES;
+        return script_keys;
+    }
+    return SDL_GetKeyboardState(numkeys);
+}
+
+Uint8* recompinput::scripted_keys() {
+    return script_keys;
+}
+
+bool recompinput::is_scripted_device(int device_index) {
+    return SDL_JoystickIsVirtual(device_index) == SDL_TRUE;
+}
+
 void recompinput::poll_inputs() {
-    InputState.keys = SDL_GetKeyboardState(&InputState.numkeys);
-    InputState.keymod = SDL_GetModState();
+    InputState.keys = keyboard_state(&InputState.numkeys);
+    InputState.keymod = scripted.load() ? KMOD_NONE : SDL_GetModState();
     static bool first_poll = true;
 
     {
@@ -427,6 +456,65 @@ void recompinput::add_controller_state(SDL_JoystickID joystick_id, SDL_GameContr
 void recompinput::remove_controller_state(SDL_JoystickID joystick_id) {
     std::lock_guard lock{ InputState.controllers_mutex };
     InputState.controller_states.erase(joystick_id);
+}
+
+static bool same_physical_joystick_path(const char* a, const char* b) {
+    if (!a || !b || !a[0] || !b[0]) return false;
+#ifdef _WIN32
+    return _stricmp(a, b) == 0;
+#else
+    return strcmp(a, b) == 0;
+#endif
+}
+
+bool recompinput::is_duplicate_physical_controller(SDL_GameController* controller) {
+    if (controller == nullptr) return false;
+    SDL_Joystick* joy = SDL_GameControllerGetJoystick(controller);
+    if (joy == nullptr) return false;
+    const SDL_JoystickID new_id = SDL_JoystickInstanceID(joy);
+    const char* new_path = SDL_JoystickPath(joy);
+    const char* new_serial = SDL_JoystickGetSerial(joy);
+    const uint16_t new_vid = SDL_JoystickGetVendor(joy);
+    const uint16_t new_pid = SDL_JoystickGetProduct(joy);
+
+    std::lock_guard lock{ InputState.controllers_mutex };
+    for (const auto& kv : InputState.controller_states) {
+        SDL_GameController* existing = kv.second.controller;
+        if (existing == nullptr) continue;
+        if (existing == controller || kv.first == new_id) return true;
+        SDL_Joystick* ejoy = SDL_GameControllerGetJoystick(existing);
+        if (ejoy == nullptr) continue;
+        const char* epath = SDL_JoystickPath(ejoy);
+        if (same_physical_joystick_path(new_path, epath)) return true;
+        if ((!new_path || !new_path[0] || !epath || !epath[0]) &&
+            new_serial && new_serial[0]) {
+            const char* eserial = SDL_JoystickGetSerial(ejoy);
+            if (eserial && eserial[0] && strcmp(new_serial, eserial) == 0 &&
+                new_vid != 0 && new_vid == SDL_JoystickGetVendor(ejoy) &&
+                new_pid == SDL_JoystickGetProduct(ejoy)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+std::vector<SDL_GameController*> recompinput::get_open_controllers() {
+    std::vector<std::pair<SDL_JoystickID, SDL_GameController*>> list;
+    {
+        std::lock_guard lock{ InputState.controllers_mutex };
+        list.reserve(InputState.controller_states.size());
+        for (const auto& kv : InputState.controller_states) {
+            if (kv.second.controller != nullptr) {
+                list.emplace_back(kv.first, kv.second.controller);
+            }
+        }
+    }
+    std::sort(list.begin(), list.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    std::vector<SDL_GameController*> out;
+    out.reserve(list.size());
+    for (const auto& item : list) out.push_back(item.second);
+    return out;
 }
 
 void recompinput::add_rotation_deltas(SDL_JoystickID joystick_id, float rot_x, float rot_y) {

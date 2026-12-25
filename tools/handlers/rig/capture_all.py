@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # capture_all.py (handlers, 2026-11-12): the Revenge handler's model captures for every Superstar not ported yet -- the
-# rig (the libretro core, data/revport's way) runs the user's Revenge ROM from the tag match's Decision screen (h11), each
+# rig (the libretro core, data/revport's way) runs the player's Revenge ROM from the tag match's Decision screen (h11), each
 # slot's model code and costume poked in (as ports2 put Mr. Perfect in, and attires each costume), into the match
 # (A, 1500 frames); his model is then read as Revenge built it (gen/wmport.py rev_capture). Two men a run.
 # Writes cap/auto.pkl: {(code, costume): {part: (mesh file, picture, palette)}}, kept as it goes (a rerun skips what's in).

@@ -23,6 +23,9 @@ struct In {         // little-endian reader; a read past the end is an Error
 };
 }  // namespace
 
+// Reads hdrfill.bin, the description of the mod's holes: checks its signature
+// and version, then reads each hole (which header and symbol it belongs to,
+// where it goes, and how it is filled).
 HdrFill read_hdrfill(const Bytes& b) {
     if (b.size() < 20 || memcmp(b.data(), "UNMHFIL1", 8)) fail("not hdrfill.bin");
     In r{ b, 8 };
@@ -92,9 +95,13 @@ HdrFill load_hdrfill(const fs::path& hdrfill_bin) {
 // The text: comments and preprocessor lines away, tokens, defines, the definitions at depth 0
 // =====================================================================================================================
 namespace {
+// Whether a character can start a C identifier.
 inline bool is_id0(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_'; }
+// Whether a character is a decimal digit.
 inline bool is_digit(char c) { return c >= '0' && c <= '9'; }
+// Whether a character can be part of a C identifier.
 inline bool is_word(char c) { return is_id0(c) || is_digit(c); }
+// Whether a character is white space.
 inline bool is_space(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'; }
 
 // (hdrlayout.py strip_text) a comment becomes one space; a string or char literal is copied whole (to its quote or the line's
@@ -205,6 +212,8 @@ HdrText::HdrText(const std::string& text) {
     }
 }
 
+// Splits initializer number i of a header's text into its leaves, the
+// individual values, each as a range of tokens, flattening nested braces.
 std::vector<std::pair<uint32_t, uint32_t>> HdrText::leaves(uint32_t i) const {
     // (hdrlayout.py split_initializer, flattened: the layout already says where each leaf goes)
     std::vector<std::pair<uint32_t, uint32_t>> out;
@@ -258,24 +267,34 @@ std::vector<std::pair<uint32_t, uint32_t>> HdrText::leaves(uint32_t i) const {
 namespace {
 enum VT { I32, U32, I64, U64, F32, F64 };
 struct Val { VT t = I32; uint64_t u = 0; double f = 0; };     // an integer's bits (sign-extended to 64) or a float's value
+// Whether a value type is floating point.
 inline bool is_f(VT t) { return t == F32 || t == F64; }
+// The width in bits of an integer value type.
 inline int width(VT t) { return t == I32 || t == U32 ? 32 : 64; }
+// Whether an integer value type is signed.
 inline bool is_signed(VT t) { return t == I32 || t == I64; }
 
+// Wraps a value to its type's width, as C's integer arithmetic does.
 uint64_t wrap(uint64_t v, VT t) {
     if (width(t) == 32) return is_signed(t) ? (uint64_t)(int64_t)(int32_t)(uint32_t)v : (uint64_t)(uint32_t)v;
     return v;
 }
+// A value as a double.
 double as_double(const Val& v) {
     if (is_f(v.t)) return v.f;
     return is_signed(v.t) ? (double)(int64_t)v.u : (double)v.u;
 }
+// A value as a float; an integer is converted straight to single precision
+// with one rounding, as C does.
 float as_float(const Val& v) {        // (an integer straight to single: one rounding, as C converts)
     if (is_f(v.t)) return (float)v.f;
     return is_signed(v.t) ? (float)(int64_t)v.u : (float)v.u;
 }
+// A value as an integer; a float is truncated toward zero.
 int64_t trunc_int(const Val& v) { return is_f(v.t) ? (int64_t)v.f : (int64_t)v.u; }    // (a float toward zero)
 
+// The type two operands are brought to before an operation, by C's usual
+// arithmetic conversions.
 VT usual(VT a, VT b) {
     if (a == b) return a;
     if (is_signed(a) == is_signed(b)) return width(a) >= width(b) ? a : b;
@@ -284,6 +303,9 @@ VT usual(VT a, VT b) {
 }
 
 struct CastT { bool fl; int size; bool sgn; };
+// Looks up the type named by a cast's words (or a pointer type): whether it
+// is floating point, its size in bytes, and whether it is signed. Returns
+// false for a type it doesn't know.
 bool cast_type(const std::vector<std::string>& w, bool ptr, CastT& ct) {
     if (ptr) { ct = { false, 4, false }; return true; }          // (a pointer: an address, 32 bits)
     std::string k; for (auto& x : w) k += (k.empty() ? "" : " ") + x;
@@ -301,6 +323,7 @@ bool cast_type(const std::vector<std::string>& w, bool ptr, CastT& ct) {
     ct = it->second; return true;
 }
 
+// Converts a value to a cast's type as C would.
 Val convert(const Val& v, const CastT& c) {
     Val r;
     if (c.fl) {
@@ -345,6 +368,8 @@ std::string unescape(const std::string& b) {
     return o;
 }
 
+// Reads a C integer literal (decimal, octal or hexadecimal, with its
+// suffixes) and gives it the type C's rules assign.
 Val int_literal(const std::string& t) {
     size_t i = 0; int base = 10;
     if (t.size() > 1 && t[0] == '0' && (t[1] == 'x' || t[1] == 'X')) { base = 16; i = 2; }
@@ -634,6 +659,8 @@ std::string hdr_link_digest(const HdrFill& f) {
     return sha256_hex(all);
 }
 
+// How many distinct leaves of a symbol's holes fall within a range of leaf
+// numbers; -1 if the symbol has no holes at all.
 long hdr_leaves_in(const HdrFill& f, const std::string& symbol, int64_t from, int64_t to) {
     std::set<uint32_t> leaves;
     bool any = false;
@@ -648,10 +675,13 @@ long hdr_leaves_in(const HdrFill& f, const std::string& symbol, int64_t from, in
     }
     return any ? (long)leaves.size() : -1;
 }
+// The size in bytes of a symbol that has holes, or 0 if it has none.
 uint32_t hdr_symbol_size(const HdrFill& f, const std::string& symbol) {
     for (const HdrHole& h : f.holes) if (h.symbol == symbol && !(h.flags & HF_STRING)) return h.sym_size;
     return 0;
 }
+// The text of an initializer group of n zeros, used for a row that is left
+// empty.
 std::string hdr_zero_group(size_t n) {
     if (!n) return "{ }";
     std::string s = "{ 0";
@@ -659,6 +689,8 @@ std::string hdr_zero_group(size_t n) {
     return s + " }";
 }
 
+// Packs the filled holes into modextra.bin: a signature, the payload's
+// SHA-256, then each extras hole's position, length and bytes.
 Bytes modextra_bin(const HdrFill& f, const std::vector<Bytes>& holes) {
     Bytes payload;
     auto le = [&](uint32_t v) { for (int k = 0; k < 4; k++) payload.push_back((uint8_t)(v >> (8 * k))); };

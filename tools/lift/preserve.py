@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A base-game preservation snapshot (2026-11-13, agent "preserve"; proposed for tools/lift/preserve.py, run after each release).
+"""A base-game preservation snapshot (2026-11-13, work item "preserve"; proposed for tools/lift/preserve.py, run after each release).
 
 Writes Development/preservation/base_game_<version>/: the original game's functions -- WWF No Mercy as the stock cartridge has it,
 without the Ultimate No Mercy mod, the PC port's own code, or the six-man engine's rewrites -- as readable C++ where they are
@@ -28,7 +28,7 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 PORT = os.path.join(ROOT, 'exe', 'WWFNoMercyRecomp')
 BAR = 200000                      # (plain random tests a converted function has: the fixed bar, RULES / lift.py FULL_TESTS)
 
-# (2026-11-16, honesty: the user's approval of the outside review's wording item, and the user's naming rule) A new snapshot says
+# (2026-11-16, honesty: approval of the outside review's wording item, and the project's naming rule) A new snapshot says
 #  what the evidence is -- "random-tested" -- never "proved", and names the project by the first label of the rule, the one whose
 #  gate is met: "non-matching decompilation in progress, N% converted", N the release's counted figure (converted and
 #  random-tested), read from the release's lifted.cpp header (lift.py header_lines). The later labels wait for their gates (every

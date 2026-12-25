@@ -21,7 +21,7 @@
 // the rows were found by the port's ext_late index (MoveX.late, movex_data.h), so only the built-in ports could have one,
 // and a wrestler had room for 96 (MX_PER); now every entry of the 548 can have its animation (mx_file).
 // (2026-11-13, movelib2) The library is the whole of Revenge's move list (every code with an animation pair in any of its
-// Superstars' lists, and the holds they go on to), made from the user's ROM by the Revenge handler into a content file the
+// Superstars' lists, and the holds they go on to), made from the player's ROM by the Revenge handler into a content file the
 // exe reads (movelib_revenge.bin). Its animations get game file numbers only while a match plays them, from the pool the
 // folder models' and the folders' own moves' come from -- not fixed numbers in the mod's pack (rev_move_anims.h: a copy per
 // port, 378 pairs of which 125 differ) -- so this asks the exe for a library move as for a folder's own (lib_get).
@@ -60,11 +60,9 @@
 // Mercy move can ask for more than its pair -- a turnbuckle dive five (its flight, landing, miss ...: file + 0 .. 4), a
 // double team three (the lead's, the partner's and the man's: + 0 .. 2) -- and a library move that brings fewer gives
 // those of the No Mercy move it is played on (movex_anim).
-typedef struct { u16 file; u16 then_file; u16 ground; u16 n; } LibMove;
-// A built-in port's entry that plays a library move: the entry, the library move's number (its ID's: 1 = move_lib[0]), and
-// the move in the entry's place (0: his moveset's; else a move that ends, with its record -- a port's move whose Revenge
-// animation ends where the slot's goes on).
+typedef struct { u16 file; u16 then_file; u16 ground; u8 n; u8 then_n; } LibMove;
 typedef struct { u16 entry; u16 id; u16 move; } PortMove;
+_Static_assert(sizeof(LibMove) == 8 && sizeof(PortMove) == 6, "movex share struct sizes");
 // Bret Hart's front special (entry 70), made as Revenge makes it (2026-11-01 afternoon): two moves. Revenge's slam
 // (code 58) is No Mercy's 1880, "Sidewalk Slam / Submission", animation and all (14296 / 14297 byte for byte); its
 // Revenge record names the move after it, code 200 -- his ground Sharpshooter (No Mercy's 16770 -> 16771, his entry
@@ -91,23 +89,41 @@ typedef struct { u16 entry; u16 id; u16 move; } PortMove;
 #include "move_lib.h"   // (the Revenge handler's, movelib2's revlib.py: the library's count and stamp, its moves made by hand,
                         //  the built-in ports' lists)
 #define LATE_HOGAN 13
-// Hollywood Hogan's leg drop, his finisher (the user, 2026-10-30 / 31: "as in Revenge it is with B ... the opponent gets
-// hit and stays laying"; data\legdrop\LEGDROP.md): an entry of his own past the game's and movex's continuations --
+// Hollywood Hogan's leg drop, his finisher (2026-10-30 / 31: as in Revenge, with B, the opponent gets
+// hit and stays lying; data\legdrop\LEGDROP.md): an entry of his own past the game's and movex's continuations --
 // No Mercy's Leg Drop 7980 (its animation his Revenge drop byte for byte) with a finisher's record: byte 6 (the blow's
 // base damage) 40 as the Stunner's / Tombstone's (7980's 3), 7 0, 8 -15, 0x12 / 0x13 5 / 2 (head / body), flagged
 // special. logic.c qa_move_entry takes it in place of his ground strike (209 / 210) at a man's head with SPECIAL up.
 // (Still the built-in port's own, by his ext_late index: an entry past the moveset's, which a slot list can't name yet.)
 #define LEGDROP_MOVE 7980
-static s16 legdrop_entry[NM_SLOTS_CAP];             // 0: none
-s32 movex_legdrop_entry(s32 s) { return (s >= 0 && s < NM_SLOTS_CAP) ? legdrop_entry[s] : 0; }
-
-// Each wrestler slot's entries' own animations: the attacker's file (the defender's the next), 0 the move's own -- for any
-// of the 548 entries, so a moveset can have as many as it has entries (movex_anim). The first one put on an entry stays.
 static u16 mx_file[NM_SLOTS_CAP][MX_E];
 static u8 mx_n[NM_SLOTS_CAP][MX_E];     // (2026-11-20, revmoves: how many animations from mx_file on are the entry's own)
 static u8 mx_any[NM_SLOTS_CAP];         // (any at all: movex_anim's quick way out)
-static s32 mx_slot = -1, mx_set = -1;
+static u16 own_row[4] __attribute__((aligned(8)));
+static u8 edit_buf[84] __attribute__((aligned(8)));
+static u32 jk_file;       // (QA: the number Nash's jackknife's man's side has this match: anim_recpart)
+s32 movex_list_folder = -1;     // (roster.c, before movex_post: the folder wrestler whose list this is; -1: none)
 u32 dbg_movex[4];   // tests: slot, ext_late index (-2: a folder's list), library moves put in, last continuation number
+u32 dbg_chain[4];   // tests: chains begun (the move picked), ground grapples started, picks made the chain's, let go
+u32 movex_lib_n(void) { return MOVELIB_N; }
+u32 movex_files_at(void) { return (u32)mx_file; }
+
+void movex_share(void);
+extern void plat_movex_pre(s32 slot, s32 late);
+extern void plat_movex_post(u32 ids);
+extern s32 plat_movex_chain_pick(u32 w, s32 owner, s32 entry);
+extern void plat_movex_chain_step(void);
+extern s32 plat_movex_legdrop_entry(s32 s);
+extern s32 plat_movex_qa_entry(s32 late, s32 k);
+extern s32 plat_movex_qa_subs(s32 s, u32 out, s32 max, s32 specials);
+extern s32 plat_movex_qa_own(s32 s, u32 out, s32 max);
+extern s32 plat_movex_qa_same_place(s32 a, s32 b);
+
+#ifdef ARCADE_TEST
+static s16 legdrop_entry[NM_SLOTS_CAP];             // 0: none
+s32 movex_legdrop_entry(s32 s) { return (s >= 0 && s < NM_SLOTS_CAP) ? legdrop_entry[s] : 0; }
+static s32 mx_next_n[NM_SLOTS_CAP];     // (RT-1: per-slot allocated continuation count in 292 .. 547)
+static s32 mx_slot = -1, mx_set = -1;
 static void put_file(s32 s, s32 e, u16 f, u32 n) {
     if (!f || e < 0 || e >= MX_E || mx_file[s][e]) return;
     mx_file[s][e] = f; mx_n[s][e] = (u8)(n < 2u ? 2u : n > 255u ? 255u : n); mx_any[s] = 1;
@@ -199,22 +215,51 @@ void movex_pre(s32 slot, s32 late) {
     if (slot < 0 || slot >= NM_SLOTS_CAP) return;
     legdrop_entry[slot] = 0; chain_from[slot] = chain_to[slot] = 0;
     for (s32 e = 0; e < MX_E; e++) { mx_file[slot][e] = 0; mx_n[slot][e] = 0; }
-    mx_any[slot] = 0;
+    mx_any[slot] = 0; mx_next_n[slot] = 0;
 }
 
 static u32 rec_flags(s32 s, s32 e) { return RD32(REC(s, e) + 0x20u); }
 
+// RT-1: allocate (or reuse, when old_goes != 0) slot e's continuation entry 292 + k and populate it from move + 1.
+static s32 mx_set_cont(s32 s, s32 e, u32 move, int old_goes, u32 buf) {
+    if (e < 0 || e >= MX_BASE) return -1;
+    s32 k;
+    if (old_goes) {
+        k = (s32)RD8(NEXT8(s, e));
+    } else {
+        if (mx_next_n[s] >= 256 || MX_BASE + mx_next_n[s] >= MX_E) return -1;
+        k = mx_next_n[s]++;
+        RD8(NEXT8(s, e)) = (u8)k;
+    }
+    const s32 c = MX_BASE + k;
+    if (c < MX_BASE || c >= MX_E) return -1;
+    if (move) {
+        const u32 m1 = move + 1u;
+        const s32 r1 = RDS16(NM_RECIX + 2u * m1);
+        RD16(MOVES16(s, c)) = (u16)m1;
+        RD16(RECIX16(s, c)) = (u16)r1;
+        if (r1 >= 0) for (u32 b = 0; b < 36; b += 4) RD32(REC(s, c) + b) = RD32(buf + 36u * (u32)r1 + b);
+    }
+    return c;
+}
+
+// Replace slot e's move and record in place (preserving its special flag 0x8000) and keep its continuation entry in sync.
+static void mx_replace_move(s32 s, s32 e, u32 move, u32 buf) {
+    const int old_goes = (e >= 0 && e < MX_BASE) && ((rec_flags(s, e) & 0x1E00u) != 0);
+    const u32 special = rec_flags(s, e) & 0x8000u;
+    const s32 r = RDS16(NM_RECIX + 2u * move);
+    RD16(MOVES16(s, e)) = (u16)move;
+    RD16(RECIX16(s, e)) = (u16)r;
+    for (u32 b = 0; b < 36; b += 4) RD32(REC(s, e) + b) = RD32(buf + 36u * (u32)r + b);
+    RD32(REC(s, e) + 0x20u) |= special;
+    if (e >= 0 && e < MX_BASE && (rec_flags(s, e) & 0x1E00u))
+        mx_set_cont(s, e, move, old_goes, buf);
+}
+
 // Library move x on entry e of slot s, as the move rows always were (one row: its move in the entry's place, its ground
 // grapple, its animation, then its hold's).
 static void lib_put(s32 s, s32 e, const LibMove* x, u32 move, u32 buf) {
-    if (move) {   // (the move in its place, with its record; the entry's special mark kept, as the game marks it)
-        u32 special = rec_flags(s, e) & 0x8000u;
-        s32 r = RDS16(NM_RECIX + 2u * move);
-        RD16(MOVES16(s, e)) = (u16)move;
-        RD16(RECIX16(s, e)) = (u16)r;
-        for (u32 b = 0; b < 36; b += 4) RD32(REC(s, e) + b) = RD32(buf + 36u * (u32)r + b);
-        RD32(REC(s, e) + 0x20u) |= special;
-    }
+    if (move) mx_replace_move(s, e, move, buf);
     // (into a ground grapple when it ends: a move that ends -- no continuation, and record +4, the game's own way on
     //  in place, 0 -- and the slot's chain, movex_chain_step)
     if (x->ground && !(rec_flags(s, e) & 0x1E00u)) {
@@ -222,14 +267,12 @@ static void lib_put(s32 s, s32 e, const LibMove* x, u32 move, u32 buf) {
         chain_from[s] = (s16)e; chain_to[s] = (s16)x->ground;
     }
     // Its own animation (the ports' moves with their Revenge animations, gen/revanims.py). A move that goes on (record &
-    // 0x1E00: a hold's grab -> the hold, a suplex -> its pin) goes to the game's continuation entry, 292 + MX_NEXT[entry],
-    // whose animation is played over and over and ended with its file + 2 / + 4 / + 6 (ovl_e func_80137044 /
-    // func_80137364): that entry plays the library move's hold (then_file: the loop's pair, then the three endings' --
-    // not the stand-in's No Mercy hold, the Giant's sleeper turned neck wrench, the user 2026-11-01). Where Revenge's move
-    // ends and the slot's goes on, the entry's move is one that ends (`move` above; the game's continuation entry left
-    // unused).
+    // 0x1E00: a hold's grab -> the hold, a suplex -> its pin, a carry -> walk/drop) goes to the game's continuation entry,
+    // 292 + MX_NEXT[entry], whose animation is played over and over and ended with its file + 2 / + 4 / + 6 (holds/pins: 8)
+    // or + 2 / + 3 (carries: 4, RT-2).
     put_file(s, e, x->file, x->n);
-    if (x->then_file && (rec_flags(s, e) & 0x1E00u)) put_file(s, MX_BASE + RD8(NEXT8(s, e)), x->then_file, 8u);   // (the hold's block: 8)
+    if (x->then_file && (rec_flags(s, e) & 0x1E00u))
+        put_file(s, MX_BASE + RD8(NEXT8(s, e)), x->then_file, x->then_n ? (u32)x->then_n : 8u);
     dbg_movex[2]++;
 }
 
@@ -242,10 +285,7 @@ extern u32 plat_move_lib_n(void);
 extern u32 plat_move_lib_stamp(void);
 extern void plat_moves_note(u32 what, u32 id, u32 a, u32 b);
 extern void plat_movex_where(u32 files, u32 slots_entries, u32 players, u32 players_stride);
-static u16 own_row[4] __attribute__((aligned(8)));
 static int lib_checked;   // 1: the exe's libraries are this mod's (the same numbers); -1: they aren't -- no library moves
-u32 movex_lib_n(void) { return MOVELIB_N; }
-static u32 jk_file;       // (QA: the number Nash's jackknife's man's side has this match: anim_recpart)
 // Whether the exe's library is this mod's (the same count and stamp: move_lib.h was made from the same library); said once.
 static int lib_ok(void) {
     if (!lib_checked) {
@@ -262,7 +302,8 @@ static int lib_get(u32 id, LibMove* x) {
     static int where_said;
     if (!where_said) { where_said = 1; plat_movex_where((u32)mx_file, (u32)NM_SLOTS_CAP << 16 | MX_E, SIXA_80069F20, (u32)NM_SLOTS_CAP << 16 | 192u); }
     if (!plat_move_own(id, (u32)own_row)) return 0;
-    x->file = own_row[0]; x->then_file = own_row[1]; x->ground = own_row[2]; x->n = own_row[3];   // (n: 2026-11-20, revmoves)
+    x->file = own_row[0]; x->then_file = own_row[1]; x->ground = own_row[2];
+    x->n = (u8)(own_row[3] & 0xFFu); x->then_n = (u8)(own_row[3] >> 8);
     if (id == MOVELIB_NASH_JK && x->file) jk_file = x->file + 1u;
     return 1;
 }
@@ -270,14 +311,14 @@ static int lib_get(u32 id, LibMove* x) {
 // where the numbers it gives can be held: every slot's mx_file and the game's animation players, 192 bytes each, the file
 // at +4). Returns the move as put (file 0 and no ground: nothing put).
 static LibMove lib_on(s32 s, s32 e, u32 id, u32 move, u32 buf) {
-    LibMove x = { 0, 0, 0, 0 };
+    LibMove x = { 0, 0, 0, 0, 0 };
     if (lib_get(id, &x)) lib_put(s, e, &x, move, buf);
     return x;
 }
 // (QA, qa_moves_twin) A list's move with an animation of its own but no hold, on a No Mercy move that goes on: after it the
 // game plays the No Mercy move's continuation with its own animation. Sometimes meant (the ports' Revenge suplexes, then No
 // Mercy's German Suplex Pin's bridge: gen/revanims.py), sometimes not (a grab of one game and a hold of another, the man out
-// of place: the user, 2026-11-01, "Revenge wrestlers holds are glitching") -- so said in the log for the one making a list.
+// of place: 2026-11-01, the Revenge wrestlers' holds glitched) -- so said in the log for the one making a list.
 static void hold_check(s32 s, s32 e, u32 id, const LibMove* x) {
     if (x->file && !x->then_file && (rec_flags(s, e) & 0x1E00u)) plat_moves_note(10, id, (u32)s << 16 | (u32)e, RD16(MOVES16(s, e)));
 }
@@ -288,42 +329,53 @@ static void hold_check(s32 s, s32 e, u32 id, const LibMove* x) {
 // way of the mod's: "use" 1, the leg drop, logic.c move_entry -- as Hollywood Hogan's leg drop is for the built-in port,
 // below). `next` is how many continuation entries the game gave: an extra entry goes after them, as the leg drop does.
 extern int plat_wrestler_edit(int i, int k, u32 dst);
-s32 movex_list_folder = -1;     // (roster.c, before movex_post: the folder wrestler whose list this is; -1: none)
-static u8 edit_buf[84] __attribute__((aligned(8)));
 // Phase 0, before the list's library moves (2026-11-13, movelib2): a slot's "@<move>/<move>" -- the move put in its place,
 // with its record (the entry's special mark kept), as a built-in port's row does (lib_put's `move`). Phase 1, after them: the
 // record changes and the extra entries.
-static void edits_put(s32 s, s32 f, s32 next, u32 buf, int note, int phase) {
+static void edits_put(s32 s, s32 f, u32 buf, int note, int phase) {
     const int n = f >= 0 ? plat_wrestler_edit(f, 0, 0) : 0;
-    for (int k = 0; k < n; k++) {
-        plat_wrestler_edit(f, k, (u32)edit_buf);
-        const u8* x = edit_buf;
-        const u32 entry = (u32)x[0] << 8 | x[1], use = (u32)x[2] << 8 | x[3], move = (u32)x[4] << 8 | x[5];
-        const u32 id = (u32)x[8] << 24 | (u32)x[9] << 16 | (u32)x[10] << 8 | x[11];
-        s32 e = (s32)entry;
-        if (entry < MX_BASE && move) {          // (a move in a slot's place: phase 0 only)
-            if (phase != 0) continue;
-            const u32 special = rec_flags(s, e) & 0x8000u;
-            const s32 r = RDS16(NM_RECIX + 2u * move);
-            RD16(MOVES16(s, e)) = (u16)move; RD16(RECIX16(s, e)) = (u16)r;
-            for (u32 b = 0; b < 36; b += 4) RD32(REC(s, e) + b) = RD32(buf + 36u * (u32)r + b);
-            RD32(REC(s, e) + 0x20u) |= special;
-            if (note > 0) plat_moves_note(11, id, (u32)s << 16 | (u32)e, 2u << 16 | move);
-            continue;
+    for (int pass = 0; pass < (phase == 1 ? 2 : 1); pass++) {
+        for (int k = 0; k < n; k++) {
+            plat_wrestler_edit(f, k, (u32)edit_buf);
+            const u8* x = edit_buf;
+            const u32 entry = (u32)x[0] << 8 | x[1], use = (u32)x[2] << 8 | x[3], move = (u32)x[4] << 8 | x[5];
+            const u32 id = (u32)x[8] << 24 | (u32)x[9] << 16 | (u32)x[10] << 8 | x[11];
+            s32 e = (s32)entry;
+            if (entry < MX_BASE && move) {          // (a move in a slot's place: phase 0 only)
+                if (phase != 0) continue;
+                mx_replace_move(s, e, move, buf);
+                if (note > 0) plat_moves_note(11, id, (u32)s << 16 | (u32)e, 2u << 16 | move);
+                continue;
+            }
+            if (phase != 1) continue;
+            // (phase 1 pass 0: slot record edits & extra entries; pass 1: RT-3 continuation record edits, use == 2)
+            if ((use == 2u) != (pass == 1)) continue;
+            if (entry < MX_BASE && use == 2u) {
+                if (!(rec_flags(s, e) & 0x1E00u)) continue;
+                const s32 ce = MX_BASE + (s32)RD8(NEXT8(s, e));
+                if (ce < MX_BASE || ce >= MX_E) continue;
+                for (u32 b = 0; b < 36; b++) if (x[12 + b]) RD8(REC(s, ce) + b) = x[48 + b];
+                if (note > 0) plat_moves_note(11, id, (u32)s << 16 | (u32)ce, 3u << 16 | RD16(MOVES16(s, ce)));
+                continue;
+            }
+            if (entry >= MX_BASE) {                 // (a new entry: the move and its record, as the game copies one)
+                if (mx_next_n[s] >= 256 || MX_BASE + mx_next_n[s] >= MX_E || !move) continue;
+                e = MX_BASE + mx_next_n[s]++;
+                const s32 r = RDS16(NM_RECIX + 2u * move);
+                RD16(MOVES16(s, e)) = (u16)move; RD16(RECIX16(s, e)) = (u16)r;
+                for (u32 b = 0; b < 36; b += 4) RD32(REC(s, e) + b) = RD32(buf + 36u * (u32)r + b);
+                if (id) lib_on(s, e, id, 0, buf);
+            }
+            const int old_goes = (e >= 0 && e < MX_BASE) && ((rec_flags(s, e) & 0x1E00u) != 0);
+            for (u32 b = 0; b < 36; b++) if (x[12 + b]) RD8(REC(s, e) + b) = x[48 + b];
+            if (x[6]) RD32(REC(s, e) + 0x20u) |= 0x8000u;    // (special, as the game marks one)
+            if (e >= 0 && e < MX_BASE && !old_goes && (rec_flags(s, e) & 0x1E00u)) {
+                const u32 cur_m = RD16(MOVES16(s, e));
+                if (cur_m && RDS16(NM_RECIX + 2u * (cur_m + 1u)) > 0) mx_set_cont(s, e, cur_m, 0, buf);
+            }
+            if (use == 1) legdrop_entry[s] = (s16)e;
+            if (note > 0) plat_moves_note(11, id, (u32)s << 16 | (u32)e, use << 16 | RD16(MOVES16(s, e)));
         }
-        if (phase != 1) continue;
-        if (entry >= MX_BASE) {                 // (a new entry: the move and its record, as the game copies one)
-            if (next >= 256 || MX_BASE + next >= MX_E || !move) continue;
-            e = MX_BASE + next++;
-            const s32 r = RDS16(NM_RECIX + 2u * move);
-            RD16(MOVES16(s, e)) = (u16)move; RD16(RECIX16(s, e)) = (u16)r;
-            for (u32 b = 0; b < 36; b += 4) RD32(REC(s, e) + b) = RD32(buf + 36u * (u32)r + b);
-            if (id) lib_on(s, e, id, 0, buf);
-        }
-        for (u32 b = 0; b < 36; b++) if (x[12 + b]) RD8(REC(s, e) + b) = x[48 + b];
-        if (x[6]) RD32(REC(s, e) + 0x20u) |= 0x8000u;    // (special, as the game marks one)
-        if (use == 1) legdrop_entry[s] = (s16)e;
-        if (note > 0) plat_moves_note(11, id, (u32)s << 16 | (u32)e, use << 16 | RD16(MOVES16(s, e)));
     }
 }
 
@@ -340,9 +392,15 @@ void movex_post(const u8* ids) {
     if (!ids && set < 0) return;
     u32 buf = RD32(NM_RECBUF);
     if (!buf) return;
-    // the continuations the game gave: one per entry with one, in order
+    // the continuations the game gave: scan NEXT8 for the highest allocated index + 1 (RT-1)
     s32 next = 0;
-    for (s32 e = 0; e < MX_BASE; e++) if (rec_flags(s, e) & 0x1E00u) next++;
+    for (s32 e = 0; e < MX_BASE; e++) {
+        if (!(rec_flags(s, e) & 0x1E00u)) continue;
+        s32 k = (s32)RD8(NEXT8(s, e)) + 1;
+        if (k > next) next = k;
+    }
+    if (next > 256) next = 256;
+    mx_next_n[s] = next;
     // (a list that names no library move at all -- made before the libraries, by an importer that wrote only No Mercy's
     //  numbers -- with a built-in port's packed bytes plays that port's rows, as such a list did before: so no one's moves
     //  change under him. A list with any move ID is his whole moveset.)
@@ -356,7 +414,7 @@ void movex_post(const u8* ids) {
         // list's, mu_match_build). Only his list's -- not a port's whose moveset bytes his might share.
         static int note = -1;   // (QA, option qa_moves_twin: each move put in, to the exe's log)
         if (note < 0) note = (int)plat_config("qa_moves_twin", 0);
-        edits_put(s, movex_list_folder, next, buf, note, 0);
+        edits_put(s, movex_list_folder, buf, note, 0);
         for (s32 e = 0; e < MX_BASE; e++) {
             const u8* p = ids + 8 * e + 4;
             const u32 id = (u32)p[0] << 24 | (u32)p[1] << 16 | (u32)p[2] << 8 | p[3];
@@ -365,17 +423,17 @@ void movex_post(const u8* ids) {
             if (note > 0) hold_check(s, e, id, &x);
             if (note > 0) plat_moves_note(8, id, (u32)s << 16 | (u32)e, (u32)mx_file[s][e] << 16 | RD16(MOVES16(s, e)));
         }
-        edits_put(s, movex_list_folder, next, buf, note, 1);
+        edits_put(s, movex_list_folder, buf, note, 1);
         movex_list_folder = -1;
-        dbg_movex[0] = (u32)s; dbg_movex[1] = (u32)-2;
+        dbg_movex[0] = (u32)s; dbg_movex[1] = (u32)-2; dbg_movex[3] = (u32)mx_next_n[s];
         return;
     }
     if (set < PORT_LATE_N)
         for (int i = port_moves_at[set]; i < port_moves_at[set + 1]; i++)
             lib_on(s, port_moves[i].entry, port_moves[i].id, port_moves[i].move, buf);
-    dbg_movex[0] = (u32)s; dbg_movex[1] = (u32)set; dbg_movex[3] = (u32)next;
-    if (set == LATE_HOGAN && next < 256) {                 // (his leg drop: the entry, a finisher's record)
-        s32 c = MX_BASE + next++, r = RDS16(NM_RECIX + 2u * LEGDROP_MOVE);
+    dbg_movex[0] = (u32)s; dbg_movex[1] = (u32)set; dbg_movex[3] = (u32)mx_next_n[s];
+    if (set == LATE_HOGAN && mx_next_n[s] < 256 && MX_BASE + mx_next_n[s] < MX_E) {   // (his leg drop: the entry, a finisher's record)
+        s32 c = MX_BASE + mx_next_n[s]++, r = RDS16(NM_RECIX + 2u * LEGDROP_MOVE);
         RD16(MOVES16(s, c)) = LEGDROP_MOVE; RD16(RECIX16(s, c)) = (u16)r;
         for (u32 b = 0; b < 36; b += 4) RD32(REC(s, c) + b) = RD32(buf + 36u * (u32)r + b);
         RD8(REC(s, c) + 6u) = 40; RD8(REC(s, c) + 7u) = 0; RD8(REC(s, c) + 8u) = 0xF1;
@@ -386,41 +444,25 @@ void movex_post(const u8* ids) {
 }
 // (QA, exe arcade_wrestlers.cpp: where each slot's entries' animations are, so a folder's animation numbers are given to
 //  others only once no slot names them)
-u32 movex_files_at(void) { return (u32)mx_file; }
-
-// A move that goes on into a ground grapple (a library move's `ground`: Bret's front special, the slam -> his ground Sharpshooter,
-// as Revenge's code 58 -> 200). The game's own ground grapple, as for a press of A at a lying man: func_8013E870(him, the
-// man, 0x8000) -- the standing state's (func_800E5EB8 -> func_8013E79C, the A press: input 0x8000) -- checks the man is
-// down (+0x80 & 9 == 8), on the same side of the ropes (+0x82) and within 100 (func_800EB970), then states 70 / 71 with
-// +0xEB 0 (no pick-up). State 70 (func_80136240) phase 1 puts him at the head or the legs by where he stands (the man's
-// facing against the way to him: face up, the head when within 0x400 -- logic.c legdrop_at_head is the same rule) --
-// 150 along the man's facing at the legs, 130 behind at the head (sitting / face down otherwise) -- walks and turns him
-// there (func_80132374, func_800EBA84), kneels (0x2F88), and picks the move (phase 4, func_80136D90: 0x8014DC90 by head
-// | sitting | face down -- 240 at a face-up man's legs, 157 for it with SPECIAL! and the moveset's 0x4000); then plays it
-// (phase 5) and goes on as the move's record says (157: the hold, 72 / 73). Its pick at the legs here is `ground`
-// (movex_chain_pick, from logic.c qa_move_entry: func_800EC698's start); at the head or face down, the game's own.
-// After a front grapple the man faces him and his facing is his feet's way (lying face up), so the game puts him at the
-// legs. The man not down, out of reach or gone, or him doing anything else first: no chain -- as the game would.
-// (TB offsets: the game's wrestler pointer; +0x14 the state, +0x308 the moveset entry, +0x8 the other man's index,
-// +0x9E his own)
-#define MX_TB(i)        (SIXA_80159990 + 0x358u * (u32)(i))
-#define CHAIN_WAIT      600       // steps the slam may take to end (it's ~160 frames)
-#define CHAIN_TRIES     20        // steps standing, the man not yet down, before it's let go
 static s16 chain_wait[NM_SLOTS_CAP];   // > 0: his move with a chain began (steps left)
 static s8 chain_man[NM_SLOTS_CAP], chain_on[NM_SLOTS_CAP], chain_tries[NM_SLOTS_CAP];
-u32 dbg_chain[4];   // tests: chains begun (the move picked), ground grapples started, picks made the chain's, let go
 // func_800EC698(w, owner, entry)'s start: entry -> the entry he goes into
 s32 movex_chain_pick(u32 w, s32 owner, s32 entry) {
     s32 i = RDS16(w + 0x9E);
     if (i < 0 || i >= NM_SLOTS_CAP || owner != i) return entry;
     if (chain_on[i]) {
         if (RD32(w + 0x14) != 70u) chain_on[i] = 0;
-        else if (entry == 240) { chain_on[i] = 0; dbg_chain[2]++; return chain_to[i]; }   // (the legs, face up)
+        else if (entry == 240 || entry == chain_to[i]) { chain_on[i] = 0; dbg_chain[2]++; return chain_to[i]; }   // (the legs, face up)
         else if (entry == 155 || entry == 156 || entry == 158 || (entry >= 236 && entry <= 250)) chain_on[i] = 0;
     }
     if (chain_from[i] && entry == chain_from[i]) {
         s32 m = (s32)RD32(w + 0x8);
-        if (m >= 0 && m < nm_slots() && m != i) { chain_wait[i] = CHAIN_WAIT; chain_man[i] = (s8)m; chain_tries[i] = 0; dbg_chain[0]++; }
+        if (m >= 0 && m < nm_slots() && m != i) {
+            chain_wait[i] = CHAIN_WAIT; chain_man[i] = (s8)m; chain_tries[i] = 0; dbg_chain[0]++;
+            // Suppress the victim's random 0x2F82 mat-roll/kip-up on landing (wrestler_state_49_lying_on_mat case 0
+            // checks flags_8c & 0x200, clears it, and skips roll_chance_by_kind(..., 0, 7) so flags_80 & 9 reaches 8).
+            RD16(MX_TB(m) + 0x8Cu) |= 0x200u;
+        }
     }
     return entry;
 }
@@ -429,22 +471,76 @@ void movex_chain_step(void) {
     for (int i = 0; i < nm_slots(); i++) {
         if (chain_wait[i] <= 0) continue;
         u32 w = MX_TB(i), st = RD32(w + 0x14);
-        if (RDS16(w + 0x308) != chain_from[i] || --chain_wait[i] <= 0) { chain_wait[i] = 0; dbg_chain[3]++; continue; }
-        if (st != 1u && st != 2u) continue;          // (the move, then its end: standing again -- 1, or walking on, 2)
         u32 v = MX_TB(chain_man[i]);
-        if (plat_game_call(GF_GROUND_GRAPPLE, w, v, 0x8000u)) { chain_wait[i] = 0; chain_on[i] = 1; dbg_chain[1]++; }
-        else if (++chain_tries[i] >= CHAIN_TRIES) { chain_wait[i] = 0; dbg_chain[3]++; }
+        if (RDS16(w + 0x308) != chain_from[i] || --chain_wait[i] <= 0) {
+            RD16(v + 0x8Cu) &= (u16)~0x200u;
+            chain_wait[i] = 0; dbg_chain[3]++; continue;
+        }
+        if (st != 1u && st != 2u) continue;          // (the move, then its end: standing again -- 1, or walking on, 2)
+        if (plat_game_call(GF_GROUND_GRAPPLE, w, v, 0x8000u)) {
+            RD16(v + 0x8Cu) &= (u16)~0x200u;
+            chain_wait[i] = 0; chain_on[i] = 1; dbg_chain[1]++;
+        } else if (++chain_tries[i] >= CHAIN_TRIES) {
+            RD16(v + 0x8Cu) &= (u16)~0x200u;
+            chain_wait[i] = 0; dbg_chain[3]++;
+        }
     }
 }
+#else
+void movex_pre(s32 slot, s32 late) { movex_share(); plat_movex_pre(slot, late); }
+void movex_post(const u8* ids) { movex_share(); plat_movex_post((u32)ids); }
+s32 movex_chain_pick(u32 w, s32 owner, s32 entry) { movex_share(); return plat_movex_chain_pick(w, owner, entry); }
+void movex_chain_step(void) { movex_share(); plat_movex_chain_step(); }
+s32 movex_legdrop_entry(s32 s) { movex_share(); return plat_movex_legdrop_entry(s); }
+s32 movex_qa_entry(s32 late, s32 k) { movex_share(); return plat_movex_qa_entry(late, k); }
+s32 movex_qa_subs(s32 s, s16* out, s32 max, int specials) { movex_share(); return plat_movex_qa_subs(s, (u32)out, max, specials); }
+s32 movex_qa_own(s32 s, s16* out, s32 max) { movex_share(); return plat_movex_qa_own(s, (u32)out, max); }
+int movex_qa_same_place(s32 a, s32 b) { movex_share(); return (int)plat_movex_qa_same_place(a, b); }
+#endif
 
-// func_80130878(wrestler, 0 attacker / 1 defender): the animation file of the move he's in
-// (2026-11-20, revmoves) `who` is the animation's place in the move: 0 / 1 the pair, and more for the moves with more -- a
-// turnbuckle dive's landing 1, 2, its miss 3, its landing on the man 4 (wrestler_state_121_125_dive_from_turnbuckle); a
-// double team's man 2 (wrestler_state_133_double_teamed_man); a turnaround's 3; a running grapple's 1 / 3. An entry with
-// animations of its own has mx_n of them: past those it plays the No Mercy move's own (as the game would), never the number
-// after its last -- which was no animation of this move (another move's, a model's file or none: the user, 2026-11-20,
-// "Ultimo Dragon's top turnbuckle move on a downed opponent glitches"; double-teamed, "he ended up standing while the CPU
-// opponents did their animation on air").
+static u8 own_meta[8][40] __attribute__((aligned(8)));
+u32 dbg_jk_sounds;   // (QA: the game reading the sounds of the man's side of Nash's jackknife -- its thud, 0x1D)
+u32 dbg_place_kept;  // (QA: the times an imported move's end on the mat was read as "by place")
+u32 dbg_as[8];       // tests: calls, player, its ROM place, left, buffer, waits; the pack's pieces, the last
+
+extern void plat_movex_share(u32 ptrs);
+static u32 movex_share_ptrs[24] __attribute__((aligned(8)));
+static int movex_shared;
+void movex_share(void) {
+    if (movex_shared) return;
+    movex_shared = 1;
+    movex_share_ptrs[0]  = (u32)mx_file;
+    movex_share_ptrs[1]  = (u32)mx_n;
+    movex_share_ptrs[2]  = (u32)mx_any;
+    movex_share_ptrs[3]  = (u32)own_meta;
+    movex_share_ptrs[4]  = (u32)&jk_file;
+    movex_share_ptrs[5]  = (u32)&dbg_jk_sounds;
+    movex_share_ptrs[6]  = (u32)&dbg_place_kept;
+    movex_share_ptrs[7]  = (u32)dbg_as;
+    movex_share_ptrs[8]  = plat_config("qa_place_keep_off", 0);
+    movex_share_ptrs[9]  = (u32)move_hand;
+    movex_share_ptrs[10] = MOVELIB_HAND_N;
+    movex_share_ptrs[11] = MOVELIB_N;
+    movex_share_ptrs[12] = MOVELIB_STAMP;
+    movex_share_ptrs[13] = MOVELIB_NASH_JK;
+    movex_share_ptrs[14] = (u32)port_moves;
+    movex_share_ptrs[15] = (u32)port_moves_at;
+    movex_share_ptrs[16] = PORT_LATE_N;
+    movex_share_ptrs[17] = (u32)dbg_movex;
+    movex_share_ptrs[18] = (u32)dbg_chain;
+    movex_share_ptrs[19] = (u32)&movex_list_folder;
+    movex_share_ptrs[20] = plat_config("qa_moves_twin", 0);
+    movex_share_ptrs[21] = (u32)own_row;
+    movex_share_ptrs[22] = (u32)edit_buf;
+#ifdef ARCADE_MOVEX
+    movex_share_ptrs[23] = 1u;
+#else
+    movex_share_ptrs[23] = 0u;
+#endif
+    plat_movex_share((u32)movex_share_ptrs);
+}
+
+#ifdef ARCADE_TEST
 s32 movex_anim(u32 w, s32 who) {
     s32 o = RDS8(w + 0x304);
     if (o >= 0 && o < NM_SLOTS_CAP && mx_any[o]) {
@@ -470,7 +566,6 @@ s32 movex_anim(u32 w, s32 who) {
 // (2026-11-13, movelib2) Any number that isn't one of the game's animations is asked of the exe: the library's and the
 // folders' animations have numbers of the pool (exe arcade_wrestlers.cpp), wherever in it they are.
 extern int plat_anim_meta(u32 file, u32 dst);
-static u8 own_meta[8][40] __attribute__((aligned(8)));
 static u32 own_meta_n;
 static u32 own_meta_of(s32 file) {
     if (file >= AH_FILE0 && file < AH_FILE0 + AH_FILES_N) return 0;
@@ -488,7 +583,6 @@ static u32 anim_rec(s32 file) {
 s32 anim_frames(s32 file) { return RDS16(anim_hdr((s16)file) + 2u); }                    // func_80011A54
 float anim_speed(s32 file) { return (float)(s32)(RD16(anim_hdr((s16)file)) & 0x3FFu) * 0.3515625f; }   // (exact, as the game's doubles)   // func_80011A78
 s32 anim_endpose(s32 file) { return RD16(anim_hdr((s16)file)) >> 10; }                    // func_80011AC0
-u32 dbg_jk_sounds;   // (QA: the game reading the sounds of the man's side of Nash's jackknife -- its thud, 0x1D)
 u32 anim_recpart(s32 file) { if (jk_file && (s16)file == (s16)jk_file) dbg_jk_sounds++; return anim_rec((s16)file) + 0x14u; }   // func_80011D30
 // func_80011AE8(the animation player n): the kind of pose he's in, by the frame he's at
 s32 anim_pose_now(s32 n) {
@@ -519,7 +613,6 @@ s32 anim_pose_now(s32 n) {
 // the apron the record is as it was (a move from the apron or from ringside keeps the end its record gives: the man is
 // not on the floor). QA: qa_place_keep_off 1 turns it off (the before, for the proof).
 static int mx_keep_off = -1;
-u32 dbg_place_kept;                         // (QA: the times an imported move's end on the mat was read as "by place")
 // (an animation whose record the exe gave: a library move's or a folder's own -- the pool's numbers; own_meta_of's copy)
 static int own_record(u32 r) { return r >= (u32)own_meta && r < (u32)own_meta + (u32)sizeof own_meta; }
 static void keep_place(u32 out) {
@@ -558,7 +651,6 @@ void anim_details(u32 out, s32 file) {
 // pack's animations (files.c gives them ANIM_ROM + their place in the pack) come from the pack instead,
 // their request answered at once; and so do a folder's own (2026-11-13, movelib: files.c gives them the place the exe
 // gave them, from ANIM_OWN_ROM). Otherwise just what the game's does.
-u32 dbg_as[8];   // tests: calls, player, its ROM place, left, buffer, waits; the pack's pieces, the last
 void anim_stream(s32 n, s32 pri) {
     u32 p = SIXA_80069F20 + 192u * (u32)(s32)(s16)n;
     s32 left = (s32)RD32(p + 0x14u);
@@ -591,7 +683,8 @@ void anim_stream(s32 n, s32 pri) {
     RD32(p + 0x10u) = rom + (u32)len;
     RD32(p + 0x14u) = (u32)(RDS32(p + 0x14u) - len);
 }
+#endif
 
 #if __has_include("movex_twin.h")
-#include "movex_twin.h"   // (the QA build only, scratch\agents\movelib\twin: the move rows as they were, against the library's)
+#include "movex_twin.h"   // (the QA build only, scratch\work\movelib\twin: the move rows as they were, against the library's)
 #endif

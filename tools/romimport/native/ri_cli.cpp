@@ -49,6 +49,10 @@
 #include "../../../exe/WWFNoMercyRecomp/src/romimport/ri_imports2.h"
 #include "../../../exe/WWFNoMercyRecomp/src/romimport/ri_goldust.h"
 #include "../../../exe/WWFNoMercyRecomp/src/romimport/ri_build.h"
+#include "../../../exe/WWFNoMercyRecomp/src/romimport/ri_aki97.h"
+#include "../../../exe/WWFNoMercyRecomp/src/romimport/ri_wtimport.h"
+#include "../../../exe/WWFNoMercyRecomp/src/romimport/ri_vpw2import.h"
+#include "../../../exe/WWFNoMercyRecomp/src/romimport/ri_mips.h"
 #include <chrono>
 #include <cstdio>
 
@@ -57,6 +61,7 @@ using namespace ri;
 #include "ri_cli_wmmedia.inc"     // ri_cli wmmedia <roms> <load maps> <wm2000 fixes folder> <out> [sid,...] [--steps <dir>]
 #include "ri_cli_wmmoves.inc"     // ri_cli wmmoves <roms> <ri data> <wm2000 fixes folder> <out> [sid,...]
 #include "ri_cli_revmoves.inc"    // ri_cli revmoves <roms> <ri data> <revenge handler folder> <out> [sid,...]
+#include "ri_cli_wtmoves.inc"     // ri_cli wtmoves <roms> <source root> <out> [sid,...]
 #include "ri_cli_wmport.inc"      // ri_cli wmport <roms> <ri data> <rev_anims.json> <out> [--rma] [--results <dir>]
 #include "ri_cli_revfolders.inc"  // ri_cli revfolders <roms> <source root> <out> [sid,...] [--moveset-from <dir>[;<dir>...]]
 #include "ri_cli_collide.inc"     // ri_cli collide <roms> <wmport.bin> <headers folder> <out> [<arenas_collide.py>] [--wmport-h <file>]
@@ -106,6 +111,9 @@ int main(int argc, char** argv) {
         if (cmd == "wmmoves") return wmmoves_cmd(argc, argv, R);    // (WrestleMania 2000's move library and movesets: ri_cli_wmmoves.inc)
         if (cmd == "bbmoves") return bbmoves_cmd(argc, argv, R);    // (Badd Blood's Vader / Goldust movesets: ri_cli_wmmoves.inc)
         if (cmd == "revmoves") return revmoves_cmd(argc, argv, R);  // (the never-ported Revenge men's movesets: ri_cli_revmoves.inc)
+        if (cmd == "wtmoves") return wtmoves_cmd(argc, argv, R);    // (worldtour: World Tour's movesets and library: ri_cli_wtmoves.inc)
+        if (cmd == "vpw64moves") return wtmoves_cmd(argc, argv, R, "vpw64");  // (vpw64: VPW64's movesets and library: ri_cli_wtmoves.inc)
+        if (cmd == "vpw2moves") return wtmoves_cmd(argc, argv, R, "vpw2");    // (vpw2: VPW2's movesets and library: ri_cli_wtmoves.inc)
         if (cmd == "wmport") return wmport_cmd(argc, argv, R);      // (the mod's pack wmport.bin and its headers: ri_cli_wmport.inc)
         if (cmd == "revfolders") return revfolders_cmd(argc, argv, R);   // (Revenge's never-ported men's folders: ri_cli_revfolders.inc)
         if (cmd == "collide") return collide_cmd(argc, argv, R);    // (the arenas' walls and maps: arenas_collide.py, ri_cli_collide.inc)
@@ -129,6 +137,184 @@ int main(int argc, char** argv) {
                 write_file(fs::path(argv[4]) / strf("%04x.bin", f), *b); n++;
             }
             printf("%s: %u files\n", argv[3], n);
+        } else if (cmd == "roster97" && argc == 5) {
+            // (worldtour 2026-12-01) ri_cli roster97 <roms> <worldtour | vpw64> <out.txt>: AKI's 1997 engine's roster records
+            // (ri_aki97), the lines of tools\handlers\handlers\aki\roster97.py
+            auto rom = R.rom(argv[3]);
+            if (!rom) fail("%s: not found", argv[3]);
+            auto recs = aki97_roster(*rom, argv[3]);
+            write_file(argv[4], aki97_roster_lines(recs));
+            printf("%s: %zu records\n", argv[3], recs.size());
+        } else if (cmd == "lltest" && argc == 4) {
+            // (worldtour 2026-12-01) ri_cli lltest <cases.txt> <out.txt>: libultra's long-long helpers as hooks (ri_mips
+            // add_ll_hooks) -- each case line "<helper> <a hex> <b hex>" -> "v0 v1 f0 f1 <the arguments' home words>"
+            // (mipsemu.py ll_hooks gives the same: tools\romimport\native\ll_check.py)
+            Bytes text = read_file(argv[2]);
+            std::string in(text.begin(), text.end()), out;
+            size_t at = 0;
+            while (at < in.size()) {
+                size_t e = in.find('\n', at); if (e == std::string::npos) e = in.size();
+                std::string line = in.substr(at, e - at); at = e + 1;
+                char name[32]; unsigned long long a, b;
+                if (sscanf(line.c_str(), "%31s %llx %llx", name, &a, &b) != 3) continue;
+                static const Bytes zero(Emu::SIZE, 0);
+                Emu X(zero);
+                add_ll_hooks(X, { { name, 0x80001000 } });
+                X.r[4] = (uint32_t)(a >> 32); X.r[5] = (uint32_t)a; X.r[6] = (uint32_t)(b >> 32); X.r[7] = (uint32_t)b; X.r[29] = 0x80100000;
+                std::string res;
+                try {
+                    X.hooks[0x80001000](X);
+                    res = strf("%08X %08X %08X %08X %08X %08X %08X %08X", X.r[2], X.r[3], X.f[0], X.f[1],
+                               X.r32(0x80100000), X.r32(0x80100004), X.r32(0x80100008), X.r32(0x8010000C));
+                } catch (const MipsStop& s) { res = std::string("stop ") + s.what(); }
+                out += line + " -> " + res + "\n";
+            }
+            write_file(argv[3], out);
+        } else if (cmd == "wtfolders" && argc >= 5) {
+            // (worldtour 2026-12-01) ri_cli wtfolders <roms> <source root> <out> [sid ...]: World Tour's men's folders as
+            // ri_wtimport makes them (model\, photo.bin, theme files, moves.json, wrestler.json -- as the first start's maker
+            // "worldtour" does: ri_build.cpp), for tools\romimport\native\wtfolders_check.py
+            fs::path src = argv[3];
+            RevImportData D{ { src / "tools" / "romimport" }, src / "tools" / "handlers" / "handlers" / "worldtour" };
+            std::vector<std::string> only;
+            for (int i = 5; i < argc; i++) only.push_back(argv[i]);
+            const fs::path h = src / "tools" / "handlers" / "handlers";
+            auto mv = wt_moves(R, h / "worldtour", h / "revenge", src / "tools" / "romimport" / "loadmaps",
+                               std::set<std::string>(only.begin(), only.end()));
+            if (!mv) fail("wtfolders: no World Tour or No Mercy ROM");
+            WtFoldersResult r = wt_folders(R, D, argv[4], only, &*mv);
+            for (auto& l : r.log) printf("%s\n", l.c_str());
+            printf("(worldtour: %zu folders)\n", r.made.size());
+        } else if (cmd == "wtroster" && argc == 4) {
+            // (worldtour 2026-12-01) ri_cli wtroster <roms> <out.txt>: World Tour's roster as ri_wtimport wt_roster reads it, a line
+            // a man (worldtour/game.py lines), for tools\romimport\native\wtfolders_check.py
+            auto rom = R.rom("worldtour");
+            if (!rom) fail("worldtour: not found");
+            std::string out;
+            auto opt = [](const std::optional<int>& v) { return v ? std::to_string(*v) : std::string("-"); };
+            for (const WtRecord& e : wt_roster(*rom)) {
+                std::string cs;
+                for (size_t i = 0; i < e.costumes.size(); i++) cs += strf(i ? ",%04X" : "%04X", e.costumes[i]);
+                out += e.sid + strf("\t%d\t%d\t%d\t0x%03X\t%d\t%d\t", e.number, e.group, e.row, e.code, e.cls, e.group == 5 ? 1 : 0) +
+                       e.name + "\t" + e.short_name + "\t" + opt(e.height) + "\t" + opt(e.weight) + "\t" + cs +
+                       strf("\t%d\t%.4f\n", e.scale_class, e.scale ? *e.scale : 0.0);
+            }
+            write_file(argv[3], out);
+            printf("worldtour: roster read\n");
+        } else if (cmd == "wtloads" && argc == 4) {
+            // (worldtour 2026-12-01) ri_cli wtloads <roms> <out.txt>: World Tour's own model build (ri_models wt_load) for
+            // every man of its roster, every costume: a line each -- code, costume, SHA-1 of the RAM after, of the calls
+            auto rom = R.rom("worldtour");
+            if (!rom) fail("worldtour: not found");
+            const RomFiles& F = *R.files("worldtour");
+            Bytes img = wt_match_image(*rom);
+            std::string out;
+            size_t n = 0;
+            for (const auto& r : aki97_roster(*rom, "worldtour")) {
+                uint32_t code = (uint32_t)(r.group << 8 | r.row), k = wt_costumes(img, code);
+                for (uint32_t c = 0; c < k; c++, n++) {
+                    WtLoad L = wt_load(img, F, code, c);
+                    std::string ct = wt_calls_text(L.calls);
+                    out += strf("%X %u %s %s\n", code, c, sha1_hex(L.ram).c_str(), sha1_hex((const uint8_t*)ct.data(), ct.size()).c_str());
+                }
+            }
+            write_file(argv[3], out);
+            printf("worldtour: %zu models\n", n);
+        } else if (cmd == "vpw64folders" && argc >= 5) {
+            // (vpw64 2026-12-03) ri_cli vpw64folders <roms> <source root> <out> [sid ...]
+            fs::path src = argv[3];
+            const fs::path h = src / "tools" / "handlers" / "handlers";
+            RevImportData D{ { src / "tools" / "romimport" }, h / "vpw64" };
+            std::vector<std::string> only;
+            for (int i = 5; i < argc; i++) only.push_back(argv[i]);
+            auto mv = vpw64_moves(R, h / "vpw64", h / "worldtour", h / "revenge", src / "tools" / "romimport" / "loadmaps",
+                                  std::set<std::string>(only.begin(), only.end()));
+            if (!mv) fail("vpw64folders: no VPW64 or No Mercy ROM");
+            WtFoldersResult r = vpw64_folders(R, D, argv[4], only, &*mv);
+            for (auto& l : r.log) printf("%s\n", l.c_str());
+            printf("(vpw64: %zu folders)\n", r.made.size());
+        } else if (cmd == "vpw64roster" && argc == 5) {
+            // (vpw64 2026-12-03) ri_cli vpw64roster <roms> <source root> <out.txt>
+            auto rom = R.rom("vpw64");
+            if (!rom) fail("vpw64: not found");
+            const fs::path al = fs::path(argv[3]) / "tools" / "handlers" / "handlers" / "vpw64" / "aliases.json";
+            std::string out;
+            auto opt = [](const std::optional<int>& v) { return v ? std::to_string(*v) : std::string("-"); };
+            for (const WtRecord& e : vpw64_roster(*rom, al)) {
+                std::string cs;
+                for (size_t i = 0; i < e.costumes.size(); i++) cs += strf(i ? ",%04X" : "%04X", e.costumes[i]);
+                out += e.sid + strf("\t%d\t%d\t%d\t%d\t%d\t0x%03X\t%d\t%d\t", e.number, e.rc, e.group, e.fed, e.row, e.code, e.cls, e.woman ? 1 : 0) +
+                       e.name + "\t" + e.short_name + "\t" + opt(e.height) + "\t" + opt(e.weight) + "\t" + cs +
+                       strf("\t%d\t%.4f\n", e.scale_class, e.scale ? *e.scale : 0.0);
+            }
+            write_file(argv[4], out);
+            printf("vpw64: roster read\n");
+        } else if (cmd == "vpw64loads" && argc == 4) {
+            // (vpw64 2026-12-03) ri_cli vpw64loads <roms> <out.txt>: all 99 x 4 = 396 VPW64 model builds
+            auto rom = R.rom("vpw64");
+            if (!rom) fail("vpw64: not found");
+            const RomFiles& F = *R.files("vpw64");
+            Bytes img = vpw64_match_image(*rom);
+            std::string out;
+            size_t n = 0;
+            for (const auto& r : aki97_roster(*rom, "vpw64")) {
+                uint32_t code = (uint32_t)(r.group << 8 | r.row);
+                for (uint32_t c = 0; c < 4; c++, n++) {
+                    WtLoad L = vpw64_load(img, F, code, c);
+                    std::string ct = wt_calls_text(L.calls);
+                    out += strf("%X %u %s %s\n", code, c, sha1_hex(L.ram).c_str(), sha1_hex((const uint8_t*)ct.data(), ct.size()).c_str());
+                }
+            }
+            write_file(argv[3], out);
+            printf("vpw64: %zu models\n", n);
+        } else if (cmd == "vpw2folders" && argc >= 5) {
+            // (vpw2 2026-12-03) ri_cli vpw2folders <roms> <source root> <out> [sid ...]
+            fs::path src = argv[3];
+            const fs::path h = src / "tools" / "handlers" / "handlers";
+            RevImportData D{ { src / "tools" / "romimport" }, h / "vpw2" };
+            std::vector<std::string> only;
+            for (int i = 5; i < argc; i++) only.push_back(argv[i]);
+            auto mv = vpw2_moves(R, h / "vpw2", src / "tools" / "romimport" / "loadmaps",
+                                 std::set<std::string>(only.begin(), only.end()));
+            if (!mv) fail("vpw2folders: no VPW2 or No Mercy ROM");
+            WtFoldersResult r = vpw2_folders(R, D, argv[4], only, &*mv);
+            for (auto& l : r.log) printf("%s\n", l.c_str());
+            printf("(vpw2: %zu folders)\n", r.made.size());
+        } else if (cmd == "vpw2roster" && argc == 5) {
+            // (vpw2 2026-12-03) ri_cli vpw2roster <roms> <source root> <out.txt>
+            auto rom = R.rom("vpw2");
+            if (!rom) fail("vpw2: not found");
+            const RomFiles& F = *R.files("vpw2");
+            const fs::path al = fs::path(argv[3]) / "tools" / "handlers" / "handlers" / "vpw2" / "aliases.json";
+            std::string out;
+            auto opt = [](const std::optional<int>& v) { return v ? std::to_string(*v) : std::string("-"); };
+            for (const Vpw2Record& e : vpw2_roster(*rom, F, al)) {
+                out += e.sid + strf("\t%d\t0x%04X\t%d\t", e.k, e.gid, e.group) + e.name + "\t" + e.short_name + "\t" +
+                       opt(e.height) + "\t" + opt(e.weight) + strf("\t0x%03X\t0x%03X\t%d,%d,%d,%d\t%d,%d,%d,%d\n",
+                       e.moves_file, e.abilities_file,
+                       e.body_types[0], e.body_types[1], e.body_types[2], e.body_types[3],
+                       e.skin_tones[0], e.skin_tones[1], e.skin_tones[2], e.skin_tones[3]);
+            }
+            write_file(argv[4], out);
+            printf("vpw2: roster read\n");
+        } else if (cmd == "vpw2loads" && argc == 4) {
+            // (vpw2 2026-12-03) ri_cli vpw2loads <roms> <out.txt>: all 98 x 4 = 392 VPW2 model builds
+            auto rom = R.rom("vpw2");
+            if (!rom) fail("vpw2: not found");
+            const RomFiles& F = *R.files("vpw2");
+            Bytes sel = vpw2_select_built(*rom, F);
+            std::string out;
+            size_t n = 0;
+            for (int k = 1; k <= 98; k++) {
+                uint32_t ptr = be32(sel, (0x8003FAB0 + 4 * k) & 0x7FFFFF);
+                uint32_t gid = be16(sel, ptr & 0x7FFFFF);
+                for (uint32_t c = 0; c < 4; c++, n++) {
+                    Bytes ram = vpw2_load(sel, F, gid, c);
+                    out += strf("%04X %u %s\n", gid, c, sha1_hex(ram).c_str());
+                }
+            }
+            write_file(argv[3], out);
+            printf("vpw2: %zu models\n", n);
         } else if (cmd == "image" && argc == 6) {
             write_file(argv[5], make_image(argv[4], argv[3], R));
         } else if (cmd == "jsonrt" && argc >= 5) {
@@ -275,7 +461,7 @@ int main(int argc, char** argv) {
                     Bytes t = read_file(de.path());
                     texts[de.path().filename().string()] = std::string(t.begin(), t.end());
                 }
-            Bytes mx = modextra_from_texts(load_hdrfill(P.data.parent_path() / "hdrfill.bin"), texts, sources_present(R));
+            Bytes mx = modextra_from_texts(load_hdrfill(P.data.parent_path() / "hdrfill.bin"), texts, sources_present(R) & SRC_MOD_EXTRAS);
             write_file(o / "modextra.bin", mx);
             made_reset();
             printf("modextra.bin %zu bytes, %zu headers\n", mx.size(), texts.size());

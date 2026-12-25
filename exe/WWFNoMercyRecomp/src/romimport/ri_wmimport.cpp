@@ -12,8 +12,10 @@ namespace ri {
 
 static constexpr uint32_t SCALE0 = 0x8005B138, SCALE_STRIDE = 0xC0;   // (wm2k_import.py: the whole-model scale per match slot)
 static constexpr uint32_t HAND_KINDS = 0x80041CC4;                    // (wm2000\game.py: a byte per looks build: the hands' kind)
-static constexpr int SKEL_WM_HANDS = 0x262, NM_PAL_SIZE = 0x200, LOOKS_BUILD = 0, BUILD_WOMAN = 7;
+static constexpr int SKEL_WM_HANDS = 0x262, NM_PAL_SIZE = 0x200, LOOKS_BUILD = 0, LOOKS_GLOVES = 16, BUILD_WOMAN = 7;
+static constexpr int WM_ID_MANKIND = 0x0202;
 
+// Reads a JSON file, keeping the order of its keys.
 static ojson load_json(const fs::path& p) { Bytes b = read_file(p); return ojson::parse(std::string(b.begin(), b.end())); }
 
 // ---- the rig's captures ---------------------------------------------------------------------------------------------------
@@ -69,6 +71,11 @@ static std::optional<std::array<double, 3>> head_tone(const Bytes& d, const Pool
     return std::array<double, 3>{ acc[0] / n, acc[1] / n, acc[2] / n };
 }
 
+// Builds a wrestler's four costume models in No Mercy's form from captures
+// made the WrestleMania 2000 way. Each costume gets No Mercy's hands in his
+// skin tone (a woman's kit for a woman under that game's rules); the source's
+// own hands are kept when the costume is gloved; a costume with no bare skin
+// takes its tone from his others. Palettes are padded to No Mercy's size.
 WmModel wm_like_model(const RomFiles& wmf, const RomFiles& nm, const std::vector<const WmCapture*>& caps,
                       const std::vector<const uint8_t*>& kinds, const WmRecord& e, const std::string& sid, bool wm_rules) {
     WmModel M;
@@ -89,14 +96,25 @@ WmModel wm_like_model(const RomFiles& wmf, const RomFiles& nm, const std::vector
         nmd[SKEL_WM_HANDS] = kinds[c][e.looks[c][0]];
         M.descs.push_back(nmd);
     }
-    // skinned(): nm_hands on each costume; one with no bare skin waits for the others' tone (and with none anywhere, his face's)
+    // skinned(): nm_hands on each costume; one with no bare skin waits for the others' tone (and with none anywhere, his face's).
+    // Keep source hands when the ROM's gloves byte is non-zero (WM2000 & Badd Blood), when a WM2000 woman wears gloves
+    // (Chyna: palm deep_skin < 0.85, avoiding false positives on Jacqueline/painted nails), or for WM2000 Mankind (Mr. Socko).
+    std::optional<std::array<double, 3>> fallback_own;
+    for (int c = 0; c < 4 && !fallback_own; c++) fallback_own = estimate_desc_skin(M.descs[c], M.pool, nm);
+    bool keep_hands[4] = {};
+    for (int c = 0; c < 4; c++) {
+        bool rom_gloved = e.looks[c].size() > (size_t)LOOKS_GLOVES && e.looks[c][LOOKS_GLOVES] != 0;
+        bool woman = wm_rules && e.looks[c][LOOKS_BUILD] == BUILD_WOMAN;
+        bool socko = wm_rules && e.id == WM_ID_MANKIND;
+        keep_hands[c] = rom_gloved || socko || (woman && palm_is_gloved(M.descs[c], M.pool, nm, fallback_own, 0.85));
+    }
     Skins skins;
     std::vector<Bytes> out(4);
     std::vector<int> later;
     // (the Badd Blood handler -- wm_rules false -- has neither: a man's hands always, and a costume with no skin to go by fails)
     auto kit = [&](int c) -> const HandKit& { return wm_rules && e.looks[c][LOOKS_BUILD] == BUILD_WOMAN ? woman_kit() : man_kit(); };
     for (int c = 0; c < 4; c++) {
-        try { out[c] = nm_hands(M.descs[c], M.pool, nm, skins, sid, kit(c)); }
+        try { out[c] = nm_hands(M.descs[c], M.pool, nm, skins, sid, kit(c), false, keep_hands[c]); }
         catch (const NoSkin&) { if (!wm_rules) throw; later.push_back(c); }
     }
     if (!later.empty() && !skins.tone.count(sid)) {
@@ -105,7 +123,7 @@ WmModel wm_like_model(const RomFiles& wmf, const RomFiles& nm, const std::vector
         if (!tone) fail("%s: no bare skin in any costume, nor in his face: say his tone in his fixes", sid.c_str());
         skins.tone[sid] = *tone;
     }
-    for (int c : later) out[c] = nm_hands(M.descs[c], M.pool, nm, skins, sid, kit(c));
+    for (int c : later) out[c] = nm_hands(M.descs[c], M.pool, nm, skins, sid, kit(c), false, keep_hands[c]);
     M.descs = fit_wrists(out, M.pool, nm);
     // the palettes the descriptors name, padded to No Mercy's palette size
     std::set<uint32_t> pals;
@@ -115,6 +133,7 @@ WmModel wm_like_model(const RomFiles& wmf, const RomFiles& nm, const std::vector
     return M;
 }
 
+// Builds a WrestleMania 2000 wrestler's models from his four captures.
 WmModel wm_build_model(Roms& R, const WmCaps& caps, const WmRecord& e, const std::string& sid) {
     Bytes main = wm_main_ram(*R.rom("wm2000"));
     const uint8_t* kinds = main.data() + (HAND_KINDS & 0x7FFFFF);      // (the ROM's table: each capture was checked to have it)
@@ -140,6 +159,8 @@ static const int APP_TO_LOOKS[38][2] = {
     { 0x21, 0x18 }, { 0x22, 0x1B }, { 0x0C, 0x1E }, { 0x0D, 0x1F }, { 0x11, 0x21 }, { 0x12, 0x22 }, { 0x13, 0x24 }, { 0x14, 0x25 },
     { 0x0F, 0x27 }, { 0x10, 0x28 }, { 0x15, 0x2A }, { 0x16, 0x2B }, { 0x17, 0x2D }, { 0x18, 0x2E }, { 0x19, 0x30 }, { 0x1A, 0x31 },
     { 0x1B, 0x32 }, { 0x0E, 0x33 }, { 0x23, 0x36 }, { 0x24, 0x37 }, { 0x0B, 0x39 }, { 0x25, 0x3C } };
+// One costume's looks values from the game's appearance bytes, put in the
+// looks file's order, with part numbers remapped when asked.
 static std::vector<int> looks_of_app(const uint8_t* app, bool remap) {
     std::vector<std::pair<int, int>> by_off;               // (looks offset, appearance byte), sorted by offset
     for (auto& p : APP_TO_LOOKS) by_off.push_back({ p[1], p[0] });
@@ -183,15 +204,20 @@ static std::vector<int> plain_looks(int body, int photo, int c) {
 // ---- revenge\body.py's size rules ---------------------------------------------------------------------------------------------
 static const int NM_BELT[] = { 0, 0, 1, 1, 2, 2, 3, 4, 1, 5, 1, 0, 2, 6, 6, 7, 7, 8, 9, 9, 9, 10, 1, 1 };   // 0x80048A48[body type]
 static const int NM_HAND_CLASS[] = { 0, 1, 1, 2, 3, 2, 4, 4, 4, 4, 4 };                                     // 0x80047FE8[belt]
+// The scale a size value gives.
 static double scale_of_size(int size) { return py_round(0.97 + size * 0.00047, 4); }
+// The scale No Mercy gives a height setting.
 static double nm_scale(int height) { int h = std::max(0, std::min(height, 35)); return py_round(0.97 + (h * 255 / 36) * 0.00047, 4); }
+// The size value (0..255) that gives a scale.
 static int nm_size_for_scale(double s) { return (int)std::max<long long>(0, std::min<long long>(255, py_round_int((s - 0.97) / 0.00047))); }
 
+// Converts Latin-1 text to UTF-8.
 static std::string latin1_utf8(const std::string& s) {
     std::string o;
     for (unsigned char c : s) { if (c < 0x80) o += (char)c; else { o += (char)(0xC0 | (c >> 6)); o += (char)(0x80 | (c & 0x3F)); } }
     return o;
 }
+// Bytes as lower-case hexadecimal text.
 static std::string hexs(const Bytes& b) { std::string s; for (uint8_t x : b) s += strf("%02x", x); return s; }
 
 // one()'s wrestler.json (before the theme, video and moveset parts: wm_wrestler_finish)
@@ -286,7 +312,10 @@ static ojson wm_wrestler_json(Roms& R, const Bytes& van, const std::map<int, std
     return w;
 }
 
+// The looks of each of a stock No Mercy wrestler's four costumes (the public
+// form of base_looks).
 std::vector<std::vector<int>> nm_base_looks(const Bytes& van, const RomFiles& nm, int ord) { return base_looks(van, nm, ord); }
+// Plain looks for a body type and photo (the public form of plain_looks).
 std::vector<int> nm_plain_looks(int body, int photo, int c) { return plain_looks(body, photo, c); }
 
 // ---- the collection -------------------------------------------------------------------------------------------------------

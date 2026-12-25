@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-19, the user: 'In the arcade entrances, the walking wrestlers jitter. The game doesn't slow down, but something about the frame timing makes them jitter.' The arcade's Royal Rumble at RAW IS WAR (STEVE AUSTIN, the CPU playing him): the first entrances, each man walking out on the stage and down the aisle under the game's own entrance cameras. Run at the real pace (no -Speed, -Lockstep or -DrawShots: those change how pictures are timed), with WCW_VIEW_TRACE / WCW_VIEW_TRACE_XF set by the runner to measure, picture by picture, what moment of the game each picture shows and where the parts are on the screen",
+  "about": "2026-11-19, play-test report: in the arcade entrances the walking wrestlers jittered -- no slowdown, a frame-timing fault. The arcade's Royal Rumble at RAW IS WAR (STEVE AUSTIN, the CPU playing him): the first entrances, each man walking out on the stage and down the aisle under the game's own entrance cameras. Run at the real pace (no -Speed, -Lockstep or -DrawShots: those change how pictures are timed), with WCW_VIEW_TRACE / WCW_VIEW_TRACE_XF set by the runner to measure, picture by picture, what moment of the game each picture shows and where the parts are on the screen",
   "match": "rumble",
   "wrestlers": [
     "STEVE AUSTIN"

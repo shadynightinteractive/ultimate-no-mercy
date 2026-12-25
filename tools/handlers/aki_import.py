@@ -17,13 +17,13 @@
                  (stand-ins with No Mercy's animations), as before.
   --moves-only   (2026-11-13, movelib2) only moves.json and wrestler.json's "about" of folders already in --out (the models
                  aren't made again)
-  --ports-universal (2026-11-14, revfix -- the user: the 24 built-in ports are made like the others, from the ROM by the same
+  --ports-universal (2026-11-14, revfix -- rule: the 24 built-in ports are made like the others, from the ROM by the same
                  logic, not from the old built-in data) the ported men as folders the way --all makes the never-ported ones:
                  Revenge's record, his captured costumes, his body type and size by the rule, the universal moveset (the
                  reference by weight, his own moves where it was left, his slam without the struggle), the Costume Change
                  photo, his theme in the folder; of his fixes (wrestlers\\<id>.json) only what is Revenge's -- PORT_KEEP below;
                  "id" his frozen string ID and "replaces" it (for the 0.84 game: the folder takes the built-in's place and
-                 number); his variants exactly Revenge's own four (the user, 2026-11-15: the second looks,
+                 number); his variants exactly Revenge's own four (rule 2026-11-15: the second looks,
                  wrestlers\\*_b.json, are not made)
   --refresh      (2026-11-14, revfix) the never-ported men's folders already in --out brought up to this handler: the photo from
                  Revenge's own Costume Change (handlers\\revenge\\fixes2.py), Revenge's theme in the folder (theme.py), his own
@@ -64,8 +64,19 @@ def main():
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--ports-universal", action="store_true")
     ap.add_argument("--records", default="", help="(movelib2) record changes from Revenge's move data: tool\\recdiff.py --damage's json")
+    # (revdive2, 2026-11-29) the folders as the importer of an older format made them: 1 lays handlers\revenge\
+    #  library_ids_format1.json (the rows library_ids.json had before revdive) over the frozen index (ri_revmoves.cpp's twin);
+    #  (revreview, 2026-11-29) 3 lays library_ids_format3.json (the rows before revreview: formats 2 and 3 made the same
+    #  folders) over it, and 1 those and format 1's
+    #  (revreview holds and pins, 2026-11-29) 4 lays library_ids_format4.json (the rows before the hold / pin carrier rule) over
+    #  it, and 3 / 1 those too
+    #  (stylefb, 2026-11-30) formats 1-5 have fixes2.own_slots take a move of his from any place of his list and nothing more;
+    #  6 (this one's) the style fallback (fixes2.own_slots: a move of his only where it fits, else the nearest man's by style)
+    ap.add_argument("--format", type=int, default=0, help="(revdive2) 1 / 3 / 4 / 5: the moves as the importer's format 1 / 3 / 4 / 5 made them")
     a = ap.parse_args()
-    lib = load_library(a.library)
+    global OWN_FORMAT
+    OWN_FORMAT = a.format or 6
+    lib = load_library(a.library, a.format)
     global REC_FROM_ROM
     REC_FROM_ROM = json.load(open(a.records)) if a.records else {}
     if a.moves_only: return moves_only(a, lib)
@@ -183,7 +194,7 @@ def main():
                 try:
                     # (2026-11-15, womenfix: a woman with No Mercy's women's hands and skin pictures -- skintone.WOMAN_KIT)
                     descs, pool = G.build_model({"key": sid, "costumes": [{"got": g} for g in gots]}, rep, woman=body == B.NM_WOMAN)
-                    # (romrender 2026-11-18, the user's decision A: rendered from his model by our renderer -- was a crop of
+                    # (romrender 2026-11-18, decision A: rendered from his model by our renderer -- was a crop of
                     #  Revenge's Costume Change screen, an emulator screenshot)
                     photo, photo_how = PH.photo_from_pool(descs[0], pool)
                 except Exception as ex:
@@ -230,9 +241,9 @@ def main():
             if descs: M.write(d, descs, pool)
             if slots:
                 mj = moves_json(sid, slots, ab, lib, f)
-                mj["slots"], own, left = F2.own_slots(mj["slots"], e["moveset_file"], ref)     # (2026-11-14, revfix)
+                mj["slots"], own, left, picks = F2.own_slots(mj["slots"], e["moveset_file"], ref, OWN_FORMAT, style_of(e, body == B.NM_WOMAN))     # (2026-11-14, revfix)
                 mj["slots"], slams = F2.no_struggle(mj["slots"], e["moveset_file"])
-                mj["about"] += OWN_ABOUT % (len(own), len(left)) + (SLAM_ABOUT % len(slams) if slams else "")
+                mj["about"] += own_about(own, left, picks) + (SLAM_ABOUT % len(slams) if slams else "")
                 mj["slots"], wp = F2.win_pose(mj["slots"])                    # (2026-11-15, revfix)
                 if wp: w["source"]["win_pose"] = WIN_WHY % wp
                 lbs = e["weight"] + 100 if e["weight"] is not None else None
@@ -278,10 +289,23 @@ ABOUT_REST = ("%s from WCW/nWo Revenge, imported by handlers\\aki_import.py (pro
 OWN_ABOUT = ("; 2026-11-14: %d slots that had kept the reference's move (The Rock's / Kane's) have his own Revenge move of the "
              "slot's kind instead, the No Mercy move whose animation is his byte for byte (handlers\\revenge\\fixes2.py); %d "
              "kept it: no move of his is of the slot's kind")
+# (stylefb, 2026-11-30: format 6) the slots step 3 / 4 gave a move -- fixes2.own_slots
+STYLE_ABOUT = ("; 2026-11-30: %d where no move of his fits have the move of the No Mercy man nearest his style there, %d taunt "
+               "slots no taunt of his fits the taunt most of those No Mercy men hold there, %d no such man fills No Mercy's "
+               "generic move (a created wrestler's special, or the commonest of the slot's kind) -- never a move only one No "
+               "Mercy man has, nor a man's special (fixes2.style_rank / specific / generic)")
+def own_about(own, left, picks):
+    """moves.json's words for own_slots' slots (OWN_ABOUT; format 6 and later STYLE_ABOUT too, when it gave any)"""
+    t = OWN_ABOUT % (len(own), len(left))
+    if picks: t += STYLE_ABOUT % tuple(sum(1 for p in picks if p[3] == h) for h in ("style", "common", "generic"))
+    return t
+def style_of(e, woman):
+    """(fixes2.style_group, his weight band) for fixes2.own_slots: Revenge's roster entry e, his No Mercy body a woman's"""
+    return F2.style_group(e["code"], woman), F2.band_of(e["weight"] + 100 if e["weight"] is not None else None, woman)
 SLAM_ABOUT = ("; %d strong grapple slots that had No Mercy's 960, the slam a man struggles through, play his own Revenge slam "
               "on the Back Body Flip (16250), a slam that ends -- his Revenge pair from the library (fixes2.no_struggle)")
 # (2026-11-14, revfix) What of a port's hand fixes stays when he is made the universal way: only what is Revenge's own.
-#   kept:  "extra" / "records" (Hollywood Hogan's leg drop: his Revenge drop, his finisher -- the user's), slot 157 of Jim
+#   kept:  "extra" / "records" (Hollywood Hogan's leg drop: his Revenge drop, his finisher -- as decided), slot 157 of Jim
 #          Neidhart (Revenge's own Boston Crab, No Mercy's 11750 byte for byte), "allies" (his Revenge faction), "stance"
 #          (Nash's big-man stand, Luger's), the skin choice (the project's, 0.35.12); "weight_class" is No Mercy's rule's
 #          now (2026-11-15: fixes2.nm_weight_class -- the mechanics are No Mercy's), The Giant's Andre class kept
@@ -298,7 +322,7 @@ def ports_universal(a, lib):
     only = [x for x in a.only.split(",") if x]
     by_code = {e["code"]: e for e in G.roster()}
     ids = json.load(open(os.path.join(DEV, "mod", "gen", "roster_ids.json"), encoding="utf-8"))
-    # (2026-11-15, the user: the ports get exactly Revenge's own variants -- the six second looks, "second_look_of", looks
+    # (2026-11-15, rule: the ports get exactly Revenge's own variants -- the six second looks, "second_look_of", looks
     #  Revenge doesn't give the man, are not made; their IDs stay frozen and the 0.84 game hides them: exe DROPPED_LOOKS)
     todo = [x for x in fx if (not only or x in only) and "second_look_of" not in fx[x]]
     report = []
@@ -328,10 +352,10 @@ def ports_universal(a, lib):
         cls = ab[2:5]
         packed, fell, bad = G.pack_plain(slots, ab, ref)
         mj = moves_json(sid, slots, ab, lib, uf)
-        mj["slots"], own, left = F2.own_slots(mj["slots"], e["moveset_file"], ref)
+        mj["slots"], own, left, picks = F2.own_slots(mj["slots"], e["moveset_file"], ref, OWN_FORMAT, style_of(e, False))
         mj["slots"], slams = F2.no_struggle(mj["slots"], e["moveset_file"])
         mj["slots"], wp = F2.win_pose(mj["slots"])
-        mj["about"] += OWN_ABOUT % (len(own), len(left)) + (SLAM_ABOUT % len(slams) if slams else "")
+        mj["about"] += own_about(own, left, picks) + (SLAM_ABOUT % len(slams) if slams else "")
         body, body_why = B.nm_body_type(e, e["body"])
         base_sid = f.get("second_look_of")
         number = int(f["legacy_game_id"], 16)
@@ -380,7 +404,7 @@ WIN_WHY = ("winning taunt (slot 235): %s was a turnbuckle taunt (No Mercy has it
            "he climbed an invisible corner; now his own standing taunt, %s (his slot 228's) (2026-11-15)")
 CLASS_WHY = ("abilities 2-4 %s: No Mercy's weight class for his Revenge weight (handlers\\revenge\\fixes2.py nm_weight_class: No "
              "Mercy's own men of that weight have it), not his reference's %s -- the engine's lifting, struggles and resisting "
-             "are No Mercy's for everyone (the user's rule, 2026-11-15)")
+             "are No Mercy's for everyone (project rule, 2026-11-15)")
 def refresh(a):
     """--refresh: each never-ported man's folder under <out>\\Revenge brought up to the handler (see the usage above)"""
     root = os.path.join(a.out, "Revenge")
@@ -404,10 +428,11 @@ def refresh(a):
             m = json.load(open(mp))
             ref = 4 if w.get("based_on") in ("0x0004", "kane") else 1
             if w.get("based_on") in ("0x0702", "stephanie_mcmahon"): ref = 51     # (2026-11-15, womenfix: a woman's reference)
-            m["slots"], own, left = F2.own_slots(m["slots"], e["moveset_file"], ref)
+            woman = w.get("source", {}).get("body", {}).get("nm_body_type") == 15
+            m["slots"], own, left, picks = F2.own_slots(m["slots"], e["moveset_file"], ref, OWN_FORMAT, style_of(e, woman))
             m["slots"], slams = F2.no_struggle(m["slots"], e["moveset_file"])
-            if own or slams or "; 2026-11-14:" not in m["about"]:   # (a second pass changes nothing: its words stay the first's)
-                m["about"] = m["about"].split("; 2026-11-14:")[0] + OWN_ABOUT % (len(own), len(left)) + (SLAM_ABOUT % len(slams) if slams else "")
+            if own or picks or slams or "; 2026-11-14:" not in m["about"]:   # (a second pass changes nothing: its words stay the first's)
+                m["about"] = m["about"].split("; 2026-11-14:")[0] + own_about(own, left, picks) + (SLAM_ABOUT % len(slams) if slams else "")
             if slams: line.append("%d struggle slams made his Revenge slam (%s)" % (len(slams), " ".join("%d:%s->%s" % x for x in slams)))
             # (2026-11-15, revfix: his winning taunt standing, not a turnbuckle one -- fixes2.win_pose)
             m["slots"], wpose = F2.win_pose(m["slots"])
@@ -449,7 +474,12 @@ def load_frozen_ids():
     if not os.path.exists(FROZEN_IDS): return {}
     return {k: v for k, v in json.load(open(FROZEN_IDS, encoding="utf-8")).items() if k != "about"}
 
-def load_library(path):
+FORMAT1_LIBRARY = os.path.join(HERE, "handlers", "revenge", "library_ids_format1.json")   # (revdive2: format 1's rows)
+FORMAT3_LIBRARY = os.path.join(HERE, "handlers", "revenge", "library_ids_format3.json")   # (revreview: formats 2-3's rows)
+FORMAT4_LIBRARY = os.path.join(HERE, "handlers", "revenge", "library_ids_format4.json")   # (revreview holds and pins: format 4's rows)
+OWN_FORMAT = 6                 # (fixes2.own_slots as the importer of this format runs it: --format, 0 this one's)
+
+def load_library(path, fmt=0):
     """string id -> {slot: library ID}, from the Revenge library's index (revlib.py), or {} if there is none -- with the
     frozen per-man index laid over it (newhome 2026-11-17, handlers\\revenge\\library_ids.json: the library IDs the
     installed folders play, for the library the game ships; a man there takes exactly his slots from it)"""
@@ -459,6 +489,15 @@ def load_library(path):
     if os.path.exists(FROZEN_LIBRARY):
         for sid, m in json.load(open(FROZEN_LIBRARY, encoding="utf-8")).items():
             if sid != "about": lib[sid] = {int(k): v for k, v in m["ids"].items()}
+    if fmt in (1, 3, 4) and os.path.exists(FORMAT4_LIBRARY):
+        for sid, m in json.load(open(FORMAT4_LIBRARY, encoding="utf-8")).items():
+            if sid != "about": lib.setdefault(sid, {}).update({int(k): v for k, v in m["ids"].items()})
+    if fmt in (1, 3) and os.path.exists(FORMAT3_LIBRARY):
+        for sid, m in json.load(open(FORMAT3_LIBRARY, encoding="utf-8")).items():
+            if sid != "about": lib.setdefault(sid, {}).update({int(k): v for k, v in m["ids"].items()})
+    if fmt == 1 and os.path.exists(FORMAT1_LIBRARY):
+        for sid, m in json.load(open(FORMAT1_LIBRARY, encoding="utf-8")).items():
+            if sid != "about": lib.setdefault(sid, {}).update({int(k): v for k, v in m["ids"].items()})
     return lib
 
 def moves_json(sid, slots, ab, lib, fx=None):

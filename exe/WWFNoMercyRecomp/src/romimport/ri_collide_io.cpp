@@ -122,6 +122,7 @@ std::vector<std::string> quoted(const std::string& s) {
     return out;
 }
 
+// Whether a character is white space, as C's isspace() has it.
 bool is_space(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'; }
 
 // One (\d+|0x[0-9A-Fa-f]+) at p, as the regular expression takes it before what must follow it (comma_next: a ',', else
@@ -189,6 +190,8 @@ std::vector<std::pair<long long, long long>> wmp_files(const std::string& wf) {
 const char* const GAME_NAMES[10] = {"RAW IS WAR", "NO MERCY", "SMACKDOWN", "KING OF THE RING", "SUMMERSLAM", "SURVIVOR SERIES",
                                     "ROYAL RUMBLE", "WRESTLEMANIA", "BACKLASH", "ARMAGEDDON"};
 
+// The first n items of a list, like Python's v[:n] (a negative n counts from
+// the end).
 std::vector<int> head_of(const std::vector<int>& v, int n) {   // v[:n]
     if (n < 0) n = std::max(0, int(v.size()) + n);
     return std::vector<int>(v.begin(), v.begin() + std::min<size_t>(v.size(), size_t(n)));
@@ -254,6 +257,8 @@ std::vector<ArenaInput> arena_list(const HeaderTexts& h, const Bytes& nomercy_ro
 Models::Models(const Bytes& pack, const std::string& wmport_files_h, FileOf nm_file)
     : pack_(pack), files_(wmp_files(wmport_files_h)), nm_file_(std::move(nm_file)) {}
 
+// A model file's bytes by ID: IDs from 0x5000 come from the mod's pack (cut
+// short at its end), lower ones from the game's ROM.
 Bytes Models::data(int id) const {
     if (id >= 0x5000) {
         // self.pack[o:o + n] (a slice: cut short at the pack's end)
@@ -268,6 +273,8 @@ Bytes Models::data(int id) const {
     return *d;
 }
 
+// The triangles of a list of model files, shifted by dz and optionally
+// limited to those above zmin. A file that is cut short stops the import.
 std::vector<Tri> Models::tris(const std::vector<int>& ids, int dz, std::optional<int> zmin) const {
     std::vector<Tri> out;
     for (int id : ids)
@@ -292,6 +299,8 @@ std::string key_of(const Models& M, const ArenaInput& a, const Bytes* py_source)
     return sha1_hex(all);
 }
 
+// Works out one arena's collision (walkable ground, walls and map) from its
+// stage set's and crowd's models.
 Collide collide_arena(const Models& M, const ArenaInput& a, const Bytes* py_source) {
     const std::vector<Tri> set_tris = M.tris(a.ids, a.dz, std::nullopt);
     const std::vector<Tri> crowd_tris = M.tris(a.crowd, 0, 300);
@@ -304,6 +313,8 @@ Collide collide_arena(const Models& M, const ArenaInput& a, const Bytes* py_sour
     return c;
 }
 
+// Works out the collision of every arcade arena whose source game is present;
+// an arena whose source isn't there gives an empty result.
 std::vector<Collide> collide_all(const Bytes& pack, const HeaderTexts& h, Roms& R, const Bytes* py_source) {
     auto rom = R.rom("nomercy");
     const RomFiles* files = R.files("nomercy");
@@ -323,8 +334,10 @@ std::vector<Collide> collide_all(const Bytes& pack, const HeaderTexts& h, Roms& 
 
 namespace {
 
+// A point as a two-element JSON list.
 ojson point_json(IPt p) { return ojson::array({p.first, p.second}); }   // (a tuple: a list)
 
+// A list of walls as JSON, each with its two ends and crash flag.
 ojson walls_json(const std::vector<Wall>& ws) {
     ojson out = ojson::array();
     for (const Wall& w : ws) {
@@ -337,11 +350,14 @@ ojson walls_json(const std::vector<Wall>& ws) {
     return out;
 }
 
+// Reads a point from a two-element JSON list of whole numbers; anything else
+// stops the import.
 IPt point_of(const ojson& j) {
     if (!j.is_array() || j.size() != 2 || !j[0].is_number_integer() || !j[1].is_number_integer()) fail("stagecollide result: a point isn't [x, z]");
     return {j[0].get<int>(), j[1].get<int>()};
 }
 
+// Reads a list of walls from JSON.
 std::vector<Wall> walls_of(const ojson& j) {
     if (!j.is_array()) fail("stagecollide result: walls aren't a list");
     std::vector<Wall> out;
@@ -389,6 +405,8 @@ std::string result_json(const Collide& c) {
     return py_dumps(d);
 }
 
+// Parses a collision result written as JSON (the reference tool's output)
+// back into a Collide, so the two can be compared.
 Collide parse_result_json(const std::string& text) {
     ojson d;
     try {

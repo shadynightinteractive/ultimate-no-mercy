@@ -13,7 +13,7 @@
   },
   "seconds": 75,
   "shots": 1.0,
-  "about": "2026-10-29, the user: a challenger in the arcade's Rumble -- HERE COMES A NEW CHALLENGER stayed up and the Rumble went on. Player 2's Start 30 s into the game (qa_p2 1800), the run ending with the banner up (the route's state in the dump: QA_STATE + 0x380..)",
+  "about": "2026-10-29, a play-test report: a challenger in the arcade's Rumble -- HERE COMES A NEW CHALLENGER stayed up and the Rumble went on. Player 2's Start 30 s into the game (qa_p2 1800), the run ending with the banner up (the route's state in the dump: QA_STATE + 0x380..)",
   "matches": 0,
   "expect": [
     {

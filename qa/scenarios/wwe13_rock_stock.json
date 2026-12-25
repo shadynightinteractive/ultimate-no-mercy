@@ -1,0 +1,66 @@
+{
+  "about": "wwe13 (2026-11-30): WWE '13's Titantrons and themes are options, never used automatically. After a first start with the WWE '13 disc, wrestlers\\No Mercy\\the_rock\\wwe13\\ holds titantron.bik and theme.ogg, and nothing is at his folder's top level. The same Royal Rumble as wwe13_rock_tron (THE ROCK on controller 1, STEVE AUSTIN the first CPU entrant; RAW IS WAR, Titantron screens live), nothing copied up: their entrances are No Mercy's own. The log must have no '[media] the_rock:' or '[media] steve_austin:' file line and no '[media] entrance of 0x0001' / '0x0002' line (a man with no files of his own: the game's own song and Titantron).",
+  "match": "rumble",
+  "wrestlers": [
+    "0x0001"
+  ],
+  "control": [
+    "pad1"
+  ],
+  "arena": "RAW IS WAR",
+  "options": {
+    "rumble_entrants": 4,
+    "rumble_interval": 10,
+    "qa_rr_first": 2,
+    "qa_rr_out": 4,
+    "titantron_screens": true,
+    "titantron_live": true
+  },
+  "matches": 1,
+  "seconds": 600,
+  "shots": 60,
+  "pads": [
+    "40.0 1 -leftx 1200",
+    "41.5 1 b 150",
+    "42.0 1 b 150",
+    "42.6 1 -lefty 1200",
+    "44.0 1 a 150",
+    "44.5 1 a 150",
+    "45.2 1 +rightx 1200",
+    "46.6 1 b 150",
+    "40.0 repeat 8"
+  ],
+  "expect": [
+    {
+      "name": "the entrances ran",
+      "when": "any",
+      "check": "mode == 0 and screen == 42 and entrance_step >= 1 and entrance_step <= 29"
+    },
+    {
+      "name": "the Rumble started",
+      "when": "any",
+      "check": "stage == 2 and mode == -2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "player 1 (slot 0) still on controller 1 after the bell -- the human path",
+      "when": "match",
+      "check": "s0_pad == 1 and match_frames > 120"
+    },
+    {
+      "name": "player 1 moved (more than 40 from the Rumble's first place, x -180 z 180)",
+      "when": "match",
+      "check": "abs(s0_x + 180.0) + abs(s0_z - 180.0) > 40"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z, s2_x, s2_y, s2_z)"
+    },
+    {
+      "name": "the Rumble was decided",
+      "when": "any",
+      "check": "match_state == 4"
+    }
+  ],
+  "shot_when": "$c.mode -eq 0 -and $c.screen -eq 42"
+}

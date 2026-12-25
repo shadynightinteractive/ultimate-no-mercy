@@ -42,6 +42,8 @@ std::string py_float_repr(double x) {
     return neg ? "-" + out : out;
 }
 
+// Appends a string as a JSON string literal the way Python's json module
+// writes it, escaping non-ASCII characters when "ascii" is set.
 static void put_string(std::string& o, const std::string& s, bool ascii) {
     o += '"';
     for (size_t i = 0; i < s.size();) {
@@ -75,6 +77,8 @@ static void put_string(std::string& o, const std::string& s, bool ascii) {
     o += '"';
 }
 
+// Appends a JSON value as Python's json.dumps would write it, with the same
+// separators, indentation and optional key sorting.
 static void dump(std::string& o, const ojson& v, const PyDump& h, int level) {
     const char* isep = h.item_sep ? h.item_sep : (h.indent >= 0 ? "," : ", ");
     auto newline = [&](int lv) { o += '\n'; o.append((size_t)(h.indent * lv), ' '); };
@@ -122,6 +126,8 @@ static void dump(std::string& o, const ojson& v, const PyDump& h, int level) {
     }
 }
 
+// A JSON value as text, byte for byte what Python's json.dumps gives with the
+// same options.
 std::string py_dumps(const ojson& v, const PyDump& how) {
     std::string o;
     dump(o, v, how, 0);

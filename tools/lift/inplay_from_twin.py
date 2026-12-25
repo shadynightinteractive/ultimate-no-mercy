@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The in-play twin check's results, as the data lift.py's notes are written from (2026-11-18, agent twinnotes).
+"""The in-play twin check's results, as the data lift.py's notes are written from (2026-11-18, work item twinnotes).
 
 The twin build (lift_twin.cpp, made by `lift.py twin` and the caller-twin harness) runs the game with each converted function
 compared against its translated original in real play. Each run leaves, beside its QA report:

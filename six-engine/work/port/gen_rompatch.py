@@ -2,7 +2,7 @@
 # loaded, so what the runtime recompiles live (mods' hooked functions) and DMAs (overlays) is the six-man game.
 #   gen_rompatch.py STOCK PORT_ROM OUT_H
 # ([portable 2026-11-15] The header holds the six-man words only. The stock word beside each was the ROM's own data, which
-#  nothing the game ships may hold (the user, 2026-11-14: "No game data shipped, rom(s) needed."): the program reads it from
+#  nothing the game ships may hold (project rule 2026-11-14: no game data shipped, ROMs needed): the program reads it from
 #  the player's ROM instead, and checks the ROM is the stock one with six_rom_stock_fnv, a hash of those words -- a number.)
 import sys
 a = open(sys.argv[1], 'rb').read(); b = open(sys.argv[2], 'rb').read()

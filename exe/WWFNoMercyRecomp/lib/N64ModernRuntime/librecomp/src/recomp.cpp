@@ -238,13 +238,25 @@ void recomp::check_all_stored_roms() {
     }
 }
 
+// [wcw] (starthang, 2026-11-29) A ROM taken for this run only (select_rom with store = false -- the standalone game, which finds
+// the player's own ROM where it is on every start): its checked bytes, kept as they were read, handed out from here instead of
+// from a copy written into the config folder. (That copy, wwf.nomercy.us.z64 beside the portable game, was the player's ROM a
+// second time in the game's folder, which the first start's importer then took for a new ROM of the player's.)
+static std::u8string held_game_id;
+static std::vector<uint8_t> held_rom;
+
 bool recomp::load_stored_rom(std::u8string& game_id) {
     auto find_it = game_roms.find(game_id);
 
     if (find_it == game_roms.end()) {
         return false;
     }
-    
+
+    if (!held_rom.empty() && held_game_id == game_id) {
+        recomp::set_rom_contents(std::vector<uint8_t>(held_rom));    // (a copy: the mods patch the ROM they are given)
+        return true;
+    }
+
     std::vector<uint8_t> stored_rom_data = read_file(config_path / find_it->second.stored_filename());
 
     if (!check_hash(stored_rom_data, find_it->second.rom_hash)) {
@@ -375,7 +387,7 @@ void byteswap_data(std::vector<uint8_t>& rom_data, size_t index_xor) {
     }
 }
 
-recomp::RomValidationError recomp::select_rom(const std::filesystem::path& rom_path, std::u8string& game_id) {
+recomp::RomValidationError recomp::select_rom(const std::filesystem::path& rom_path, std::u8string& game_id, bool store) {
     auto find_it = game_roms.find(game_id);
 
     if (find_it == game_roms.end()) {
@@ -422,6 +434,14 @@ recomp::RomValidationError recomp::select_rom(const std::filesystem::path& rom_p
             }
         }
     }
+
+    // [wcw] (starthang, 2026-11-29) for this run only: held, nothing written (load_stored_rom hands it out)
+    if (!store) {
+        held_game_id = game_id;
+        held_rom = std::move(rom_data);
+        return recomp::RomValidationError::Good;
+    }
+    held_rom.clear();
 
     // (2026-11-13, agent "perf": not written again when it was read from that very file -- the standalone game finds its
     //  stored copy first, so every start read 32 MB and wrote the same 32 MB back: a quarter of the main thread's
@@ -672,6 +692,11 @@ recomp::config::ConfigValueVariant recomp::mods::get_mod_config_value(size_t mod
 recomp::config::ConfigValueVariant recomp::mods::get_mod_config_value(const std::string &mod_id, const std::string &option_id) {
     std::lock_guard lock{ mod_context_mutex };
     return mod_context->get_mod_config_value(mod_id, option_id);
+}
+
+uint32_t recomp::mods::get_mod_section_address(const std::string &mod_id, size_t section_index) {
+    std::lock_guard lock{ mod_context_mutex };
+    return mod_context->get_mod_section_address(mod_id, section_index);
 }
 
 std::string recomp::mods::get_latest_game_mode_id() {

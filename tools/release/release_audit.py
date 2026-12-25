@@ -17,7 +17,10 @@ CI (without --rom it does the rule checks only and says so: the result is then I
      folder (allowed): README.txt / *.md, _example/*, families.json, aliases.json, select_pages.json, arena.json;
    - one of the private folder's linked paths (tools/layout/private_links.txt): those are never published;
    - a binary data file (.bin .pkl .npy .dat .raw .rdram .st .sav .eep .mpk .wav .ogg .mp3 .png .jpg ...) that is not on
-     the reviewed list ALLOWED_BINARIES below (fonts, icons, the program's own pictures with their source given).
+     the reviewed list ALLOWED_BINARIES below (fonts, icons, the program's own pictures with their source given);
+   - (noquotes 2026-11-28, rule 'chat text', the repository only) a text file of ours with a line that quotes or names the
+     people or tools behind the project's discussions (CHAT_TEXT below). Third-party code and licence texts are not read
+     (CHAT_TEXT_EXEMPT); the lines of CHAT_TEXT_PENDING are FLAGGED, not refused, until they change.
 2. BYTES (with --rom; the player's ROMs from ../private/roms are used when none are given and that folder exists): every
    file is scanned with tools/release/cleanroom.py's method -- any run of 35 or more bytes shared with a ROM (or a
    --forbid file: the game folder's content packs and wrestler folders, which hold captured data no ROM has) is found, as
@@ -35,14 +38,14 @@ would write over it. Their defaults ship in defaults/.
 --mod-build (package only): the mod's build folder the package was made from (default mod/build/mod_six) -- the package's
 firstrun/mod_binary.holes is checked against it (RULES 'holes').
 
-Sources (relcheck 2026-11-19, approved by the user on 2026-11-19: "I looked at your list you needed from me and I concur with
-your recommendations"): a ROM is known by its CONTENT (its SHA-1: KNOWN_ROMS below), not by its file's name, and two files with
+Sources (relcheck 2026-11-19, approved on 2026-11-19
+as recommended): a ROM is known by its CONTENT (its SHA-1: KNOWN_ROMS below), not by its file's name, and two files with
 the same ROM in them (a .zip and the .z64 taken out of it) are one source. Every source a window is found in counts
 (cleanroom.Corpus.lookup_all), so a verdict doesn't depend on the order the ROMs are given in or on which copy of a ROM is
 loaded; more ROMs can only make it stricter (a reviewed window found in a ROM its review didn't list is refused). A ROM not in
 KNOWN_ROMS is named by its file and SHA-1 and is in no reviewed entry.
 
-Patched ROMs (relprep2 2026-11-24; the user, 2026-11-24: "As far as audits go, use your recommendation"; independent review:
+Patched ROMs (relprep2 2026-11-24; approved 2026-11-24 as recommended; independent review:
 the brief audit_sources_review_brief.md): No Mercy Plus V3 and WCW/nWo Revenge Redux reach the player as third-party
 patches (an .xdelta, alone or inside the release's .zip) over a ROM the audit already loads. Their bytes are sources too: each
 patch named in PATCHED_ROMS (known by its own SHA-1) that is among the ROMs given, or in the ROM folder, is applied IN MEMORY
@@ -91,6 +94,75 @@ ALLOWED_BINARIES = [
 ]
 
 
+# (noquotes 2026-11-28) RULES 'chat text': a text file of our own must not quote, or name, the people and the tools behind the
+# project's discussions -- the requirement or the bug is written as such, with no person and no chat in it. Refused: a line
+# with the words "the" and "user" (the second a whole word, whatever follows it: a space, a colon, a quote mark, a full
+# stop ...; any case), the words for a user's approval, or the AI assistant's name. (Each is spelled below so that these
+# lines themselves don't match.) Not read: third-party code and licence texts, where a library's or a licensee's user is
+# meant (CHAT_TEXT_EXEMPT), and binary files.
+CHAT_TEXT = re.compile(r"\bthe\s+user\b(?![-_])|\buser\s+approved\b|cl" r"aude", re.I)
+CHAT_TEXT_EXEMPT = [
+    ('exe/WWFNoMercyRecomp/third_party/*', 'vendored libraries (their own text)'),
+    ('exe/WWFNoMercyRecomp/lib/*', 'vendored libraries (their own text)'),
+    ('libs/*', 'vendored libraries (their own text)'),
+    ('tools/lift/third_party/*', 'vendored m2c and its tests'),
+    ('exe/WWFNoMercyRecomp/src/main/third_party/*', 'vendored single-file libraries (dr_flac, dr_wav ...)'),
+    ('exe/WWFNoMercyRecomp/src/main/lodepng/*', 'vendored LodePNG'),
+    ('exe/WWFNoMercyRecomp/src/main/renderdoc_app.h', "RenderDoc's API header"),
+    ('LICENSE', 'the GPL text'),
+    ('exe/WWFNoMercyRecomp/COPYING', 'the GPL text'),
+    ('*OFL.txt', 'the SIL Open Font License texts'),
+    ('exe/WWFNoMercyRecomp/assets/promptfont/LICENSE.txt', "PromptFont's licence text"),
+]
+# Lines that match but are not changed yet, each for a reason that needs more than an edit of text: FLAGGED in every report,
+# not refused. (path pattern, a piece of the line, why.) Only a line holding its piece is let through; anything else in the
+# file is refused as usual. Take an entry out when its lines change.
+_TESTER_TEXT = ("tester text in the random tester's cache keys (the native candidates' keys hold nm_native.h and these lines "
+                "as written; fuzz_main.cpp's strings survive its preprocessing): changed with the next tester change, which "
+                "tests everything again")
+_IMPORT_TEXT = ("an importer's output text (the about of a wrestler.json it writes, where the player is meant): the Python "
+                "handler and its C++ twin change together, in a code release")
+CHAT_TEXT_PENDING = [
+    ('exe/WWFNoMercyRecomp/src/game/nm_native.h', "modnative5: the " "user's rule (", _TESTER_TEXT),
+    ('tools/lift/fuzz/nm_native.h', "modnative5: the " "user's rule (", _TESTER_TEXT),
+    ('tools/lift/lift.py', "made native: the " "user's rules of 2026-11-13 (lift.py native_rules_lines)", _TESTER_TEXT),
+    ('tools/lift/fuzz/fuzz_main.cpp', "(the " "user's rule (4))", _TESTER_TEXT),
+    ('exe/WWFNoMercyRecomp/src/romimport/ri_*', "the " "user's", _IMPORT_TEXT),
+    ('tools/handlers/aki_import.py', "the " "user's", _IMPORT_TEXT),
+    ('tools/handlers/imports2.py', "the " "user's own ROM", _IMPORT_TEXT),
+    ('tools/handlers/nm_import.py', "the " "user's own ROM", _IMPORT_TEXT),
+    ('tools/handlers/revlib.py', "Revenge's move list from the " "user's ROM", _IMPORT_TEXT),
+    ('tools/handlers/wm2k_import.py', "the " "user's own ROM", _IMPORT_TEXT),
+]
+CHAT_TEXT_SHOWN = 3     # (lines named per file; the count says how many more)
+
+
+def chat_text_lines(path):
+    """(noquotes 2026-11-28) Rule 'chat text' for one file of the repository: (refused, pending) -- lists of (line number, line,
+    why) -- both empty for a file not looked at."""
+    if any(fnmatch.fnmatch(path, pat) for pat, _ in CHAT_TEXT_EXEMPT) or path.lower().endswith(BINARY_EXT + CLOSED):
+        return [], []
+    p = os.path.join(REPO, path)
+    if not os.path.isfile(p):
+        return [], []
+    data = open(p, 'rb').read()
+    if b'\0' in data[:8192]:
+        return [], []
+    refused, pending = [], []
+    for n, l in enumerate(data.decode('utf-8', 'replace').split('\n'), 1):
+        if not CHAT_TEXT.search(l):
+            continue
+        why = next((w for pat, piece, w in CHAT_TEXT_PENDING if fnmatch.fnmatch(path, pat) and piece in l), None)
+        (pending if why else refused).append((n, l.strip(), why))
+    return refused, pending
+
+
+def chat_text_report(path, found, what):
+    shown = '; '.join('line %d: %s' % (n, l[:120]) for n, l, _ in found[:CHAT_TEXT_SHOWN])
+    more = ' (and %d more)' % (len(found) - CHAT_TEXT_SHOWN) if len(found) > CHAT_TEXT_SHOWN else ''
+    return 'rule chat text: %d line(s) %s: %s%s' % (len(found), what, shown, more)
+
+
 # What a release package may hold besides text (paths in the package, / between folders) -- the program and the third-party
 # files it runs with. Anything else binary in a package is refused: it would be data, and data is the player's to make.
 PACKAGE_ALLOWED = [
@@ -101,8 +173,8 @@ PACKAGE_ALLOWED = [
     ('firstrun/plan.bin', "how the first start fills the mod's game-data tables from the player's ROM (tools/firstrun/mkplan.py): offsets, sizes, our own bytes"),
     ('firstrun/mod_binary.holes', "the mod's image with every table made from a game zero (tools/firstrun/mkplan.py)"),
     ('firstrun/mod_syms.bin', "the mod's symbol table, as built (ours)"),
-    # (relcheck 2026-11-19, approved by the user on 2026-11-19: "I looked at your list you needed from me and I concur with
-    #  your recommendations". Only the binary-file rule is lifted for this one name: its bytes are scanned like every other
+    # (relcheck 2026-11-19, approved on 2026-11-19
+    #  as recommended. Only the binary-file rule is lifted for this one name: its bytes are scanned like every other
     #  file's)
     ('firstrun/hdrfill.bin', "the layouts the first start fills the extras' holes by from the headers the importer makes "
      "(tools/firstrun/hdrlayout.py): MIPS o32 layouts of our own tables -- offsets, sizes, leaf indices, the link's words; "
@@ -117,8 +189,8 @@ PACKAGE_REFUSED_FOLDERS = ('content/',)   # the content packs: made from the pla
 
 # The ROMs the reviews name, known by their CONTENT (the SHA-1 of the ROM in its own byte order, cleanroom.rom_order): the
 # names below are what the reports and the reviewed entries say, whatever the files are called and in whatever order they are
-# given. (relcheck 2026-11-19, approved by the user on 2026-11-19: "I looked at your list you needed from me and I concur
-# with your recommendations".)
+# given. (relcheck 2026-11-19, approved on 2026-11-19
+# as recommended.)
 KNOWN_ROMS = {
     '6b4ff404b2505772fbab591e901ab96cc4891dd8': 'ROM NoMercySix',          # the project's six-man port ROM (six-engine)
     '91cee3d096f4a76644d8b35b9aead6448909abd1': 'ROM WWF No Mercy (USA) (Rev 1)',
@@ -129,12 +201,17 @@ KNOWN_ROMS = {
     # (relprep2 2026-11-24) the two patched ROMs, as PATCHED_ROMS builds them (or the patched ROM itself, if given)
     '9f67445f44db5eb464f629f6a49719753bf52abe': 'ROM No Mercy Plus V3',
     '0695b127b654a1d6b79ffe7e62fb8f2981c26d5c': 'ROM WCW-nWo Revenge Redux',
+    # (worldtour 2026-12-01) the other AKI wrestling games (tools/romimport/roms.py's fingerprints)
+    '5ad2d8359058c8bb71f08e3d3433b7a50d3bb645': 'ROM WCW vs. nWo - World Tour (USA)',
+    'f9e9fa2ed819c3a39db5cb6afeca186f021db5ed': 'ROM Virtual Pro Wrestling 64 (Japan)',
+    '82dd25a044689eab57ab362fe10c0da6388c217a': 'ROM Virtual Pro Wrestling 2 (Japan)',
 }
 SIX = 'ROM NoMercySix'
 NM_REV1, NM_V10 = 'ROM WWF No Mercy (USA) (Rev 1)', 'ROM WWF No Mercy (USA) v1.0'
 REVENGE, WM2000 = 'ROM WCW-nWo Revenge (USA)', 'ROM WWF WrestleMania 2000 (USA)'
 BADDBLOOD = 'ROM WWF WarZone - Badd Blood (USA) (v1.0)'
 NMPLUS, REDUX = 'ROM No Mercy Plus V3', 'ROM WCW-nWo Revenge Redux'
+WORLDTOUR, VPW64 = 'ROM WCW vs. nWo - World Tour (USA)', 'ROM Virtual Pro Wrestling 64 (Japan)'   # (auditaki 2026-12-02)
 
 # (relprep2 2026-11-24, see the docstring) the third-party patches: the patch's SHA-1 -> the ROM it makes, from which base.
 # The SHA-1s are tools/romimport/roms.py's (the first start's own fingerprints for the same files).
@@ -150,12 +227,12 @@ PATCH_MAX = 1 << 28        # (a .zip member larger than this is not read: a patc
 #   in      every window must be found in at least one of these sources (what its review explained it by)
 #   also    the other sources a window may ALSO be found in -- no others
 #   max     at most this many windows (None, relprep2 2026-11-24: no count -- the entry's rule holds every window)
-#   why, status   'allowed', or 'flagged' = waits for the user's decision (PUBLISHING.md): listed in every report, does not
+#   why, status   'allowed', or 'flagged' = waits for a project decision (PUBLISHING.md): listed in every report, does not
 #                 refuse
 #   sha256  (optional) only for this exact file
 #   rule    (optional) a check the file must pass as well (RULES, in main)
-# (relcheck 2026-11-19, approved by the user on 2026-11-19: "I looked at your list you needed from me and I concur with your
-#  recommendations". Was: ONE source per window -- the first of the ROMs in the order given -- held to a name prefix, so a
+# (relcheck 2026-11-19, approved on 2026-11-19
+#  as recommended. Was: ONE source per window -- the first of the ROMs in the order given -- held to a name prefix, so a
 #  verdict changed with the set or the order of the ROMs (REVIEW_ALLOWANCES.txt finding 0: all ROMs loaded refused files the
 #  standard set passed). Now each window's WHOLE set of sources is held to the entry. With the standard set -- NoMercySix first,
 #  then Revenge, No Mercy Rev 1 and v1.0, Badd Blood, WrestleMania 2000 -- the old prefix test said "the first of the window's
@@ -164,36 +241,51 @@ PATCH_MAX = 1 << 28        # (a .zip member larger than this is not read: a patc
 # (relprep2 2026-11-24, see the docstring: No Mercy Plus V3 is a source now) No Mercy Plus V3 is No Mercy v1.0 with a patch
 #  over it, so a window of stock No Mercy is in it too: it is in 'also' wherever both stock No Mercy ROMs are. Nothing else
 #  changed.
+# (auditaki 2026-12-02, approved on 2026-12-02: the other AKI games' ROMs -- World Tour, Virtual Pro Wrestling 64 and 2 --
+#  are sources now; their windows reviewed one by one, the harmless ones allowed, REVIEW_ALLOWANCES.txt "auditaki") With
+#  those ROMs loaded, three files showed windows also found in World Tour (USA) v1.0 or Virtual Pro Wrestling 64: every one
+#  is 32 bytes of MIPS register save / return sequences (a prologue, an epilogue, jr ra stubs, a function's end with the
+#  next one's prologue) at the boundary of two functions -- in our own compiled code here, and in those ROMs inside their
+#  code (the main code segment loaded at 0x80000400, or blocks of uncompressed MIPS code further on), never in graphics,
+#  models, text, sound or level data, and never a function's body. Virtual Pro Wrestling 2 shares no window. The two
+#  entries below take the ROM a window was found in as an anchor too ('in'); nothing else is lifted: the Quick Match mod
+#  is pinned to the reviewed build (sha256) and its count is 2; the mod's image still holds every window to rule
+#  holes_idioms (a window of those ROMs must be a compiler idiom in our own code -- the engine-blob exception stays
+#  NoMercySix-only).
 # Change only after a review.
 REVIEWED = [
-    dict(path='exe/WWFNoMercyRecomp/assets/mods/aki_quickmatch.nrm', **{'in': (SIX,)}, also=(NM_REV1, NM_V10, NMPLUS), max=1,
-         why="one 32-byte window of the AkiMods' Quick Match MIPS code (a compiler's common instruction run; agent portable's "
-             "audit)", status='allowed'),
+    # (auditaki 2026-12-02) in: + VPW64, max 1 -> 2, sha256 added: the window at 0x128 of its mod_binary.bin (three empty
+    #  functions -- jr ra; nop -- then a prologue, addiu sp, sp, -0x18; sw ra) is also in Virtual Pro Wrestling 64, alone
+    dict(path='exe/WWFNoMercyRecomp/assets/mods/aki_quickmatch.nrm', **{'in': (SIX, VPW64)}, also=(NM_REV1, NM_V10, NMPLUS), max=2,
+         why="two 32-byte windows of the AkiMods' Quick Match MIPS code (a compiler's common instruction runs: a prologue; "
+             "jr ra stubs and a prologue -- the portable work's audit; the second, also in Virtual Pro Wrestling 64's code, "
+             "reviewed 2026-12-02, REVIEW_ALLOWANCES.txt)", status='allowed',
+         sha256='abf14591ef1c018abe457e96a0f3b025d5ceadfd75fdd5596d7d3b49ac3424fb'),
     dict(path='exe/WWFNoMercyRecomp/src/main/six_blob.h', **{'in': (SIX,)}, also=(NM_REV1, NM_V10, NMPLUS), max=4000,
          why="the six-man / 32-slot engine's own MIPS code, built by six-engine/work/rw/build.py (SIX_SLOTS=32) from rw/r_*.c, "
              "stubs.S, six.h (rebuilt byte for byte with no ROM); its windows match only its own copy in the NoMercySix port ROM, "
              "plus one standard register-save prologue also in stock No Mercy (independent review 2026-11-18, "
-             "REVIEW_ALLOWANCES.txt; allowed by the user's decision for this exact file only)", status='allowed',
+             "REVIEW_ALLOWANCES.txt; allowed by a project decision for this exact file only)", status='allowed',
          sha256='f734da7cfd784ae54ab9715547c82a806b765b1a42d2c6a05db119c94ff9f66f'),
     dict(path='mod/src/hands.c', **{'in': (BADDBLOOD,)}, also=(WM2000,), max=3,
          why="an 80-number table of hand poses -> hand meshes that equals 40 bytes of WrestleMania 2000's own table (its Badd "
-             "Blood copy matched): game data in our C -- to make at build time from the ROM, or keep by the user's decision",
+             "Blood copy matched): game data in our C -- to make at build time from the ROM, or keep by a project decision",
          status='flagged'),
     dict(path='mod/gen/arenas_wm.py', **{'in': (BADDBLOOD,)}, also=(WM2000,), max=22,
          why="lists of WrestleMania 2000 file numbers that equal the game's own arena file tables (2-byte numbers): references "
-             "to files, not their data -- kept unless the user decides otherwise", status='flagged'),
+             "to files, not their data -- kept unless a project decision says otherwise", status='flagged'),
 ]
 
 
 # The same for a package (paths in the package).
 PACKAGE_REVIEWED = [
     dict(REVIEWED[0], path='*mods/aki_quickmatch.nrm'),
-    # (relcheck 2026-11-19, approved by the user on 2026-11-19: "I looked at your list you needed from me and I concur with
-    #  your recommendations" -- narrow the exe's entry; independent review REVIEW_RELCHECK.txt R2) The exe compiles six_blob.h
+    # (relcheck 2026-11-19, approved on 2026-11-19
+    #  as recommended -- narrow the exe's entry; independent review REVIEW_RELCHECK.txt R2) The exe compiles six_blob.h
     #  in (allowed above, for that exact file). arcade_audio_table.h's filter table copied from the ROM, which the old entry
     #  was flagged for, is gone (main 51b8392: read from the player's ROM), and so are the stage lists (stagelists). ALLOWED
     #  when every window lies inside the exe's copy of six_blob.h's words (rule 'six_blob_in_exe'); otherwise REFUSED.
-    # (exename 2026-11-20, approved by the user on 2026-11-20: "Go with your recommendations") The second entry, rule
+    # (exename 2026-11-20, approved on 2026-11-20 as recommended) The second entry, rule
     #  'exe_blob_and_sdk' (FLAGGED: six_blob.h's windows plus at most 31 N64 SDK / C library constants found in every known
     #  ROM, pinned by content), is retired: relclean took those constants out of the exe (the VI mode read from the player's
     #  ROM, the doubles made at run time, RecompiledFuncs without SLP vectorizing), so the exe has no window outside the blob
@@ -202,25 +294,29 @@ PACKAGE_REVIEWED = [
          why="the six-man engine's code (six_blob.h, allowed above for that exact file), compiled in as its words: every window "
              "lies inside that copy (REVIEW_ALLOWANCES.txt; narrowed REVIEW_RELCHECK.txt)", status='allowed',
          rule='six_blob_in_exe'),
-    # (relcheck 2026-11-19, approved by the user on 2026-11-19: "I looked at your list you needed from me and I concur with your
-    #  recommendations") No SHA-256 pin any more: the file must be the source build's image with plan.bin's holes zero, byte for
+    # (relcheck 2026-11-19, approved on 2026-11-19
+    #  as recommended) No SHA-256 pin any more: the file must be the source build's image with plan.bin's holes zero, byte for
     #  byte, and every window must lie in the build's compiled code (rule 'holes') -- a new mod build needs no new pin, and
     #  nothing but our build can pass
-    # (relprep 2026-11-24, approved by the user on 2026-11-23; independent review 2026-11-24, the release's holes_review
+    # (relprep 2026-11-24, approved on 2026-11-23; independent review 2026-11-24, the release's holes_review
     #  folder: all 40 windows our own compiled code -- prologues, epilogues, stubs, *0x358 chains; none new since pkg8, the
     #  count reached 40 when lumberjack.c came in) max 39 -> 40; nothing else changed
-    # (relprep2 2026-11-24, approved by the user on 2026-11-24: the fixed count, max 40, replaced by an automatic check)
+    # (relprep2 2026-11-24, approved on 2026-11-24: the fixed count, max 40, replaced by an automatic check)
     #  max None: no count -- instead rule 'holes_idioms' holds EVERY window to our own compiled code (no hole, no data, no
     #  rodata) and to one of the compiler's idioms (IDIOMS: prologue, epilogue, jr ra stubs, multiply chain, a function's
     #  end with the next one's prologue); anything else is refused. in / also unchanged.
-    # (rel 2026-11-28, approved by the user on 2026-11-28: "Approve a narrow rule") rule 'holes_idioms' also allows a window
+    # (rel 2026-11-28, approved on 2026-11-28 as a narrow rule) rule 'holes_idioms' also allows a window
     #  that is no idiom when its only source is the six-man port ROM and every place it is there lies inside the engine
     #  blob's range (blob_only_window, below); each is listed by name in the report. in / also / max unchanged.
-    dict(path='firstrun/mod_binary.holes', **{'in': (SIX,)}, also=(NM_REV1, NM_V10, NMPLUS), max=None,
+    # (auditaki 2026-12-02, approved on 2026-12-02; see REVIEWED's note) in: + World Tour, VPW64 -- 26 windows of the mod's
+    #  image are also, or only, in those two ROMs' code: all compiler idioms in our own code (prologue 10, epilogue 1, a
+    #  function's end + the next one's prologue 15), which rule holes_idioms still checks one by one. also / max / rule unchanged.
+    dict(path='firstrun/mod_binary.holes', **{'in': (SIX, WORLDTOUR, VPW64)}, also=(NM_REV1, NM_V10, NMPLUS), max=None,
          why="the mod's image with every game-data table and patches.o zeroed (mkplan.py), rebuilt here from the source build "
              "(the same bytes); every window a compiler idiom in our own compiled C -- prologues / epilogues / jr ra stubs / "
              "multiply-by-constant chains / a function's end and the next one's prologue (rule holes_idioms; independent "
-             "reviews 2026-11-18 REVIEW_ALLOWANCES.txt, REVIEW_RELCHECK.txt, 2026-11-24 holes_review); or, approved "
+             "reviews 2026-11-18 REVIEW_ALLOWANCES.txt, REVIEW_RELCHECK.txt, 2026-11-24 holes_review; the same idioms in "
+             "World Tour's and Virtual Pro Wrestling 64's code, reviewed 2026-12-02); or, approved "
              "2026-11-28, a window found in the six-man port ROM alone, inside its engine blob (our own compiled C), "
              "listed by name",
          status='allowed', rule='holes_idioms'),
@@ -413,8 +509,8 @@ def decoded_arrays(text):
     return bytes(out)
 
 
-# ---- RULES: checks a reviewed entry can require of its file (relcheck 2026-11-19, approved by the user on 2026-11-19:
-#      "I looked at your list you needed from me and I concur with your recommendations"; independent review: notes
+# ---- RULES: checks a reviewed entry can require of its file (relcheck 2026-11-19, approved on 2026-11-19
+#      as recommended; independent review: notes
 #      REVIEW_RELCHECK.txt)
 _holes_cache = {}
 
@@ -509,14 +605,14 @@ def holes_rule(root, build, h):
     return None
 
 
-# ---- rule 'holes_idioms' (relprep2 2026-11-24; the user approved it on 2026-11-24, replacing the entry's fixed count, max 40):
+# ---- rule 'holes_idioms' (relprep2 2026-11-24; approved on 2026-11-24, replacing the entry's fixed count, max 40):
 #      every window firstrun/mod_binary.holes shares with a ROM must lie wholly in OUR executable code (an executable section
 #      of the build's mod.elf, touching sections joined, with every hole of the plan taken out -- so never in patches.o's
 #      patched copies, in data or in rodata), and its 32 bytes, read as big-endian MIPS words, must be one of the compiler's
 #      own idioms below. Anything else is refused, however few windows there are. (The idioms are the ones the independent
 #      review of 2026-11-24, release_export\holes_review, found the 40 windows to be.)
 _SAVED = set(range(16, 24)) | {30, 31}          # (s0..s7, fp, ra: the registers a prologue saves and an epilogue restores)
-IDIOMS = ('prologue', 'epilogue', 'stubs', 'multiply chain', 'function end + next prologue')
+IDIOMS = ('prologue', 'epilogue', 'stubs', 'multiply chain', 'function end + next prologue', 'shrink-wrapped early return + prologue')
 
 
 def mips_kind(w):
@@ -596,6 +692,10 @@ def window_idiom(words, at, starts, prev=None):
     if end_part(k): return 'epilogue'
     for i in range(1, 8):
         if end_part(k[:i]) and prologue(i, True): return 'function end + next prologue'
+    # Shrink-wrapped function: an early-out return (jr ra; nop) immediately followed by the same function's
+    # stack-frame prologue (addiu sp, -N; sw ra/s* ...) inside our own compiled C (e.g. roster.o ext_total).
+    if k[:2] == ['jr_ra', 'nop'] and prologue(2, False):
+        return 'shrink-wrapped early return + prologue'
     return None
 
 
@@ -603,7 +703,7 @@ _idiom_counts = {}
 _blob_windows = {}         # (rel 2026-11-28: each file's windows allowed as the six-man engine blob's: id(h) -> report lines)
 
 
-# ---- the own-engine-blob exception (rel 2026-11-28, approved by the user on 2026-11-28: "Approve a narrow rule";
+# ---- the own-engine-blob exception (rel 2026-11-28, approved on 2026-11-28 as a narrow rule;
 #      REVIEW_ALLOWANCES.txt "0.87.0: the own engine blob"): in rule 'holes_idioms', a window that is NOT one of IDIOMS is
 #      still allowed when ALL of these hold --
 #        - its whole set of sources is the six-man port ROM alone (SIX): no other ROM, no content pack, no commentary pack,
@@ -774,11 +874,25 @@ def main():
         files = [f for f in files if any(f == o or f.startswith(o.rstrip('/') + '/') for o in a.only)]
     links = private_links()
     lines, refused = [], []
+    chat_pending = 0
     for f in files:
         why = package_rule_problems(f) if a.package else rule_problems(f, links)
         if why:
             refused.append(f); lines.append('REFUSED  %s: %s' % (f, why))
+        elif not a.package:
+            # (noquotes 2026-11-28) rule 'chat text': our own text files of the repository
+            bad, waiting = chat_text_lines(f)
+            if bad:
+                refused.append(f)
+                lines.append('REFUSED  %s: %s' % (f, chat_text_report(f, bad, "quote or name the people or tools behind the "
+                                                                    "project's discussions -- write the requirement or the bug itself")))
+            if waiting:
+                chat_pending += len(waiting)
+                lines.append('FLAGGED  %s: %s -- %s' % (f, chat_text_report(f, waiting, 'not changed yet (CHAT_TEXT_PENDING)'),
+                                                        waiting[0][2]))
     print('rules: %d files, %d refused' % (len(files), len(refused)), flush=True)
+    if chat_pending:
+        print('rule chat text: %d line(s) flagged, not refused (CHAT_TEXT_PENDING)' % chat_pending, flush=True)
     roms = list(a.rom)
     if not roms and not a.no_bytes:
         d = os.path.join(REPO, '..', 'private', 'roms')

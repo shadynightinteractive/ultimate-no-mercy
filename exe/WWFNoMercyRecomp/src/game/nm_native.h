@@ -1,4 +1,4 @@
-// nm_native.h: the mod's C compiled for the PC, reaching game memory only through lift_mem.h (scratch/agents/modnative1,
+// nm_native.h: the mod's C compiled for the PC, reaching game memory only through lift_mem.h (scratch/work/modnative1,
 // 2026-11-12).
 //
 // The mod's C was written for the N64, where a pointer is a 32-bit address in game memory. On the PC game memory is the
@@ -32,7 +32,7 @@ template <class T> struct NSize { static constexpr u32 value = sizeof(T); };
 template <> struct NSize<void> { static constexpr u32 value = 1; };
 template <class T> struct NSize<NPtr<T>> { static constexpr u32 value = 4; };
 
-// ---- The N64's integer division (2026-11-13, scratch/agents/modnative3) ----
+// ---- The N64's integer division (2026-11-13, scratch/work/modnative3) ----
 // The mod's compiler puts no check after a div or divu (no teq, no break), so on the N64 a division by zero goes on: the
 // quotient is -1 (1 for a negative number; all ones unsigned) and the remainder the number itself, and the most negative
 // number by -1 gives itself and 0. On the PC C++'s / and % stop the program there instead (emit_char's `(8u << 10) / cw` with
@@ -191,7 +191,7 @@ u32 lift_mod_address(int section, u32 offset);
 template <class T> struct LiftSize<NPtr<T>> { static constexpr u32 value = 4; };
 
 // A global of the mod's that other code can see (its address is taken, or game code names it): it stays at its N64 address
-// for the proof, as a view (scratch/agents/modglue's rule: only private data moves to the PC). NVar<T> for a scalar, NArr<T>
+// for the proof, as a view (scratch/work/modglue's rule: only private data moves to the PC). NVar<T> for a scalar, NArr<T>
 // for an array (decays to an NPtr, as an array does in C).
 template <class T> struct NVar : NRef<T> {
     explicit NVar(u32 address) : NRef<T>(address) {}

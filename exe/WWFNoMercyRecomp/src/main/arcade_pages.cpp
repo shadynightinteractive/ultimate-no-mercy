@@ -1,18 +1,18 @@
-// [arcade] The Superstar Select's pages from a file: <program folder>\select_pages.json (the user, 2026-10-30:
-// "any number of pages ... the number of wrestlers on each page modifiable ... the game should not break").
+// [arcade] The Superstar Select's pages from a file: <program folder>\select_pages.json (requirement 2026-10-30:
+// any number of pages, the number of wrestlers on each page changeable, and the game must not break).
 // Read here once, checked, and handed to the mod as a small "pages pack" (roster.c lays the select out from it;
 // without the file, or with nothing good in it, the game's own pages as before). The pack, bytes:
 //   'P' 'G' 1 <pages>  <flags: 1 = hide the Superstars the pages leave out>  0 0 0
 //   then each page: name[16] (NUL-padded, at most 15 letters)  <flags: 1 = not in the Rumble's random draw>
 //                   <count 0..9>  count x ID (big-endian u16)
-// A page of more than nine goes on over pages of its own ("NAME 2", ...); at most 32 pages (the select's page
-// list keeps a page in five bits); a Superstar twice: the first place only. Superstars by string ID ("the_rock", a folder's
+// A page of more than nine goes on over pages of its own ("NAME 2", ...); at most 128 pages (the pack header keeps the
+// count in a byte, and the mod's ring_layout slides a 32-page window across all of them); a Superstar twice: the first place only. Superstars by string ID ("the_rock", a folder's
 // name; caw_1 .. caw_18 the Create-a-Wrestler boxes), or number ("0x0105"); a name ("THE ROCK", the story roster:
 // <program folder>\stories\_roster.json) is still read for older files (startup 2026-11-19: the game's own file uses IDs). What's wrong is said in the
 // log ([pages] ...) and left out; the mod still checks every ID against the roster as it is.
 // (startup 2026-11-19) Or both a string ID and a game number, {"id": "aki_man", "game_number": "0x0379"}: by the number when
-// that wrestler is aki_man, else by the string ID (the user: references fall back to the string ID; arcade_roster.h).
-// (2026-11-19, roster -- the user: the game's own wrestlers, then ALL the Revenge imports together, then the WrestleMania
+// that wrestler is aki_man, else by the string ID (decision: references fall back to the string ID; arcade_roster.h).
+// (2026-11-19, roster -- the order: the game's own wrestlers, then ALL the Revenge imports together, then the WrestleMania
 // 2000 imports, then everything else) An entry {"game": "WCW/nWo Revenge"} is every folder wrestler imported from that game
 // -- his wrestler.json "source": {"game": ...}, the name compared without regard to capitals -- in folder order, each one
 // not on a page before; with nobody from it (its ROM not there), nothing. Whoever no page names (Vader, Goldust, other mods'
@@ -44,21 +44,27 @@ Roster load_roster(const std::filesystem::path& path, std::string& err);
 }
 #ifndef ARCADE_PAGES_TEST
 void arcade_wrestlers_each_source(const std::function<void(const std::string&, int)>& use);   // (arcade_wrestlers.cpp)
+int64_t arcade_wrestler_source_order_by_id_native(uint32_t id);
 #else
+// A stand-in used when this file is built on its own, with no wrestler
+// folders to list.
 static void arcade_wrestlers_each_source(const std::function<void(const std::string&, int)>&) {}   // (built alone: no folder wrestlers)
+static int64_t arcade_wrestler_source_order_by_id_native(uint32_t) { return INT64_MAX; }
 #endif
 
 namespace {
 
 using json = nlohmann::ordered_json;
 
-constexpr int MAX_PAGES = 32, PER_PAGE = 9, NAME_LEN = 15;
+constexpr int MAX_PAGES = 128, PER_PAGE = 9, NAME_LEN = 15;
 
+// A copy of a string with ASCII letters in upper case.
 std::string upper(const std::string& s) {
     std::string o;
     for (char c : s) o += (c >= 'a' && c <= 'z') ? (char)(c - 32) : c;
     return o;
 }
+// A copy of a string without leading and trailing spaces and tabs.
 std::string trim(const std::string& s) {
     size_t a = 0, b = s.size();
     while (a < b && (s[a] == ' ' || s[a] == '\t')) a++;
@@ -83,7 +89,7 @@ struct Page { std::string name; uint8_t flags = 0; std::vector<uint16_t> ids; };
 // a Superstar: a name of the roster, "0x...", or a number -> his ID (0: none)
 int who(const json& w, const arcade_stories::Roster& R, std::string& why) {
     // (startup 2026-11-19) Both his string ID and his game number, {"id": "aki_man", "game_number": "0x0379"}: by the number
-    // when that wrestler is aki_man, else by the string ID -- the user's fallback (arcade_roster.h resolve_ref). Never by the
+    // when that wrestler is aki_man, else by the string ID -- the decided fallback (arcade_roster.h resolve_ref). Never by the
     // name on screen. What the fallback did is in the log.
     if (w.is_object()) {
         int number = 0;
@@ -130,7 +136,7 @@ int who(const json& w, const arcade_stories::Roster& R, std::string& why) {
             if (k >= 1 && k <= 18 && l == "caw_" + std::to_string(k)) return 0xA00 + k;
         }
     }
-    // LEGACY (startup 2026-11-19, the user: references by folder / string ID, never the name on screen): the names below and
+    // LEGACY (startup 2026-11-19, decision: references by folder / string ID, never the name on screen): the names below and
     // the roster's names are still read, so a player's old select_pages.json keeps working; the game's own file names
     // everyone by string ID (undertaker_1999, chris_benoit, caw_1 ...).
     std::string u = upper(s);
@@ -148,7 +154,12 @@ int who(const json& w, const arcade_stories::Roster& R, std::string& why) {
     return 0;
 }
 
-std::vector<uint8_t> build(const std::filesystem::path& file, const std::filesystem::path& roster_file) {
+// Builds the packed select-screen pages from select_pages.json and the roster
+// file. An unreadable or malformed file, or one with nobody on any page,
+// gives an empty result, and the game then uses its own pages.
+std::vector<uint8_t> build(const std::filesystem::path& file, const std::filesystem::path& roster_file,
+                           std::vector<std::string>* out_groups = nullptr) {
+    if (out_groups) out_groups->clear();
     std::ifstream in(file, std::ios::binary);
     if (!in) return {};
     std::stringstream ss;
@@ -171,17 +182,23 @@ std::vector<uint8_t> build(const std::filesystem::path& file, const std::filesys
         else if (u != "APPEND") fprintf(stderr, "[pages] \"unlisted\": %s isn't \"append\" or \"hide\" -- append\n", j["unlisted"].dump().c_str());
     }
     std::vector<Page> pages;
+    std::vector<std::string> page_groups;
     std::set<int> seen;
     int n = 0;
     for (const json& p : j["pages"]) {
         n++;
         if (!p.is_object()) { fprintf(stderr, "[pages] page %d isn't {\"name\": ..., \"wrestlers\": [...]}: left out\n", n); continue; }
         std::string name = page_name(p.contains("name") && p["name"].is_string() ? p["name"].get<std::string>() : "PAGE " + std::to_string(n));
+        std::string explicit_group;
+        if (p.contains("group") && p["group"].is_string()) explicit_group = trim(p["group"].get<std::string>());
+        else if (p.contains("pack") && p["pack"].is_string()) explicit_group = trim(p["pack"].get<std::string>());
         uint8_t pf = (p.contains("rumble") && p["rumble"].is_boolean() && !p["rumble"].get<bool>()) ? 1 : 0;
         std::vector<uint16_t> ids;
+        bool has_game_directive = false;
         if (p.contains("wrestlers") && p["wrestlers"].is_array()) {
             for (const json& w : p["wrestlers"]) {
                 if (w.is_object() && w.contains("game") && w["game"].is_string()) {   // (2026-11-19, roster: a game's imports)
+                    has_game_directive = true;
                     const std::string game = upper(trim(w["game"].get<std::string>()));
                     int got = 0;
                     arcade_wrestlers_each_source([&](const std::string& from, int id) {
@@ -199,6 +216,12 @@ std::vector<uint8_t> build(const std::filesystem::path& file, const std::filesys
             }
         } else fprintf(stderr, "[pages] \"%s\": no \"wrestlers\" list\n", name.c_str());
         if (ids.empty()) { fprintf(stderr, "[pages] \"%s\": nobody on it: left out\n", name.c_str()); continue; }
+        // Item 9: Interleave built-in ports & folder imports on source-game pages in authentic select-screen order.
+        if (has_game_directive) {
+            std::stable_sort(ids.begin(), ids.end(), [](uint16_t a, uint16_t b) {
+                return arcade_wrestler_source_order_by_id_native(a) < arcade_wrestler_source_order_by_id_native(b);
+            });
+        }
         for (size_t k = 0; k < ids.size(); k += PER_PAGE) {   // (more than nine: the rest on pages of their own)
             Page pg;
             // (romsets 2026-11-24) the pages after a group's first marked as its own (0x80, the mod's PAGE_CONT): the mod flows the
@@ -211,11 +234,13 @@ std::vector<uint8_t> build(const std::filesystem::path& file, const std::filesys
             }
             pg.ids.assign(ids.begin() + k, ids.begin() + std::min(ids.size(), k + PER_PAGE));
             pages.push_back(pg);
+            page_groups.push_back(explicit_group);
         }
     }
     if ((int)pages.size() > MAX_PAGES) {
         fprintf(stderr, "[pages] %d pages: the select takes %d -- the rest left out\n", (int)pages.size(), MAX_PAGES);
         pages.resize(MAX_PAGES);
+        page_groups.resize(MAX_PAGES);
     }
     if (pages.empty()) { fprintf(stderr, "[pages] select_pages.json: no page with anyone on it -- the game's own pages\n"); return {}; }
     std::vector<uint8_t> b = { 'P', 'G', 1, (uint8_t)pages.size(), flags, 0, 0, 0 };
@@ -227,12 +252,14 @@ std::vector<uint8_t> build(const std::filesystem::path& file, const std::filesys
     }
     fprintf(stderr, "[pages] select_pages.json: %d pages, %d Superstars%s\n", (int)pages.size(), (int)seen.size(),
             (flags & 1) ? " (the rest hidden)" : "");
+    if (out_groups) *out_groups = std::move(page_groups);
     return b;
 }
 
 #ifndef ARCADE_PAGES_TEST
 std::mutex pages_mutex;
 std::vector<uint8_t> pack;
+std::vector<std::string> g_page_groups;
 bool loaded = false;
 
 // recomp_arcade_pages(dst, maxlen) -> the pages pack's size (copied to dst); 0: no file, nothing good in it, or too big
@@ -242,7 +269,7 @@ void pages_get(uint8_t* rdram, recomp_context* ctx) {
     std::lock_guard<std::mutex> lock(pages_mutex);
     if (!loaded) {
         auto dir = arcade::program_folder();
-        pack = build(dir / "select_pages.json", dir / "stories" / "_roster.json");
+        pack = build(dir / "select_pages.json", dir / "stories" / "_roster.json", &g_page_groups);
         loaded = true;
     }
     if (pack.empty() || (int)pack.size() > maxlen) { _return(ctx, 0); return; }
@@ -255,6 +282,33 @@ void pages_get(uint8_t* rdram, recomp_context* ctx) {
 } // namespace
 
 #ifndef ARCADE_PAGES_TEST
+// Copies the packed pages (built on first use) to dst. Returns the size, or 0
+// when there are none or they don't fit.
+int32_t arcade_pages_pack_native(uint8_t* dst, int32_t maxlen) {
+    std::lock_guard<std::mutex> lock(pages_mutex);
+    if (!loaded) {
+        auto dir = arcade::program_folder();
+        pack = build(dir / "select_pages.json", dir / "stories" / "_roster.json", &g_page_groups);
+        loaded = true;
+    }
+    if (pack.empty() || static_cast<int32_t>(pack.size()) > maxlen) return 0;
+    if (dst) std::memcpy(dst, pack.data(), pack.size());
+    return static_cast<int32_t>(pack.size());
+}
+
+// Optional explicit "group"/"pack" override from select_pages.json for page index `page_idx` ("" if none).
+const char* arcade_pages_group_native(int32_t page_idx) {
+    std::lock_guard<std::mutex> lock(pages_mutex);
+    if (!loaded) {
+        auto dir = arcade::program_folder();
+        pack = build(dir / "select_pages.json", dir / "stories" / "_roster.json", &g_page_groups);
+        loaded = true;
+    }
+    if (page_idx < 0 || page_idx >= static_cast<int32_t>(g_page_groups.size())) return "";
+    return g_page_groups[static_cast<size_t>(page_idx)].c_str();
+}
+
+// Registers the pages function under the name the mod imports it by.
 void arcade_pages_register_exports() {
     recomp::overlays::register_base_export("recomp_arcade_pages", pages_get);
 }

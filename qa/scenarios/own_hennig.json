@@ -1,5 +1,5 @@
 {
-  "about": "2026-10-30, the user: 'Hogan's strong punch and downed stomp are The Rock's ... QA any other moves that don't match his (do for all wrestlers)' -- CURT HENNIG's own Revenge animations (revanims.py's own-animation pass; qa_fsub 3: every entry whose animation is his own, QA_STATE + 0x344 / 0x348 the list) forced in turn where the game picks a move of the same place; idle player 2. Each move his, whole, both men placed right: the shots looked at",
+  "about": "2026-10-30, a play-test report: Hogan's strong punch and downed stomp were The Rock's; every wrestler's moves QA'd for any that are not his own -- CURT HENNIG's own Revenge animations (revanims.py's own-animation pass; qa_fsub 3: every entry whose animation is his own, QA_STATE + 0x344 / 0x348 the list) forced in turn where the game picks a move of the same place; idle player 2. Each move his, whole, both men placed right: the shots looked at",
   "wrestlers": [
     "MR. PERFECT",
     "THE ROCK"

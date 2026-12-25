@@ -1,0 +1,33 @@
+{
+  "about": "wwe13crowd step 11 (2026-12-02): before / after pictures and frame time of the entrances' close shots -- a Royal Rumble's first two entrances (UNDERTAKER first) at arena 24, the close shots being the game's own five camera shots, the stage poses and the caption; build A (the close set) and C (the full arena)",
+  "match": "rumble",
+  "wrestlers": [
+    "UNDERTAKER"
+  ],
+  "arena": 24,
+  "control": [
+    "cpu"
+  ],
+  "matches": 1,
+  "seconds": 70,
+  "shots": 10,
+  "shot_when": "$c.mode -eq 0 -and $c.screen -eq 42 -and $c.entrance_step -ge 3 -and $c.entrance_step -le 28",
+  "expect": [
+    {
+      "name": "the entrances ran",
+      "when": "any",
+      "check": "mode == 0 and screen == 42 and entrance_step >= 1 and entrance_step <= 29"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
+    }
+  ],
+  "options": {
+    "rumble_entrants": 4,
+    "rumble_interval": 45,
+    "titantron_screens": true,
+    "titantron_live": true
+  }
+}

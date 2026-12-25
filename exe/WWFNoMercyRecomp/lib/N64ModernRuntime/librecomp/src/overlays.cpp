@@ -291,7 +291,7 @@ extern "C" void load_overlay_by_id(uint32_t id, uint32_t ram_addr) {
     }
 }
 
-// [wcw2k] WM2000 support (see Wm2kRecomp CLAUDE.md; upstream to the jessetbh fork's wcw
+// [wcw2k] WM2000 support (upstream to the jessetbh fork's wcw
 // branch alongside the [wcw fix] set).
 //
 // Boot-resident overlays: WM2000 stores its first two swap-overlays (rom 0x4C160/0x73390)

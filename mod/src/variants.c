@@ -1,6 +1,6 @@
-// Families: one box on the Superstar Select, an ordered list of VARIANTS (the user, 2026-10-31: "When there are cases like
-// Undertaker 99, add him into the character slots of existing wrestlers ... retaining their new names, moves, music, etc.
-// ... you cycle to him via the same button"; 2026-11-14, "consolidation": any number of variants, in any order,
+// Families: one box on the Superstar Select, an ordered list of VARIANTS (2026-10-31: in cases like
+// Undertaker 99, he goes into the character slot of the existing wrestler, keeping his own name, moves, music, etc.
+// -- reached by cycling with the same button; 2026-11-14, consolidation: any number of variants, in any order,
 // interleaved -- No Mercy Austin's variant 1, WrestleMania 2000 Austin's, No Mercy Austin's 2 ... -- kept in DATA).
 //
 // A family is a list of variants, each one wrestler's variant (one of his four looks): (his game number, his look 0-3).
@@ -26,7 +26,7 @@
 // removed (his stock folder deleted) or HIDDEN (families.json "hidden") is left out -- the exe has already left out each
 // hidden variant; big_show (0x0201) counts only while Big Show is in (No Mercy Plus V3 there; without it 0x0201 is Chris Benoit's box).
 // A family keeps its PLACE on the select -- its first listed wrestler's box, the "slot" -- when that wrestler is removed or
-// hidden: the next one in play heads it there (the user, 2026-11-14: a removed head's family members in folders of their
+// hidden: the next one in play heads it there (2026-11-14: a removed head's family members in folders of their
 // own are NOT removed with him -- only folders nested inside his go, being inside it; hiding is the way to take one off
 // without deleting anything). (That needs the pages from select_pages.json, as the game ships: with the game's own twelve
 // pages the next one has a box of his own, as an unpaired variant had before.) A family left with one wrestler's variants
@@ -40,6 +40,73 @@
 // "one of each" rule (rumble_one_each) is a family's too (variant_same_man); a story's "the same man" too (story.c).
 #include "arcade.h"
 #include "gamefn.h"
+
+#ifndef ARCADE_TEST
+// On PC, variants.c runs natively in exe/WWFNoMercyRecomp/src/main/native/native_variants.cpp.
+int bigshow_is_on(void);
+int roster_id_on(u32 id);
+int roster_id_removed(u32 id);
+int roster_pages_from_file(void);
+u32 roster_page_box(u32 p, s32 i);
+extern void plat_var_share(u32 ptrs);
+extern int plat_var_wrestler_hidden(u16 id);
+extern int plat_var_any_hidden(void);
+extern u16 plat_var_slot_heir(u16 id);
+extern u16 plat_var_listed_base(u16 id);
+extern int plat_var_removed_with(u16 base);
+extern u32 plat_var_base_of(u16 id);
+extern int plat_var_family_n(u16 id);
+extern u16 plat_var_family_at(u16 id, int j);
+extern int plat_var_hidden(u16 id);
+extern int plat_var_same_person(u16 a, u16 b);
+extern int plat_var_same_man(u16 a, u16 b);
+extern u16 plat_var_pick_member(u16 id, u32 r);
+extern u16 plat_var_cursor_box(void);
+extern u16 plat_var_box_for(u16 id, int look);
+extern s32 plat_var_sel_type_step(u32 id, s32 c, s32 dir, u32 row);
+extern void plat_var_random_pick(u32 id, u32 page);
+extern void plat_var_select_frame(u32 rec);
+extern int plat_var_shown_look(u16 id, int look);
+
+u32 dbg_variant_rows, dbg_variant_random, dbg_variant_landed;
+u16 variant_qa_random;
+static char fn_text_buf[8][16] __attribute__((aligned(8)));
+static u32 var_share_ptrs[9] __attribute__((aligned(8)));
+static int var_shared;
+static void variants_ensure_shared(void) {
+    if (var_shared) return;
+    var_shared = 1;
+    var_share_ptrs[0] = (u32)&dbg_variant_rows;
+    var_share_ptrs[1] = (u32)&dbg_variant_random;
+    var_share_ptrs[2] = (u32)&dbg_variant_landed;
+    var_share_ptrs[3] = (u32)fn_text_buf;
+    var_share_ptrs[4] = 0u;   // (bigshow_is_on is native in native_bigshow.cpp)
+    var_share_ptrs[5] = 0u;   // (roster_id_on is native in native_roster.cpp)
+    var_share_ptrs[6] = 0u;   // (roster_id_removed is native in native_roster.cpp)
+    var_share_ptrs[7] = 0u;   // (roster_pages_from_file is native in native_roster.cpp)
+    var_share_ptrs[8] = 0u;   // (roster_page_box is native in native_roster.cpp)
+    plat_var_share((u32)var_share_ptrs);
+}
+void variants_share(void) { variants_ensure_shared(); }
+int variant_wrestler_hidden(u16 id) { variants_ensure_shared(); return plat_var_wrestler_hidden(id); }
+int variants_any_hidden(void) { variants_ensure_shared(); return plat_var_any_hidden(); }
+u16 variant_slot_heir(u16 id) { variants_ensure_shared(); return plat_var_slot_heir(id); }
+u16 variant_listed_base(u16 id) { variants_ensure_shared(); return plat_var_listed_base(id); }
+int variants_removed_with(u16 base) { variants_ensure_shared(); return plat_var_removed_with(base); }
+u32 variant_base_of(u16 id) { variants_ensure_shared(); return plat_var_base_of(id); }
+int variant_family_n(u16 id) { variants_ensure_shared(); return plat_var_family_n(id); }
+u16 variant_family_at(u16 id, int j) { variants_ensure_shared(); return plat_var_family_at(id, j); }
+int variant_hidden(u16 id) { variants_ensure_shared(); return plat_var_hidden(id); }
+int same_person(u16 a, u16 b) { variants_ensure_shared(); return plat_var_same_person(a, b); }
+int variant_same_man(u16 a, u16 b) { variants_ensure_shared(); return plat_var_same_man(a, b); }
+u16 variant_pick_member(u16 id, u32 r) { variants_ensure_shared(); return plat_var_pick_member(id, r); }
+u16 variant_cursor_box(void) { variants_ensure_shared(); return plat_var_cursor_box(); }
+u16 variant_box_for(u16 id, int look) { variants_ensure_shared(); return plat_var_box_for(id, look); }
+// (sel_type_step called directly natively in native_menu_loop.cpp)
+void variant_random_pick(u32 id, u32 page) { variants_ensure_shared(); plat_var_random_pick(id, page); }
+void variant_select_frame(u32 rec) { variants_ensure_shared(); plat_var_select_frame(rec); }
+int variant_shown_look(u16 id, int look) { variants_ensure_shared(); return plat_var_shown_look(id, look); }
+#else
 GAMEFN(s32, func_80036110, 0x80036110u, (void));   // the game's rand() (the select's Random draws with it)
 
 int bigshow_is_on(void);
@@ -122,7 +189,7 @@ u16 variant_slot_heir(u16 id) {
     return e != id ? e : 0;
 }
 // (2026-11-13, removal) The listed head of variant id's family, in play or not (0: id isn't another's variant).
-// (2026-11-14: no longer roster.c's removed test -- the user: a removed head's family stays, headed by the next one.)
+// (2026-11-14: no longer roster.c's removed test -- a removed head's family stays, headed by the next one.)
 u16 variant_listed_base(u16 id) {
     const int f = fam_of(id);
     if (f < 0) return 0;
@@ -131,7 +198,7 @@ u16 variant_listed_base(u16 id) {
 }
 // (2026-11-13, removal) The log's line for each wrestler that goes with removed man base; how many (roster.c, once).
 void removal_s(const char* s); void removal_who(u32 id); void removal_say(void);
-// (2026-11-14, the user: a removed head's family stays in his box, headed by the next one in play; only folders nested in
+// (2026-11-14: a removed head's family stays in his box, headed by the next one in play; only folders nested in
 // his folder go with him, being inside it.) -> 1 if base heads a family (and the line said), 0 if not.
 int variants_removed_with(u16 base) {
     const int f = fam_of(base);
@@ -175,7 +242,7 @@ int variant_hidden(u16 id) {
     const u16 s = fam_listed_head(f);
     return s && s != id && !member_on(s) && slot_kept(f) && fam_head(f) == id;
 }
-// New feature (Ultimate No Mercy) -- sameperson, 2026-11-27 (the user: every random draw "should skip other versions or
+// New feature (Ultimate No Mercy) -- sameperson, 2026-11-27 (the requirement: every random draw skips other versions or
 // variants, same for rumble and lumberjack (and lumberjacks also can't be another version of a fighter)"): the one test
 // every draw takes -- two Superstars who are one person: the same number, two of one family in play (variant_same_man),
 // or one person by the exe's reading (person_of_id: whom MERGE SAME WRESTLERS would merge -- another game's version such as
@@ -510,3 +577,4 @@ int variant_shown_look(u16 id, int look) {
     for (int c = 0; c < 4; c++) if (!(h & (1u << c))) return c;
     return look;
 }
+#endif

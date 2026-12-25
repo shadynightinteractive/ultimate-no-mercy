@@ -11,6 +11,7 @@
 
 namespace ri {
 
+// One roster record: the fields of the layout above.
 struct WmRecord {
     int k;                         // its roster index (0 .. 0x4B)
     std::string raw_name;          // the select screen's markup, latin-1 bytes as they are ("<AL> SNOW")

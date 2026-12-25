@@ -9,8 +9,7 @@ for a ROM you add later:
                                         Goldberg ...) and the rest of its roster
   wrestlers\WrestleMania 2000\          WWF WrestleMania 2000's: Jeff Jarrett, The Blue Meanie and the rest of its roster
   wrestlers\Other\No Mercy Plus\        No Mercy Plus V3's (Big Show, the 1999 Undertaker, Droz, Mideon ...)
-  wrestlers\Other\Badd Blood\           WWF WarZone - Badd Blood's Vader
-  (an older install keeps its folders where they are: Vader in wrestlers\Imported, for one)
+  (an older install keeps its folders where they are)
 
 That is only the starting layout. A wrestler can be right in here, or inside folders of your own, as deep as you like:
 wrestlers\WCW\nWo\sting, wrestlers\Favourites\... Those other folders are only your own way of sorting them: move and

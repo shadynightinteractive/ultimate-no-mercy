@@ -22,6 +22,7 @@ struct GameInfo {
     const char* sha1;          // of the big-endian ROM
     uint32_t table, entries, base;   // the AKI file table: its ROM offset, its entries (files + 1), the data base (0: none)
 };
+// Looks a game up by its name.
 const GameInfo* game_info(const std::string& name);
 extern const char* const ALL_GAMES[];        // every name game_info knows, null-terminated
 
@@ -31,10 +32,12 @@ extern const char* const ALL_GAMES[];        // every name game_info knows, null
 class RomFiles {
 public:
     RomFiles(std::shared_ptr<const Bytes> rom, const GameInfo& g);
+    // How many files the table names.
     uint32_t count() const { return n_ - 1; }
     // nullptr for an entry with no bytes
     const Bytes* get(uint32_t i) const;
     const Bytes& operator()(uint32_t i) const;           // Error for an entry with no bytes
+    // The whole ROM the files are read from.
     const Bytes& rom() const { return *rom_; }
 private:
     std::shared_ptr<const Bytes> rom_;
@@ -49,6 +52,7 @@ Bytes aki_lzss(const uint8_t* src, size_t src_n, size_t n);   // AKI's LZSS (rom
 // (modtables.read_rom). Empty if it can't be read or holds no ROM.
 Bytes read_rom_file(const fs::path& p);
 
+// The ROMs in one folder: found by fingerprint on first use, patched ones made in memory, each kept once read.
 class Roms {
 public:
     explicit Roms(fs::path folder) : folder_(std::move(folder)) {}

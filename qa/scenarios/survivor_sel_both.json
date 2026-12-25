@@ -1,5 +1,5 @@
 {
-  "about": "svfix (the user's play test of 7a574258: the select ran in pairs): Regular through the menus, Teams 4 on 4, both teams Select (qa_sv_mask 7), PLAYER 1P & CPU vs CPU & CPU -- player 1 picks his WHOLE team first (4 picks on team 1's screen), then the select slides ONCE to team 2's and he picks the computer's whole team (4); the match has team 1 = the first four picks, team 2 = the next four",
+  "about": "svfix (a play test of 7a574258: the select ran in pairs): Regular through the menus, Teams 4 on 4, both teams Select (qa_sv_mask 7), PLAYER 1P & CPU vs CPU & CPU -- player 1 picks his WHOLE team first (4 picks on team 1's screen), then the select slides ONCE to team 2's and he picks the computer's whole team (4); the match has team 1 = the first four picks, team 2 = the next four",
   "match": "arcade",
   "wrestlers": [
     "STEVE AUSTIN",

@@ -1,10 +1,10 @@
 """An import's skin: his source game's own, all over him; only his hands are No Mercy's, drawn in that skin (2026-11-16,
 skintone2).
 
-THE RULE (the user, 2026-11-16): an imported wrestler keeps the skin tone his source game (WCW/nWo Revenge, WrestleMania
+THE RULE (2026-11-16): an imported wrestler keeps the skin tone his source game (WCW/nWo Revenge, WrestleMania
 2000, Badd Blood) draws him in -- face, body, arms, legs and hands alike. It reverses the call of 0.35.12, which moved every
 import's skin to the nearest of No Mercy's eight tones: imports are faithful to their source game, and only universal
-gameplay mechanics come from No Mercy. (What made the user decide: Revenge's Elizabeth came out pinker and with less
+gameplay mechanics come from No Mercy. (Why it was decided: Revenge's Elizabeth came out pinker and with less
 contrast than her tan in Revenge, and Kimberly had lilac specks on her forehead -- the recolour's, see below.)
 
 WHAT THE STEP DID UNTIL NOW (wmport.nm_skin, then skinqa's copy of it here, 2026-11-15) and what of it stays:
@@ -145,7 +145,69 @@ def hand_in_skin(W, hand_pic, have):
         struct.pack_into(">H", pal, 2 * i, _pack(*[min(255.0, c[j] * gain[j]) for j in range(3)], v & 1))
     return W.nmf(hand_pic[0]), bytes(pal), row, gain
 
-def nm_hands(W, model, F, name, report, skins=None, who=None, kit=None):
+def part_skin_frac(W, tex, pal, own=None):
+    """fraction of pixels in (tex, pal) that count as skin under deep_skin (when own is given) or W_skin"""
+    px = W._pix(tex)
+    if not px: return 1.0
+    cs = [W._rgb(struct.unpack_from(">H", pal, 2 * i)[0]) for i in range(len(pal) // 2)]
+    test = (lambda c: deep_skin(c, own)) if own is not None else W_skin
+    ok = [test(c) for c in cs]
+    return sum(1 for i in px if i < len(ok) and ok[i]) / len(px)
+
+def estimate_desc_skin(W, model, F):
+    """estimate a costume descriptor's own skin RGB from its body parts (fallback head), for deep_skin glove detection"""
+    def data(i): return F.data[i - W.WMP_FILE0] if i >= W.WMP_FILE0 else W.nmf(i)
+    first = lambda c: W_skin(c) and SKIN_HUE[0] <= _hsv_hue(c) < SKIN_HUE[1]
+    def scan(strict):
+        fa, fn, ha, hn = [0.0, 0.0, 0.0], 0, [0.0, 0.0, 0.0], 0
+        for k in range(1, 20):
+            if k in (4, 5): continue
+            m, t, q = struct.unpack_from(">HHH", model, 8 * k)
+            if not t or not q: continue
+            pal = data(q); cs = [W._rgb(struct.unpack_from(">H", pal, 2 * i)[0]) for i in range(len(pal) // 2)]
+            px = W._pix(data(t))
+            sk = [cs[i] for i in px if i < len(cs) and (first(cs[i]) if strict else W_skin(cs[i]))]
+            frac = len(sk) / max(1, len(px))
+            if frac >= 0.95 and k not in W.NM_HAND_MESH:
+                for c in sk:
+                    for j in range(3): fa[j] += c[j]
+                fn += len(sk)
+            if frac >= 0.5:
+                for c in sk:
+                    for j in range(3): ha[j] += c[j]
+                hn += len(sk)
+        if fn: return tuple(a / fn for a in fa)
+        if hn: return tuple(a / hn for a in ha)
+        return None
+    own = scan(True)
+    face = None
+    acc, n = [0.0, 0.0, 0.0], 0
+    for k in W.SKIN_KEEP:
+        m, t, q = struct.unpack_from(">HHH", model, 8 * k)
+        if not t or not q: continue
+        pal = data(q); cs = [W._rgb(struct.unpack_from(">H", pal, 2 * i)[0]) for i in range(len(pal) // 2)]
+        for i in W._pix(data(t)):
+            if i < len(cs) and first(cs[i]):
+                for j in range(3): acc[j] += cs[i][j]
+                n += 1
+    if n >= FACE_PIX: face = tuple(a / n for a in acc)
+    if face is not None and own is not None and _darker(own, face): own = face
+    if own is None and face is not None: own = face
+    if own is None: own = scan(False)
+    return own
+
+def palm_is_gloved(W, model, F, fallback_own=None, thresh=0.85):
+    """True if either palm (parts 9, 17) has deep_skin fraction below thresh (catches WM2000 Chyna without false positives on Jacqueline/painted nails)"""
+    def data(i): return F.data[i - W.WMP_FILE0] if i >= W.WMP_FILE0 else W.nmf(i)
+    own = estimate_desc_skin(W, model, F)
+    if own is None: own = fallback_own
+    for k in (9, 17):
+        m, t, q = struct.unpack_from(">HHH", model, 8 * k)
+        if not t or not q: continue
+        if part_skin_frac(W, data(t), data(q), own) < thresh: return True
+    return False
+
+def nm_hands(W, model, F, name, report, skins=None, who=None, kit=None, keep_source_hands=False):
     """a ported model (its descriptor, files in F; W: the wmport module) with No Mercy's hands in his own skin, every other
     part as the source drew it. skins: who -> the skin seen on his costumes so far (a costume with no bare skin takes his
     other's). kit: WOMAN_KIT for a woman (No Mercy's women's hands); None, a man: wmport's NM_HAND_MESH / NM_HAND_PIC.
@@ -197,6 +259,9 @@ def nm_hands(W, model, F, name, report, skins=None, who=None, kit=None):
     if own is None and skins is not None and who in skins: own = skins[who]
     if own is None: own = mean_of(measure(W._skin))           # (nothing else to go by: the plain test's, as nm_skin)
     if own is None:
+        if keep_source_hands:
+            report.append("%s: source gloved/taped hands kept (no bare skin)" % name)
+            return bytes(d)
         raise SystemExit("%s: no bare skin in any costume so far (its skin tone unknown)" % name)
     is_skin = lambda c: W._skin(c) and near_skin(c, own)
     parts = measure(is_skin)
@@ -226,7 +291,13 @@ def nm_hands(W, model, F, name, report, skins=None, who=None, kit=None):
         have = own; report.append("%s: no bare skin -- the tone his face's or main variant's" % name)
         if skins is not None: skins[who] = have
     else:
+        if keep_source_hands:
+            report.append("%s: source gloved/taped hands kept" % name)
+            return bytes(d)
         raise SystemExit("%s: no bare skin in any costume so far (its skin tone unknown)" % name)
+    if keep_source_hands:
+        report.append("%s: source gloved/taped hands kept (skin %s)" % (name, tuple(int(x) for x in have)))
+        return bytes(d)
     # ---- the hands: No Mercy's meshes, No Mercy's hand picture in his skin; nothing else changes ---------------------------
     # (the skin at his WRISTS: his forearms' (parts 11 and 16) where they show skin, so hand and forearm meet in one colour
     #  -- the source draws a forearm up to 7 (CIE Lab) lighter or darker than the mean of his bare parts: Edge, Ken

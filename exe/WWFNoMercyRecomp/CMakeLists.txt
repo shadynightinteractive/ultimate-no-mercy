@@ -2,9 +2,9 @@
 # The recompiled game + ultramodern + librecomp + recompinput + the native renderer (src/main/arcade_view.cpp). RT64 and recompui are gone.
 # Adapted from BMHero. Configure with clang-cl (see tools/env-msvc.ps1):
 #   cmake -S . -B build-msvc -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release
-#   cmake --build build-msvc --target NoMercyRecompiled
+#   cmake --build build-msvc --target UltimateNoMercy
 cmake_minimum_required(VERSION 3.20)
-project(NoMercyRecompiled LANGUAGES C CXX)
+project(UltimateNoMercy LANGUAGES C CXX)
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -89,8 +89,14 @@ add_library(RecompiledFuncs STATIC)
 target_compile_options(RecompiledFuncs PRIVATE -Wno-everything -ffp-contract=off -fno-slp-vectorize "SHELL:-mllvm -combiner-store-merging=0")
 target_sources(RecompiledFuncs PRIVATE ${CMAKE_SOURCE_DIR}/src/game/recomp_canary.c)
 target_include_directories(RecompiledFuncs PRIVATE ${RECOMP_INCLUDES})
-file(GLOB FUNC_C_SOURCES ${CMAKE_SOURCE_DIR}/RecompiledFuncs/*.c)
-target_sources(RecompiledFuncs PRIVATE ${FUNC_C_SOURCES})
+option(ARCADE_LINK_RECOMPILED_FUNCS "Link N64Recomp-generated RecompiledFuncs/*.c fallback sources" OFF)
+if (ARCADE_LINK_RECOMPILED_FUNCS)
+    file(GLOB FUNC_C_SOURCES ${CMAKE_SOURCE_DIR}/RecompiledFuncs/*.c)
+    target_sources(RecompiledFuncs PRIVATE ${FUNC_C_SOURCES})
+    message(STATUS "RecompiledFuncs: linking N64Recomp C fallback sources")
+else()
+    message(STATUS "RecompiledFuncs: OFF (100% native C++ build; 0 N64Recomp C files linked)")
+endif()
 
 # --- [wcw romhack] Functions the post-recompile pipeline repaired (aki-roadmap#29) ---
 # tools/romhack/list_repaired_functions.py writes RecompiledFuncs/repaired_functions.txt; the runtime warns when a
@@ -148,12 +154,12 @@ add_subdirectory(${CMAKE_SOURCE_DIR}/lib/RecompFrontend/recompinput)
 target_include_directories(recompinput PUBLIC ${CMAKE_SOURCE_DIR}/lib/RecompFrontend/lib/GamepadMotionHelpers)
 
 # --- Main executable ---
-add_executable(NoMercyRecompiled)
+add_executable(UltimateNoMercy)
 
 # App icon: exe resource (Windows title bar/taskbar/Explorer).
 if (WIN32)
     enable_language(RC)
-    target_sources(NoMercyRecompiled PRIVATE ${CMAKE_SOURCE_DIR}/icons/app.rc)
+    target_sources(UltimateNoMercy PRIVATE ${CMAKE_SOURCE_DIR}/icons/app.rc)
     # The RC compiler doesn't emit depfiles for referenced resources, so without this
     # an app.ico change leaves a stale app.rc.res and the exe keeps the OLD icon
     # (bit us when replacing the bootstrap's Wm2k-derived icon).
@@ -166,6 +172,7 @@ set(SOURCES
     ${CMAKE_SOURCE_DIR}/src/main/arcade_stories.cpp
     ${CMAKE_SOURCE_DIR}/src/main/arcade_storyprompt.cpp      # (storyprompt 2026-11-27) the AI story prompt with the player's own roster
     ${CMAKE_SOURCE_DIR}/src/main/arcade_pages.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/arcade_menus.cpp            # (menus 2026-11-29) the menu system's data: menus\menus.json (native/native_menus.cpp runs it)
     ${CMAKE_SOURCE_DIR}/src/main/arcade_hd.cpp
     ${CMAKE_SOURCE_DIR}/src/main/arcade_scene.cpp
     ${CMAKE_SOURCE_DIR}/src/main/arcade_view.cpp
@@ -228,22 +235,54 @@ set(SOURCES
     ${CMAKE_SOURCE_DIR}/src/romimport/ri_revmoves.cpp
     ${CMAKE_SOURCE_DIR}/src/romimport/ri_ports.cpp
     ${CMAKE_SOURCE_DIR}/src/romimport/ri_photos.cpp
+    ${CMAKE_SOURCE_DIR}/src/romimport/ri_aki97.cpp       # (worldtour / vpw64) the 1997 engine's roster (World Tour, Virtual Pro Wrestling 64)
+    ${CMAKE_SOURCE_DIR}/src/romimport/ri_partmerge.cpp   #   1997 engine's soles merged into its feet
+    ${CMAKE_SOURCE_DIR}/src/romimport/ri_wtimport.cpp    #   World Tour and VPW64 folders (worldtour/game.py, vpw64/game.py)
+    ${CMAKE_SOURCE_DIR}/src/romimport/ri_vpw2import.cpp  #   Virtual Pro Wrestling 2 folders (vpw2/game.py)
+    ${CMAKE_SOURCE_DIR}/src/romimport/ri_wtmoves.cpp     #   World Tour, VPW64, and VPW2 movesets and move libraries (wtmoves.py, vpw2moves.py)
     ${CMAKE_SOURCE_DIR}/src/main/arcade_arenas.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/arcade_aki_arenas.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/arcade_arena_gfx.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/arcade_pack_logos.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/arcade_name_art.cpp
     ${CMAKE_SOURCE_DIR}/src/main/arcade_texpacks.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/arcade_enhanced_sprites.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/arcade_rice_hires.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/arcade_mod_importer.cpp
     ${CMAKE_SOURCE_DIR}/src/main/lodepng/lodepng.cpp
     ${CMAKE_SOURCE_DIR}/src/main/arcade_wrestlers.cpp
     ${CMAKE_SOURCE_DIR}/src/main/commentary/arcade_commentary.cpp
     ${CMAKE_SOURCE_DIR}/src/main/arcade_media.cpp
     ${CMAKE_SOURCE_DIR}/src/main/arcade_media_decode.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/arcade_sfx.cpp
     ${CMAKE_SOURCE_DIR}/src/main/commentary/director.cpp
     ${CMAKE_SOURCE_DIR}/src/main/commentary/arcade_commentary_packs.cpp
     ${CMAKE_SOURCE_DIR}/src/main/commentary/arcade_commentary_build.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/arcade_wwe13_media.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/wwe13_media.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/wwe13_arena.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/wwe13_walk.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/wwe13_crowd.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/wwe13_body.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/wwe13_motion.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/wwe13_excite.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/wwe13_stands.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/wwe13_cheer.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/wwe13_ringside.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/akicrowd/aki_crowd_gen.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/akicrowd/aki_crowd_rig.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/arcade_aki_crowd.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/caw/caw_ext_parts.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/caw/caw_host.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/caw/ri_caw_export.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/caw/ri_caw_rom_parts.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/wwe13_signs.cpp
+    ${CMAKE_SOURCE_DIR}/src/main/wwe13/wwe13_wrestler.cpp
     ${CMAKE_SOURCE_DIR}/src/main/crash_report.cpp
     ${CMAKE_SOURCE_DIR}/src/main/register_overlays.cpp
     ${REPAIRED_CPP}
     ${CMAKE_SOURCE_DIR}/src/game/recomp_api.cpp
     ${CMAKE_SOURCE_DIR}/src/game/raytracing.cpp
-    ${CMAKE_SOURCE_DIR}/src/ra/ra_client.cpp
 )
 # [xplat 2026-11-12] What the port asks of the operating system (src/main/arcade_platform.h): one file per system.
 if (WIN32)
@@ -298,9 +337,11 @@ if (ARCADE_VIEW_IS_VULKAN)
     set(ARCADE_SPV_DIR ${CMAKE_BINARY_DIR}/shaders)
     file(MAKE_DIRECTORY ${ARCADE_SPV_DIR})
     set(ARCADE_SPV_HEADERS "")
-    # name  source  entry  profile  (-fvk-invert-y only for vertex shaders: Vulkan's clip space has y down, the picture must come out the same way up)
+    # Classic shaders stay dxc-built (.vk.hlsl); Enhanced shaders are GLSL built by glslangValidator (vk_enhanced_shaders.cmake).
     foreach (S "scene_vs|arcade_view_scene.vk.hlsl|vs|vs_6_0" "scene_ps|arcade_view_scene.vk.hlsl|ps|ps_6_0" "scene_screen|arcade_view_scene.vk.hlsl|ps_screen|ps_6_0"
-               "scene_shape|arcade_view_scene.vk.hlsl|ps_shape|ps_6_0" "post_vs|arcade_view_post.vk.hlsl|vs|vs_6_0" "post_ps|arcade_view_post.vk.hlsl|ps|ps_6_0"
+               "scene_shape|arcade_view_scene.vk.hlsl|ps_shape|ps_6_0"
+               "scene_vs_inst|arcade_view_scene.vk.hlsl|vs_inst|vs_6_0" "scene_ps_inst|arcade_view_scene.vk.hlsl|ps_inst|ps_6_0"
+               "post_vs|arcade_view_post.vk.hlsl|vs|vs_6_0" "post_ps|arcade_view_post.vk.hlsl|ps|ps_6_0"
                "post_blit|arcade_view_post.vk.hlsl|ps_blit|ps_6_0" "post_resolve|arcade_view_resolve.vk.hlsl|ps_resolve|ps_6_0")     # [vkwin 2026-11-12] (+ the resolve)
         string(REPLACE "|" ";" S ${S})
         list(GET S 0 N) 
@@ -318,45 +359,31 @@ if (ARCADE_VIEW_IS_VULKAN)
         list(APPEND ARCADE_SPV_HEADERS ${ARCADE_SPV_DIR}/${N}.spv.h)
     endforeach()
     add_custom_target(arcade_shaders DEPENDS ${ARCADE_SPV_HEADERS})
+    include(${ARCADE_SHADER_DIR}/vk_enhanced_shaders.cmake)
     list(APPEND SOURCES ${CMAKE_SOURCE_DIR}/src/main/arcade_view_vulkan.cpp)
 elseif (NOT WIN32)
     list(APPEND SOURCES ${CMAKE_SOURCE_DIR}/src/main/arcade_view_none.cpp)
 endif()
 
-# RetroAchievements prototype: vendored rcheevos (see src/ra/rcheevos/VENDORED.txt)
-# compiled into the game exe. Softcore-only client, env-gated at runtime (WCW_RA=1).
-file(GLOB RCHEEVOS_SOURCES
-    ${CMAKE_SOURCE_DIR}/src/ra/rcheevos/src/*.c
-    ${CMAKE_SOURCE_DIR}/src/ra/rcheevos/src/rcheevos/*.c
-    ${CMAKE_SOURCE_DIR}/src/ra/rcheevos/src/rapi/*.c
-    ${CMAKE_SOURCE_DIR}/src/ra/rcheevos/src/rhash/*.c
+target_compile_definitions(UltimateNoMercy PRIVATE
+    AKI_CROWD_WITH_ROMIMPORT
 )
-list(APPEND SOURCES ${RCHEEVOS_SOURCES})
-target_include_directories(NoMercyRecompiled PRIVATE
-    ${CMAKE_SOURCE_DIR}/src/ra/rcheevos/include
-    ${CMAKE_SOURCE_DIR}/src/ra/rcheevos/src
-)
-target_compile_definitions(NoMercyRecompiled PRIVATE
-    RC_DISABLE_LUA
-    RC_CLIENT_SUPPORTS_HASH
-)
-if (WIN32)
-    target_link_libraries(NoMercyRecompiled PRIVATE winhttp.lib)
-endif()
-target_include_directories(NoMercyRecompiled PRIVATE
+target_include_directories(UltimateNoMercy PRIVATE
     ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src/romimport
+    ${CMAKE_SOURCE_DIR}/src/main/caw
     ${NMR}/N64Recomp/include
     ${NMR}/thirdparty/sse2neon
     ${CMAKE_SOURCE_DIR}/lib/RecompFrontend/recompinput/include
     ${CMAKE_CURRENT_BINARY_DIR}
 )
 if (WIN32)
-    target_include_directories(NoMercyRecompiled PRIVATE ${sdl2_SOURCE_DIR}/include)
-    target_link_directories(NoMercyRecompiled PRIVATE ${sdl2_SOURCE_DIR}/lib/x64)
-    target_link_libraries(NoMercyRecompiled PRIVATE SDL2 Winmm.lib d3d12 dxgi d3dcompiler_47 shell32 ole32)
+    target_include_directories(UltimateNoMercy PRIVATE ${sdl2_SOURCE_DIR}/include)
+    target_link_directories(UltimateNoMercy PRIVATE ${sdl2_SOURCE_DIR}/lib/x64)
+    target_link_libraries(UltimateNoMercy PRIVATE SDL2 Winmm.lib d3d12 dxgi d3dcompiler_47 shell32 ole32)
     if (MINGW)
         # (MSVC links these from main.cpp's #pragma comment(lib))
-        target_link_libraries(NoMercyRecompiled PRIVATE dbghelp -l:libwinpthread.a)
+        target_link_libraries(UltimateNoMercy PRIVATE dbghelp -l:libwinpthread.a)
     endif()
     # Release is a windowed app (no console flash on double-click); stdio goes to a log
     # file in the app folder unless launched with --show-console or redirected handles
@@ -369,50 +396,50 @@ if (WIN32)
     # is very stack-hungry — on the default 1 MB it overflows (0xC0000409). 16 MB is safe.
     if (MINGW)
         # [wcw mingw] The same with the GNU-style driver (llvm-mingw).
-        set_target_properties(NoMercyRecompiled PROPERTIES
+        set_target_properties(UltimateNoMercy PROPERTIES
             LINK_FLAGS_DEBUG "-mconsole"
             LINK_FLAGS_RELEASE "-mwindows")
-        target_link_options(NoMercyRecompiled PRIVATE -Wl,-Map=NoMercyRecompiled.map -Wl,--stack,16777216)
+        target_link_options(UltimateNoMercy PRIVATE -Wl,-Map=UltimateNoMercy.map -Wl,--stack,16777216)
         # Privacy (2026-11-13): no debug sections in the exe. Ours have none (Release), but the toolchain's prebuilt C runtime
         # brings some, with its own build machine's folders in them. Only debug sections go: the code, the symbols and the
         # map (crash backtraces) stay as they were.
-        target_link_options(NoMercyRecompiled PRIVATE -Wl,--strip-debug)
-        # Reproducible builds (2026-11-17, the user's decision): no link time in the PE header (lld writes 0 instead), so the
+        target_link_options(UltimateNoMercy PRIVATE -Wl,--strip-debug)
+        # Reproducible builds (2026-11-17, a project decision): no link time in the PE header (lld writes 0 instead), so the
         # same source builds the same exe byte for byte, wherever and whenever it is built.
-        target_link_options(NoMercyRecompiled PRIVATE -Wl,--no-insert-timestamp)
+        target_link_options(UltimateNoMercy PRIVATE -Wl,--no-insert-timestamp)
     else()
-        set_target_properties(NoMercyRecompiled PROPERTIES
+        set_target_properties(UltimateNoMercy PROPERTIES
             LINK_FLAGS_DEBUG "/SUBSYSTEM:CONSOLE"
             LINK_FLAGS_RELEASE "/SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup")
         if (MSVC)
-            target_link_options(NoMercyRecompiled PRIVATE /OPT:NOICF)
+            target_link_options(UltimateNoMercy PRIVATE /OPT:NOICF)
         endif()
-        target_link_options(NoMercyRecompiled PRIVATE /MAP:NoMercyRecompiled.map)
-        target_link_options(NoMercyRecompiled PRIVATE /STACK:16777216)
-        target_link_options(NoMercyRecompiled PRIVATE /Brepro)   # (reproducible builds: no link time stamp)
+        target_link_options(UltimateNoMercy PRIVATE /MAP:UltimateNoMercy.map)
+        target_link_options(UltimateNoMercy PRIVATE /STACK:16777216)
+        target_link_options(UltimateNoMercy PRIVATE /Brepro)   # (reproducible builds: no link time stamp)
     endif()
     # Copy SDL2 next to the exe.
-    add_custom_command(TARGET NoMercyRecompiled POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${sdl2_SOURCE_DIR}/lib/x64/SDL2.dll" $<TARGET_FILE_DIR:NoMercyRecompiled>)
+    add_custom_command(TARGET UltimateNoMercy POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${sdl2_SOURCE_DIR}/lib/x64/SDL2.dll" $<TARGET_FILE_DIR:UltimateNoMercy>)
     if (ARCADE_VIEW_IS_VULKAN)
         # [vkwin 2026-11-12] The Vulkan backend beside Direct3D 12 (WCW_NATIVE_GPU=vulkan picks it; arcade_view.cpp). Not
         # ARCADE_VIEW_VULKAN: that one makes main.cpp ask SDL for a Vulkan window, which Windows doesn't need (plume takes the HWND).
-        target_link_libraries(NoMercyRecompiled PRIVATE plume)
-        add_dependencies(NoMercyRecompiled arcade_shaders)
-        target_include_directories(NoMercyRecompiled PRIVATE ${ARCADE_SPV_DIR})
-        target_compile_definitions(NoMercyRecompiled PRIVATE ARCADE_VIEW_VULKAN_TOO=1)
+        target_link_libraries(UltimateNoMercy PRIVATE plume)
+        add_dependencies(UltimateNoMercy arcade_shaders vk_enhanced_shaders)
+        target_include_directories(UltimateNoMercy PRIVATE ${ARCADE_SPV_DIR} ${VK_ENH_SPV_DIR})
+        target_compile_definitions(UltimateNoMercy PRIVATE ARCADE_VIEW_VULKAN_TOO=1)
     endif()
 else()
     # [xplat 2026-11-12] The same SDL2 found above; threads and dlopen for the runtime (its live recompiler, mods).
-    target_include_directories(NoMercyRecompiled PRIVATE ${SDL2_INCLUDE_DIRS})
-    target_link_libraries(NoMercyRecompiled PRIVATE ${SDL2_LIBRARIES} pthread ${CMAKE_DL_LIBS})
+    target_include_directories(UltimateNoMercy PRIVATE ${SDL2_INCLUDE_DIRS})
+    target_link_libraries(UltimateNoMercy PRIVATE ${SDL2_LIBRARIES} pthread ${CMAKE_DL_LIBS})
     if (ARCADE_VIEW_IS_VULKAN)
         # [xplat 2026-11-12] The Vulkan picture: plume (it finds the Vulkan loader itself, through volk, at run time), the shader headers
         # made above, and a flag so main.cpp makes the game's window a Vulkan-capable one.
-        target_link_libraries(NoMercyRecompiled PRIVATE plume)
-        add_dependencies(NoMercyRecompiled arcade_shaders)
-        target_include_directories(NoMercyRecompiled PRIVATE ${ARCADE_SPV_DIR})
-        target_compile_definitions(NoMercyRecompiled PRIVATE ARCADE_VIEW_VULKAN=1)
+        target_link_libraries(UltimateNoMercy PRIVATE plume)
+        add_dependencies(UltimateNoMercy arcade_shaders vk_enhanced_shaders)
+        target_include_directories(UltimateNoMercy PRIVATE ${ARCADE_SPV_DIR} ${VK_ENH_SPV_DIR})
+        target_compile_definitions(UltimateNoMercy PRIVATE ARCADE_VIEW_VULKAN=1)
     endif()
 endif()
 
@@ -426,19 +453,19 @@ set(ARCADE_FFMPEG_DIR "${CMAKE_SOURCE_DIR}/third_party/ffmpeg" CACHE PATH "An LG
 if (NOT EXISTS "${ARCADE_FFMPEG_DIR}/include/libavcodec/avcodec.h")
     message(FATAL_ERROR "No FFmpeg in ${ARCADE_FFMPEG_DIR}: build it with tools/ffmpeg_build/build_ffmpeg.ps1 (NOTES.md), or set ARCADE_FFMPEG_DIR.")
 endif()
-target_include_directories(NoMercyRecompiled PRIVATE "${ARCADE_FFMPEG_DIR}/include")
-target_link_directories(NoMercyRecompiled PRIVATE "${ARCADE_FFMPEG_DIR}/lib")
+target_include_directories(UltimateNoMercy PRIVATE "${ARCADE_FFMPEG_DIR}/include")
+target_link_directories(UltimateNoMercy PRIVATE "${ARCADE_FFMPEG_DIR}/lib")
 # (by name: -lavformat finds libavformat.dll.a with the GNU-style driver, avformat.lib with clang-cl / MSVC)
 # [xplat 2026-11-12] (D3) Linux / the Steam Deck / the Mac: the game must start without FFmpeg too, as on Windows. The linker can't delay-load
 # there, so arcade_ffmpeg_lazy.cpp does it by hand: the program is NOT linked to the libraries (no DT_NEEDED), it opens them from lib/
 # beside the game on the first video (src/main/arcade_ffmpeg_lazy.h). ARCADE_FFMPEG_LAZY=OFF links them the ordinary way instead.
 option(ARCADE_FFMPEG_LAZY "Linux/Mac: load FFmpeg's libraries on first use, so the game starts without them" ON)
 if (NOT WIN32 AND ARCADE_FFMPEG_LAZY)
-    target_sources(NoMercyRecompiled PRIVATE ${CMAKE_SOURCE_DIR}/src/main/arcade_ffmpeg_lazy.cpp)
+    target_sources(UltimateNoMercy PRIVATE ${CMAKE_SOURCE_DIR}/src/main/arcade_ffmpeg_lazy.cpp)
     set_source_files_properties(${CMAKE_SOURCE_DIR}/src/main/arcade_media_decode.cpp ${CMAKE_SOURCE_DIR}/src/main/arcade_ffmpeg_lazy.cpp PROPERTIES COMPILE_DEFINITIONS ARCADE_FFMPEG_LAZY=1)
-    target_link_libraries(NoMercyRecompiled PRIVATE ${CMAKE_DL_LIBS})
+    target_link_libraries(UltimateNoMercy PRIVATE ${CMAKE_DL_LIBS})
 else()
-    target_link_libraries(NoMercyRecompiled PRIVATE avformat avcodec swscale swresample avutil)
+    target_link_libraries(UltimateNoMercy PRIVATE avformat avcodec swscale swresample avutil)
 endif()
 if (NOT WIN32)
     # Libraries are found beside the program in lib/ (SDL, FFmpeg): an old-style RPATH, which the libraries inherit, so they find each other there too.
@@ -446,27 +473,27 @@ if (NOT WIN32)
         # (BUILD_WITH_INSTALL_RPATH and no link path: CMake would add the build machine's own library folders to it, a path that means nothing to a player)
         # [deck 2026-11-13] Through CMake's RPATH properties, not a raw "-Wl,-rpath,$ORIGIN/lib": CMake 3.25 (the sniper SDK's) quotes that one
         # wrongly for the shell, and the program got an RPATH of "$/lib". The properties come out right in every CMake version.
-        set_target_properties(NoMercyRecompiled PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "\$ORIGIN/lib" INSTALL_RPATH_USE_LINK_PATH OFF)
-        target_link_options(NoMercyRecompiled PRIVATE "-Wl,--disable-new-dtags")
+        set_target_properties(UltimateNoMercy PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "\$ORIGIN/lib" INSTALL_RPATH_USE_LINK_PATH OFF)
+        target_link_options(UltimateNoMercy PRIVATE "-Wl,--disable-new-dtags")
         # Privacy (2026-11-13): no debug sections (the system libraries' own build folders), as on Windows.
-        target_link_options(NoMercyRecompiled PRIVATE "-Wl,--strip-debug")
+        target_link_options(UltimateNoMercy PRIVATE "-Wl,--strip-debug")
     endif()
     # So a build can be run from its own folder: FFmpeg's libraries (with their version links) go to <build>/lib/. (build_linux.sh does the same for the tarball.)
-    add_custom_command(TARGET NoMercyRecompiled POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:NoMercyRecompiled>/lib"
-        COMMAND sh -c "cp -a '${ARCADE_FFMPEG_DIR}'/lib/lib*.so* '$<TARGET_FILE_DIR:NoMercyRecompiled>/lib/' 2>/dev/null || true"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ARCADE_FFMPEG_DIR}/LICENSE.txt" "$<TARGET_FILE_DIR:NoMercyRecompiled>/FFmpeg-LICENSE.txt"
+    add_custom_command(TARGET UltimateNoMercy POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:UltimateNoMercy>/lib"
+        COMMAND sh -c "cp -a '${ARCADE_FFMPEG_DIR}'/lib/lib*.so* '$<TARGET_FILE_DIR:UltimateNoMercy>/lib/' 2>/dev/null || true"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ARCADE_FFMPEG_DIR}/LICENSE.txt" "$<TARGET_FILE_DIR:UltimateNoMercy>/FFmpeg-LICENSE.txt"
         VERBATIM)
 endif()
 if (WIN32)
     file(GLOB ARCADE_FFMPEG_DLLS "${ARCADE_FFMPEG_DIR}/bin/*.dll")
-    add_custom_command(TARGET NoMercyRecompiled POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ARCADE_FFMPEG_DLLS} $<TARGET_FILE_DIR:NoMercyRecompiled>
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ARCADE_FFMPEG_DIR}/LICENSE.txt" "$<TARGET_FILE_DIR:NoMercyRecompiled>/FFmpeg-LICENSE.txt"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ARCADE_FFMPEG_DIR}/BUILD.txt" "$<TARGET_FILE_DIR:NoMercyRecompiled>/FFmpeg-BUILD.txt")
+    add_custom_command(TARGET UltimateNoMercy POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ARCADE_FFMPEG_DLLS} $<TARGET_FILE_DIR:UltimateNoMercy>
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ARCADE_FFMPEG_DIR}/LICENSE.txt" "$<TARGET_FILE_DIR:UltimateNoMercy>/FFmpeg-LICENSE.txt"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ARCADE_FFMPEG_DIR}/BUILD.txt" "$<TARGET_FILE_DIR:UltimateNoMercy>/FFmpeg-BUILD.txt")
     if (EXISTS "${ARCADE_FFMPEG_DIR}/dav1d-LICENSE.txt")       # (the AV1 decoder inside avcodec's DLL: its BSD licence asks for its notice to go along)
-        add_custom_command(TARGET NoMercyRecompiled POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ARCADE_FFMPEG_DIR}/dav1d-LICENSE.txt" "$<TARGET_FILE_DIR:NoMercyRecompiled>/FFmpeg-dav1d-LICENSE.txt")
+        add_custom_command(TARGET UltimateNoMercy POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ARCADE_FFMPEG_DIR}/dav1d-LICENSE.txt" "$<TARGET_FILE_DIR:UltimateNoMercy>/FFmpeg-dav1d-LICENSE.txt")
     endif()
     # The game must start without these DLLs (2026-11-10): each is delay-loaded, so Windows only looks for it at the first
     # call into it, and arcade_media_decode.cpp (ffmpeg_ready) looks for them itself before making that call. Missing:
@@ -474,13 +501,13 @@ if (WIN32)
     foreach (ARCADE_FFMPEG_DLL IN LISTS ARCADE_FFMPEG_DLLS)
         get_filename_component(ARCADE_FFMPEG_DLL_NAME "${ARCADE_FFMPEG_DLL}" NAME)
         if (MINGW)
-            target_link_options(NoMercyRecompiled PRIVATE "-Wl,--delayload=${ARCADE_FFMPEG_DLL_NAME}")
+            target_link_options(UltimateNoMercy PRIVATE "-Wl,--delayload=${ARCADE_FFMPEG_DLL_NAME}")
         else()
-            target_link_options(NoMercyRecompiled PRIVATE "/DELAYLOAD:${ARCADE_FFMPEG_DLL_NAME}")
+            target_link_options(UltimateNoMercy PRIVATE "/DELAYLOAD:${ARCADE_FFMPEG_DLL_NAME}")
         endif()
     endforeach()
     # (the small routine that loads a delay-loaded DLL: libdelayimp.a with llvm-mingw, delayimp.lib with MSVC)
-    target_link_libraries(NoMercyRecompiled PRIVATE delayimp)
+    target_link_libraries(UltimateNoMercy PRIVATE delayimp)
 endif()
 # The single-file sound decoders (dr_mp3, dr_flac, dr_wav: src/main/third_party) are big headers full of warnings of
 # their own, compiled into this one file.
@@ -488,22 +515,34 @@ set_source_files_properties(${CMAKE_SOURCE_DIR}/src/main/arcade_media_decode.cpp
 
 # Copy the runtime UI assets and SDL controller db next to the exe so a fresh build runs
 # from the build dir (recompui loads ./assets relative to the program dir).
-add_custom_command(TARGET NoMercyRecompiled POST_BUILD
+add_custom_command(TARGET UltimateNoMercy POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:NoMercyRecompiled>/assets"
+        "${CMAKE_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:UltimateNoMercy>/assets"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_SOURCE_DIR}/recompcontrollerdb.txt" "$<TARGET_FILE_DIR:NoMercyRecompiled>")
+        "${CMAKE_SOURCE_DIR}/recompcontrollerdb.txt" "$<TARGET_FILE_DIR:UltimateNoMercy>")
 
 # PatchesLib MUST come before RecompiledFuncs: patched functions share their C symbol
 # name with the base recompiled copies, and the patch takes effect by winning static-lib
 # symbol resolution order (mirrors BMHero).
-target_link_libraries(NoMercyRecompiled PRIVATE
+target_link_libraries(UltimateNoMercy PRIVATE
     RecompiledFuncs
     recompinput
     librecomp
     ultramodern
 )
-target_sources(NoMercyRecompiled PRIVATE ${SOURCES})
+target_sources(UltimateNoMercy PRIVATE ${SOURCES})
+# (nativeov 2026-11-28) Our native overrides of converted game functions: src/main/native/*.cpp, each a native::<name> that a
+# function's extern "C" entry in lifted.cpp calls in place of its converted body (tools/lift/native_overrides.json, written in
+# by tools/lift/native_overrides.py; lifted_overrides.h declares them). Compiled with lifted.cpp's arithmetic flags: they work
+# on the game's own values beside the converted code (and may call it: game::orig::<name>). CONFIGURE_DEPENDS: a new file is
+# picked up by the next build.
+file(GLOB NATIVE_OVERRIDE_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/main/native/*.cpp)
+if (NATIVE_OVERRIDE_SOURCES)
+    target_sources(UltimateNoMercy PRIVATE ${NATIVE_OVERRIDE_SOURCES})
+    # -fno-slp-vectorize (same rationale as RecompiledFuncs above): prevents Clang's SLP vectorizer from packing
+    # adjacent scalar double/word constants into 16/32-byte .rdata vectors that can accidentally match ROM constant pools.
+    set_source_files_properties(${NATIVE_OVERRIDE_SOURCES} PROPERTIES COMPILE_OPTIONS "-fwrapv;-fno-strict-aliasing;-ffp-contract=off;-fno-slp-vectorize;-DLIFT_BUILT_WITH_FWRAPV")
+endif()
 
 # [commentary2 2026-11-18] The commentary pack builder (src/main/commentary/packbuild: the pack made from the player's own
 # WWE '13 disc image on the first start that finds it) and its libraries, each with its licence beside it:
@@ -535,19 +574,19 @@ add_library(c2_wwise STATIC ${C2_PB}/vgmstream/coding/vorbis_custom_utils_wwise.
 target_compile_options(c2_wwise PRIVATE -O2 -w -ffp-contract=off)
 target_link_libraries(c2_wwise PUBLIC c2_vorbis)
 set(C2_PB_SOURCES ${C2_PB}/comm_builder.cpp ${C2_PB}/comm_pack.cpp ${C2_PB}/comm_encode.cpp ${C2_PB}/wwise_decode.cpp ${C2_PB}/wii_disc.cpp
-    ${C2_PB}/aes128.cpp ${C2_PB}/comm_moves.cpp)
-target_sources(NoMercyRecompiled PRIVATE ${C2_PB_SOURCES})
+    ${C2_PB}/aes128.cpp ${C2_PB}/comm_moves.cpp ${C2_PB}/psx_disc.cpp ${C2_PB}/mayhem_builder.cpp)
+target_sources(UltimateNoMercy PRIVATE ${C2_PB_SOURCES})
 set_source_files_properties(${C2_PB_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
-target_link_libraries(NoMercyRecompiled PRIVATE c2_wwise c2_vorbis c2_coremath c2_zstd)
+target_link_libraries(UltimateNoMercy PRIVATE c2_wwise c2_vorbis c2_coremath c2_zstd)
 
 # [standalone] The game alone: no launcher (the ROM is found in the game's folder), no config menu, no quit prompt.
 # The program is "Ultimate No Mercy.exe" (Linux: "Ultimate No Mercy").
 option(NOMERCY_STANDALONE "Build the standalone arcade program (no launcher, menus or prompts)" ON)
 if (NOMERCY_STANDALONE)
-    target_compile_definitions(NoMercyRecompiled PRIVATE NOMERCY_STANDALONE=1)
-    set_target_properties(NoMercyRecompiled PROPERTIES OUTPUT_NAME "Ultimate No Mercy")
+    target_compile_definitions(UltimateNoMercy PRIVATE NOMERCY_STANDALONE=1)
+    set_target_properties(UltimateNoMercy PROPERTIES OUTPUT_NAME "Ultimate No Mercy")
 endif()
-set_property(TARGET NoMercyRecompiled PROPERTY VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+set_property(TARGET UltimateNoMercy PROPERTY VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 
 # The sound chip's translated program: out of the build (src/main/arcade_audio.cpp does its work); on only to prove that again.
 # Game functions converted to C++ (tools/lift/lift.py). They overflow as the N64 did, which C++ only promises with -fwrapv.
@@ -558,7 +597,7 @@ set_source_files_properties(${CMAKE_SOURCE_DIR}/src/game/lifted.cpp PROPERTIES C
 # apart from the game's own -- is NOT a source of its own: lifted.cpp includes it at its end, so it is compiled in lifted.cpp's
 # translation unit with exactly the options above. Compiled apart, the machine code of 382 converted functions changed (data
 # reached through mingw's .refptr, inlining across the two files lost); in one unit it is the same as the one file's
-# (scratch/agents/honesty logs/split_machine_code.txt). Ninja follows the #include, so a change to it rebuilds lifted.cpp.
+# (scratch/work/honesty logs/split_machine_code.txt). Ninja follows the #include, so a change to it rebuilds lifted.cpp.
 # (2026-11-13, final082) The start-up canaries for lifted.cpp's flags: compiled with exactly its options, so a build that lost
 # one says so in the log at start-up (lift_canary.cpp; main.cpp calls it).
 set_source_files_properties(${CMAKE_SOURCE_DIR}/src/game/lift_canary.cpp PROPERTIES COMPILE_OPTIONS "-fwrapv;-fno-strict-aliasing;-ffp-contract=off;-DLIFT_BUILT_WITH_FWRAPV;-Wno-everything")
@@ -568,7 +607,9 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/src/game)
 # The mod loader uses it only for the mod build it was made from (librecomp/aot_mod.h), and translates any other live. With
 # no files there (ARCADE_MOD_AOT off, or the tool not run) the game is as before: the loader finds no table.
 # (A glob: the tool decides how many files; build_exe.ps1 runs the tool and configures on every build, so new ones are picked up.)
-option(ARCADE_MOD_AOT "link the mod's ahead-of-time translation (src/game/mod_aot) into the game" ON)
+# All four built-in mods (nomercy_arcade, aki_camera, aki_cheats, aki_quickmatch) are 100% native C++;
+# zero MIPS mod code is linked or executed. Keep the option OFF by default so mod_aot/*.c is not linked.
+option(ARCADE_MOD_AOT "link the mod's ahead-of-time translation (src/game/mod_aot) into the game" OFF)
 if (ARCADE_MOD_AOT)
     file(GLOB MOD_AOT_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/game/mod_aot/*.c)
     if (MOD_AOT_SOURCES)
@@ -607,7 +648,7 @@ if (ARCADE_MOD_AOT AND ARCADE_MOD_NATIVE AND MOD_AOT_SOURCES AND EXISTS ${CMAKE_
     file(READ ${CMAKE_SOURCE_DIR}/src/game/mod_aot/mod_native_on.txt MOD_NATIVE_ON)
     string(STRIP "${MOD_NATIVE_ON}" MOD_NATIVE_ON)
     message(STATUS "The native mod: linked (${MOD_NATIVE_ON})")
-    # (2026-11-14, modwhole: the user's "B now, C later") The GAMEPLAY TIER: the mod's other functions, compiled natively from its C
+    # (2026-11-14, modwhole: decision B now, C later) The GAMEPLAY TIER: the mod's other functions, compiled natively from its C
     #  the same way but not proved by the random tester (src/game/mod_native_whole.cpp, mod_native.py release --whole) -- a build
     #  option, off by default, for the gameplay A/B runs (tools/modnative/whole_ab.py) that verify them. The same compile options;
     #  linked only when aot.py found the same mod build (mod_aot/mod_native_whole_on.txt). NM_NATIVE_OFF=gameplay turns it off at
@@ -642,17 +683,40 @@ endif()
 # librecomp's RSP vector-unit header (rsp_vu_impl.hpp, pulled in by rsp/nomercy_audio.cpp)
 # uses SSSE3/SSE4.1 intrinsics; -march=nehalem enables them (mirrors BMHero).
 if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|AMD64")
-    target_compile_options(NoMercyRecompiled PRIVATE
+    target_compile_options(UltimateNoMercy PRIVATE
         -march=nehalem
         -fno-strict-aliasing
         -fms-extensions
     )
+    if (TARGET ultramodern)
+        target_compile_options(ultramodern PRIVATE -march=nehalem)
+    endif()
+    if (TARGET librecomp)
+        target_compile_options(librecomp PRIVATE -march=nehalem)
+    endif()
 else()
-    target_compile_options(NoMercyRecompiled PRIVATE
+    target_compile_options(UltimateNoMercy PRIVATE
         -fno-strict-aliasing
         -fms-extensions
     )
 endif()
+
+# Enable ThinLTO on Clang Release builds for cross-TU inlining across src/main/native/*.cpp
+# while preserving per-TU -fwrapv, -ffp-contract=off, and -fno-strict-aliasing IR attributes.
+option(NM_ENABLE_THINLTO "Enable ThinLTO on Clang Release builds" ON)
+if (NM_ENABLE_THINLTO AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_compile_options(UltimateNoMercy PRIVATE $<$<CONFIG:Release>:-flto=thin>)
+    # Mirror RecompiledFuncs' -fno-slp-vectorize / -combiner-store-merging=0 inside ThinLTO's link-time pipeline
+    # so LTO does not pack adjacent scalar constants into 16/32-byte SIMD .rdata vectors that match ROM constant pools.
+    if (CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
+        target_link_options(UltimateNoMercy PRIVATE $<$<CONFIG:Release>:-flto=thin> /mllvm:-vectorize-slp=false /mllvm:-combiner-store-merging=0)
+    else()
+        target_link_options(UltimateNoMercy PRIVATE $<$<CONFIG:Release>:-flto=thin> -Wl,-mllvm,-vectorize-slp=false -Wl,-mllvm,-combiner-store-merging=0)
+    endif()
+endif()
+
+# Bit-exact N64 trig and skeleton matrix math in arcade_bones.cpp must never contract FP ops.
+set_source_files_properties(${CMAKE_SOURCE_DIR}/src/main/arcade_bones.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 
 # (phase3 2026-11-19) the ROM importer mirrors Python / the N64 float for float: no contraction (its files also say so by pragma)
 file(GLOB RI_SOURCES ${CMAKE_SOURCE_DIR}/src/romimport/*.cpp)

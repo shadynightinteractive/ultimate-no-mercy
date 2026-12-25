@@ -1,0 +1,53 @@
+{
+  "about": "wwe13 (2026-11-29): the ringside brawl inside WWE '13's barricade (Raw '98: x +-610, z +803 / -811 in No Mercy's units). A Royal Rumble in RAW IS WAR '98 (WWE '13), the folder arena made from the player's own disc (arena 24, as picked on the ARENA page), with CPU men put outside every few seconds (qa_rr_out), seen from high at ringside. 'inside' must hold always; 'past the old barricade' (someone between No Mercy's 530 / -690 and WWE '13's) holds only once the arena's own walls are in (step 3: docs/WWE13.md), so until then it fails, and that is expected.",
+  "match": "rumble",
+  "wrestlers": [
+    "STEVE AUSTIN"
+  ],
+  "control": [
+    "cpu"
+  ],
+  "arena": 24,
+  "options": {
+    "rumble_entrants": 6,
+    "rumble_interval": 5,
+    "qa_rr_out": 4
+  },
+  "matches": 1,
+  "seconds": 120,
+  "shots": 3,
+  "camera": {
+    "eye": [
+      900,
+      600,
+      -900
+    ],
+    "at": [
+      0,
+      0,
+      0
+    ]
+  },
+  "expect": [
+    {
+      "name": "the match started",
+      "when": "any",
+      "check": "stage == 2 and match_frames != 0xFFFF and match_frames > 30"
+    },
+    {
+      "name": "nobody's position went bad",
+      "when": "always",
+      "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z, s2_x, s2_y, s2_z)"
+    },
+    {
+      "name": "everyone inside WWE '13's barricade",
+      "when": "always",
+      "check": "(abs(s0_x) <= 615 and s0_z >= -816 and (s0_z <= 808 or abs(s0_x) <= 800)) and (abs(s1_x) <= 615 and s1_z >= -816 and (s1_z <= 808 or abs(s1_x) <= 800)) and (abs(s2_x) <= 615 and s2_z >= -816 and (s2_z <= 808 or abs(s2_x) <= 800)) and (abs(s3_x) <= 615 and s3_z >= -816 and (s3_z <= 808 or abs(s3_x) <= 800)) and (abs(s4_x) <= 615 and s4_z >= -816 and (s4_z <= 808 or abs(s4_x) <= 800)) and (abs(s5_x) <= 615 and s5_z >= -816 and (s5_z <= 808 or abs(s5_x) <= 800))"
+    },
+    {
+      "name": "someone past No Mercy's barricade, inside WWE '13's (step 3)",
+      "when": "any",
+      "check": "mode == -2 and ((abs(s0_x) > 540 and abs(s0_x) <= 615 and abs(s0_z) < 700) or (s0_z < -700 and s0_z >= -816) or (abs(s1_x) > 540 and abs(s1_x) <= 615 and abs(s1_z) < 700) or (s1_z < -700 and s1_z >= -816) or (abs(s2_x) > 540 and abs(s2_x) <= 615 and abs(s2_z) < 700) or (s2_z < -700 and s2_z >= -816) or (abs(s3_x) > 540 and abs(s3_x) <= 615 and abs(s3_z) < 700) or (s3_z < -700 and s3_z >= -816) or (abs(s4_x) > 540 and abs(s4_x) <= 615 and abs(s4_z) < 700) or (s4_z < -700 and s4_z >= -816) or (abs(s5_x) > 540 and abs(s5_x) <= 615 and abs(s5_z) < 700) or (s5_z < -700 and s5_z >= -816))"
+    }
+  ]
+}

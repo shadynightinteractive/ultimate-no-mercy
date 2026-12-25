@@ -43,7 +43,7 @@ A scenario (qa\\scenarios\\<name>.json):
     "expect": [                                     what must be true, in state.csv's columns
                                                     (s<k>_state is the wrestler's PREVIOUS state, his record's +0x1C,
                                                      and s<k>_phase his state, +0x14: labels kept as the scenarios use
-                                                     them -- agent "names4", 2026-11-12; mod src/logic.c)
+                                                     them -- work item "names4", 2026-11-12; mod src/logic.c)
       { "name": "Bret is in slot 0", "when": "match", "check": "s0_id == 0x060D" },
       { "name": "the match ended",   "when": "end",   "check": "matches >= 1" },
       { "name": "nobody's position went bad", "when": "always", "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)" }
@@ -241,7 +241,7 @@ def ran_out_of_time(run, info):
 # mod.json: "Mod is missing a mod.json").
 def mod_ids_in(folder, mods_json=None):
     """the code mods in a game's mods folder, by their manifests' ids, and those its mods.json switched off (in
-    mod_order, not in enabled_mods: the user's choice, librecomp load_mods_config)"""
+    mod_order, not in enabled_mods: the player's choice, librecomp load_mods_config)"""
     import zipfile
     ids = []
     for p in sorted(glob.glob(os.path.join(folder, "*"))):

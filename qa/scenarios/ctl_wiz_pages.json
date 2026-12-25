@@ -1,0 +1,65 @@
+{
+  "about": "ctrlwiz 2026-11-29: a next start of a game folder a wizard test left (UNM_GAME = its copy; its controller_map.txt put back by the runner when there is one): F2 > CONTROLS > P1 MANUAL MAPPING (row 10, page 12) pictured, back, P4 MANUAL MAPPING (row 13, page 15) pictured, F2. The log's '[arcade] controller_map.txt: ...' and '[pads] player N in use: ...' lines are what the restart read.",
+  "match": "arcade",
+  "matches": 0,
+  "seconds": 57,
+  "shots": 1.0,
+  "env": {
+    "WCW_VPADS": "4"
+  },
+  "options": {
+    "game_mode": "Regular",
+    "controls": "Regular",
+    "qa_ctlmap": true
+  },
+  "pads": [
+    "25.0 key F2 200",
+    "27.0 1 dpdown 120",
+    "27.6 1 dpdown 120",
+    "28.2 1 dpdown 120",
+    "28.8 1 dpdown 120",
+    "29.4 1 dpdown 120",
+    "30.0 1 dpdown 120",
+    "30.6 1 dpdown 120",
+    "31.2 1 start 120",
+    "32.7 1 dpdown 120",
+    "33.3 1 dpdown 120",
+    "33.9 1 dpdown 120",
+    "34.5 1 dpdown 120",
+    "35.1 1 dpdown 120",
+    "35.7 1 dpdown 120",
+    "36.3 1 dpdown 120",
+    "36.9 1 dpdown 120",
+    "37.5 1 dpdown 120",
+    "38.1 1 dpdown 120",
+    "38.7 1 start 120",
+    "42.7 key Escape 150",
+    "44.2 1 dpdown 120",
+    "44.8 1 dpdown 120",
+    "45.4 1 dpdown 120",
+    "46.0 1 start 120",
+    "50.0 key F2 200"
+  ],
+  "expect": [
+    {
+      "name": "P1 MANUAL MAPPING open (page 12)",
+      "when": "any",
+      "check": "(bs_tries & 1) == 1 and ((bs_tries >> 8) & 0xFF) == 12"
+    },
+    {
+      "name": "P4 MANUAL MAPPING open (page 15)",
+      "when": "any",
+      "check": "(bs_tries & 1) == 1 and ((bs_tries >> 8) & 0xFF) == 15"
+    },
+    {
+      "name": "no setup started",
+      "when": "always",
+      "check": "((bs_grabs >> 20) & 0xF) == 0"
+    },
+    {
+      "name": "F2 closed at the end",
+      "when": "end",
+      "check": "(bs_tries & 1) == 0"
+    }
+  ]
+}

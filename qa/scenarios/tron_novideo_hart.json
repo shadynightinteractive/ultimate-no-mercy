@@ -1,5 +1,5 @@
 {
- "about": "2026-11-18, romrender: the user removed Bret Hart's and Jim Neidhart's Titantron (their Revenge-recorded frames): like any wrestler without one they have none unless the player's folder gives one. Their entrances, one after the other: no video on the screen, the arena's own picture (as tron_novideo_a for Rey Mysterio), never another man's, no crash, the match starts. state.csv's bs_step: tron_qa (tron.c)",
+ "about": "2026-11-18, romrender: Bret Hart's and Jim Neidhart's Titantron removed (their Revenge-recorded frames): like any wrestler without one they have none unless the player's folder gives one. Their entrances, one after the other: no video on the screen, the arena's own picture (as tron_novideo_a for Rey Mysterio), never another man's, no crash, the match starts. state.csv's bs_step: tron_qa (tron.c)",
  "wrestlers": [
   "0x060D",
   "0x060E"

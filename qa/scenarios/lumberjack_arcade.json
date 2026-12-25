@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-21 lumberjack2: Arcade mode's Lumberjack Match row (the user: right after Ladder Match) -- one player's Versus driven as a player would (qa_versus 20, qa_reg 16384): the championship list's Versus row, its MATCH page: the cursor on Ladder Match, DOWN (the page's own link) lands on the Lumberjack Match row, A -- Single Match's pages, the select (Austin, The Rock), the card captioned \"Lumberjack Match\", the entrances, the walk-out of F2's 12, the match (the CPU plays the player from 20 s), the results.",
+  "about": "2026-11-21 lumberjack2: Arcade mode's Lumberjack Match row (right after Ladder Match) -- one player's Versus driven as a player would (qa_versus 20, qa_reg 16384): the championship list's Versus row, its MATCH page: the cursor on Ladder Match, DOWN (the page's own link) lands on the Lumberjack Match row, A -- Single Match's pages, the select (Austin, The Rock), the card captioned \"Lumberjack Match\", the entrances, the walk-out of F2's 12, the match (the CPU plays the player from 20 s), the results.",
   "match": "arcade",
   "wrestlers": [
     "STEVE AUSTIN",

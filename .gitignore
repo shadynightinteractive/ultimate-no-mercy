@@ -146,6 +146,11 @@ __pycache__/
 /mod/build/
 /exe/build*/
 /tools/lift/fuzz/build*/
+# (origtier: the originals tier's and the table bases' own candidates and reports -- tools/lift/lift.py ORIGINALS, table_bases.py)
+/tools/lift/candidates_orig.json
+/tools/lift/candidates_bases.json
+/tools/lift/fuzz/report_orig.txt*
+/tools/lift/fuzz/report_bases.txt*
 /tools/lift/lift.py.orig
 *.before_*
 *.bak
@@ -175,3 +180,7 @@ __pycache__/
 /commentary/moves.txt
 /commentary/lines.tsv
 /exe/WWFNoMercyRecomp/assets/commentary/*/moves.tsv
+
+# anim_viewer local refinement notes (per-session scratch)
+/tools/anim_viewer/ANIMATION_NOTES.md
+/tools/anim_viewer/anim_notes.json

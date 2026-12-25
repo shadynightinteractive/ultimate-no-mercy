@@ -7,6 +7,7 @@
 #include "ri_capture.h"
 #include "ri_images.h"
 #include "ri_collide.h"
+#include "ri_wmroster.h"
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -17,12 +18,16 @@
 
 namespace ri {
 
+// Text with line feeds turned into CR LF.
 std::string crlf(const std::string& lf) {
     std::string c; c.reserve(lf.size() + lf.size() / 16);
     for (char ch : lf) { if (ch == '\n') c += '\r'; c += ch; }
     return c;
 }
 
+// The collision function the pack builder calls: works out every arena's
+// collision natively from the pack and the generated header texts, returning
+// each result under its arena's number.
 CollideFn native_collide(Roms& R, const Bytes* py_source) {
     return [&R, py_source](const Bytes& pack, const std::map<std::string, std::string>& hs) {
         auto get = [&](const char* n) { auto it = hs.find(n); if (it == hs.end()) fail("collide: no %s", n); return it->second; };
@@ -37,6 +42,8 @@ CollideFn native_collide(Roms& R, const Bytes* py_source) {
     };
 }
 
+// Builds the wmport pack with the native collision function, for the given
+// hole shape and Revenge animations.
 WmportOut wmport_build(Roms& R, const RiData& D, const std::string& rev_anims_json, bool with_rma, const HdrFill* shape) {
     WmportIn in;
     in.shape = shape;
@@ -46,6 +53,7 @@ WmportOut wmport_build(Roms& R, const RiData& D, const std::string& rev_anims_js
     return make_wmport(R, D, in);
 }
 
+// A named RAM image, made on first use and kept.
 const Bytes& WmCtx::image(const std::string& name) {
     auto it = images.find(name);
     if (it == images.end()) it = images.emplace(name, make_image(name, D.dir / "loadmaps", R)).first;
@@ -56,6 +64,7 @@ namespace {
 
 // ---- RAM images: what the Python reads with struct from a match / select image ------------------------------------
 uint32_t r32(const Bytes& ram, uint32_t a) { return be32(ram, a & 0x7FFFFF); }
+// Reads a big-endian 16-bit value from a RAM image by game address.
 uint32_t r16(const Bytes& ram, uint32_t a) { return be16(ram, a & 0x7FFFFF); }
 
 // CPython 3.10's iteration order of a set of small non-negative ints built by adding `values` in order (setobject.c:
@@ -116,12 +125,13 @@ constexpr uint32_t SKEL_WM_REV = 0x80000000u, SKEL_WM_NMHANDS = 0x40000000u, SKE
 constexpr size_t RMA_ROW = 0x74B;
 constexpr int VIDEO_PORT0 = 58, TV_CARRIERS = 72;
 constexpr uint32_t FRAME_SIZE = 4624, NM_PAL_SIZE = 0x200;
-constexpr int REV_TRON_RETIRED = 144;
+constexpr int REV_TRON_RETIRED = 0;   // (retired frames' empty padding now sits right before RMA_ROW so hand-palette additions keep RMA_ROW=0x74B fixed)
 struct Ported { const char* name; int k; };
 const Ported PORTED[] = { { "jarrett", 29 }, { "meanie", 41 } };
 const int NM_HAND_K[4] = { 9, 10, 17, 18 };
 const uint32_t NM_HAND_MESH[4] = { 0x1112, 0x1113, 0x1119, 0x111A };
 constexpr uint32_t NM_HAND_PIC_T = 0x296E, NM_HAND_PIC_P = 0x296D;
+// Whether a part number is one of the four hand parts.
 bool is_hand(int k) { return k == 9 || k == 10 || k == 17 || k == 18; }
 // NM_SKIN_PIC: No Mercy's bare-skin pictures (texture, palette) per part
 bool nm_skin_pic(int k, uint32_t& t, uint32_t& p) {
@@ -133,10 +143,14 @@ bool nm_skin_pic(int k, uint32_t& t, uint32_t& p) {
     auto it = M.find(k); if (it == M.end()) return false;
     t = it->second.first; p = it->second.second; return true;
 }
+// Whether a part keeps its own skin tone when the model is recoloured.
 bool skin_keep(int k) { return k == 4 || k == 5 || k == 20; }
+constexpr double HAND_BARE = 0.9;   // (revreview: a palm picture with less skin than this is a glove, tape, a band: kept)
 
 // REV_PORTED: (name, its four costumes' captures (tag, slot)), then revbanks.BANKS' second IDs (one capture each, base)
 struct RevPort { const char* name; std::vector<std::pair<const char*, int>> caps; const char* base; };
+// The Superstars ported from Revenge: each with the captures his costumes
+// come from.
 const std::vector<RevPort>& rev_ported() {
     static const std::vector<RevPort> P = {
         { "brethart", { { "L12", 0 }, { "at_bn1", 0 }, { "at_bn2", 0 }, { "at_bn3", 0 } }, nullptr },
@@ -163,6 +177,7 @@ const std::vector<RevPort>& rev_ported() {
         { "stevieray_b", { { "hz_c1", 1 } }, "stevieray" }, { "rey_b", { { "rb_c1", 0 } }, "rey" } };
     return P;
 }
+// Whether a name is one of the Revenge ports.
 bool in_rev_ported(const std::string& who) {
     for (auto& p : rev_ported()) if (who == p.name) return true;
     return false;
@@ -180,6 +195,7 @@ std::pair<Bytes, Bytes> ci8(const Bytes& tex, const Bytes& pal) {
     p.resize(512, 0);
     return { t, p };
 }
+// A texture mirrored left to right.
 Bytes mirror(const Bytes& tex) {
     int w = tex[0] + 1, h = tex[1] + 1;
     Bytes out(tex.begin(), tex.begin() + 8);
@@ -191,6 +207,7 @@ Bytes mirror(const Bytes& tex) {
     return out;
 }
 struct C3i { int r, g, b; };
+// A palette's colours as 8-bit red, green and blue.
 std::vector<C3i> colors(const Bytes& pal) {
     std::vector<C3i> out;
     for (size_t i = 0; i < pal.size() / 2; i++) {
@@ -199,35 +216,66 @@ std::vector<C3i> colors(const Bytes& pal) {
     }
     return out;
 }
-double lum(const C3i& c) { return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b; }
-Bytes rev_fingers(const Bytes& wm_tex, const Bytes& wm_pal, const Bytes& palm_tex, const Bytes& palm_pal) {
-    int w = wm_tex[0] + 1, h = wm_tex[1] + 1;
-    std::vector<int> wpx;
-    for (int i = 0; i < w * h && 8 + i < (int)wm_tex.size(); i++) wpx.push_back(wm_tex[8 + i]);
-    auto wc = colors(wm_pal), pc = colors(palm_pal);
-    int pw = palm_tex[0] + 1, ph = palm_tex[1] + 1;
-    struct PL { double l; C3i c; };
-    std::vector<PL> palm;
-    for (int i = 0; i < pw * ph && 8 + i < (int)palm_tex.size(); i++) { const C3i& c = pc[palm_tex[8 + i]]; palm.push_back({ lum(c), c }); }
-    std::sort(palm.begin(), palm.end(), [](const PL& a, const PL& b) {
-        if (a.l != b.l) return a.l < b.l;
-        if (a.c.r != b.c.r) return a.c.r < b.c.r;
-        if (a.c.g != b.c.g) return a.c.g < b.c.g;
-        return a.c.b < b.c.b; });
-    std::vector<int> order = py_int_set_order(wpx);
-    std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return lum(wc[a]) < lum(wc[b]); });
-    std::map<int, int> count;
-    for (int i : order) count[i] = 0;
-    for (int i : wpx) count[i]++;
-    Bytes np = wm_pal;
-    int seen = 0;
-    for (int i : order) {
-        double mid = (seen + count[i] / 2.0) / (double)wpx.size(); seen += count[i];
-        size_t at = std::min(palm.size() - 1, (size_t)(int64_t)(mid * (double)palm.size()));
-        const C3i& c = palm[at].c;
-        put_be16(&np[2 * i], ((c.r >> 3) << 11) | ((c.g >> 3) << 6) | ((c.b >> 3) << 1) | 1);
+// Estimates a wrestler's skin colour from his captured parts: the average
+// skin colour over the parts that are mostly skin, hands left out, falling
+// back to parts at least half skin.
+std::optional<std::array<double, 3>> estimate_got_skin(const std::map<int, RevPart>& got) {
+    auto hsv_h = [](double r, double g, double b) {
+        double maxc = std::max({ r, g, b }), minc = std::min({ r, g, b });
+        if (minc == maxc) return 0.0;
+        double d = maxc - minc, h;
+        if (r == maxc) h = (g - b) / d;
+        else if (g == maxc) h = 2.0 + (b - r) / d;
+        else h = 4.0 + (r - g) / d;
+        h = std::fmod(h / 6.0, 1.0);
+        if (h < 0.0) h += 1.0;
+        h *= 360.0;
+        return h > 345.0 ? h - 360.0 : h;
+    };
+    auto first = [&](const C3i& c) {
+        if (!wm_skin(c.r, c.g, c.b)) return false;
+        double h = hsv_h(c.r / 255.0, c.g / 255.0, c.b / 255.0);
+        return 5.0 <= h && h < 25.0;
+    };
+    auto scan = [&](bool strict) -> std::optional<std::array<double, 3>> {
+        double fa[3] = { 0, 0, 0 }, ha[3] = { 0, 0, 0 };
+        long fn = 0, hn = 0;
+        for (auto& [k, p] : got) {
+            if (k < 1 || k >= 20 || k == 4 || k == 5 || !p.tex || p.tex->empty() || !p.pal) continue;
+            auto cs = colors(*p.pal);
+            auto px = tex_pixels(*p.tex);
+            double acc[3] = { 0, 0, 0 }; long n = 0;
+            for (int i : px) {
+                if (i < 0 || (size_t)i >= cs.size()) continue;
+                bool ok = strict ? first(cs[i]) : wm_skin(cs[i].r, cs[i].g, cs[i].b);
+                if (ok) { acc[0] += cs[i].r; acc[1] += cs[i].g; acc[2] += cs[i].b; n++; }
+            }
+            double frac = (double)n / (double)std::max<size_t>(1, px.size());
+            if (frac >= 0.95 && !is_hand(k)) { for (int j = 0; j < 3; j++) fa[j] += acc[j]; fn += n; }
+            if (frac >= 0.5) { for (int j = 0; j < 3; j++) ha[j] += acc[j]; hn += n; }
+        }
+        if (fn) return std::array<double, 3>{ fa[0] / fn, fa[1] / fn, fa[2] / fn };
+        if (hn) return std::array<double, 3>{ ha[0] / hn, ha[1] / hn, ha[2] / hn };
+        return std::nullopt;
+    };
+    auto own = scan(true);
+    std::optional<std::array<double, 3>> face;
+    {
+        double acc[3] = { 0, 0, 0 }; long n = 0;
+        for (int k : { 4, 5, 20 }) {
+            auto it = got.find(k);
+            if (it == got.end() || !it->second.tex || it->second.tex->empty() || !it->second.pal) continue;
+            auto cs = colors(*it->second.pal);
+            for (int i : tex_pixels(*it->second.tex))
+                if (i >= 0 && (size_t)i < cs.size() && first(cs[i])) {
+                    acc[0] += cs[i].r; acc[1] += cs[i].g; acc[2] += cs[i].b; n++;
+                }
+        }
+        if (n >= 150) face = std::array<double, 3>{ acc[0] / n, acc[1] / n, acc[2] / n };
     }
-    return np;
+    if (!own && face) own = face;
+    if (!own) own = scan(false);
+    return own;
 }
 
 // ---- No Mercy's hands and skin (wmport.py nm_skin) -----------------------------------------------------------------
@@ -240,8 +288,16 @@ Bytes bake(const Bytes& pal, int row) {             // _bake: palette row `row` 
     b.insert(b.begin(), r.begin(), r.end());
     return b;
 }
+// A texture's pixels as palette indices.
 std::vector<int> pix(const Bytes& tex) { return tex_pixels(tex); }
-bool skin(const C3i& c) { return wm_skin(c.r, c.g, c.b); }
+// Whether a colour counts as skin (using deep_skin when the wrestler's own skin tone is known, so deeply saturated
+// dark-skinned shadow colours on wrestlers like Booker T and Stevie Ray aren't misclassified as non-skin).
+bool skin(const C3i& c, const std::optional<std::array<double, 3>>& own = std::nullopt) {
+    if (own) return deep_skin({ (double)c.r, (double)c.g, (double)c.b }, *own);
+    return wm_skin(c.r, c.g, c.b);
+}
+// The average skin colour of one palette row across No Mercy's three hand
+// pictures.
 std::array<double, 3> tone_avg(WmCtx& C, int row) {
     int64_t acc[3] = { 0, 0, 0 }; int64_t n = 0;
     const uint32_t pics[3][2] = { { 0x296C, 0x296B }, { 0x296A, 0x2969 }, { 0x296E, 0x296D } };
@@ -252,15 +308,46 @@ std::array<double, 3> tone_avg(WmCtx& C, int row) {
     }
     return { (double)acc[0] / n, (double)acc[1] / n, (double)acc[2] / n };
 }
+// Whether every pixel of a texture uses an opaque palette entry.
 bool opaque(const Bytes& tex, const Bytes& pal) {
     size_t n = pal.size() / 2;
     for (int i : pix(tex)) if (!((size_t)i < n && (be16(pal, 2 * i) & 1))) return false;
     return true;
 }
 struct SkinState { std::map<std::string, std::array<double, 3>> tone; std::map<std::string, std::vector<int>> bare; };
+// Gives a ported model No Mercy's hands in the wrestler's own skin tone,
+// recolouring the hand pictures to match his arms. A costume whose hands
+// aren't bare keeps its own hands, with only the bare-skin colours adjusted
+// so there is no seam at the wrist.
 Bytes nm_skin(WmCtx& C, const Bytes& model, const std::string& name, SkinState& skins, const std::string& who) {
     Bytes d = model;
     auto data = [&](uint32_t i) -> const Bytes& { return i >= WMP_FILE0 ? C.F.data[i - WMP_FILE0] : C.nmf(i); };
+    // First-pass estimate of the wrestler's own skin tone (or his already-recorded tone from costume 0) so dark-skinned
+    // shadow tones are recognised accurately via CIE Lab / HSV deep_skin in the main pass below.
+    std::optional<std::array<double, 3>> est_own;
+    if (auto it = skins.tone.find(who); it != skins.tone.end()) {
+        est_own = it->second;
+    } else {
+        double fa[3] = { 0, 0, 0 }, ha[3] = { 0, 0, 0 };
+        int64_t fn = 0, hn = 0;
+        for (int k = 1; k < 20; k++) {
+            uint32_t t = be16(d, 8 * k + 2), q = be16(d, 8 * k + 4);
+            if (!t || skin_keep(k)) continue;
+            auto cs = colors(data(q));
+            auto px = pix(data(t));
+            double acc[3] = { 0, 0, 0 }; int64_t n = 0;
+            for (int i : px) {
+                if ((size_t)i < cs.size() && wm_skin(cs[i].r, cs[i].g, cs[i].b)) {
+                    acc[0] += cs[i].r; acc[1] += cs[i].g; acc[2] += cs[i].b; n++;
+                }
+            }
+            double frac = (double)n / (double)std::max<size_t>(1, px.size());
+            if (frac >= 0.95 && !is_hand(k)) { for (int j = 0; j < 3; j++) fa[j] += acc[j]; fn += n; }
+            if (frac >= 0.5) { for (int j = 0; j < 3; j++) ha[j] += acc[j]; hn += n; }
+        }
+        if (fn) est_own = std::array<double, 3>{ fa[0] / fn, fa[1] / fn, fa[2] / fn };
+        else if (hn) est_own = std::array<double, 3>{ ha[0] / hn, ha[1] / hn, ha[2] / hn };
+    }
     struct P { Bytes tex, pal; std::vector<C3i> cs; double frac; std::array<double, 3> avg; int n; };
     std::map<int, P> parts;                       // (k ascending: the Python dict's order)
     for (int k = 1; k < 20; k++) {
@@ -269,7 +356,7 @@ Bytes nm_skin(WmCtx& C, const Bytes& model, const std::string& name, SkinState& 
         P p; p.tex = data(t); p.pal = data(q); p.cs = colors(p.pal);
         auto px = pix(p.tex);
         std::vector<int> sk;
-        for (int i : px) if ((size_t)i < p.cs.size() && skin(p.cs[i])) sk.push_back(i);
+        for (int i : px) if ((size_t)i < p.cs.size() && skin(p.cs[i], est_own)) sk.push_back(i);
         p.frac = (double)sk.size() / (double)std::max<size_t>(1, px.size());
         for (int j = 0; j < 3; j++) {
             int64_t s = 0;
@@ -318,22 +405,51 @@ Bytes nm_skin(WmCtx& C, const Bytes& model, const std::string& name, SkinState& 
     const auto& tone = tones[row];
     double gain[3];
     for (int j = 0; j < 3; j++) gain[j] = tone[j] / std::max(1.0, have[j]);
+    // Changed for new features (Ultimate No Mercy) -- revreview, 2026-11-29: a costume whose own hands aren't bare -- gloves,
+    // tape, a band or a mark on the hand: any hand part (9, 10, 17, 18) under HAND_BARE skin -- keeps them as its source draws
+    // them (no SKEL_WM_NMHANDS: hands.c poses them as Goldberg's), with only its bare-skin palette entries recolored by gain so
+    // partially gloved hands match the forearm skin seamlessly without a wrist seam.
+    bool gloved = false;
+    for (int k : NM_HAND_K) { auto it = parts.find(k); if (it != parts.end() && it->second.frac < HAND_BARE) gloved = true; }
     for (int h = 0; h < 4; h++) {                                         // the hands
         auto tq = C.F.pair(C.nmf(NM_HAND_PIC_T), bake(C.nmf(NM_HAND_PIC_P), row));
+        if (gloved) continue;
         put_be16(&d[8 * NM_HAND_K[h]], NM_HAND_MESH[h]); put_be16(&d[8 * NM_HAND_K[h] + 2], tq.first); put_be16(&d[8 * NM_HAND_K[h] + 4], tq.second);
+    }
+    const std::optional<std::array<double, 3>> final_own = have;
+    if (gloved) {
+        for (int k : NM_HAND_K) {
+            auto it = parts.find(k);
+            if (it == parts.end() || it->second.n == 0) continue;
+            const P& p = it->second;
+            uint32_t m = be16(d, 8 * k);
+            Bytes pal = p.pal;
+            for (size_t i = 0; i < p.cs.size(); i++) {
+                if (!skin(p.cs[i], final_own)) continue;
+                uint32_t v = be16(pal, 2 * i);
+                int c3[3] = { p.cs[i].r, p.cs[i].g, p.cs[i].b }, o[3];
+                for (int j = 0; j < 3; j++) o[j] = std::min(255, (int)(int64_t)(c3[j] * gain[j]));
+                put_be16(&pal[2 * i], ((o[0] >> 3) << 11) | ((o[1] >> 3) << 6) | ((o[2] >> 3) << 1) | (v & 1));
+            }
+            auto tq = C.F.pair(p.tex, pal);
+            put_be16(&d[8 * k], m); put_be16(&d[8 * k + 2], tq.first); put_be16(&d[8 * k + 4], tq.second);
+        }
     }
     for (auto& [k, p] : parts) {
         if (is_hand(k) || p.frac < 0.3) continue;
         uint32_t m = be16(d, 8 * k);
         uint32_t nt, np;
         std::pair<uint32_t, uint32_t> tq;
-        if (p.frac >= 0.95 && nm_skin_pic(k, nt, np) && C.nmf(nt)[0] == p.tex[0] && C.nmf(nt)[1] == p.tex[1] &&
+        // Only overwrite with blank No Mercy bare-skin when the part is truly 100% bare skin (>= 0.995); any part with
+        // real non-skin detail (armbands, elbow pads, tattoos like Luger c3 part 12 or Rick Steiner part 19) keeps its
+        // original texture and goes through skin-only palette recolouring.
+        if (p.frac >= 0.995 && nm_skin_pic(k, nt, np) && C.nmf(nt)[0] == p.tex[0] && C.nmf(nt)[1] == p.tex[1] &&
             opaque(C.nmf(nt), bake(C.nmf(np), row)))
             tq = C.F.pair(C.nmf(nt), bake(C.nmf(np), row));
         else {
             Bytes pal = p.pal;
             for (size_t i = 0; i < p.cs.size(); i++) {
-                if (!skin(p.cs[i])) continue;
+                if (!skin(p.cs[i], final_own)) continue;
                 uint32_t v = be16(pal, 2 * i);
                 int c3[3] = { p.cs[i].r, p.cs[i].g, p.cs[i].b }, o[3];
                 for (int j = 0; j < 3; j++) o[j] = std::min(255, (int)(int64_t)(c3[j] * gain[j]));
@@ -343,12 +459,14 @@ Bytes nm_skin(WmCtx& C, const Bytes& model, const std::string& name, SkinState& 
         }
         put_be16(&d[8 * k], m); put_be16(&d[8 * k + 2], tq.first); put_be16(&d[8 * k + 4], tq.second);
     }
-    put_be32(&d[SKEL_WM_FLAGS], be32(d, SKEL_WM_FLAGS) | SKEL_WM_NMHANDS);
+    if (!gloved) put_be32(&d[SKEL_WM_FLAGS], be32(d, SKEL_WM_FLAGS) | SKEL_WM_NMHANDS);
     return d;
 }
 
 // ---- WrestleMania 2000's (wm2k.py roster / wmport.py wm_video) ------------------------------------------------------
 struct WmRec { uint32_t video; uint32_t cost[4]; };
+// Reads roster entry k from WrestleMania 2000's RAM: its entrance video and
+// its four costume pointers.
 WmRec wm_roster(const Bytes& ram, int k) {
     uint32_t rec = r32(ram, 0x800411B0 + 4 * k);
     WmRec r;
@@ -364,7 +482,8 @@ WmRec wm_roster(const Bytes& ram, int k) {
 // wm_ref null -- no WrestleMania 2000: Revenge's own hands, his palms' and fingers' pictures as captured, drawn on his own hand
 // meshes as modelled (SKEL_WM_OWNHANDS: make_wmport, for a model that keeps them).
 Bytes rev_port_desc(const std::map<int, RevPart>& got, Pool& F, const std::map<int, std::pair<Bytes, Bytes>>* wm_ref,
-                    const RomFiles& rev) {
+                    const RomFiles& rev, const std::map<int, Bytes>* wm_pose0 = nullptr) {
+    const auto own = estimate_got_skin(got);
     Bytes nm(0x270, 0);
     for (auto& [k, part] : got) {
         std::optional<Bytes> tex = part.tex, pal = part.pal;
@@ -372,21 +491,30 @@ Bytes rev_port_desc(const std::map<int, RevPart>& got, Pool& F, const std::map<i
             auto tp8 = ci8(*tex, *pal); tex = tp8.first; pal = tp8.second;
             if (k == 9 || k == 17) tex = mirror(*tex);
             if (k == 10 || k == 18) {
-                auto& palm = got.at(k - 1);
-                auto pp = ci8(*palm.tex, *palm.pal);
                 auto& ref = wm_ref->at(k);
-                tex = ref.first; pal = rev_fingers(ref.first, ref.second, pp.first, pp.second);
+                auto rf = rev_fingers_remap(ref.first, ref.second, *tex, *pal, own);
+                tex = rf.first; pal = rf.second;
             }
         }
         std::pair<uint32_t, uint32_t> tq{ 0, 0 };
         if (tex) tq = F.pair(*tex, *pal);
-        uint32_t m = F.one(rev(part.mesh));
+        uint32_t m = (wm_pose0 && wm_pose0->count(k)) ? F.one(wm_pose0->at(k)) : F.one(rev(part.mesh));
         put_be16(&nm[8 * k], m); put_be16(&nm[8 * k + 2], tq.first); put_be16(&nm[8 * k + 4], tq.second);
     }
     put_be32(&nm[SKEL_WM_FLAGS], SKEL_WM_REV);
-    nm[SKEL_WM_HANDS] = 0;
+    nm[SKEL_WM_HANDS] = 2;   // WM2000 standard men's palm (matches Revenge forearm wrist; kind 0 is women's palm!)
     put_be32(&nm[SKEL_MAGIC_AT], SKEL_MAGIC_WM);
     return nm;
+}
+
+// WrestleMania 2000's pose-0 hand meshes (parts 9, 10, 17, 18) from its RAM tables (kind 2 = standard men's palm)
+std::map<int, Bytes> wm_pose0_meshes(const Bytes& wram, const RomFiles& wmf, int kind = 2) {
+    std::map<int, Bytes> out;
+    out[9]  = wmf(r16(wram, r32(wram, r32(wram, 0x80041CAC + 4 * 0) + 4 * kind)));
+    out[10] = wmf(r16(wram, r32(wram, 0x80041C5C + 4 * 0)));
+    out[17] = wmf(r16(wram, r32(wram, r32(wram, 0x80041CAC + 4 * 1) + 4 * kind)));
+    out[18] = wmf(r16(wram, r32(wram, 0x80041C5C + 4 * 1)));
+    return out;
 }
 
 // WrestleMania 2000's fingers (wmport.py build_all's wm_ref): Jarrett's costume 0 parts' (picture, palette)
@@ -413,7 +541,11 @@ std::vector<PortModel> port_photo_models(Roms& R, const RiData& D) {
         return it->second;
     };
     std::optional<std::map<int, std::pair<Bytes, Bytes>>> wm_ref;
-    if (wm) wm_ref = wm_fingers_ref(cap(PORTED[0].k));
+    std::optional<std::map<int, Bytes>> wm_pose0;
+    if (wm) {
+        wm_ref = wm_fingers_ref(cap(PORTED[0].k));
+        wm_pose0 = wm_pose0_meshes(wm_main_ram(*R.rom("wm2000")), *wm);
+    }
     std::map<std::string, RevLoad> rcap;                     // Revenge's match loads, by tag
     if (rev) rev_port_models(R, D, [&](const std::string& rel, const RevLoad& l) {
         std::string b = rel.substr(rel.find_last_of('/') + 1);
@@ -427,7 +559,8 @@ std::vector<PortModel> port_photo_models(Roms& R, const RiData& D) {
         auto it = rcap.find(cp.first);
         if (it == rcap.end()) fail("portphotos: no Revenge capture %s", cp.first);
         PortModel M{ P.name, {}, {} };                       // (W.Files() per man: his own numbering from 0x5000)
-        M.desc = rev_port_desc(rev_capture(it->second.ram, it->second.calls, cp.second), M.files, wm_ref ? &*wm_ref : nullptr, *rev);
+        M.desc = rev_port_desc(rev_capture(it->second.ram, it->second.calls, cp.second), M.files,
+                               wm_ref ? &*wm_ref : nullptr, *rev, wm_pose0 ? &*wm_pose0 : nullptr);
         out.push_back(std::move(M));
     }
     if (!wm) return out;
@@ -453,6 +586,11 @@ std::vector<PortModel> port_photo_models(Roms& R, const RiData& D) {
     return out;
 }
 
+// Builds the whole wmport pack: the ported Superstars' models, hands, photos
+// and videos, the arenas with their collision, the move animations, and the
+// header texts that describe it all to the mod. It is made from whichever of
+// WrestleMania 2000 and Revenge are present; the rows of the one that is
+// missing are left zero, as the notes inside set out.
 WmportOut make_wmport(Roms& R, const RiData& D, const WmportIn& in) {
     WmCtx C{ R, D };
     C.nm = R.files("nomercy"); C.wm = R.files("wm2000"); C.rev = R.files("revenge");
@@ -487,6 +625,7 @@ WmportOut make_wmport(Roms& R, const RiData& D, const WmportIn& in) {
     std::vector<Video> videos;
     std::vector<std::pair<std::string, int>> video_of;
     std::optional<std::map<int, std::pair<Bytes, Bytes>>> wm_ref;
+    std::optional<std::map<int, Bytes>> wm_pose0;
     if (C.wm) {
         const Bytes& wram = C.image("wm2k_ram");
         const Bytes& match = C.image("wm_match");
@@ -544,6 +683,7 @@ WmportOut make_wmport(Roms& R, const RiData& D, const WmportIn& in) {
         }
         C.log.push_back(strf("part %zu wm2000 videos", F.data.size()));
         wm_ref = wm_fingers_ref(cap(PORTED[0].k, 0));           // WM2000's fingers: Jarrett's costume 0
+        wm_pose0 = wm_pose0_meshes(match, *C.wm);               // WM2000's pose-0 hand meshes (already in F via even/odd)
     } else C.log.push_back("no WrestleMania 2000: its two Superstars, hands and videos left out; Revenge's own hands");
     for (int i = 0; i < REV_TRON_RETIRED; i++) F.data.push_back(Bytes());   // (Bret's / Neidhart's retired frames: empty)
 
@@ -562,7 +702,8 @@ WmportOut make_wmport(Roms& R, const RiData& D, const WmportIn& in) {
     if (C.rev) for (auto& P : rev_ported())
         for (int c = 0; c < 4; c++) {
             auto& cp = P.caps[c % P.caps.size()];
-            set_model(P.name, c, rev_port_desc(rev_cap(cp.first, cp.second), F, wm_ref ? &*wm_ref : nullptr, *C.rev));
+            set_model(P.name, c, rev_port_desc(rev_cap(cp.first, cp.second), F, wm_ref ? &*wm_ref : nullptr, *C.rev,
+                                               wm_pose0 ? &*wm_pose0 : nullptr));
         }
     C.log.push_back(strf("part %zu revenge built-in ports", F.data.size()));
     // (no2k15, 2026-11-23) The two WWE 2K15 test slots' stand-in models (Goldberg's parts, No Mercy's hands: src/hd.c drew
@@ -587,15 +728,19 @@ WmportOut make_wmport(Roms& R, const RiData& D, const WmportIn& in) {
                 const uint32_t fl = be32(m.second, SKEL_WM_FLAGS);
                 if ((fl & SKEL_WM_REV) && !(fl & SKEL_WM_NMHANDS)) put_be32(&m.second[SKEL_WM_FLAGS], fl | SKEL_WM_OWNHANDS);
             }
+        // Align built-in ports' forearms onto their palms (3-axis fit_wrists: bare NM hands & sleeved Revenge gloves)
+        for (auto& m : models) {
+            auto fitted = fit_wrists({ m.second }, F, *C.nm);
+            m.second = std::move(fitted[0]);
+        }
     }
     C.log.push_back(strf("part %zu nomercy hands / skin pictures", F.data.size()));
     // Revenge's moves' animations (movex.c): their numbers (and with_rma their bytes; else empty files)
     std::vector<std::pair<std::string, uint32_t>> rev_anims;
     if (!in.rev_anims_json.empty()) {
-        // (c2hands) the animations at the build's row: the full set's files come exactly to it; without WrestleMania 2000, fewer
-        // (empty files up to it)
-        if (F.data.size() > RMA_ROW || (C.wm && F.data.size() != RMA_ROW))
-            fail("wmport: the move animations would start at row 0x%zX, not the build's 0x%zX (RMA_ROW)", F.data.size(), RMA_ROW);
+        // (c2hands) the animations start at RMA_ROW (0x74B): pad any unused retired-frame slots up to RMA_ROW
+        if (F.data.size() > RMA_ROW)
+            fail("wmport: the move animations would start at row 0x%zX, past the build's 0x%zX (RMA_ROW)", F.data.size(), RMA_ROW);
         while (F.data.size() < RMA_ROW) F.data.push_back(Bytes());
         ojson J = ojson::parse(in.rev_anims_json);
         for (auto& f : J["files"]) {
@@ -612,6 +757,19 @@ WmportOut make_wmport(Roms& R, const RiData& D, const WmportIn& in) {
             Bytes da = (*src_files)((uint32_t)std::llabs(fa)), dd = (*src_files)((uint32_t)std::llabs(fd));
             if (f.contains("b0a") && !f["b0a"].is_null()) da[0] = (uint8_t)f["b0a"].get<int>();
             if (f.contains("b0d") && !f["b0d"].is_null()) dd[0] = (uint8_t)f["b0d"].get<int>();
+            if (f.contains("pad_d") && !f["pad_d"].is_null()) {
+                const int P = f["pad_d"].get<int>();
+                if (P > 0 && dd.size() >= 4 + 0x62) {
+                    const int new_wd = std::min(0xFFFF, (int)be16(dd, 2) + 2 * P);
+                    Bytes pad;
+                    pad.reserve(dd.size() + (size_t)P * 0x62);
+                    pad.insert(pad.end(), dd.begin(), dd.begin() + 4);
+                    put_be16(&pad[2], (uint16_t)new_wd);
+                    for (int k = 0; k < P; k++) pad.insert(pad.end(), dd.begin() + 4, dd.begin() + 4 + 0x62);
+                    pad.insert(pad.end(), dd.begin() + 4, dd.end());
+                    dd.swap(pad);
+                }
+            }
             F.data.push_back(da); F.data.push_back(dd);
         }
     }

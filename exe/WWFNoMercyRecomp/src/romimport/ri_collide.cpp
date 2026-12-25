@@ -64,6 +64,7 @@ double int_hypot(long long dx, long long dz) { return std::sqrt(double(dx * dx +
 
 namespace {
 
+// Reads a byte as a signed 8-bit number.
 int s8(uint8_t b) { return b > 127 ? int(b) - 256 : int(b); }
 
 }  // namespace

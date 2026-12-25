@@ -11,8 +11,10 @@
 
 namespace ri {
 
+// A JSON value that keeps its keys in the order they were put in.
 using ojson = nlohmann::ordered_json;
 
+// json.dumps' options (the defaults here are Python's).
 struct PyDump {
     int indent = -1;                  // -1: None (one line); 0 or more: json.dumps(indent=n)
     bool ensure_ascii = true;
@@ -21,6 +23,7 @@ struct PyDump {
     bool sort_keys = false;
 };
 
+// The text json.dumps(v, ...) gives with these options.
 std::string py_dumps(const ojson& v, const PyDump& how = {});
 std::string py_float_repr(double x);     // repr(x) for a Python float
 

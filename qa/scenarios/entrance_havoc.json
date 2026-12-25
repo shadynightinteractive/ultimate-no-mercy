@@ -1,5 +1,5 @@
 {
-  "about": "2026-10-30, the user: 'the entrances match WM 2000 arena in the closeup of the entrance. Doesn't Revenge have closeup versions of the arenas we can use?' -- HALLOWEEN HAVOC's entrance close shots (steps 5 / 11: the entrance overlay's close scene, venue + 10; arena_entrance.c makes scene index 7 Revenge's stage, gen/arenas_entrance.py): a Royal Rumble's first two entrances (Hogan, then an entrant) -- the close shots looked at: Revenge's stage behind them, not WrestleMania's letters",
+  "about": "2026-10-30: the entrances' close-ups showed the WM 2000 arena; Revenge's own close-up versions of the arenas wanted -- HALLOWEEN HAVOC's entrance close shots (steps 5 / 11: the entrance overlay's close scene, venue + 10; arena_entrance.c makes scene index 7 Revenge's stage, gen/arenas_entrance.py): a Royal Rumble's first two entrances (Hogan, then an entrant) -- the close shots looked at: Revenge's stage behind them, not WrestleMania's letters",
   "match": "rumble",
   "wrestlers": [
     "HOLLYWOOD HOGAN"

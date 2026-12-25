@@ -1,5 +1,5 @@
 {
-  "about": "2026-10-30, the user: \"Macho Man's moves seem off. Standing hard punch is a dropping punch as if the opponent is down?\" -- KEVIN NASH's standing strikes (entries 186..190) all played as his strong strike (188: revanims.py no longer gives it the Revenge place 341, a ground attack; mkroster REV_OVERRIDE: Savage Punch 01, Hogan / Nash Big Boot); idle player 2. The strike standing, at a standing man, the man reacting: the shots looked at",
+  "about": "2026-10-30, bug: Macho Man's standing hard punch played as a dropping punch, as if the opponent were down -- KEVIN NASH's standing strikes (entries 186..190) all played as his strong strike (188: revanims.py no longer gives it the Revenge place 341, a ground attack; mkroster REV_OVERRIDE: Savage Punch 01, Hogan / Nash Big Boot); idle player 2. The strike standing, at a standing man, the man reacting: the shots looked at",
   "wrestlers": [
     "KEVIN NASH",
     "THE ROCK"

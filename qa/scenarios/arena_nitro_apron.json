@@ -27,7 +27,7 @@
       "check": "finite(s0_x, s0_y, s0_z, s1_x, s1_y, s1_z)"
     }
   ],
-  "about": "2026-10-30, the user: 'can we see about getting the Monday Nitro and Halloween Havoc arenas into No Mercy?' -- Revenge's MONDAY NITRO (arena.c, gen/arenas.py: its stage set in WrestleMania's place, arena 11): a CPU match, the scenario's camera from the floor outside the ring, low, looking up across it: the near apron, both halves (its pieces, back to front, the aisle, its floor); the shots looked at",
+  "about": "2026-10-30, request: the Monday Nitro and Halloween Havoc arenas in No Mercy -- Revenge's MONDAY NITRO (arena.c, gen/arenas.py: its stage set in WrestleMania's place, arena 11): a CPU match, the scenario's camera from the floor outside the ring, low, looking up across it: the near apron, both halves (its pieces, back to front, the aisle, its floor); the shots looked at",
   "seconds": 30,
   "camera": {
     "eye": [

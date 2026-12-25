@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""wm2k_refresh.py (2026-11-15, revfix): the WrestleMania 2000 folders brought up to the user's rule -- faithful to the source
+"""wm2k_refresh.py (2026-11-15, revfix): the WrestleMania 2000 folders brought up to the project's rule -- faithful to the source
 game, the universal mechanics No Mercy's -- in place (everything else, his ID first, as it is):
 
   - his STANCE (ability 1) WrestleMania 2000's own: gen/mkroster.py port_wm_moveset takes abilities 0-2 from his reference

@@ -2,7 +2,7 @@
 wrestler folder. Shared AKI work (the file table, models, pictures, photos, folders) is in ../aki; what is one man's
 alone is in wrestlers/<string id>.json (the per-wrestler fixes, as data).
 
-Inputs, all made from the user's own ROMs:
+Inputs, all made from the player's own ROMs:
   - the Revenge ROM (its files: meshes, animations, movesets) -- aki.romtable;
   - a boot state's RAM (Revenge's roster tables are built at boot: names, heights, weights, the costume table);
   - per costume, a capture of a Revenge match with him in it (the model as Revenge builds it, its colours applied):
@@ -34,7 +34,7 @@ def fixes():
 
 # (2026-11-13, modcheck) This handler reads Revenge's tables by the CLEAN game's knowledge (its roster at 0x8003A594, its
 # body words, its costume table, files by number). A modded Revenge -- the installed game folder has a "Revenge Redux"
-# archive -- may have moved or changed any of them, so: the ROM (REVROM, else the user's in roms\revenge) must be the clean
+# archive -- may have moved or changed any of them, so: the ROM (REVROM, else the player's in roms\revenge) must be the clean
 # USA one, and the RAM image this reads must be that ROM's (its main code word for word); a mod needs its remap first
 # (tool\modcheck.py tables --family revenge: it diffs the file table and files) and a handler of its own.
 CLEAN_SHA1 = "e1711a2511394b9357b5f1ac8ca5cc17bd674836"     # WCW/nWo Revenge (USA), as the handlers' files were made from
@@ -124,47 +124,106 @@ class _PoolAsFiles:
     def one(self, b): return self.p.one(b)
     def pair(self, t, q): return self.p.pair(t, q)
 
-def build_model(fx, report, base_fx=None, twin=None, woman=False):
+def _estimate_raw_skin(W, got):
+    """estimate a costume's own skin RGB from raw captured parts (before rev_fingers runs)"""
+    first = lambda c: ST.W_skin(c) and ST.SKIN_HUE[0] <= ST._hsv_hue(c) < ST.SKIN_HUE[1]
+    def scan(strict):
+        fa, fn, ha, hn = [0.0, 0.0, 0.0], 0, [0.0, 0.0, 0.0], 0
+        for k, (m, tex, pal) in got.items():
+            if k < 1 or k >= 20 or k in (4, 5) or not tex or not pal: continue
+            cs = W._colors(pal); px = W._pix(tex)
+            sk = [cs[i] for i in px if i < len(cs) and (first(cs[i]) if strict else ST.W_skin(cs[i]))]
+            frac = len(sk) / max(1, len(px))
+            if frac >= 0.95 and k not in W.NM_HAND_MESH:
+                for c in sk:
+                    for j in range(3): fa[j] += c[j]
+                fn += len(sk)
+            if frac >= 0.5:
+                for c in sk:
+                    for j in range(3): ha[j] += c[j]
+                hn += len(sk)
+        if fn: return tuple(a / fn for a in fa)
+        if hn: return tuple(a / hn for a in ha)
+        return None
+    own = scan(True)
+    face = None
+    acc, n = [0.0, 0.0, 0.0], 0
+    for k in (4, 5, 20):
+        if k not in got or not got[k][1] or not got[k][2]: continue
+        cs = W._colors(got[k][2])
+        for i in W._pix(got[k][1]):
+            if i < len(cs) and first(cs[i]):
+                for j in range(3): acc[j] += cs[i][j]
+                n += 1
+    if n >= ST.FACE_PIX: face = tuple(a / n for a in acc)
+    if own is None and face is not None: own = face
+    if own is None: own = scan(False)
+    return own
+
+def build_model(fx, report, base_fx=None, twin=None, woman=False, meshes=None):
     """his four costumes' descriptors (files numbered by a Pool of his own) -> (descriptors, pool). base_fx: a second
     look's base man (his skin tone is the base's). woman: she gets No Mercy's women's hands, not the men's (2026-11-15,
-    womenfix: aki/skintone.py WOMAN_KIT -- Revenge's valets had a man's arms and fists)"""
+    womenfix: aki/skintone.py WOMAN_KIT -- Revenge's valets had a man's arms and fists). meshes(n): his game's mesh file n
+    (worldtour, 2026-12-01: World Tour's models are Revenge's kind -- its parts 1-20 Revenge's -- and take these steps too;
+    None: Revenge's files)"""
     import wmport as W
     pool = M.Pool()
-    # (WrestleMania 2000's fingers, Jeff Jarrett's: the picture rev_fingers recolours to his skin)
+    # (WrestleMania 2000's fingers, Jeff Jarrett's: the picture rev_fingers recolours to his fingers, plus pose-0 meshes)
     wm_ref = {p["k"]: (p["tex"], p["pal"]) for p in W.capture(W.ensure_capture(W.PORTED[0][1], 0), 0)[1]}
-    descs = []
+    hand_kind = 0 if woman else 2
+    wm_pose0 = W.wm_pose0_meshes(hand_kind)
+    gots = []
     for c in range(4):
         cap = fx["costumes"][c % len(fx["costumes"])]
-        nm = bytearray(0x270)
         if "got" in cap: got = cap["got"]           # (2026-11-12: a capture rig/capture_all.py made, already read)
         else:
             ram, calls = W.rev_ensure(cap["capture"])
             got = W.rev_capture(ram, calls, cap["slot"])
+        gots.append(got)
+    # Detect gloved/taped hands on the RAW source capture BEFORE rev_fingers runs (palm < 0.90, or !woman && finger < 0.90)
+    own_c = [_estimate_raw_skin(W, g) for g in gots]
+    fallback_own = next((o for o in own_c if o is not None), None)
+    keep_hands = []
+    for c, got in enumerate(gots):
+        own = own_c[c] if own_c[c] is not None else fallback_own
+        kh = any(k in got and got[k][1] and got[k][2] and ST.part_skin_frac(W, got[k][1], got[k][2], own) < 0.90 for k in (9, 17))
+        if not woman and not kh:
+            kh = any(k in got and got[k][1] and got[k][2] and ST.part_skin_frac(W, got[k][1], got[k][2], own) < 0.90 for k in (10, 18))
+        keep_hands.append(kh)
+    descs = []
+    for c, got in enumerate(gots):
+        own = own_c[c] if own_c[c] is not None else fallback_own
+        nm = bytearray(0x270)
         for k, (m, tex, pal) in got.items():
             if k in (9, 10, 17, 18) and tex:                  # (his hands: WM2000's meshes' pictures, hands.c)
                 tex, pal = W.ci8(tex, pal)
                 if k in (9, 17): tex = W.mirror(tex)
                 if k in (10, 18):
-                    palm_t, palm_p = W.ci8(got[k - 1][1], got[k - 1][2])
-                    tex, pal = W.rev_fingers(wm_ref[k][0], wm_ref[k][1], palm_t, palm_p)
+                    tex, pal = W.rev_fingers(wm_ref[k][0], wm_ref[k][1], tex, pal, own=own)
             t, q = pool.pair(tex, pal) if tex else (0, 0)
-            struct.pack_into(">HHH", nm, 8 * k, pool.one(open(W.REV_FILES % m, "rb").read()), t, q)
+            # (worldtour: m the mesh itself when the handler made it -- a foot with its sole, aki/partmerge.py)
+            if wm_pose0 and k in wm_pose0:
+                mesh = wm_pose0[k]
+            else:
+                mesh = m if isinstance(m, bytes) else meshes(m) if meshes else open(W.REV_FILES % m, "rb").read()
+            struct.pack_into(">HHH", nm, 8 * k, pool.one(mesh), t, q)
         struct.pack_into(">I", nm, W.SKEL_WM_FLAGS, W.SKEL_WM_REV)
-        nm[W.SKEL_WM_HANDS] = 0
+        nm[W.SKEL_WM_HANDS] = hand_kind
         struct.pack_into(">I", nm, W.SKEL_MAGIC_AT, W.SKEL_MAGIC_WM)
         descs.append(bytes(nm))
-    if fx.get("skin", "no_mercy") == "no_mercy":       # (No Mercy's hands and skin tone: the user's call, 0.35.12)
+    if fx.get("skin", "no_mercy") == "no_mercy":       # (No Mercy's hands and skin tone: the decision of 0.35.12)
         who = base_fx["key"] if base_fx else fx["key"]
         F = _PoolAsFiles(pool)
         # (2026-11-16, skintone2: aki/skintone.py nm_hands -- No Mercy's hands in his own skin; every other part as Revenge
-        #  draws it: the user's rule, imports keep their source game's skin tone. Not for a built-in port's TWIN (twin=None: his costumes name the build's captures), which stays exactly the build's
+        #  draws it: the project's rule, imports keep their source game's skin tone. Not for a built-in port's TWIN (twin=None: his costumes name the build's captures), which stays exactly the build's
         #  model (p0_check.py); twin=False -- aki_import.py --ports-universal, the ports made as folders to replace the
         #  built-ins -- takes the steps like every other man.)
         if twin is None: twin = any("capture" in cap for cap in fx["costumes"])
         try:
             if twin: descs = [W.nm_skin(d, F, "%s %d" % (fx["key"], c), report, _skins, who) for c, d in enumerate(descs)]
             else:
-                descs = [ST.nm_hands(W, d, F, "%s %d" % (fx["key"], c), report, _skins, who, ST.WOMAN_KIT if woman else None)
+                descs = [ST.nm_hands(W, d, F, "%s %d" % (fx["key"], c), report, _skins, who, ST.WOMAN_KIT if woman else None,
+                                     keep_source_hands=keep_hands[c])
                          for c, d in enumerate(descs)]
                 descs = HF.fit_wrists(descs, pool, report, fx["key"], W.nmf)    # (2026-11-16, womenfix2 round 2: aki/handfit.py)
                 descs = FF.apply(descs, pool, report, fx["key"])    # (2026-11-16, womenfix2 round 4: model_fixes.json, aki/facefit.py)

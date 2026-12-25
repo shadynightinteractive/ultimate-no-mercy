@@ -1,7 +1,7 @@
 // arcade_storyprompt.cpp -- New feature (Ultimate No Mercy) -- storyprompt, 2026-11-27: the AI story prompt with the player's own
 // roster.
 //
-// The user (2026-11-27): "Could add a generator for the prompt to actually reference the users folders". stories\AI_STORY_PROMPT.md
+// (2026-11-27) A generator for the prompt, so it names the player's own folders. stories\AI_STORY_PROMPT.md
 // is the prompt a player gives an AI so it writes a story that compiles (stories\README.md says how). Its rules, samples and
 // checklist come from the story compiler's own tables (mod gen\storyprompt.py); its ROSTER and GROUPS are the player's real
 // roster: every wrestler folder in his game (the built-ins as he edited them, the imported ones, his own), not those hidden by
@@ -50,12 +50,16 @@ bool plain(const std::string& t, bool newline = false) {
     for (unsigned char c : t) if (!((c >= 0x20 && c <= 0x7E) || (newline && c == '\n'))) return false;
     return true;
 }
+// The members of a "voice" field as a list: a single text gives one item, a
+// list gives its members, anything else gives none.
 template <class J> std::vector<const J*> items(const J& v) {     // a text, or a list's members ("voice" fields)
     std::vector<const J*> out;
     if (v.is_string()) out.push_back(&v);
     else if (v.is_array()) for (const J& x : v) out.push_back(&x);
     return out;
 }
+// Splits text at line feeds. There is always at least one line, and a
+// trailing line feed gives a last empty one.
 std::vector<std::string> split_lines(const std::string& t) {
     std::vector<std::string> out(1);
     for (char c : t) { if (c == '\n') out.emplace_back(); else out.back() += c; }
@@ -110,6 +114,7 @@ std::string row_line(const std::string& sid, const std::string& name, const std:
     } else if (plain(nick)) out += " | nickname: " + nick;
     return out;
 }
+// A copy of text with the first occurrence of "what" replaced.
 std::string replace_first(std::string t, const std::string& what, const std::string& with) {
     const size_t at = t.find(what);
     if (at != std::string::npos) t.replace(at, what.size(), with);
@@ -149,6 +154,11 @@ std::map<int, std::vector<std::string>> arcade_folder_voice(const json& d, const
     return f;
 }
 
+// Writes the story-writing prompt file from its template, filling in the
+// roster: every wrestler folder that isn't hidden, by game number, and the
+// groups of stories\_roster.json. Skipped on a developer's install with no
+// template. A prompt file the player has changed is never lost: it is kept
+// aside before a new one is written.
 void arcade_storyprompt_write() {
     const fs::path top = arcade::program_folder();
     const fs::path tpath = top / "firstrun" / "stories" / "AI_STORY_PROMPT.template.md";

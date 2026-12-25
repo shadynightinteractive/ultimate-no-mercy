@@ -1,0 +1,62 @@
+{
+ "about": "World Tour's two move record layouts, decoded from World Tour's own code (USA v1.0; match overlay B = ROM 0xA69570..0xAC2970 at RAM 0x80090000; main segment RAM = ROM + 0x7FFFF400). Layouts and code addresses only: no game bytes. 'agree' = share of the 694 World Tour animations whose bytes past byte 0 equal a No Mercy animation's (the twins) whose value equals No Mercy's at the stated place.",
+ "animation_record": {
+  "about": "One 32-byte record per animation file: file 0x26A, record i = animation file 0xB55 + i (2,598 records, files 0xB55..0x157A). Loaded whole at boot by 0x8000977C (file info 0x80004D24 + file read 0x80004DDC of file 0x26A into a malloc block kept at *0x80047E1C). The animation file's own first 4 bytes (u16 kind << 10 | turn, u16 frames) are read at boot by 0x800095C0 into *0x80047E18 (4 bytes a file from 0xB55). 0x800097EC(out, file) copies both into a wrestler's +0x358.. when overlay B's 0x800A0E48(man, file, ..) starts an animation. It is No Mercy's 36-byte animation record (file 0x2BF from 0x2DD9; No Mercy's copy func_80011BD8 = mod/src/movex.c anim_details) without No Mercy's bytes 13..19: bytes 0..12 are at the same places, World Tour's 16..31 are No Mercy's 20..35.",
+  "header": [
+   {"bits": "u16 0, bits 0-9", "what": "turn", "evidence": "0x800097EC: out+0 = (h & 0x3FF) << 2; 0x8000969C: (h & 0x3FF) as a float", "nm": "the same (anim_details out+0); turn bits of byte 0 agree 98.8%"},
+   {"bits": "u16 0, bits 10-14", "what": "end-pose kind", "evidence": "0x800096F4 returns h >> 10 & 0x1F; out+7", "nm": "the same place, World Tour's own numbering (byte 0 equal for 11.1% of the twins): converted by measured rules"},
+   {"bits": "u16 2", "what": "frames", "evidence": "0x80009678 returns it; out+4 (+0x35C) = the countdown 0x800A0E48 copies to man+4, which every move handler tests (man+4 > 0: not yet)", "nm": "the same (anim_details out+4)"}
+  ],
+  "bytes": [
+   {"at": 0, "what": "low half: end level; high half: pose kind the camera / state code reads", "evidence": "0x800097EC: out+6 = r0 & 0xF (man+0x35E, read by 0x800A1D00 / 0x800A7944 / 0x800BF81C), out+0x14 = r0 >> 4; 0x80009728 returns r0 >> 4 of a slot's current animation", "nm": "byte 0 (end level agree 99.9%, high half 83.3%)"},
+   {"at": 1, "what": "bit 7 a flag (out+5); the rest kept", "evidence": "0x800097EC out+5 = r1 >> 7 (man+0x35D)", "nm": "byte 1 (agree 91.5%)"},
+   {"at": 2, "what": "out+0x13 (man+0x36B)", "evidence": "0x800097EC", "nm": "byte 2 (100%)"},
+   {"at": 3, "what": "hit / grab window first frame (0 -> 1)", "evidence": "0x800097EC out+8 (man+0x360); 0x800A0E48 makes 0 into 1 and 0xFF into the frame count; read by 15 match functions (0x800AAD54, 0x800BEB8C, 0x800C98B8 ...)", "nm": "byte 3 = window_start_frame +0x2F0 (96.5%)"},
+   {"at": 4, "what": "hit / grab window last frame (0 -> 1, 0xFF -> frames)", "evidence": "out+9 (man+0x361); 0x800A0E48; 18 readers", "nm": "byte 4 = window_end_frame +0x2F1 (97.0%)"},
+   {"at": 5, "what": "out+0xA (man+0x362)", "evidence": "0x800097EC", "nm": "byte 5 = effect kind +0x2F4 (93.7%)"},
+   {"at": 6, "what": "out+0xB (man+0x363)", "evidence": "0x800097EC", "nm": "byte 6 = effect frame +0x2F5 (91.4%)"},
+   {"at": 7, "what": "out+0xC (man+0x364): a frame", "evidence": "read by 0x800B47D4, 0x800BDC60", "nm": "byte 7 (+0x2F6, compared with a frame) (99.4%)"},
+   {"at": 8, "what": "out+0xD (man+0x365)", "evidence": "read by 0x800B47D4", "nm": "byte 8 (96.1%)"},
+   {"at": 9, "what": "out+0xE (man+0x366): the other man's join frame (0 -> 1)", "evidence": "0x800A0E48 makes 0 into 1; read by 0x800AD7EC, 0x800AE000, 0x800C83F4", "nm": "byte 9 = join_frame +0x2F8 (98.7%)"},
+   {"at": 10, "what": "out+0xF (man+0x367)", "evidence": "0x800097EC", "nm": "byte 10 (+0x2F9, a frame) (91.2%)"},
+   {"at": 11, "what": "out+0x10 (man+0x368): a frame window start", "evidence": "0x800BD244: man frame (+6) >= it", "nm": "byte 11 = takeoff_frames +0x2FA (99.7%)"},
+   {"at": 12, "what": "out+0x11 (man+0x369): a frame window end (0xFF -> frames)", "evidence": "0x800A0E48; 0x800BD244: man frame <= it; 0x800BC888", "nm": "byte 12 = landing_frames +0x2FB (99.9%)"},
+   {"at": 13, "what": "out+0x12 (man+0x36A); read by no match code", "evidence": "no load of +0x36A in overlay B or the main segment", "nm": "none (No Mercy's 13 is its pose-change frame: anim_pose_now, 0 = none; 0 for every twin)"},
+   {"at": 14, "what": "out+0x15 (man+0x36D); read by no match code", "evidence": "no load of +0x36D", "nm": "none"},
+   {"at": 15, "what": "out+0x16 (man+0x36E); read by no match code", "evidence": "no load of +0x36E", "nm": "none"},
+   {"at": "16-31", "what": "8 events (frame, code): code 1..0xBD sound 0x100 + code (0x8000DE1C), 0xBE..0xC7 a second sound kind (0x8000E1B8), 0xC8.. rope events (table 0x8002D3F0)", "evidence": "0x8000B1B0(slot, frame): loops 8 pairs from record + 0x10 of the slot's animation (*0x80047BEA + slot x 0x8C), fires when the pair's frame is the frame and the code is not 0", "nm": "bytes 20..35 (No Mercy's run_animation_frame_events: 8 pairs from record + 0x14; codes under 0xAA sounds, 0xAA..0xAF looks, 0xB0..0xC7 hand poses, 0xC8.. ropes). Frames agree 76-97%; codes are numbered apart (identical for 290 of 515 same-frame pairs): mapped by measured rules. No Mercy's 8th pair is its hand pose 0 at frame 1 (1, 0xB0) for 646 of 694 twins; World Tour has no hand-pose events."}
+  ],
+  "nm_only": "No Mercy bytes 13..19 (13/14 pose change frame / kind, 15, 16 impact frame +0x2FD, 17 +0x2FC, 18/19 prop event frame +0x2F2/3) have no World Tour source: no World Tour byte predicts any of them better than a constant (held out per animation)."
+ },
+ "slot_record": {
+  "about": "One 24-byte record per moveset slot: each man's moveset file f+1 (222 records; the man's base f from the u16 table 0x800E74CC[group][row - 1] in overlay B), and the shared moves' file 0xDD (42 records). 0x800A63F8(man, side, slot) / 0x800A649C(man, shared) store the side (+0x370) and slot (+0x372) and decode the record with 0x800A6514 into the man's +0x378..+0x39B. These are the MOVE's parameters (damage, body parts, meters, reactions, links), read when the move connects -- not its timing: the timing (hit window, join frame, events) is the animation record's. Revenge keeps the same 24-byte layout (its f+1, 279 records). Fields (w0..w5 = the record's big-endian words; s = sign-extended 6-bit):",
+  "fields": [
+   {"bits": "w0 & 0x7FF", "to": "+0x378 u16", "what": "the move's ID / list key (one value per attacker animation); bits 0-1 pick a 2-bit field of the byte table 0x800F1DE0", "evidence": "0x800A7750"},
+   {"bits": "w0 >> 11 & 0x3F", "to": "+0x37C", "what": "damage", "evidence": "0x8009DF20 (the hit): damage x (attacker's part strength + 0x32) / ... then 0x800A05E0(target, amount)"},
+   {"bits": "w0 >> 17 & 0x3F (s)", "to": "+0x37D", "what": "attacker's meter change (+3 when the man's +0xA is not 0x36 and +0xC < 0x31)", "evidence": "0x8009DF20 -> 0x800A0860(attacker, it); 0x800AAD54, 0x800AF6B0"},
+   {"bits": "w0 >> 23 & 0x3F (s)", "to": "+0x37E", "what": "target's meter change", "evidence": "0x8009DF20 -> 0x800A0860(target, it)"},
+   {"bits": "w1 & 7", "to": "+0x37F", "what": "a chance level rolled after the move (sets the man's +0x2D bit 1)", "evidence": "0x800CBC94 -> 0x8009EBF0(.., 4); 0x8009EBF0 subtracts it in its roll"},
+   {"bits": "w1 >> 3 & 7", "to": "+0x380", "what": "a second chance level (sets +0x2D bit 0; index into floats 0x800E6E38)", "evidence": "0x800CBC94 -> 0x8009EBF0(.., 5)"},
+   {"bits": "w1 >> 6 & 7", "to": "+0x381", "what": "the attacker's body part used (0-4)", "evidence": "0x8009DF20: 0x800A04F0(attacker, it); jump table 0x800E7D98"},
+   {"bits": "w1 >> 9 & 7", "to": "+0x382", "what": "the target's body part hit (0-4; 4 = no part)", "evidence": "0x8009DF20: jump table 0x800E7DAC; 0x800D2338"},
+   {"bits": "w2 & 0x1F", "to": "+0x383", "what": "a bone of the man (x 0x10 into his bone points at +0x4C) for contact / reach", "evidence": "0x800BD244, 0x800C98B8 (switch on it, 1..0x13), 0x800CD894"},
+   {"bits": "w2 >> 5 & 0x1F", "to": "+0x384", "what": "decoded, read by no match code", "evidence": "no load of +0x384"},
+   {"bits": "w2 >> 10 & 0x1F", "to": "+0x385", "what": "decoded, read by no match code", "evidence": "no load of +0x385"},
+   {"bits": "w5 & 0x1F", "to": "+0x386", "what": "a bone of the man (x 0x10, +0x4C) for the other man's placing", "evidence": "0x800BC888"},
+   {"bits": "w3 >> 22 & 7", "to": "+0x387", "what": "reaction kind 0-5 (flag set on the man by jump table)", "evidence": "0x800CA9B0, 0x800CE4FC"},
+   {"bits": "w3 >> 28 & 0xF, w4 & 0xF, w4 >> 4 & 0xF, w1 >> 28 & 0xF, w1 >> 12 & 0xF", "to": "+0x388..+0x38C", "what": "damage to the target's five body parts", "evidence": "0x8009DF20: for i 0..4 0x800A0544(target, i, +0x388 + i)"},
+   {"bits": "w3 >> 25 & 7", "to": "+0x38D", "what": "picks the reaction animation 0xCED + it", "evidence": "0x800CE4FC"},
+   {"bits": "w3 >> 16 & 0x3F (s)", "to": "+0x38E", "what": "a meter change applied on a second condition (0x800A1E30)", "evidence": "0x800BD484, 0x800BFD00 -> 0x800A0860"},
+   {"bits": "w3 & 0xFF", "to": "+0x38F", "what": "the next slot this move goes on to (a chain / follow-up)", "evidence": "0x800A7300, 0x800CD3D4, 0x800D6EA0, 0x800D8AB0"},
+   {"bits": "w2 >> 20 & 0x3F", "to": "+0x390", "what": "decoded, read by no match code", "evidence": "no load of +0x390"},
+   {"bits": "w2 >> 15 & 0x1F", "to": "+0x391", "what": "decoded, read by no match code", "evidence": "no load of +0x391"},
+   {"bits": "w3 >> 8 & 0xFF", "to": "+0x392", "what": "a distance / placing value (tested >= 0)", "evidence": "0x800BC888"},
+   {"bits": "w2 >> 26 & 0x3F", "to": "+0x393", "what": "the hold block (a submission's 8 animations) this move goes on to", "evidence": "0x800C83F4, 0x800CF860, 0x800D1DF0"},
+   {"bits": "w1 >> 16 & 0x3F (s)", "to": "+0x394", "what": "attacker's spirit change (spirit 0x800F1CB0[man], kept 30..200)", "evidence": "0x8009DF20"},
+   {"bits": "w1 >> 22 & 0x3F (s)", "to": "+0x395", "what": "target's spirit change (same clamp)", "evidence": "0x8009DF20"},
+   {"bits": "w5 >> 5 & 0xFFF", "to": "+0x37A u16", "what": "copied to the other man's +0x3A", "evidence": "0x800A7300, 0x800CBC94"},
+   {"bits": "w4 >> 8 & 0xFFFFFF", "to": "+0x398 u32", "what": "move flags; bits tested by the match code: 1, 2, 4, 0x10, 0x20, 0x80, 0x100, 0x200, 0x400, 0x2000, 0x3000 (a carry, set only on slots 18 / 23 / 38 and their blocks: 0x800C75B0 puts the pair in states 70 / 71 -- 0x800C83F4 / 0x800C8BC4: the lift, the block's loop pair k 0 / 1 while both walk to the ropes he faces -- with 0x2000 to a corner (0x800C9110 picks it), 0x20000 the other way -- and at the ropes / corner the block's k 2 / 3; No Mercy's carry is its record +0x20 & 0x1800, 0x1000 a corner: states 89 / 90), 0x3C00, 0x8000, 0x20000, 0x40000, 0x80000, 0x100000, 0x200000, 0x400000, 0x800000", "evidence": "42 loads in 17 functions (0x800A7300, 0x800C5F84, 0x800C6DFC, 0x800CE4FC ...)"},
+   {"bits": "w0 bits 29-31, w5 bits 17-31", "to": "-", "what": "not decoded (0x800A6514 never reads them)", "evidence": "0x800A6514"}
+  ]
+ }
+}

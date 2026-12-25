@@ -32,12 +32,20 @@
 namespace revplay {
 
 typedef std::vector<uint8_t> Bytes;
+// Reads a big-endian 32-bit value.
 static inline uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
+// Reads a big-endian signed 16-bit value.
 static inline int16_t be16s(const uint8_t* p) { return (int16_t)(uint16_t)(p[0] << 8 | p[1]); }
+// A value's low byte as a signed number.
 static inline int s8(int v) { v &= 0xFF; return v & 0x80 ? v - 256 : v; }
+// A value's low 16 bits as a signed number.
 static inline int s16(int64_t v) { v &= 0xFFFF; return (int)(v & 0x8000 ? v - 65536 : v); }
+// A value's low 32 bits as a signed number.
 static inline int64_t s32(int64_t v) { v &= 0xFFFFFFFFLL; return v & 0x80000000LL ? v - 0x100000000LL : v; }
+// Clamps a value to the signed 16-bit range.
 static inline int64_t clamp16(int64_t v) { return v < -32768 ? -32768 : v > 32767 ? 32767 : v; }
+// The sound chip's fractional multiply: x times a 1.15 fixed-point gain,
+// rounded.
 static inline int64_t vmulf(int64_t x, int64_t g) { return (x * g + 0x4000) >> 15; }
 
 // ------------------------------------------------------------------------------------------------- the ROM's data
@@ -54,10 +62,14 @@ static const CodePair SAMPLES_AT = { 0x800031D4u, 0x800031D8u, 0x3C02u, 0x2442u 
 static const CodePair FILES_AT = { 0x800034C8u, 0x800034CCu, 0x3C04u, 0x2484u };     // the file table (a0)
 static const uint32_t FILES_SIZE = 0x800034A4u;                                       // its size in bytes (li a0)
 static const CodePair FILES_BASE = { 0x80003510u, 0x80003514u, 0x3C14u, 0x2694u };   // the files' offsets from here (s4)
+// Reads an instruction word of Revenge's code at a game address. Returns
+// false outside the code.
 static bool code_word(const Bytes& rom, uint32_t a, uint32_t& w) {
     if (a < REV_CODE || (uint64_t)(a - REV_CODE) + 4 > rom.size()) return false;
     w = be32(&rom[a - REV_CODE]); return true;
 }
+// Reads the address that a pair of instructions (load upper, then add lower)
+// builds, after checking that both are the expected instructions.
 static bool code_addr(const Bytes& rom, const CodePair& p, int64_t& addr) {
     uint32_t hi, lo;
     if (!code_word(rom, p.hi_at, hi) || !code_word(rom, p.lo_at, lo) || hi >> 16 != p.hi_op || lo >> 16 != p.lo_op) return false;
@@ -66,6 +78,8 @@ static bool code_addr(const Bytes& rom, const CodePair& p, int64_t& addr) {
 }
 // the file table as the boot code reads it (vanilla Revenge: 0xCE2752, 7658 entries, base 0xDAC50 -- aki.romtable's row)
 struct Files { int64_t tab = 0, base = 0; uint32_t n = 0; };
+// Finds Revenge's file table in the ROM from the game's own code: where the
+// table is, its base, and how many files it lists.
 static bool game_files(const Bytes& rom, Files& f) {
     uint32_t op;
     if (!code_word(rom, FILES_SIZE, op) || (op >> 16 != 0x2404 && op >> 16 != 0x3404)) return false;
@@ -98,6 +112,9 @@ static Bytes lzss(const uint8_t* src, size_t len, uint32_t n) {
     }
     return out;
 }
+// Reads file i from Revenge's file table, decompressed if it is stored
+// compressed. Returns false for a bad index or a table entry that points
+// outside the ROM.
 static bool rev_file(const Bytes& rom, uint32_t i, Bytes& out) {
     Files ft;
     if (!game_files(rom, ft) || i < 1 || i >= ft.n) return false;
@@ -112,6 +129,8 @@ static bool rev_file(const Bytes& rom, uint32_t i, Bytes& out) {
     return true;
 }
 
+// Decodes frames f0 to f1 of VADPCM sound with a code book, carrying the two
+// previous samples (l1, l2) across frames.
 static std::vector<int64_t> vadpcm_decode(const uint8_t* data, const int16_t* book, int f0, int f1, int64_t l1, int64_t l2) {
     std::vector<int64_t> out;
     out.reserve((size_t)(f1 - f0) * 16);
@@ -231,6 +250,8 @@ struct Track {
     std::vector<Loop> loops;
 };
 
+// Revenge's own 2^x, by its polynomial, so pitches come out exactly as the
+// game computes them.
 static float pow2(float x) {          // Revenge's 2^x (0x80015858)
     const double c1 = 0.693147180559945, c2 = 0.240226506959101, c3 = 0.0555041086648216, c4 = 0.00961812910762848,
                  c5 = 0.00133335581464284, c6 = 0.000154035303933816;
@@ -532,6 +553,8 @@ static const Section BIGROOM[4] = { { 0, 2640, -9830, 9830, 0 }, { 880, 2160, -3
 // ROM holds for the audio library's _getRate (the SDK's own pool), which the release audit then found in the program.
 static volatile int32_t K_U16_MAX = 0xFFFF;
 static volatile int64_t K_2POW31 = int64_t(1) << 31;
+// The sound library's _getRate: the per-sample rate, as whole and fractional
+// parts, that takes a volume to a target over a count of samples.
 static void get_rate(double vol, double tgt, int64_t count, int& ratm, int& ratl) {   // n_audio _getRate
     const double k65535 = (double)K_U16_MAX, k2pow31 = (double)K_2POW31;
     if (count == 0) { if (vol <= tgt) { ratm = 0x7FFF; ratl = 0xFFFF; } else { ratm = 0; ratl = 0; } return; }
@@ -548,6 +571,8 @@ static void get_rate(double vol, double tgt, int64_t count, int& ratm, int& ratl
     ratl = k2pow31 <= f2 ? (int)((((int64_t)(f2 - k2pow31)) | 0x8000) & 0xFFFF) : (int)(((int64_t)f2) & 0xFFFF);
     ratm = s16(m - 1 + a0);
 }
+// The sound library's _getVol: the volume reached after a number of samples
+// at a rate.
 static int get_vol(int ivol, int64_t samples, int ratm, int ratl) {                  // n_audio _getVol
     samples >>= 3;
     if (samples == 0) return ivol;
@@ -571,6 +596,8 @@ struct Voice {
     }
 };
 
+// Applies one event from the sequence player to a synthesiser voice: start or
+// stop a wave, or change pitch, volume, pan or effect mix.
 static void synth_update(Voice& v, const Ev& ev, const int16_t* eq, const Bank& bank, bool first) {
     switch (ev.kind) {
     case START: v.stream = &bank.waves[(size_t)ev.a]; v.pos = 0; return;
@@ -664,8 +691,11 @@ struct Synth {
     }
 };
 
+// The audio chunk in which sequencer tick k falls.
 static int64_t tick_chunk(int64_t k) { return (k * TICK) / CHUNK + 1; }
 
+// Renders a song to mono samples: runs the sequence player tick by tick and
+// the synthesiser chunk by chunk for the asked number of chunks.
 static bool render(const Song& song, const Bank& bank, const Bytes& rom, int64_t nchunks, std::vector<int64_t>& mono, std::string& err) {
     Player P(song, bank);
     Synth S;
@@ -725,6 +755,8 @@ static bool song_loop(const Song& song, const Bank& bank, int64_t& S, int64_t& U
 
 // ------------------------------------------------------------------------------------------------- deterministic sin
 static const double PI = 3.141592653589793, PI_A = 3.1415926218032837, PI_B = 3.178650954705639e-08;
+// Sine computed in a fixed way (range reduction with a split pi, then a
+// polynomial), so the filter table below is the same on every machine.
 static double dsin(double x) {
     double kd = std::floor(x / PI + 0.5);
     int64_t k = (int64_t)kd;
@@ -736,7 +768,11 @@ static double dsin(double x) {
     double s = r * (1.0 - r2 * p);
     return (k & 1) ? -s : s;
 }
+// Rounds to the nearest whole number, halves away from zero.
 static int64_t rnd(double x) { return x >= 0 ? (int64_t)std::floor(x + 0.5) : -(int64_t)std::floor(-x + 0.5); }
+// Builds the resampling filter: P phases of a windowed-sinc low-pass of
+// half-width W, cut off at 0.46 of the lower sample rate, as integer
+// coefficients.
 static std::vector<int64_t> fir_table(double q, int W, int P) {
     double fc = 0.46 * q;
     std::vector<int64_t> rows((size_t)P * 2 * W);
@@ -765,10 +801,14 @@ static std::vector<int64_t> fir_table(double q, int W, int P) {
 // ------------------------------------------------------------------------------------------------- the theme sample
 static const double OUT_RATE = 479.93 * 60.0176, THEME_RATE = 10787.0;
 static const int64_t PEAK = 30000, FADE = 1024;
+// Integer division rounded to nearest, halves away from zero.
 static int64_t rdiv(int64_t a, int64_t b) { int64_t q = ((a < 0 ? -a : a) * 2 + b) / (2 * b); return a < 0 ? -q : q; }
 
 struct Result { std::vector<int16_t> pcm; int64_t loop_start = 0; double rate = 0; int64_t S = 0, U = 0, tempo = 0, Lr = 0; };
 
+// Renders one of Revenge's songs as an entrance theme: loads the sound bank
+// and the song file, finds the song's loop, renders it, and resamples it to
+// the output rate. err says which part failed.
 bool theme(const Bytes& rom, int file, Result& res, std::string& err) {
     Bank bank; Song song; Bytes sd;
     if (!bank.load(rom, err)) return false;
@@ -812,6 +852,135 @@ bool theme(const Bytes& rom, int file, Result& res, std::string& err) {
     return true;
 }
 
+// Renders any WCW/nWo Revenge gameplay BGM song (0x0218..0x021E) at full native N64 output rate (~28.8 kHz).
+// Unlike theme() (which requires every track to have a short infinite loop for N64 VADPCM entrance themes),
+// bgm() supports intro-only tracks that terminate cleanly, longer multi-section gameplay loops, tempo changes,
+// and falls back gracefully to rendering fallback_seconds with a smooth loop crossfade if tracks do not share
+// a short common loop period.
+bool bgm(const Bytes& rom, int file, Result& res, std::string& err, double fallback_seconds) {
+    Bank bank; Song song; Bytes sd;
+    if (!bank.load(rom, err)) return false;
+    if (!rev_file(rom, (uint32_t)file, sd) || !song.load(sd)) { err = "the song file"; return false; }
+
+    // Probe loop structure across up to 36,000 sequencer ticks (~10 minutes).
+    Player P(song, bank);
+    P.watch = true;
+    if (!P.tick()) { err = P.err; return false; }
+    int64_t tempo = P.tracks.empty() ? TEMPO0 : P.tracks[0].tempo;
+    bool tempo_changed = false;
+    for (int k = 0; k < 36000; k++) {
+        bool any_alive = false;
+        bool all_looped = true;
+        for (size_t n = 0; n < P.tracks.size(); n++) {
+            if (!P.tracks[n].pc) continue; // intro-only track finished cleanly
+            any_alive = true;
+            if (P.loop_ends[n].size() < 3) all_looped = false;
+        }
+        if (!any_alive || all_looped) break;
+        if (!P.tick()) { err = P.err; return false; }
+        for (const auto& t : P.tracks) {
+            if (t.pc && t.tempo != tempo) tempo_changed = true;
+        }
+    }
+
+    int64_t S = 0, U = 1;
+    bool exact_loop = !tempo_changed && tempo > 0;
+    bool any_looping_track = false;
+    if (exact_loop) {
+        for (size_t n = 0; n < P.tracks.size(); n++) {
+            if (!P.tracks[n].pc) continue; // terminated intro track: does not constrain the steady-state loop
+            const auto& e = P.loop_ends[n];
+            if (e.size() < 2 || P.loop_start[n] < 0) { exact_loop = false; break; }
+            const int64_t body = (int64_t)(e[1] - e[0]);
+            if (body <= 0 || (int64_t)e[0] - P.loop_start[n] != body) { exact_loop = false; break; }
+            if (e.size() >= 3 && (int64_t)(e[2] - e[1]) != body) { exact_loop = false; break; }
+            any_looping_track = true;
+            S = std::max(S, P.loop_start[n]);
+            int64_t a = U, b = body;
+            while (b) { int64_t tmp = a % b; a = b; b = tmp; }
+            if (U / a > (int64_t(1) << 40) / body) { exact_loop = false; break; }
+            U = (U / a) * body;
+        }
+        if (!any_looping_track) exact_loop = false;
+        if (exact_loop) {
+            const double loop_sec = (double)(U * TICK) / ((double)tempo * OUT_RATE);
+            if (loop_sec < 4.0 || loop_sec > 95.0) exact_loop = false;
+        }
+    }
+
+    constexpr int64_t kFade = 2048; // ~71 ms smooth seam crossfade at 28.8 kHz
+    const int64_t o = tick_chunk(0) * CHUNK;
+    int64_t start_sample = o;
+    int64_t out_samples = 0;
+    int64_t loop_period = 0;
+    bool seamless_loop = false;
+
+    if (exact_loop) {
+        const int64_t a = tick_chunk(S / tempo) * CHUNK;
+        const int64_t u_samps = (int64_t)std::llround((double)(U * TICK) / (double)tempo);
+        // Repeat short loops so the WAV is comfortable to stream (~50-95s).
+        const int64_t reps = (u_samps < (int64_t)(OUT_RATE * 25.0)) ? 2 : 1;
+        loop_period = u_samps * reps;
+        // Preserve authentic song intros (>= 1s before loop start `a`); only skip negligible lead-in.
+        if (a - o < (int64_t)OUT_RATE) {
+            start_sample = a;
+            out_samples = loop_period;
+            seamless_loop = true;
+        } else {
+            start_sample = o;
+            const int64_t max_samps = (int64_t)std::llround(115.0 * OUT_RATE);
+            out_samples = std::min((a - o) + loop_period, max_samps);
+            seamless_loop = false;
+        }
+    } else {
+        const double secs = std::clamp(fallback_seconds, 30.0, 95.0);
+        out_samples = (int64_t)std::llround(secs * OUT_RATE);
+    }
+
+    const int64_t need_samples = start_sample + out_samples + kFade + CHUNK;
+    const int64_t nchunks = (need_samples / CHUNK) + 2;
+    std::vector<int64_t> m;
+    if (!render(song, bank, rom, nchunks, m, err)) return false;
+
+    std::vector<int64_t> y((size_t)out_samples);
+    for (int64_t j = 0; j < out_samples; j++) {
+        y[(size_t)j] = m[(size_t)(start_sample + j)] >> 1; // L+R -> mono
+    }
+
+    if (seamless_loop && start_sample + out_samples + kFade <= (int64_t)m.size() && out_samples > kFade) {
+        // Crossfade tail continuation into head of the loop for a click-free seamless loop.
+        for (int64_t k = 0; k < kFade; k++) {
+            const int64_t head = y[(size_t)k];
+            const int64_t tail = m[(size_t)(start_sample + out_samples + k)] >> 1;
+            y[(size_t)k] = rdiv(tail * (kFade - 1 - k) + head * (k + 1), kFade);
+        }
+    } else if (out_samples > kFade * 4) {
+        // Smooth fade-out at end for intro+body or non-periodic tracks.
+        const int64_t fade_n = std::min<int64_t>(kFade * 4, out_samples / 8);
+        for (int64_t k = 0; k < fade_n; k++) {
+            const int64_t e = out_samples - fade_n + k;
+            y[(size_t)e] = rdiv(y[(size_t)e] * (fade_n - 1 - k), fade_n);
+        }
+    }
+
+    int64_t peak = 0;
+    for (int64_t v : y) peak = std::max(peak, v < 0 ? -v : v);
+    if (peak <= 16) { err = "silent song"; return false; }
+
+    res.pcm.resize((size_t)out_samples);
+    for (size_t j = 0; j < y.size(); j++) {
+        const int64_t v = rdiv(y[j] * PEAK, peak);
+        res.pcm[j] = (int16_t)clamp16(v);
+    }
+    res.loop_start = 0;
+    res.rate = OUT_RATE;
+    res.S = S;
+    res.U = U;
+    res.tempo = tempo;
+    res.Lr = out_samples;
+    return true;
+}
+
 // ---- (reduxthemes, 2026-11-18) Revenge Redux's themes: a song's clip at its own speed, as loud as the old themes ---------
 // The C++ twin of mod\gen\reduxmusic.py clip_theme (see there for the why): the clip of Redux's song (its sequence file's
 // instrument) decoded, resampled to the theme's rate (the whole clip a whole number of 16-sample frames), its end faded out,
@@ -821,12 +990,17 @@ static const int64_t CLIP_RATE = 11025, CLIP_THEME_RATE = 10787, CLIP_FADE = 102
 static const int64_t REL_Q16 = 65485;          // exp(-1 / (0.120 * 10787)) in 1/65536, a constant
 static const int CLIP_W = 96;
 static const uint32_t SEQ0 = 0x3F00, SONG0 = 0x18, SEQ_INSTRUMENT = 342;
+// Integer division rounding toward minus infinity.
 static int64_t fdiv(int64_t a, int64_t b) { int64_t q = a / b; return (a % b != 0 && ((a < 0) != (b < 0))) ? q - 1 : q; }
+// The integer square root of a 128-bit value (the values here are far below
+// the search's upper bound).
 static int64_t isqrt128(unsigned __int128 v) {
     uint64_t lo = 0, hi = (uint64_t)1 << 42;     // (the gains here are far under 2^42)
     while (lo < hi) { uint64_t m = lo + (hi - lo + 1) / 2; if ((unsigned __int128)m * m <= v) lo = m; else hi = m - 1; }
     return (int64_t)lo;
 }
+// The median, over whole windows of W samples, of each window's sum of
+// squares: a robust measure of how loud a clip is.
 static int64_t median_ms(const std::vector<int64_t>& y, int64_t W) {
     std::vector<int64_t> s;
     for (int64_t k = 0; (k + 1) * W <= (int64_t)y.size(); k++) {
@@ -839,6 +1013,8 @@ static int64_t median_ms(const std::vector<int64_t>& y, int64_t W) {
     size_t m = s.size() / 2;
     return s.size() % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
+// A look-ahead limiter: applies gain g, and wherever that would clip, lowers
+// the gain smoothly over "la" samples on either side.
 static std::vector<int64_t> limit(const std::vector<int64_t>& y, int64_t g, int64_t la) {
     size_t n = y.size();
     std::vector<int64_t> v(n), need(n + 2 * (size_t)la, 65536), out(n);
@@ -856,6 +1032,9 @@ static std::vector<int64_t> limit(const std::vector<int64_t>& y, int64_t g, int6
     }
     return out;
 }
+// Makes a theme from one of Revenge Redux's songs, which are single recorded
+// clips: decodes the clip, brings it to a standard loudness by its median
+// level, and limits the peaks.
 bool clip_theme(const Bytes& rom, int song, Result& res, std::string& err) {
     Bank bank; Bytes seq;
     if (!bank.load(rom, err)) return false;
@@ -904,6 +1083,9 @@ bool clip_theme(const Bytes& rom, int song, Result& res, std::string& err) {
 #ifdef REVPLAY_MAIN
 // revplay <ROM, big-endian .z64> <song file, hex> <out.pcm>: the theme sample (int16 little-endian) + a line of facts
 #include <cstdio>
+// Command-line test: renders a song from a ROM to a raw PCM file. The second
+// argument is the song's file number in hexadecimal, or "clip:<song>" for a
+// Redux clip.
 int main(int argc, char** argv) {
     if (argc < 4) { fprintf(stderr, "revplay <rom.z64> <file hex> <out.pcm>\n"); return 2; }
     FILE* f = fopen(argv[1], "rb");

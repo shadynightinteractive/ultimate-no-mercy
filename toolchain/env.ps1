@@ -4,4 +4,4 @@
 $tc = $PSScriptRoot
 $env:PATH = (@("$tc\python", "$tc\python\Scripts", "$tc\llvm-mingw\bin", "$tc\zig", "$tc\cmake\bin", "$tc\ninja",
     "$tc\ffmpeg", "$tc\bin") -join ';') + ";$env:PATH"
-$env:PYTHONNOUSERSITE = '1'   # only the packages in toolchain\python, never the user's own
+$env:PYTHONNOUSERSITE = '1'   # only the packages in toolchain\python, never the account's own

@@ -617,9 +617,14 @@ Rec square(Rec r) {
 Rec rs_wall(int i, std::array<int, 2> a, std::array<int, 2> b, int fl_class, int kind) {
     int dx = b[0] - a[0], dz = b[1] - a[1];
     if (!dx && !dz) fail("a wall of no length");
-    int nx = dz, nz = -dx, d;
-    if (std::abs(nx) >= std::abs(nz)) d = nx > 0 ? 0x0200 : 0x0100;
-    else d = nz > 0 ? 0x0400 : 0x0800;
+    int nx = dz, nz = -dx;
+    double l = std::hypot(double(dx), double(dz));
+    double nx_u = nx / l, nz_u = nz / l;
+    int d = 0;
+    if (nx_u < -0.05) d |= 0x0100;
+    else if (nx_u > 0.05) d |= 0x0200;
+    if (nz_u > 0.05) d |= 0x0400;
+    else if (nz_u < -0.05) d |= 0x0800;
     Rec r{ i, { a[0], 1000, a[1], b[0], 1000, b[1], b[0], 0, b[1], a[0], 0, a[1] }, d | fl_class, kind };
     if (!(r.fl & 0x30F8)) fail("a wall a whipped man runs on the spot at");
     auto un = unit_normal(r.c);
@@ -635,7 +640,7 @@ std::vector<PW> rs_path_door(const ojson& res, int n, std::optional<std::array<i
     for (auto& w : res["path"]) ws.push_back({ { w["a"][0].get<int>(), w["a"][1].get<int>() }, { w["b"][0].get<int>(), w["b"][1].get<int>() }, w["crash"].get<int>(), 0 });
     door_at.reset();
     if (n >= 10) return ws;
-    // Changed for new features (Ultimate No Mercy): the stages agent, 2026-11-20 -- the door across the stage's middle
+    // Changed for new features (Ultimate No Mercy): the stages work, 2026-11-20 -- the door across the stage's middle
     // (x -DOOR_HALF..DOOR_HALF) in the wall furthest back there, where the game's ten have their doorway (arenas_walls.py
     // rs_path_door says why). Candidates: walls along x (a slant under 45 degrees too), way +x, not the first or last,
     // reaching DOOR_MIN or more into the middle; key (z at the reach's middle, the reach, -index): the greatest.

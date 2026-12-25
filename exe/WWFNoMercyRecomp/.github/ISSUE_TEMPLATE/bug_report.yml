@@ -46,4 +46,4 @@ body:
     id: log
     attributes:
       label: Log output
-      description: Attach NoMercyRecompiled.log — it's in %LOCALAPPDATA%\NoMercyRecompiled\ (or next to the exe if you use portable.txt).
+      description: Attach UltimateNoMercy.log — it's in %LOCALAPPDATA%\UltimateNoMercy\ (or next to the exe if you use portable.txt).

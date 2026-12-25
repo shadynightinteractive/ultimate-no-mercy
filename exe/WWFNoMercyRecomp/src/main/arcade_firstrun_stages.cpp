@@ -27,7 +27,10 @@ namespace firstrun {
 namespace {
 
 using Bytes = std::vector<uint8_t>;
+// Reads a byte as a signed 8-bit number.
 int s8(uint8_t b) { return b > 127 ? int(b) - 256 : int(b); }
+// Rounds to the nearest whole number with ties going to the even one, which
+// is what Python's round() does.
 double py_round(double x) { return std::nearbyint(x); }      // (Python's round(): halves to even -- the default rounding mode)
 
 // ---- arenas_ring.py Mesh: a mesh's points (world), texels (the page added), colours, triangles, its two flag bytes
@@ -172,6 +175,7 @@ constexpr uint32_t CLOSE_AT = 0x0u, CLOSE_PAL_AT = 0x94u, CLOSE_N = 73, EXTRA_AT
 // The check number: FNV-1a 64 of the 0x142 bytes, as the ROM holds them (a number, not the bytes).
 constexpr uint64_t RAW_LISTS_FNV = 0xEC9595F4A422D990ull;
 
+// The 64-bit FNV-1a hash of a block of bytes.
 uint64_t fnv1a64(const uint8_t* p, size_t n) {
     uint64_t h = 0xCBF29CE484222325ull;
     for (size_t i = 0; i < n; i++) { h ^= p[i]; h *= 0x100000001B3ull; }
@@ -199,6 +203,8 @@ bool raw_lists(const Rom& rom, RawLists& out, std::string& why) {
     why = text;
     return false;
 }
+// The palette that goes with a close-scene file, or -1 if the file isn't in
+// the list.
 int pal_of(const RawLists& L, uint16_t f) {
     for (size_t i = 0; i < L.close.size(); i++) if (L.close[i] == f) return L.close_pal[i];
     return -1;
@@ -321,10 +327,12 @@ bool raw_parts(const Rom& rom, std::vector<Part>& out, std::string& why) {
     return true;
 }
 
+// Finds a plan table by name; null if there is none.
 const Table* find(const std::vector<Table>& all, const char* name) {
     for (const Table& t : all) if (t.name == name) return &t;
     return nullptr;
 }
+// Reads a big-endian 16-bit value.
 uint16_t be16(const std::vector<uint8_t>& b, size_t at) { return uint16_t(b[at] << 8 | b[at + 1]); }
 
 // ---- arenas_stages.py: No Mercy's own arenas (venues 1-9), each one's match stage set made the detailed one its entrances'
@@ -425,7 +433,9 @@ bool close_scenes(const Rom& rom, const std::vector<int>& venues, std::vector<Cl
 }
 
 constexpr int LIMIT = 127;
+// Whether a list holds a value.
 bool has(const std::vector<int>& v, int x) { return std::find(v.begin(), v.end(), x) != v.end(); }
+// Integer division rounding towards minus infinity, as Python's // does.
 long long floordiv(long long a, long long b) { long long q = a / b; if ((a % b != 0) && ((a < 0) != (b < 0))) q--; return q; }
 
 // arenas_stages.py mesh_of: a mesh file in either vertex form
@@ -482,6 +492,8 @@ Mesh sub(const Mesh& m, const std::vector<std::array<int, 3>>& tris) {
     return o;
 }
 
+// The (unnormalised) normal of a triangle: the cross product of two of its
+// edges.
 std::array<double, 3> normal(const Mesh& m, const std::array<int, 3>& t) {
     const auto &a = m.pts[size_t(t[0])], &b = m.pts[size_t(t[1])], &c = m.pts[size_t(t[2])];
     const double u[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] }, w[3] = { c[0] - a[0], c[1] - a[1], c[2] - a[2] };
@@ -563,6 +575,7 @@ bool rgba_of(const Rom& rom, int pal, std::vector<std::vector<uint16_t>>& rows, 
     }
     return true;
 }
+// Splits a 5551 colour into red, green, blue (5 bits each) and its alpha bit.
 std::array<int, 4> c5551(uint16_t c) { return { (c >> 11) & 31, (c >> 6) & 31, (c >> 1) & 31, c & 1 }; }
 // resize: by whole factors down (opaque texels averaged; clear if most were), else nearest
 std::vector<std::vector<uint16_t>> resize(const std::vector<std::vector<uint16_t>>& rows, int w, int h) {
@@ -634,6 +647,8 @@ bool make_picture(const std::vector<std::vector<uint16_t>>& rows, Pic& pic, std:
     return true;
 }
 
+// The width and height of the texture that goes with a palette file (the file
+// after it holds them, each less one).
 std::array<int, 2> size_of(const Rom& rom, int pal) { const Bytes& t = rom.file(uint32_t(pal + 1)); return { t[0] + 1, t[1] + 1 }; }
 
 // into_cell: a piece's texels moved into its picture's cell of a packed one
@@ -934,6 +949,8 @@ bool stage_rows(const Rom& rom, int v, std::vector<StageRow>& rows, std::vector<
     return true;
 }
 
+// Makes every stage file for the mod's pack: RAW IS WAR's first, then each
+// other venue's from its close scene, which is read from the player's ROM.
 bool make_stage_files(const Rom& rom, const std::vector<Table>& all, const std::vector<uint8_t>& image,
                       std::map<uint32_t, std::vector<uint8_t>>& files, std::string& why) {
     if (!make_raw_files(rom, all, image, files, why)) return false;

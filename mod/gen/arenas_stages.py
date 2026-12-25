@@ -293,7 +293,7 @@ def close_pieces(v):
     return out
 
 # ---- pieces of the arena's own, new (2026-11-01; mod/NOTES.md "Arenas restructured", step 3) ---------------------------
-# SURVIVOR SERIES' Titantron (the user: the real one had a screen in a truss over the stage, where Backlash's sits): a
+# SURVIVOR SERIES' Titantron (from the real event: it had a screen in a truss over the stage, where Backlash's sits): a
 # screen over the back hexagon frame (the frames stand 0..850 high; z 910 in the match) in a truss frame of the arena's
 # own lattice beam (0xF4E, the beams over its frames), the screen's own picture the arena's emblem (0xF34) until the
 # video / the hard camera is on it (tron.c, tron_panels_all.h: XSTAGE_SCREEN5_*, its close-up row XSTAGE_CLOSE5_*). In

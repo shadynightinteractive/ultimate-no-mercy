@@ -1,6 +1,6 @@
 # The builder of unreach_roots.json, the unreachable-line checker's other ways into each function (in tools/lift since 0.80.0,
-# 2026-11-12, agent "final080"). It is agent "partial"'s roots_o.py: scratch\overlay_roots\build.py (11-11, approved and in use
-# until then) with one change, "rule O", approved by the user 2026-11-12: the code's own ways in are taken per overlay too. A jump, branch, call or jump-table entry in
+# 2026-11-12, work item "final080"). It is work item "partial"'s roots_o.py: scratch\overlay_roots\build.py (11-11, approved and in use
+# until then) with one change, "rule O", approved 2026-11-12: the code's own ways in are taken per overlay too. A jump, branch, call or jump-table entry in
 # function g, landing at address t inside another function n, does not count as a way into n when g is only in overlays n is not
 # in, and t lies inside the memory range of each of g's overlays: when g's instruction runs, g's overlay is loaded, so the bytes
 # at t are g's overlay's, not n's (two overlays at overlapping places can't both be in). Built addresses (lui/addiu) are NOT
@@ -9,7 +9,7 @@
 # by default this one, after comparing with the unreach_roots.json here (the one in use). Not while a run uses the tools.
 #   python -B unreach_roots_o.py [snapshots per scenario, default 3] [folder to write to]
 # (build.py's heading follows.)
-# 2026-11-11: the unreachable-line checker's "other ways in" (unreach_roots.json) with the memory words taken PER OVERLAY, as the user
+# 2026-11-11: the unreachable-line checker's "other ways in" (unreach_roots.json) with the memory words taken PER OVERLAY, as
 # approved: a word in a running game's memory counts as a way into a function only in snapshots where that function's own overlay
 # was loaded -- several snapshots per overlay, every way in from any of them counted. The code's own ways in (jumps, calls, built
 # addresses, jump tables) are exactly as unreach_roots.py finds them. Writes unreach_roots_per_overlay.json here; doesn't touch

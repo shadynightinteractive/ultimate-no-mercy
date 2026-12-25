@@ -1,9 +1,9 @@
 #!/bin/sh
-# tools/modnative/pipeline.sh (modnative7, 2026-11-14; from scratch/agents/modnative5-7): the native mod's proof, after
+# tools/modnative/pipeline.sh (modnative7, 2026-11-14; from scratch/work/modnative5-7): the native mod's proof, after
 # build_mod.ps1 has built the mod (mod/build/mod_six) -- Stage 1 of that build (w/mod_aot), modrep's translation, the private
 # data, the analysis, the mod's IR and debug information, the inventory, the census (native.py), the candidates (prove_gen.py
 # put / check), the negative controls -- then lift.py prove of them all (tools/lift, LIFT_WORKERS, low priority). night.ps1
-# runs it, then tools/aot/mod_native.py release and check. The rules the user approved on 2026-11-13/14 are on; their
+# runs it, then tools/aot/mod_native.py release and check. The rules approved on 2026-11-13/14 are on; their
 # switches: prove_gen.py's head. NM_RULE_WRITES=1 (private values) only after its independent review.
 #   sh tools/modnative/pipeline.sh <tag>
 set -e

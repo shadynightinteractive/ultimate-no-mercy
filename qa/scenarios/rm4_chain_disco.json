@@ -1,5 +1,5 @@
 {
- "about": "revmoves3 round 4 (2026-11-21, the user: 'whatever Revenge does'): Disco Inferno (0x0366, Revenge import, slot 0, CPU) against The Rock (CPU), singles; his entry 288 -- 'revenge:12ab_12ad@16512 -> @16312' -- forced wherever the game picks a move of the same place (qa_fsub 4). Revenge: goes on (byte 15 = 63, No Mercy's entry 77: the back grapple); 16512 ends; No Mercy's 16312 (its animations byte for byte) goes on to 77. qa\\move_audit.py analyze reads the run.",
+ "about": "revmoves3 round 4 (2026-11-21: whatever Revenge does): Disco Inferno (0x0366, Revenge import, slot 0, CPU) against The Rock (CPU), singles; his entry 288 -- 'revenge:12ab_12ad@16512 -> @16312' -- forced wherever the game picks a move of the same place (qa_fsub 4). Revenge: goes on (byte 15 = 63, No Mercy's entry 77: the back grapple); 16512 ends; No Mercy's 16312 (its animations byte for byte) goes on to 77. qa\\move_audit.py analyze reads the run.",
  "match": "singles",
  "wrestlers": [
   "0x0366",

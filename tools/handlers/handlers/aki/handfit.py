@@ -1,6 +1,6 @@
 """An import's forearms meet No Mercy's hands (2026-11-16, womenfix2 round 2).
 
-The user, on the imported women after womenfix2: "Hands look off like they're not attached to the arm, they aren't aligned."
+A play-test report on the imported women after womenfix2: the hands looked detached from the arms, not aligned.
 
 No Mercy draws an import's hands with its own meshes: the descriptor's palm and fingers at rest (hand pose 0) and its shared
 hand-pose meshes in moves (fists, grabs: mod/src/hands.c), all made to fit No Mercy's own forearms -- on No Mercy's models the
@@ -19,8 +19,9 @@ Only for a model with No Mercy's hands (SKEL_WM_NMHANDS); a model keeping its ow
 """
 import struct
 
-MIN_GAP = 2
+MIN_GAP = 1
 NMHANDS = 0x40000000
+WM_REV  = 0x80000000
 FLAGS_AT = 0x264
 PAIRS = ((11, 9), (16, 17))        # (forearm, palm): right, left
 
@@ -31,25 +32,36 @@ def _verts(m):
     off = [_s8(x) * 16 for x in m[4:7]]
     return sc, [[(_s8(m[8 + 8 * j + q]) + off[q]) * sc for q in range(3)] for j in range(nv)]
 
-def gap(fore, palm):
-    """(dx, dz) rounded: the palm's top ring centre less the forearm's wrist group centre; None without a wrist group"""
+def _wrist_indices(fore, vf):
     g1, g2 = fore[3] >> 4, fore[3] & 15
-    if not g2: return None
-    _, vf = _verts(fore); _, vp = _verts(palm)
-    w = vf[g1:g1 + g2]
+    nv = len(vf)
+    if g2 > 0 and g1 + g2 <= nv:
+        return list(range(g1, g1 + g2))
+    if not nv:
+        return []
+    min_y = min(v[1] for v in vf)
+    return [j for j in range(nv) if vf[j][1] <= min_y + 2]
+
+def gap(fore, palm):
+    """(dx, dy, dz) snapped to forearm scale: palm top ring centre less forearm wrist ring centre"""
+    sc, vf = _verts(fore); _, vp = _verts(palm)
+    idxs = _wrist_indices(fore, vf)
+    if not idxs or not vp: return None
+    w = [vf[j] for j in idxs]
     top_y = max(v[1] for v in vp)
     top = [v for v in vp if v[1] >= top_y - 2]
     mean = lambda vs, q: sum(v[q] for v in vs) / len(vs)
-    return int(round(mean(top, 0) - mean(w, 0))), int(round(mean(top, 2) - mean(w, 2)))
+    return tuple(int(round((mean(top, q) - mean(w, q)) / sc)) * sc for q in range(3))
 
-def moved(fore, dx, dz):
-    """the forearm with its wrist group moved by (dx, dz) -- None if its format can't hold that"""
+def moved(fore, dx, dy, dz):
+    """the forearm with its wrist vertices moved by (dx, dy, dz) -- None if its format can't hold that"""
     d = bytearray(fore)
-    sc = (d[0] & 0x7F) + 1; g1, g2 = d[3] >> 4, d[3] & 15
-    if dx % sc or dz % sc: return None
-    for j in range(g1, g1 + g2):
+    sc, vf = _verts(fore)
+    idxs = _wrist_indices(fore, vf)
+    if not idxs or dx % sc or dy % sc or dz % sc: return None
+    for j in idxs:
         o = 8 + 8 * j
-        for q, dv in ((0, dx), (2, dz)):
+        for q, dv in ((0, dx), (1, dy), (2, dz)):
             v = _s8(d[o + q]) + dv // sc
             if not -128 <= v <= 127: return None
             d[o + q] = v & 0xFF
@@ -60,18 +72,19 @@ def fit_wrists(descs, pool, report, key, nmf):
     out = []
     for c, d in enumerate(descs):
         d = bytearray(d)
-        if struct.unpack_from(">I", d, FLAGS_AT)[0] & NMHANDS:
+        fl = struct.unpack_from(">I", d, FLAGS_AT)[0]
+        if fl & (NMHANDS | WM_REV):
             for fore_k, palm_k in PAIRS:
                 fm, pm = struct.unpack_from(">H", d, 8 * fore_k)[0], struct.unpack_from(">H", d, 8 * palm_k)[0]
                 if not fm or not pm or not pool.ours(fm): continue
                 fore = pool.get(fm)
                 palm = pool.get(pm) if pool.ours(pm) else nmf(pm)
                 g = gap(fore, palm)
-                if g is None or max(abs(g[0]), abs(g[1])) < MIN_GAP: continue
+                if g is None or max(abs(g[0]), abs(g[1]), abs(g[2])) < MIN_GAP: continue
                 new = moved(fore, *g)
                 if new is None:
                     report.append("%s %d: part %d's wrist %s off its palm, can't be moved" % (key, c, fore_k, g)); continue
                 struct.pack_into(">H", d, 8 * fore_k, pool.one(new))
-                report.append("%s %d: part %d's wrist moved (%+d, %+d) onto its palm (%04X)" % (key, c, fore_k, g[0], g[1], pm))
+                report.append("%s %d: part %d's wrist moved (%+d, %+d, %+d) onto its palm (%04X)" % (key, c, fore_k, g[0], g[1], g[2], pm))
         out.append(bytes(d))
     return out

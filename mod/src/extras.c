@@ -22,20 +22,20 @@
 u32 arcade_extras_in = EXTRAS_ALL;
 
 // the sources a roster option's Superstar (or feature) is made from (gen/mkroster.py: EXT / LATE's nm / wm / rev keys)
-// (nmplus 2026-11-19, the user's rules: No Mercy Plus is a source of its own, and no item may need two source games)
+// (nmplus 2026-11-19, project rules: No Mercy Plus is a source of its own, and no item may need two source games)
 //  - Big Show: No Mercy Plus. He was cut from the stock game (only his face and his BIG SHOW shirt are left in it: bigshow.c);
 //    No Mercy Plus gives him back his moves, photo, theme and video (roster.c roster_bigshow_moveset, media.c). (content2,
-//    the user 2026-11-19: Big Show only with No Mercy Plus -- without it he is nowhere: not on the select, not in a Rumble's
+//    decided 2026-11-19: Big Show only with No Mercy Plus -- without it he is nowhere: not on the select, not in a Rumble's
 //    draw, not a stand-in, and Story Mode keeps Steven Richards in his own parts.)
 //  - No Mercy Plus's media, its four, Droz, Mideon, the 1999 Undertaker and the rest of its men: No Mercy Plus alone (Droz,
 //    Mideon and the Undertaker no longer take moves from WrestleMania 2000's: its own Droz, Mideon and Undertaker are its
 //    imported wrestlers, wrestlers\WrestleMania 2000).
 //  - The Revenge ports (Bret Hart .. Eric Bischoff, and their second IDs, which follow their base's option): Revenge alone
-//    (c2hands 2026-11-19, the user: "Revenge uses its own hands when WM2000 is missing"). The importer builds their models,
+//    (c2hands 2026-11-19, decision: Revenge uses its own hands when WM2000 is missing). The importer builds their models,
 //    wmport.bin and their tables from Revenge and No Mercy when WrestleMania 2000 isn't there (WrestleMania 2000's rows zero,
 //    in the build's shape); with it, as always (their hands and fingers WrestleMania 2000's where they aren't No Mercy's).
-//  - Jarrett and the Meanie: WrestleMania 2000 alone. (arenasplit 2026-11-24, the user: "a source game present means its
-//    content is present" -- they needed Revenge AND WrestleMania 2000 before, only because the importer made wmport.bin, their
+//  - Jarrett and the Meanie: WrestleMania 2000 alone. (arenasplit 2026-11-24, project rule: a source game present means its
+//    content is present -- they needed Revenge AND WrestleMania 2000 before, only because the importer made wmport.bin, their
 //    models' pack, from Revenge; it is made from either game now, each one's own part.)
 u32 arcade_ro_needs(int i) {
     if (i == RO_BENOIT) return 0;                                                   // (the game's own)
@@ -47,10 +47,6 @@ u32 arcade_ro_needs(int i) {
     return EXTRAS_ALL;
 }
 
-// the arcade's own arenas (gen/arenas.py ARENAS, arenas_wm.py: Revenge's and WrestleMania 2000's venues): (arenasplit
-// 2026-11-24) each is its own game's -- its stage set, ringside, crowd, close scene, photo and backdrop from that game's files
-// and No Mercy's, nothing of the other's -- so each needs its own game alone (it needed both before: the importer made them
-// all or none). Their rows in ARENAS' order: MONDAY NITRO, HALLOWEEN HAVOC, BASH AT THE BEACH (Revenge's), RAW IS WAR WM 2000
-// (WrestleMania 2000's), SOULED OUT, SUPERBRAWL, STARRCADE (Revenge's), then SUNDAY NIGHT HEAT .. SUMMERSLAM WM 2000
-// (WrestleMania 2000's).
-u32 arcade_arena_needs(int k) { return (k == 3 || k >= 7) ? EXTRAS_WM2000 : EXTRAS_REVENGE; }
+// (wwe13crowd step 10 S4, 2026-12-01) The arcade's own arenas -- each its own source game's (arenasplit 2026-11-24): Revenge's from
+// Revenge, WrestleMania 2000's from WrestleMania 2000 -- are offered by the exe's arena choice (exe src/main/arcade_arenas.cpp, the
+// source of each from the importer's list romimport ri_wmarenas.cpp ARENAS), no longer here.

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """player_files.py (packstamp 2026-11-27): the paths in the game's folder that are the PLAYER'S -- never in a release package.
 
-The user (2026-11-27): "Can we get it so the next release will be able to be unzipped without affecting their
-customizations, settings, etc". A player updates by unzipping the new release over the old folder, replacing every file the
+(2026-11-27) The requirement: a new release can be unzipped over an install without touching the player's
+customizations or settings. A player updates by unzipping the new release over the old folder, replacing every file the
 zip has: a file the player may change must therefore not be in the zip. The game's own defaults of the ones a player edits
 (select_pages.json, data\\aliases.json, data\\builtin_roster.json, the shipped stories) ship in defaults\\ at the same paths
 instead, and the game makes the editable copy from them (exe src/main/arcade_defaults.cpp).
@@ -17,6 +17,7 @@ import os, re, sys
 # a path in the game's folder, '/' between folders: '*' stays inside one folder, '**' takes any number of them
 PLAYER = [
     ('select_pages.json', "the Superstar Select's pages (the game makes it from defaults/select_pages.json)"),
+    ('menus/**', "the menu system's pages (menus/menus.json: made from defaults/menus/menus.json)"),
     ('data/**', 'the roster editor\'s rule data (data/aliases.json, data/builtin_roster.json: made from defaults/data)'),
     ('stories/**', 'the stories (the shipped ones made from defaults/stories; the player adds his own)'),
     ('*.json', "the port's settings (graphics.json, controls.json, controls_n64.json, general.json, sound.json, mods.json ...)"),

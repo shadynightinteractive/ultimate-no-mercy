@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-18, the user: 'When a wrestler comes out with a valet ... the valet and the wrestler come out in the exact same spot and they like clip into each other' (maybe only in the Arcade entrance camera). A story single match against THE GODFATHER whose run-in (slot 3) is HO, his set partner (his abilities 0x22 / 0x26: 0x0805, costume 0): the game makes her his valet -- 'GODFATHER with HO', entrance_partner_count (0x80106370) -1 -- and she walks out with him. First at RAW IS WAR (a stock venue), then at BASH AT THE BEACH (an arcade arena). The CPU plays (qa_story 3); screenshots through the entrances",
+  "about": "2026-11-18, bug: a wrestler and his valet came out in the exact same spot and clipped into each other (maybe only in the Arcade entrance camera). A story single match against THE GODFATHER whose run-in (slot 3) is HO, his set partner (his abilities 0x22 / 0x26: 0x0805, costume 0): the game makes her his valet -- 'GODFATHER with HO', entrance_partner_count (0x80106370) -1 -- and she walks out with him. First at RAW IS WAR (a stock venue), then at BASH AT THE BEACH (an arcade arena). The CPU plays (qa_story 3); screenshots through the entrances",
   "match": "arcade",
   "wrestlers": [
     "THE ROCK",

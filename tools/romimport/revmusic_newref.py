@@ -1,4 +1,4 @@
-"""revmusic_newref.py (revmusic, 2026-11-18): the NEW reference for the user's decision B (Revenge's song 0x214 played by us
+"""revmusic_newref.py (revmusic, 2026-11-18): the NEW reference for decision B (Revenge's song 0x214 played by us
 from its sequence, mod\\gen\\revplay.py, instead of the emulator recording 0214.wav).
 
 Checks that a ROM-only chain run (chain.py --only legacy_in,mkcontent,imports in a worktree with this change) differs from

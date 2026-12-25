@@ -77,7 +77,7 @@ LATE = [
     # British Bulldog (6: their IDs in his group, each the others' ally). Their movesets Revenge's, in this
     # game's moves (port_rev_moveset: Dean Malenko, Bradshaw the references); their themes Revenge's
     # (gen/mkcontent.py: music slots made, 63 / 64); no Titantron video (Revenge has none: a converted
-    # Superstar without a real one of his own has none, not a stand-in -- the user's call); heights and weights Revenge's.
+    # Superstar without a real one of his own has none, not a stand-in -- project decision); heights and weights Revenge's.
     dict(key="brethart", name="BRET HART", short="HART", id=0x060D, music=(63, 63), video=(0, 0), h=13, w=134,
          rev=0x143, ref=15, allies=(0x060E, 0x0603)),
     dict(key="neidhart", name="JIM NEIDHART", short="NEIDHART", id=0x060E, music=(64, 64), video=(0, 0), h=14, w=173,
@@ -86,21 +86,21 @@ LATE = [
     # moveset files 0x17F / 0x1BE / 0x173; The Rock, the Undertaker, Triple H the references). IDs in Triple H's
     # group (1: the Kliq's, with X-Pac), each the others' ally. Music: Revenge has no theme of its own for any
     # Superstar (its first entrant's song, file 0x214, as Bret's and Neidhart's): music slots made for them,
-    # 65-67 (gen/mkcontent.py); no Titantron video (the user's rule). Heights and weights Revenge's.
+    # 65-67 (gen/mkcontent.py); no Titantron video (project rule). Heights and weights Revenge's.
     dict(key="hogan", name="HOLLYWOOD HOGAN", short="HOGAN", id=0x0105, music=(65, 65), video=(0, 0), h=19, w=175,
          rev=0x17F, ref=1, allies=(0x0106, 0x0107)),
     dict(key="nash", name="KEVIN NASH", short="NASH", id=0x0106, music=(66, 66), video=(0, 0), h=25, w=267,
          rev=0x1BE, ref=3, allies=(0x0107, 0x0105, 0x0102)),
     dict(key="hall", name="SCOTT HALL", short="HALL", id=0x0107, music=(67, 67), video=(0, 0), h=19, w=187,
          rev=0x173, ref=10, allies=(0x0106, 0x0105, 0x0102)),
-    # Randy Savage and Curt Hennig (2026-10-30, the user): data\revport\ports2\PORTS2.md -- moveset files 0x1EB / 0x17C,
+    # Randy Savage and Curt Hennig (2026-10-30, request): data\revport\ports2\PORTS2.md -- moveset files 0x1EB / 0x17C,
     # references Shawn Michaels (9) and Kurt Angle (19); IDs 0x0108 / 0x0109 (group 1, the nWo's); music slots 68 / 69
     # (Revenge's first-entrant song until their own mp3s: gen/mkcontent.py's user music)
     dict(key="savage", name="RANDY SAVAGE", short="SAVAGE", id=0x0108, music=(68, 68), video=(0, 0), h=13, w=130,
          rev=0x1EB, ref=9, allies=(0x0106, 0x0105, 0x0107)),
     dict(key="hennig", name="MR. PERFECT", short="PERFECT", id=0x0109, music=(69, 69), video=(0, 0), h=15, w=162,
          rev=0x17C, ref=19, allies=(0x0105, 0x0107, 0x0106)),
-    # The Giant (2026-10-31, the user: Big Show's alternate on the Superstar Select -- his own Superstar, ID, name, model,
+    # The Giant (2026-10-31, request: Big Show's alternate on the Superstar Select -- his own Superstar, ID, name, model,
     # moves and music): data\revport\ports3\PORTS3.md -- Revenge's model code 0x0002, moveset file 0x167; 7'4", 540 lbs
     # (a super heavyweight: func_80114CC4's class by the record's weight); Kane (4) the reference (the big men's stance,
     # the chokeslam's man); ID 0x010A (group 1, the nWo's: Hogan, Nash, Hall his allies); music slot 70 (Revenge's song
@@ -441,7 +441,7 @@ WM_OVERRIDE = {}
 # else the nearest pose for pose, kept when near enough: "near"); otherwise the reference Superstar's.
 # Abilities: the reference's (Revenge's ratings don't line up with this game's), allies his own.
 REV_NEAR = 0.3
-def port_rev_moveset(key, rev_file, ref_ord, allies, override, report):
+def port_rev_moveset(key, rev_file, ref_ord, allies, override, report, holds=None):
     sys.path.insert(0, nmp("/home/devbox/work/revport"))
     import revmoves as RM
     rslots, rab = van_unpacked(ref_ord)
@@ -469,6 +469,9 @@ def port_rev_moveset(key, rev_file, ref_ord, allies, override, report):
         n[how] += 1
         if v == 0xFFFF and i in CAN and 0xFFFF not in CAN[i]: v = 0
         out[i] = (v,) + (tuple(fl) if fl is not None else tuple(rslots[i][1:]))
+    # (revreview, 2026-11-29) holds: the hold / pin rule's carriers (gen/revanims.py port_holds -- a slot whose Revenge pair
+    # ends where that move's hold or pin begins): the moveset's move, so the game makes its continuation entries from it
+    for i, v in sorted((holds or {}).items()): out[i] = (v,) + tuple(out[i][1:])
     ab = list(rab)
     ab[31:35] = list(allies) + [0] * (4 - len(allies))
     if key in REV_WEIGHT: ab[2:5] = REV_WEIGHT[key]  # (the weight class: his own, not his reference's)
@@ -500,24 +503,24 @@ REV_OVERRIDE = {
     # Austin's, Jericho's, Angle's ...) and, for Nash's 50, the Sidewalk Slam (1020: the Back Body Flip's own
     # counter and block, 16252 / 16254's animations; his move). (No 960-969 is left in the three: checked by main().)
     # The references' own moves where gen/revanims.py has nothing of his for the slot (the Rock's, the Undertaker's:
-    # the user, "Hogan's strong punch and stomps were The Rock's"), the like of them anyone has: Hogan's strong
+    # a play-test report: Hogan's strong punch and stomps were The Rock's), the like of them anyone has: Hogan's strong
     # strike (188) the Big Boot, his stomps (213 / 214) Stomp 01, his Rock Spinebuster (94) the Spinebuster; Nash's
     # Undertaker Punch the Big Boot.
-    # Hogan's leg drop, his finisher (the user, 2026-10-30: "Hogan needs a leg drop. It must be a special finisher"):
+    # Hogan's leg drop, his finisher (requirement 2026-10-30: Hogan gets a leg drop, as a special finisher):
     # his ground special (155, the grapple at a downed man's head with SPECIAL) the Russian Neck Drop's move (16750: a
     # special grapple with a blow -- its record's at frame 68, the man's reaction at 72, him left lying) played with his
     # leg drop (gen/revanims.py legdrop_pair: his Revenge drop, 7980's animation, landing at 68). (Tried: the drop
     # itself in 155 -- the man got up; the People's Elbow special's move with it -- cut short, no blow; 211 -- not the
-    # special: the user's tests 2026-10-30 / 31)
+    # special: play tests 2026-10-30 / 31)
     "hogan": {30: 16250, 94: 3390, 188: 5690, 213: 8670, 214: 9120},
     "nash": {25: 16250, 50: 1020, 188: 5690},
     # Savage's and Hennig's 25 and 50: the same body slam -- Nash's pair for Savage; for Hennig his reference's own
     # 50 (380, Kurt Angle's). Savage's strong strike (188): Punch 01, the game's most usual (HBK's is a jab; his
-    # Revenge one, as revanims.py took it, a punch down at a fallen man -- the user, 2026-10-30)
+    # Revenge one, as revanims.py took it, a punch down at a fallen man -- play test, 2026-10-30)
     "savage": {25: 16250, 50: 1020, 188: 6200},
     # Hennig's winning taunt (235: the game plays it where the winner stands -- ovl_e func_800E67F0, the taunt state's
     # phase 4): Revenge's win pose (his list 351) is his turnbuckle taunt, 11240 (Taunt 008, the game's top-turnbuckle
-    # slot 232's), and played mid-ring he climbed an invisible corner (the user, 2026-10-31). None of the game's own
+    # slot 232's), and played mid-ring he climbed an invisible corner (play test, 2026-10-31). None of the game's own
     # Superstars has a corner, apron or outside taunt there; his own Revenge standing taunt (Taunt 016, his 228-230)
     "hennig": {25: 16250, 50: 380, 235: 15020},
     # The Giant's front grapple 30: the same body slam (960) -- the Back Body Flip, as Hogan's 30
@@ -541,8 +544,8 @@ for _b in revbanks.BANKS:
         if _b["base"] in _t: _t[_b["key"]] = _t[_b["base"]]
     if _b["base"] in REV_NO_STRUGGLE: REV_NO_STRUGGLE += (_b["key"],)
 # (no2k15, 2026-11-23) The two WWE 2K15 full-detail test slots that were here -- STONE COLD 2K15 (0x011A) and THE ROCK 2K15
-# (0x011B), the experiments of 2026-11-03 -- are removed: the user, 2026-11-14, "the HD / 2K15 models can be REMOVED from what
-# ships (they were only for testing)", and 2026-11-23, "remove them unless they exist as character folders" (none does). The
+# (0x011B), the experiments of 2026-11-03 -- are removed: decided 2026-11-14, the HD / 2K15 models are REMOVED from what
+# ships (they were only for testing), and 2026-11-23, removed unless they exist as character folders (none does). The
 # full-detail engine path stays (src/hd.c: a wrestler folder's own hd.bin). A LATE entry may still say same=<No Mercy ordinal>
 # (his moveset that man's exactly, below); none does now.
 
@@ -604,15 +607,19 @@ def main():
             lx, lab = van_unpacked(e["same"]); lx = list(lx)
             # (2026-11-10) His moveset is the game's man's exactly, every slot. Two of his standing taunts used to change
             # places here, only so his bytes were unlike every other moveset's (a moveset was known by its bytes). That
-            # put his standing taunt where his special taunt belongs: the user, in play, "Austin doesn't have his 'special'
-            # taunt when he has special, it's just his regular standing taunt", and "His taunts should match stock
-            # Austins." roster.c now knows a moveset by whose it is, so the swap is gone. keyed() below checks that the
+            # put his standing taunt where his special taunt belongs: a play-test report, Austin's special taunt
+            # with special was just his regular standing taunt, and his taunts are to match stock
+            # Austin's. roster.c now knows a moveset by whose it is, so the swap is gone. keyed() below checks that the
             # game's own unpacking gives back every one of his 292 slots.
             print("  %s's taunts 227-230: %s (the game's own, as they are)" % (e["key"], [lx[i][0] for i in range(227, 231)]))
         elif "nm" in e:
             lx, lab, _ = port_moveset(e["key"], e["nm"], e["ref"], report, wm=e["wm"][1:] if "wm" in e else None)
         elif "rev" in e:
-            lx, lab = port_rev_moveset(e["key"], e["rev"], e["ref"], e["allies"], REV_OVERRIDE, report)
+            # (revreview, 2026-11-29: the hold / pin rule's carriers from gen/revanims.py's rows -- it imports this module: the
+            #  one running, not a second copy)
+            sys.modules.setdefault("mkroster", sys.modules[__name__])
+            import revanims as RA
+            lx, lab = port_rev_moveset(e["key"], e["rev"], e["ref"], e["allies"], REV_OVERRIDE, report, holds=RA.port_holds(e["key"], e))
             # (the taunts played where he stands -- 227-230 and the winning one, 235 -- never one of the corner's, the
             # top turnbuckle's, the apron's or the outside's (only slots 231-234 hold those in the game's movesets))
             spot = set().union(*(CAN[k] for k in (231, 232, 233, 234))) - {0, 0xFFFF}
@@ -625,8 +632,8 @@ def main():
             lx, lab = port_wm_moveset(e["key"], e["wm"][1], e["wm"][2], e["ref"], WM_OVERRIDE, report)
         keys.append(keyed(e["key"], lx, lab))
     # (2026-11-10) The keys no longer have to be unlike every other moveset. roster.c knows a moveset by whose it is
-    # (moves_whose), not by its bytes, so a key may be the same as another's or as one of the game's own. The user, of
-    # the rule that was here: "Wait, what, that sounds like a limit. We don't want limits."
+    # (moves_whose), not by its bytes, so a key may be the same as another's or as one of the game's own. Decided, of
+    # the rule that was here: it was a limit, and there are to be no limits.
     l0 = len(keys) - len(LATE)
     # A second ID's (gen/revbanks.py) is his base's, the same man: roster.c is told so by this list, each LATE entry's row
     # of moveset_key -- his own, or his base's. Still checked, because roster.c fills the second ID's moveset from his

@@ -16,6 +16,7 @@
 
 #include "../wwise_decode.h"
 
+// Reads a whole file into a string.
 static std::string slurp(const char* p) {
     std::ifstream in(p, std::ios::binary);
     std::ostringstream ss;
@@ -23,6 +24,9 @@ static std::string slurp(const char* p) {
     return ss.str();
 }
 
+// Test program: decodes a Wwise .wem (with this project's decoder) or an .ogg
+// (with the reference Vorbis library) to raw 16-bit samples, so the two can
+// be compared.
 int main(int argc, char** argv) {
     if (argc < 4) { std::fprintf(stderr, "usage: wem_decode_test wem|ogg <in> <out.raw>\n"); return 2; }
     const std::string b = slurp(argv[2]);

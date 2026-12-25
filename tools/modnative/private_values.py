@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""private_values.py (modnative7, 2026-11-14): for rule (1), PRIVATE VALUES (NM_RULE_WRITES=1; approved by the user 2026-11-14 in
+"""private_values.py (modnative7, 2026-11-14): for rule (1), PRIVATE VALUES (NM_RULE_WRITES=1; approved 2026-11-14 in
 its conservative form, OFF until an independent review -- REVIEW_PRIVATE_VALUES.txt; prove_gen.py rule_writes) --
 the values the mod's own code can give one of its private scalars, read from the mod's IR (ir/<file>.ll, gen_dwarf_ir.py: the
 build's own code, as the compiler optimized it).

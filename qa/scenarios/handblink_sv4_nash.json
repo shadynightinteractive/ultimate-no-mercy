@@ -1,5 +1,5 @@
 {
-  "about": "2026-11-28 handblink (the user: 'Revenge hands still blink sometimes. It just happened with Nash in a Survivor Series match'): a 4-on-4 Survivor Series elimination match, every man the computer's, Kevin Nash in slot 0 and Goldberg in slot 2 (the two Revenge ports with Revenge's skin: with WrestleMania 2000 their hands are posed with its meshes, hands.c hands_wm), the men past two a side from the core roster. qa_hands: every hand piece of every slot checked each frame after the hands are posed (hands.c qa_hands_check): the bad ones and a summary every 1800 frames in the log",
+  "about": "2026-11-28 handblink (a play-test report: Revenge hands still blinked now and then, seen with Nash in a Survivor Series match): a 4-on-4 Survivor Series elimination match, every man the computer's, Kevin Nash in slot 0 and Goldberg in slot 2 (the two Revenge ports with Revenge's skin: with WrestleMania 2000 their hands are posed with its meshes, hands.c hands_wm), the men past two a side from the core roster. qa_hands: every hand piece of every slot checked each frame after the hands are posed (hands.c qa_hands_check): the bad ones and a summary every 1800 frames in the log",
   "match": "tag",
   "rules": "normal",
   "wrestlers": [

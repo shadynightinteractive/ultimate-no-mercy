@@ -21,6 +21,7 @@ namespace ri {
 // the select screen's RAM, s16 at +8 of the slot's 12 bytes). < 0: the slot plays no sound (the folder then has no theme).
 int wm_theme_sound(const Bytes& sel_ram, int slot);
 
+// A theme as a wrestler folder's files.
 struct FolderTheme {
     Bytes bin, meta;     // theme.bin (VADPCM) and theme.meta (the 0xD0-byte wave record + level, loops, tune)
     ojson about;         // the dict wrestler.json's "source"."theme" holds (theme_folder's about, keys in its order)
@@ -39,6 +40,16 @@ struct WmThemeSteps {
 // game.py theme_folder(rom, ram, slot): the theme of music slot `slot` (a record's music byte) as a folder's files. Error
 // when the slot plays no sound (check wm_theme_sound first, as write_theme_video does).
 FolderTheme wm_theme_folder(const Bytes& rom, const Bytes& sel_ram, int slot, WmThemeSteps* steps = nullptr);
+
+// (worldtour, 2026-12-01) game.py sound_folder: theme_folder's steps for sound `sound` of the music bank whose address `ram`
+// holds at `bank_word` (0x800571EC: WrestleMania 2000's, Badd Blood's; 0x80062BFC: No Mercy's); extra: the about's keys after
+// the sound's own.
+FolderTheme bank_sound_folder(const Bytes& rom, const Bytes& ram, int sound, const ojson& extra, uint32_t bank_word,
+                              WmThemeSteps* steps = nullptr);
+// nomercy\game.py record_by_name / record_song_theme: No Mercy's first stock record (ordinals 1-64) whose costume `costume`
+// is named `name` -> (ordinal, music slot); the song that slot plays (the song alone: no entrance lights) as a folder theme.
+std::pair<int, int> nm_record_by_name(const Bytes& rom, const RomFiles& files, const std::string& name, int costume);
+FolderTheme nm_record_song_theme(Roms& R, const std::string& name, int costume);
 
 // wm2k_import.py write_theme_video's text for "source"."theme" when the slot plays no sound
 std::string wm_theme_none(int slot);

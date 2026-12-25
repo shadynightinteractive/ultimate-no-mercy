@@ -43,7 +43,7 @@ joined), casts to the basic types, defines, and + - * / % << >> & | ^ ~ ! ( ).
 VERIFY: for EVERY extras hole the text, through the layout, gives the build's bytes (mod_binary.bin) exactly; every
 relocated word in the hole is a PTR leaf and every PTR leaf a relocated word; a PTR's target is checked against the build
 (a string's bytes, a symbol's address + offset). Anything it can't map stops it with the hole, header and construct named.
-THE STRINGS (relclean 2026-11-19, the user's decision of 2026-11-19): a table's string -- a name of ext_late's or of
+THE STRINGS (relclean 2026-11-19, a project decision of 2026-11-19): a table's string -- a name of ext_late's or of
 xarena_names' -- is a pointer in the table and a literal the link put in .rodata.str*, outside the table. mkplan.find_holes
 makes each one that only that table refers to a hole of its own (mkplan.extras_strings: the rules there); here it is laid
 out as a STRING hole of the table's symbol: one STR op per leaf of the table that points at it (every one a string literal

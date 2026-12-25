@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """revlib.py (2026-11-13, movelib2): the Revenge handler's built-in move library -- the WHOLE of WCW/nWo Revenge's move list,
-from the user's own ROM (its files as data\\extracted\\rev_files has them, and the boot RAM's tables) -- and every Revenge
+from the player's own ROM (its files as data\\extracted\\rev_files has them, and the boot RAM's tables) -- and every Revenge
 Superstar's moveset mapped onto it.
 
 Why: movelib (scratch\\agents\\movelib\\tool\\movelib.py) made the library of the 78 moves the 24 built-in Revenge ports use,
@@ -48,20 +48,59 @@ from handlers.revenge import game as G
 
 GOES_ON = RA.GOES_ON
 BLOCK0 = RA.BLOCK0                            # (239: the first hold block code)
+BLOCK1 = 279                                  # (239..278: all 40 Revenge continuation blocks, RC-5)
 HAND = [dict(id="revenge:slam_sharpshooter", base=1880, ground=157,
              about="Revenge's code 58 -> 200: the slam (No Mercy's 1880 byte for byte), then the ground grapple at his legs picks 157")]
+
+def _rev_kind(recs, c):
+    if c < 0 or 24 * c + 20 > len(recs): return 0
+    fl = struct.unpack_from(">I", recs, 24 * c + 16)[0] >> 8
+    if fl & 0x0400: return 5
+    if fl & 0x0200: return 4
+    if fl & 0x0080: return 1
+    if fl & 0x0100: return 2 if (fl & 0x0020) else 3
+    return 0
+
+def _nm_kind(m):
+    ix = RA.nm_file(RA.NM_MRECIX)
+    rec = RA.nm_file(RA.NM_MREC)
+    if m < 0 or 2 * m + 2 > len(ix): return 0
+    ri = struct.unpack_from(">h", ix, 2 * m)[0]
+    if ri < 0: return 0
+    f = struct.unpack_from(">I", rec, 36 * ri + 0x20)[0]
+    if f & 0x1000: return 5
+    if f & 0x0800: return 4
+    if f & 0x0200: return 1
+    if f & 0x0400:
+        ri1 = struct.unpack_from(">h", ix, 2 * (m + 1))[0] if 2 * (m + 1) + 2 <= len(ix) else -1
+        return 2 if (ri1 >= 0 and (struct.unpack_from(">I", rec, 36 * ri1 + 0x20)[0] & 0x0080)) else 3
+    return 0
+
+def _rev_blk(recs, rl, t, c, AN):
+    if _rev_kind(recs, c) == 0: return None, None
+    b = BLOCK0 + (struct.unpack_from(">I", recs, 24 * c + 8)[0] >> 26)
+    if b < BLOCK0 or b >= BLOCK1: return None, None
+    fs = [RM.ranim(rl[t[b] + k]) for k in range(8)]
+    if not all(fs) or not all(AN.ok(f) for f in fs): return None, None
+    return b, fs
 
 # ---- (2026-11-13, movesteps) a move's later steps -------------------------------------------------------------------------
 # No Mercy makes a grapple's entries e + 1 .. e + 4 from entry e's move: its move + 2, + 4, + 6, + 8 (ovl_e's derived table,
 # 0x8014DD34: the game's func_8013CBAC; mod moveset_unpack.h mu_match_build) -- the variants the slot plays (its counter, its
 # block ...). Revenge keeps its lists the same way: a grapple slot's code c, then its variants at codes c + 1 .. c + 4 (checked
 # on the moves both games have byte for byte, every Revenge list: code c + k is No Mercy's move + 2k for 1,435 of them --
-# scratch\agents\movesteps\tool\revgroups2.py). Before, a library move replaced only entry e (and the step it goes on to),
+# scratch\work\movesteps\tool\revgroups2.py). Before, a library move replaced only entry e (and the step it goes on to),
 # and the entries after it played the No Mercy stand-in's variants. Now each such entry whose Revenge variant No Mercy plays
 # otherwise names the library move of the man's own code c + k (its pair, and the hold it goes on to): "revenge:<pair>@<No
 # Mercy's move + 2k there>" -- the very move the game derives there (the tables stay the game's), Revenge's animations.
+# (2026-11-29, revdive) Only while Revenge's codes after c ARE its variants: a code that one of No Mercy's own slots is lined
+# up with byte for byte (slot_positions: a shared Superstar has that slot's move there exactly) is that slot's move, and the
+# variants end before it. Entry 96 (the double team on a running man, 16630 Double Arm Drag) has no place in Revenge's list:
+# the nearest pose put it on code 218 (0 of 4 exact; Revenge's baseball slide, No Mercy's slot 265), and its step 97 took code
+# 219 -- slot 266's, 3 of 3 exact: Revenge's suicide dive (revenge:1c35_1c36 ...) -- so the double team played a dive to the
+# floor and both men went out of the ring. Such a step is left to the game: its base move + step, as No Mercy's own men have.
 def derived_table():
-    """ovl_e's derived entries from the user's No Mercy ROM: [(entry, n, step)] -- entries entry + 1 .. entry + n get entry's
+    """ovl_e's derived entries from the player's No Mercy ROM: [(entry, n, step)] -- entries entry + 1 .. entry + n get entry's
     move + step, + 2 step ... (n > 0; a single `to` entry, which the game's table hasn't, would be skipped)"""
     rom = open(RA.nmp("/home/devbox/work/nomercy.z64"), "rb").read()
     at = rom.find(b"".join(struct.pack(">hhh", e, -4, 2) for e in (5, 10, 15)))
@@ -73,13 +112,15 @@ def derived_table():
         if to <= 0: out.append((e, max(1, -to), step))
         at += 6
 
-def man_steps(rl, t, pos, pool, AN, ids, slots, derived, lookup, tally):
+def man_steps(rl, t, pos, pool, AN, ids, slots, derived, lookup, tally, rev_file=None):
     """his list's later steps (a dict entry -> ID to add to `ids`): for each derived group whose base entry e is a Revenge code
     c's place in his list (slot_positions), entry e + k plays his code c + k's pair where No Mercy's move there (the list's move
-    at e, + step x k) plays other animations -- with the hold Revenge's goes on to (rev_block) when No Mercy's goes on; a No
-    Mercy step that has no animation, or goes on where Revenge's ends, is played on the same step of the slot's kind's move
-    that has one and ends the same way. lookup(fa, fd, block files) -> the library move, or None."""
+    at e, + step x k) plays other animations -- with the exact MoveKind and continuation block from f+1 (RC-4..RC-7)."""
+    recs = open(RA.REV % (rev_file + 1), "rb").read() if rev_file is not None else None
     out = {}
+    exact_at = {}                                    # (2026-11-29, revdive: list place -> the slots lined up with it exactly)
+    for s, (q, ex, _n) in pos.items():
+        if ex > 0: exact_at.setdefault(q, []).append(s)
     for e, n, st in derived:
         if e not in pos: continue
         j = pos[e][0]
@@ -87,11 +128,20 @@ def man_steps(rl, t, pos, pool, AN, ids, slots, derived, lookup, tally):
         c = max(i for i in range(BLOCK0) if t[i] <= j)
         if j != t[c]: continue
         at = ids.get(e)
+        # (2026-11-29, revreview) Code c's variants are the variants of code c's move. A base lined up with c's place by pose
+        # alone (no exact vote) where another slot is lined up exactly has no place of its own in Revenge's list: c is that
+        # slot's move. Unless the base plays c's move itself (a library move there), its steps are the game's. Entries 130 /
+        # 132 (No Mercy's 4180, every stock man's) sat on entry 92's place, 134 / 136 (4190) on entry 15's, and their steps
+        # played the variants of those grapples (code 83's / 9's pairs) on 4182 / 4192.
+        if at is None and pos[e][1] == 0 and any(s != e for s in exact_at.get(j, ())):
+            tally["the base's place is another slot's exactly: No Mercy's steps kept"] += n; continue
         v = int(at.split("@")[1].split("/")[0]) if at else slots[e][0]
         if v in (0, 0xFFFF): continue
         for k in range(1, n + 1):
             ck, nv = c + k, v + st * k
             if ck >= BLOCK0: break
+            if any(s != e for q in range(t[ck], t[ck + 1]) for s in exact_at.get(q, ())):
+                tally["Revenge's code there is another slot's move: No Mercy's steps kept"] += n - k + 1; break
             jj = t[ck]
             nm_has = 0 <= nv < len(RM.NM1) and RM.NM1[nv] > 0
             rev_has = t[ck + 1] - t[ck] >= 2 and rl[jj] and rl[jj + 1] and AN.ok(RM.ranim(rl[jj])) and AN.ok(RM.ranim(rl[jj + 1]))
@@ -101,20 +151,15 @@ def man_steps(rl, t, pos, pool, AN, ids, slots, derived, lookup, tally):
             if nm_has and RM.revh.get(fa) == RM.nmhash(RM.NM1[nv] + 0x3322) and RM.revh.get(fd) == RM.nmhash(RM.NM1[nv] + 0x3323):
                 tally["No Mercy's plays it already"] += 1; continue
             on = nv
-            goes = nm_has and bool(RA.nm_flags(nv) & GOES_ON)
-            fs = None
-            if goes:
-                d, _sc, _nx = RA.rev_block(rl, t, ck)
-                if d is not None:
-                    fs = [RM.ranim(rl[t[d] + q]) for q in range(8)]
-                    if not all(AN.ok(f) for f in fs): fs = None
-            if not nm_has or (goes and fs is None):
-                # (the same step of a move the slot can hold, that has it and ends -- Revenge's step has no hold here)
+            rk = _rev_kind(recs, ck) if recs is not None else 0
+            d, fs = _rev_blk(recs, rl, t, ck, AN) if (recs is not None and rk != 0) else (None, None)
+            if rk != 0 and fs is None: rk = 0
+            nk = _nm_kind(nv) if nm_has else -1
+            if not nm_has or nk != rk:
                 c2 = [b for b in sorted(pool.get(e, ())) if b not in (0, 0xFFFF) and b % 10 == 0 and b + st * k < len(RM.NM1)
-                      and RM.NM1[b + st * k] > 0 and not (RA.nm_flags(b + st * k) & GOES_ON)]
-                if not c2: tally["no move of the slot's kind has the step and ends: No Mercy's kept"] += 1; continue
+                      and RM.NM1[b + st * k] > 0 and _nm_kind(b + st * k) == rk]
+                if not c2: tally["no move of the slot's kind has exact MoveKind: No Mercy's kept"] += 1; continue
                 on = min(c2, key=lambda b: abs(b - (v - v % 10))) + st * k
-                fs = None
             x = lookup(fa, fd, fs)
             if x is None: tally["not in the library (a bug)"] += 1; continue
             out[e + k] = "%s@%d" % (x["id"], on)
@@ -126,17 +171,29 @@ def tables():
     return [struct.unpack_from(">h", ram, 0x30570 + 2 * i)[0] for i in range(279)]
 
 class Anims:
-    """Revenge animation files as No Mercy plays them: byte 0 made No Mercy's (B0), the 4-byte header, the record (REC)"""
+    """Revenge animation files as No Mercy plays them: byte 0 made No Mercy's (B0 + kinds_b0 + KIND_SEEN), header, record (REC)"""
+    KIND_SEEN = {15: 30}
     def __init__(self):
         self.B0 = RA.byte0_table(); self.REC = RA.rec_conv(); self.cache = {}
-    def ok(self, f): return f is not None and open(RA.REV % f, "rb").read()[0] in self.B0
+        kb = collections.defaultdict(collections.Counter)
+        for a, b in sorted(self.B0.items()): kb[a >> 2][b >> 2] += 1
+        self.kinds_b0 = {k: max(c.items(), key=lambda kv: (kv[1], -kv[0]))[0] for k, c in kb.items()}
+    def _b0(self, b):
+        if b in self.B0: return self.B0[b]
+        if (b >> 2) in self.kinds_b0: return (self.kinds_b0[b >> 2] << 2) | (b & 3)
+        if (b >> 2) in self.KIND_SEEN: return (self.KIND_SEEN[b >> 2] << 2) | (b & 3)
+        return None
+    def ok(self, f):
+        if f is None: return False
+        d = open(RA.REV % f, "rb").read()
+        return len(d) > 8 and self._b0(d[0]) is not None
     def get(self, f):
         if f not in self.cache:
-            d = bytearray(open(RA.REV % f, "rb").read()); d[0] = self.B0[d[0]]
+            d = bytearray(open(RA.REV % f, "rb").read()); d[0] = self._b0(d[0])
             self.cache[f] = (bytes(d), bytes(d[:4]), self.REC(f))
         return self.cache[f]
 
-def man_rows(key, rl, rep, rs, t, pos, pool, AN, rev_own=None):
+def man_rows(key, rl, rep, rs, t, pos, pool, AN, rev_own=None, rev_file=None):
     """gen/revanims.py main()'s rows for one Superstar (the same steps, for any of them): his slots that play his own Revenge
     pair -- a stand-in ("near") slot's, his REV_OWN variants, a slot that kept the reference's move -- each {slot, fa, fd,
     code, move, cont: the block's 8 files or None, carrier}. rep: port_rev_moveset's report lines; rs: the reference's slots."""
@@ -175,10 +232,32 @@ def man_rows(key, rl, rep, rs, t, pos, pool, AN, rev_own=None):
             if not AN.ok(fd): continue
         else: continue                 # (a strike: left the reference's, as gen/revanims.py does)
         rows.append(dict(slot=slot, fa=fa, fd=fd, code=c, move=rm, why="reference"))
+    # (revreview, 2026-11-29) the hold / pin rule (gen/revanims.py hold_decide): a pair with no hold of its own whose end is
+    # where a No Mercy move's hold or pin begins is played on that move ((i) its start doesn't fit the slot: none there)
+    kept = []
+    for r, (how, mv) in zip(rows, RA.hold_decide([(r["slot"], r["fa"], r["fd"], r["code"], r["move"]) for r in rows], rl, t, pos, AN.ok)):
+        if how == "drop": continue
+        if how is not None: r["move"], r["hold"] = mv, True
+        kept.append(r)
+    rows = kept
+    recs = open(RA.REV % (rev_file + 1), "rb").read() if rev_file is not None else None
     for r in rows:
         m = r["move"]
         r["cont"] = None
-        if m in (0, 0xFFFF) or not (RA.nm_flags(m) & GOES_ON): continue
+        if recs is not None:
+            rk = _rev_kind(recs, r["code"])
+            d, fs = _rev_blk(recs, rl, t, r["code"], AN) if rk != 0 else (None, None)
+            if rk != 0 and fs is not None:
+                if m in (0, 0xFFFF) or _nm_kind(m) != rk:
+                    cands = [v for v in sorted(pool.get(r["slot"], ())) if _nm_kind(v) == rk]
+                    if cands: r["move"] = cands[0]
+                r["cont"] = fs; r["block"] = d
+            elif m not in (0, 0xFFFF) and (RA.nm_flags(m) & GOES_ON):
+                base = [v for v in sorted(pool.get(r["slot"], ())) if _nm_kind(v) == 0]
+                pr = RM.predict(rl, {r["slot"]: pos[r["slot"]]}, {r["slot"]: base}).get(r["slot"]) if base else None
+                if pr: r["carrier"] = pr[0]
+            continue
+        if m in (0, 0xFFFF) or not (RA.nm_flags(m) & GOES_ON) or r.get("hold"): continue   # (hold: m's own continuation follows)
         d, sc, nxt = RA.rev_block(rl, t, r["code"])
         if d is not None:
             fs = [RM.ranim(rl[t[d] + k]) for k in range(8)]
@@ -209,7 +288,7 @@ def main():
         rl = RM.revlist(int(f["revenge"]["moveset_file"], 16))
         rs = K.van_unpacked(f["moveset"]["reference_ordinal"])[0]
         men.append(dict(sid=sid, key=f["key"], rev=int(f["revenge"]["moveset_file"], 16), slots=slots, ported=True,
-                        rows=man_rows(f["key"], rl, rep, rs, t, pos, pool, AN, RA.REV_OWN.get(f["key"]))))
+                        rows=man_rows(f["key"], rl, rep, rs, t, pos, pool, AN, RA.REV_OWN.get(f["key"]), int(f["revenge"]["moveset_file"], 16))))
     ported_codes = {int(x["revenge"]["code"], 16) for x in fx.values()}
     for e in roster:                                 # (the rest, as aki_import --all makes them)
         sid = G.slug(e["name"])
@@ -221,7 +300,7 @@ def main():
         rl = RM.revlist(e["moveset_file"])
         rs = K.van_unpacked(ref)[0]
         men.append(dict(sid=sid, key=sid, rev=e["moveset_file"], slots=slots, ported=False,
-                        rows=man_rows(sid, rl, rep, rs, t, pos, pool, AN)))
+                        rows=man_rows(sid, rl, rep, rs, t, pos, pool, AN, None, e["moveset_file"])))
     # ---- check: the ports' rows as gen/revanims.py made them -----------------------------------------------------------
     bad = 0
     want = collections.defaultdict(list)
@@ -250,21 +329,20 @@ def main():
         return k
     for m in men:
         rl = RM.revlist(m["rev"])
+        recs = open(RA.REV % (m["rev"] + 1), "rb").read()
         for c in range(BLOCK0):
             j, n = t[c], t[c + 1] - t[c]
             if n < 2 or not rl[j] or not rl[j + 1]: continue
             fa, fd = RM.ranim(rl[j]), RM.ranim(rl[j + 1])
             if not (AN.ok(fa) and AN.ok(fd)): continue
-            d, sc, nxt = RA.rev_block(rl, t, c)
-            fs = [RM.ranim(rl[t[d] + k]) for k in range(8)] if d is not None else None
-            if fs and not all(AN.ok(f) for f in fs): fs = None
+            d, fs = _rev_blk(recs, rl, t, c, AN)
             add(fa, fd, fs, "%s code %d" % (m["sid"], c))
             if fs: add(fa, fd, None, "%s code %d (without its hold)" % (m["sid"], c))
         for r in m["rows"]: r["key"] = add(r["fa"], r["fd"], r.get("cont"), "%s slot %d" % (m["sid"], r["slot"]))
     # (movelib's 78: the same numbers -- their content from the pack, to find them among these)
     ml = json.load(open(os.path.join(HERE, "move_lib.json")))     # (movelib's library index, beside this script)
     # (the pack as movelib had it -- the Revenge animations at their fixed numbers, and its move_lib.h with the ports' lists:
-    #  scratch\agents\movelib\build\mod, read only; this agent's mod copy has the pack without them now, tool\pack_drop.py)
+    #  scratch\work\movelib\build\mod, read only; this work's mod copy has the pack without them now, tool\pack_drop.py)
     mod = MOD
     rma_h = open(os.path.join(mod, "src", "rev_move_anims.h")).read()
     rma = {mm.group(1): int(mm.group(2), 16) for mm in re.finditer(r"#define RMA_(\w+) 0x([0-9A-F]+)u", rma_h)}
@@ -323,7 +401,10 @@ def main():
         #  numbers its continuations by, and the one put in its place after the unpack, as the built-in port's row does)
         for r in m["rows"]: ids[r["slot"]] = ("%s@%d/%d" % (by_key[r["key"]]["id"], r["move"], r["carrier"]) if r.get("carrier") else
                                               "%s@%d" % (by_key[r["key"]]["id"], r["move"]))
-        if m["key"] in ("brethart", "sting", "brethart_b"): ids[70] = "revenge:slam_sharpshooter@%d" % m["slots"][70][0]
+        recs = open(RA.REV % (m["rev"] + 1), "rb").read()
+        if (m["key"] in ("brethart", "sting", "brethart_b") or
+                ((struct.unpack_from(">I", recs, 24 * 58 + 12)[0] & 0xFF) == 200 and m["slots"][70][0] == 1880)):
+            ids[70] = "revenge:slam_sharpshooter@%d" % m["slots"][70][0]
         m["ids"] = ids
     # (2026-11-13, movesteps) the later steps of the never-ported men's moves (man_steps). The ported men's lists stay their
     # built-in port's (their folders are its twins: the list twin checks); their later steps are the port's, No Mercy's.
@@ -332,7 +413,7 @@ def main():
     step_tally = collections.Counter()
     for m in men:
         if m["ported"]: continue
-        m["steps"] = man_steps(RM.revlist(m["rev"]), t, pos, pool, AN, m["ids"], m["slots"], derived, lookup, step_tally)
+        m["steps"] = man_steps(RM.revlist(m["rev"]), t, pos, pool, AN, m["ids"], m["slots"], derived, lookup, step_tally, m["rev"])
         m["ids"].update(m["steps"])
     print("later steps (the never-ported men's derived entries): %s" % dict(step_tally.most_common()))
     # (a second look -- "bret_hart_b" -- plays his base's rows, as the game gives the built-in one his base's: roster.c cells_k)

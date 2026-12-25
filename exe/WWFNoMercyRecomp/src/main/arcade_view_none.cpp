@@ -10,11 +10,14 @@
 #include "arcade_view_gpu.h"
 
 namespace arcade_view {
+// The renderer thread when the game is built with no renderer: every frame
+// handed over is simply dropped.
 void backend_run() {
     for (;;) {
         { std::lock_guard<std::mutex> l(mtx_); if (have_ready_) { ready_ = Frame{}; have_ready_ = false; } }
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }
 }
+// The status text for this build: there is no renderer.
 void backend_status(char* out, size_t size) { snprintf(out, size, "no renderer (headless)"); }
 }

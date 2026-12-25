@@ -198,3 +198,76 @@ class Emu:
             self.pc = npc; self.npc = branch
         else:
             self.pc = npc; self.npc = nnpc
+
+
+# ---- libultra's long-long helpers (worldtour, 2026-12-01) ------------------------------------------------------------
+# The interpreter is 32-bit; the games' compiler calls libultra's helpers (ll.c, llcvt.c) for 64-bit arithmetic, which
+# run doubleword instructions. These are the same functions as hooks: the arguments as the o32 ABI passes them (a long
+# long in a register pair, high word first: a0:a1, a2:a3; a float / double in f12), the result in v0:v1 (high, low) or f0.
+# Like the game's own helper, each first stores its argument words in their home slots at sp (a0..a3 for two long longs,
+# a0 and a1 for a conversion's one). What the game's helper would stop on (a division by zero: its break 7) stops here too.
+# Where each helper is is per game: a handler gives {name: address}. ri_mips.cpp ll_hooks is the twin.
+M64 = (1 << 64) - 1
+def _s64(v): v &= M64; return v - (1 << 64) if v >> 63 else v
+
+def _f32_of_int(v):
+    """an integer to the nearest single (ties to even) -- as cvt.s.l rounds -- as a raw word"""
+    if v == 0: return 0
+    sign = 0x80000000 if v < 0 else 0; a = -v if v < 0 else v
+    e = a.bit_length() - 1                                # (value = 1.f x 2^e)
+    if e > 23:
+        sh = e - 23; m = a >> sh; rem = a & ((1 << sh) - 1); half = 1 << (sh - 1)
+        if rem > half or (rem == half and m & 1): m += 1
+        if m >> 24: m >>= 1; e += 1
+    else: m = a << (23 - e)
+    return sign | ((e + 127) << 23) | (m & 0x7FFFFF)
+
+def _f64_of_int(v):
+    """an integer to the nearest double (ties to even) -- as cvt.d.l rounds -- as (high word, low word)"""
+    if v == 0: return 0, 0
+    sign = 1 << 63 if v < 0 else 0; a = -v if v < 0 else v
+    e = a.bit_length() - 1
+    if e > 52:
+        sh = e - 52; m = a >> sh; rem = a & ((1 << sh) - 1); half = 1 << (sh - 1)
+        if rem > half or (rem == half and m & 1): m += 1
+        if m >> 53: m >>= 1; e += 1
+    else: m = a << (52 - e)
+    b = sign | ((e + 1023) << 52) | (m & ((1 << 52) - 1))
+    return b >> 32, b & M32
+
+def _pairs(x): return (x.r[4] << 32) | x.r[5], (x.r[6] << 32) | x.r[7]
+def _ret64(x, v): v &= M64; x.r[2] = v >> 32; x.r[3] = v & M32
+def _nonzero(b, name):
+    if b == 0: raise Stop("%s: division by zero" % name)
+
+def _ll(name):
+    def h(x):
+        a, b = _pairs(x)
+        for i in range(2 if name.endswith(("_to_f", "_to_d")) else 4): x.w32(x.r[29] + 4 * i, x.r[4 + i])
+        if name == "__ull_div": _nonzero(b, name); _ret64(x, a // b)
+        elif name == "__ull_rem": _nonzero(b, name); _ret64(x, a % b)
+        elif name == "__ll_rem": _nonzero(b, name); _ret64(x, a % b)             # (libultra: an unsigned remainder, ddivu)
+        elif name == "__ll_div":
+            sa, sb = _s64(a), _s64(b); _nonzero(sb, name)
+            if sa == -(1 << 63) and sb == -1: raise Stop("__ll_div: overflow")
+            q = abs(sa) // abs(sb); _ret64(x, q if (sa < 0) == (sb < 0) else -q)
+        elif name == "__ll_mul": _ret64(x, a * b)
+        elif name == "__ll_lshift": _ret64(x, a << (b & 63))
+        elif name == "__ull_rshift": _ret64(x, a >> (b & 63))
+        elif name == "__ll_rshift": _ret64(x, _s64(a) >> (b & 63))
+        elif name == "__ll_to_f": x.f[0] = _f32_of_int(_s64(a))
+        elif name == "__ull_to_f": x.f[0] = _f32_of_int(a)
+        elif name == "__ll_to_d": x.f[1], x.f[0] = _f64_of_int(_s64(a))
+        elif name == "__ull_to_d": x.f[1], x.f[0] = _f64_of_int(a)
+        else: raise Stop("no such long-long helper: %s" % name)
+        return True
+    return h
+
+LL_HELPERS = ("__ull_div", "__ull_rem", "__ll_rem", "__ll_div", "__ll_mul", "__ll_lshift", "__ull_rshift", "__ll_rshift",
+              "__ll_to_f", "__ull_to_f", "__ll_to_d", "__ull_to_d")
+
+def ll_hooks(addrs):
+    """{address: hook} for a game's helpers ({name: address}; names from LL_HELPERS)"""
+    for n in addrs:
+        if n not in LL_HELPERS: raise ValueError("no such long-long helper: %s" % n)
+    return {a: _ll(n) for n, a in addrs.items()}

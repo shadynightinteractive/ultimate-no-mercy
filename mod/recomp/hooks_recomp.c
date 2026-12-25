@@ -15,192 +15,581 @@ RECOMP_IMPORT("*", void recomp_set_config_u32(const char* key, unsigned long val
 // just call through. "enabled" is now read only once, by the settings' migration (an old install's arcade on/off
 // becomes its game_mode).
 
-// Frame task submit (gfx thread): the mod's per-frame logic + its drawing. Its argument is the frame task. Both modes:
-// arcade_frame runs the universal services and returns before the coin-op's part in Regular.
-RECOMP_HOOK("func_800012B0") void arcade_on_frame(u32 task) {
+// Early-boot callback from native C++ overrides: publishes mod helper function pointers before
+// the first frame or overlay load (e.g. func_8000B004, func_80034618, func_800028B4).
+RECOMP_CALLBACK("*", arcade_on_share) void arcade_on_share_cb(void) {
+    extern void gameplay_share(void);
+    extern void variants_share(void);
+    extern void save_share(void);
+    extern void slots_share(void);
+    extern void teams_rt_share(void);
+    extern void lumberjack_share(void);
+    extern void tron_share(void);
+    extern void story_share(void);
+    extern void files_share(void);
+    extern void parts_share(void);
+    extern void movex_share(void);
+    extern void bigshow_share(void);
+    extern void media_share(void);
+    extern void arena_rt_share(void);
+    extern void roster_share(void);
+    extern void logic_rt_share(void);
+    extern void logic_settings_share(void);
+    extern void logic_menus_share(void);
+    extern void logic_rumble_share(void);
+    extern void logic_core_share(void);
+    extern void hands_share(void);
+    extern void media_audio_share(void);
+    extern void rumble_share(void);
+    extern void skel_share(void);
+    extern void teams_share(void);
+    extern void arena_build_share(void);
+    gameplay_share();
+    variants_share();
+    save_share();
+    slots_share();
+    teams_rt_share();
+    lumberjack_share();
+    tron_share();
+    story_share();
+    files_share();
+    parts_share();
+    movex_share();
+    bigshow_share();
+    media_share();
+    arena_rt_share();
+    roster_share();
+    logic_rt_share();
+    logic_settings_share();
+    logic_menus_share();
+    logic_rumble_share();
+    logic_core_share();
+    hands_share();
+    media_audio_share();
+    rumble_share();
+    skel_share();
+    teams_share();
+    arena_build_share();
+}
+
+// (func_800012B0 frame task submit moved native: exe/WWFNoMercyRecomp/src/main/native/native_hooks.cpp)
+#ifdef ARCADE_TEST
+void arcade_on_frame(u32 task) {
     arcade_frame(task);
 }
+#endif
 
 // The frame's display list (func_80002FA4): func_80002BB4 starts it, func_800028B4 draws the scene
 // into it, func_80002DE4 ends it (full sync) and sends it. The arcade's drawing is part of the
 // frame: called from the game's list where the scene ends (draw.c, draw_scene_end).
-// func_80012BE0, the wrestlers' skeletons: the game's translated function no longer runs. Native (exe src/main/arcade_bones.cpp), proved beside the original first: every value, to the bit: QA 2026-11-04: 4,000 skeletons in a match with the full-detail men, 40,000 (19 million values) in a 6-slot Rumble, none different.
-RECOMP_IMPORT("*", void recomp_arcade_bones(s32 slot));
-RECOMP_PATCH void func_80012BE0(s32 slot) { recomp_arcade_bones((s16)slot); }
-// The animation player's bones: func_80013234 (a key, straight on) and func_800132D8 (a key, a share of the way), with func_800135D0 inside them, which so no longer runs: native (arcade_bones.cpp). Proved beside the originals first, to the bit. QA 2026-11-04: 600,000 keys and 40,000 frames of animation in a 6-slot Rumble, 4,000 in a match with the full-detail men, none different.
-extern void func_80012B24(s32 slot);
-RECOMP_IMPORT("*", void recomp_arcade_anim_step(s32 slot));
-RECOMP_IMPORT("*", void recomp_arcade_anim_blend(s32 slot, s32 n));
-RECOMP_PATCH void func_80013234(s32 slot) { recomp_arcade_anim_step((s16)slot); }
-RECOMP_PATCH void func_800132D8(s32 slot, s32 n) { func_80012B24((s16)slot); recomp_arcade_anim_blend((s16)slot, (s16)n); }
-// func_80012F48, easing into a new move: native too (arcade_bones.cpp). Proved beside the original the same way: 4,000 in a 6-slot Rumble, none different.
-RECOMP_IMPORT("*", void recomp_arcade_anim_settle(s32 slot, s32 n, s32 flags));
-RECOMP_PATCH void func_80012F48(s32 slot, s32 n, s32 flags) { recomp_arcade_anim_settle((s16)slot, (s16)n, (s8)flags); }
-// The animation driver, func_80012130: native (arcade_bones.cpp drive). What it calls stays what it was where the mod has its own (func_80011A54 the moves in the pack, func_80002268 the checked matrices) or where it reaches the disk (func_80012A8C, func_80013860, func_80012B24, func_80013EB0). Proved whole first, by the twin (the original kept in place, the rewrite on a copy of the 8 MB, every word compared): 8,700 runs in a match and a 6-slot Rumble, none different; 2,891 move starts among them. To prove it again: take this patch out and bring back the twin's hooks (see NOTES 0.39.7).
-RECOMP_IMPORT("*", void recomp_arcade_drive(u32 args));
-RECOMP_PATCH void func_80012130(s32 a0, s32 a1, s32 a2, u32 a3, u32 p5, s32 flags, s32 rx, s32 rz) { s32 a[8]; a[0] = a0; a[1] = a1; a[2] = a2; a[3] = (s32)a3; a[4] = (s32)p5; a[5] = flags; a[6] = rx; a[7] = rz; recomp_arcade_drive((u32)a); }
+// Skeleton & animation hot path (func_80012BE0, func_80013234, func_800132D8, func_80012F48, func_80012130):
+// migrated to native C++ overrides in exe/WWFNoMercyRecomp/src/main/native/native_bones.cpp (tools/lift/native_overrides.json).
 RECOMP_IMPORT("*", void recomp_arcade_view_hd_pack(int man, u32 addr));
-RECOMP_IMPORT("*", void recomp_arcade_view_frame(u32 end));
-RECOMP_IMPORT("*", void recomp_arcade_view_begin(void));
 void plat_view_hd_pack(int man, u32 addr) { recomp_arcade_view_hd_pack(man, addr); }
-RECOMP_HOOK("func_80002BB4") void arcade_on_frame_list(u32 picture, s32 clear) {
-    if ((s16)clear) recomp_arcade_view_begin();     // (the native window: the frame before is whole)
-    dl_big_begin();     // (the frame built in the big lists: draw.c)
-    draw_frame_begin(picture); tron_frame_begin(picture);   // (the mod's drawing and the Titantron: both modes)
-}
-RECOMP_HOOK("func_80002DE4") void arcade_on_frame_list_end(u32 a0, u32 head, s32 a2, s32 a3) { recomp_arcade_view_frame(head); dl_big_end(); }    // (head: where the list's end goes: the native window reads it up to there)
-RECOMP_HOOK_RETURN("func_80002DE4") void arcade_on_frame_list_sent(void) { dl_big_done(); }
+// (func_80002BB4, func_80002DE4, draw.c moved native: native_hooks.cpp & native_draw.cpp)
 // The graphics thread takes the frame (func_80002730: the scene's items made groups, their matrices fixed, for the
 // slot): the Titantron's hard camera made for it too (tron.c).
-RECOMP_IMPORT("*", void recomp_arcade_view_take(void));
 RECOMP_IMPORT("*", void recomp_arcade_view_tron(u32 vp, u32 items));
+RECOMP_IMPORT("*", int recomp_arcade_arena_has_screens(void));
 void plat_view_tron(u32 vp, u32 items) { recomp_arcade_view_tron(vp, items); }
+int plat_arena_has_screens(void) { return recomp_arcade_arena_has_screens(); }
 // (2026-11-11) The entrant's own theme / Titantron from common files: the exe answers which native parts play (arcade_media.cpp).
 RECOMP_IMPORT("*", int recomp_arcade_entrance_media(u32 id, u32 variant, int on));
 int plat_entrance_media(u32 id, u32 variant, int on) { return recomp_arcade_entrance_media(id, variant, on); }
-RECOMP_HOOK("func_80002730") void arcade_on_frame_take(s32 slot) {
-    extern void hd_frame(s32);
-    recomp_arcade_view_take();     // (the native picture: the camera the items' matrices are made with)
-    hd_frame(slot); tron_hardcam_build(slot);       // (the HD men, the Titantron's hard camera: both modes)
-}
-RECOMP_HOOK_RETURN("func_80002730") void arcade_on_frame_taken(void) {
-    extern void hd_frame_done(void);
-    hd_frame_done();
-}
-// func_800028B4, which turns the scene's draw items into graphics commands each frame: the game's own translated function no longer runs. Rewritten native (exe src/main/arcade_scene.cpp) and proved beside the original first:
-// QA 2026-11-04, every word compared: 22,000 lists in a match with the full-detail men, 38,000 (22.7 M words) in a 6-slot Royal Rumble, none different. (#define SCENE_CHECK at the top of this file: the check again.)
-#ifndef SCENE_CHECK
-RECOMP_IMPORT("*", int recomp_arcade_scene_emit(u32 gfx, s32 slot, s32 first));
-RECOMP_PATCH s32 func_800028B4(u32 gfxp, s32 a1, s32 a2) {
-    tron_scene_begin(gfxp, a1, a2);                 // (the Titantron and the mod's drawing in the scene: both modes)
-    s32 r = recomp_arcade_scene_emit(gfxp, a1, a2);
-    tron_scene_end(gfxp); draw_scene_end(gfxp);
-    return r;
-}
-#else   // (the check: the original runs, this beside it, every word compared: exe recomp_arcade_scene_check)
-static u32 scene_gfxp, scene_start;
-static s32 scene_a1, scene_a2;
-RECOMP_IMPORT("*", void recomp_arcade_scene_check(u32 start, u32 end, s32 slot, s32 first));
-RECOMP_HOOK("func_800028B4") void arcade_on_scene(u32 gfxp, s32 a1, s32 a2) {
-    scene_gfxp = gfxp; scene_a1 = a1; scene_a2 = a2;
-    tron_scene_begin(gfxp, a1, a2);
-    scene_start = *(volatile u32*)gfxp;
-}
-RECOMP_HOOK_RETURN("func_800028B4") void arcade_on_scene_done(void) {
-    recomp_arcade_scene_check(scene_start, *(volatile u32*)scene_gfxp, scene_a1, scene_a2);
-    tron_scene_end(scene_gfxp); draw_scene_end(scene_gfxp);
-}
-#endif
+// (func_80002730, hd.c moved native: native_hooks.cpp & native_hd.cpp; HK_FRAME_TAKE_PRE calls tron_hardcam_build directly)
+// (func_800028B4 scene_emit moved native: exe/WWFNoMercyRecomp/src/main/native/native_gameplay.cpp)
 
-// A crash in the entrances (func_80020B58 -> func_80010314, reading from address 0; twice in 2026-11-04/05's runs).
-// func_8010DC70 asks for a scene to be built next frame: it looks the scene up in a table and always stores the answer at
-// SCENE_WANTED, but only sets SCENE_PENDING if it's a real scene (below 25). 255 in that table means "no scene". So if a
-// real request is still pending when a "no scene" one comes, the pending flag is left on with 255 as the scene, and
-// func_8010DD38 hands that to func_8001B3E4, which reads past the end of its tables. The rest of func_8010DD38 already
-// treats 25 and up as nothing to build, so the pending request is dropped the same way.
-#define SCENE_WANTED  0x8015C8E0u    // s16
-#define SCENE_PENDING 0x8015CCD4u    // s16
-int plat_heap_test(void);
-RECOMP_IMPORT("*", void recomp_arcade_scene_dropped(s32 scene));
-RECOMP_HOOK("func_8010DD38") void arcade_on_scene_request(s32 a0) {
-    (void)a0;
-    if (RDS16(SCENE_PENDING) == 0) return;
-    // (QA: WCW_HEAP_TEST=9 makes this happen on every request, to prove the guard: without it, this crashes at once.)
-    if (plat_heap_test() == 9) RD16(SCENE_WANTED) = 255;
-    if (RDS16(SCENE_WANTED) >= 25) {
-        recomp_arcade_scene_dropped(RDS16(SCENE_WANTED));
-        RD16(SCENE_PENDING) = 0;
-    }
-}
+// (func_8010DD38 invalid-scene >= 25 crash guard moved 100% native: exe/WWFNoMercyRecomp/src/main/native/native_hooks.cpp)
 
-// The RULES page's preset for the match type (ovl_c func_80134140): a Royal Rumble's without pins,
-// submissions or rope breaks -- in Arcade (logic.c decides: the user, 2026-11-07, a per-mode toggle, off in Regular).
-RECOMP_HOOK_RETURN("func_80134140") void arcade_on_rules_preset(void) {
+// (func_80134140, func_8010F0A8, func_8012E9F0, func_8012E934, func_801079B4, func_8010CE74 moved native: native_hooks.cpp;
+//  survivor_rules_apply_post + arcade_rules_preset_done called directly in native_hooks.cpp)
+#ifdef ARCADE_TEST
+void arcade_rules_preset_post(void) {
     { extern void survivor_rules_apply_post(void); survivor_rules_apply_post(); }   // (svfix: a Survivor Series' own RULES, teams.c)
     arcade_rules_preset_done();
 }
-// (svfix) ... and as it starts: with `apply`, the rules played are about to be stored in the match type's slot
-RECOMP_HOOK("func_80134140") void sv_on_rules_apply(s32 apply) {
-    extern void survivor_rules_apply_pre(s32 apply); survivor_rules_apply_pre(apply);
-}
+#endif
 
-// The menus' action interpreter (ovl_c func_8010F0A8(action, record, row) -> the next screen): which action ran, for
-// the mod's answer after it (W10: Multi Play's Royal Rumble takes its copy of F2's Rumble values -- logic.c).
-static s32 menu_action_ran = -1;
-RECOMP_HOOK("func_8010F0A8") void arcade_on_menu_action(s32 action, u32 rec, u32 row) { menu_action_ran = action; }
-RECOMP_HOOK_RETURN("func_8010F0A8") void arcade_on_menu_action_done(void) {
-    s32 a = menu_action_ran; menu_action_ran = -1;
-    if (a >= 0) arcade_menu_action_done(a);
-}
-// The Royal Rumble's NUMBER page confirmed (ovl_c func_8012E9F0: NM_SEL_COUNT = its widget x 4): W10, the match's count.
-RECOMP_HOOK_RETURN("func_8012E9F0") void arcade_on_number_confirm(void) { arcade_number_confirm_done(); }
-// ... and its set-up (ovl_c func_8012E934), and the pages' Start skip-ahead (func_8010CE74): the match's count first.
-RECOMP_HOOK("func_8012E934") void arcade_on_number_setup(void) { arcade_number_setup(); }
-RECOMP_HOOK_RETURN("func_8012E934") void arcade_on_number_setup_done(void) { arcade_number_setup_done(); }   // (W10b: by one)
-// A menu row's per-frame update (ovl_c func_801079B4(row, ...), each row from func_80108C54): W10b, the NUMBER page's
-// widget rows' limits read as that update takes "none" while it runs (logic.c arcade_row_update).
-RECOMP_HOOK("func_801079B4") void arcade_on_row_update(u32 row) { arcade_row_update(row); }
-RECOMP_HOOK_RETURN("func_801079B4") void arcade_on_row_update_done(void) { arcade_row_update_done(); }
-RECOMP_HOOK("func_8010CE74") void arcade_on_pages_skip(void) { arcade_number_setup(); }
-
-// The computer player has decided a slot's buttons for the step (ovl_e func_800F03F0, called from
-// func_80118368 for a computer slot): in a Royal Rumble, he goes for eliminations (gameplay.c).
+// (ovl_e func_800F03F0 CPU pre/post and func_800FD970 plan0_done moved native:
+//  exe/WWFNoMercyRecomp/src/main/native/native_logic_menus.cpp, called directly by native_ringstage.cpp & native_hooks.cpp)
+#ifdef ARCADE_TEST
 static s32 cpu_slot = -1;
-RECOMP_HOOK("func_800F03F0") void arcade_on_cpu(s32 slot) {
+void arcade_cpu_pre(s32 slot) {
     cpu_slot = slot;
-    { extern void teams_cpu_pre(s32 s); teams_cpu_pre(slot); }   // (survivor: his target a man of the match first -- teams.c)
+    { extern void teams_cpu_pre(s32 s); teams_cpu_pre(slot); }
 }
-RECOMP_HOOK_RETURN("func_800F03F0") void arcade_on_cpu_done(void) {
-    arcade_rumble_ai(cpu_slot);                     // (any Rumble, both modes: its F2 option decides)
-    { extern int ms_live; extern void match_slots_cpu(s32 s); if (ms_live) match_slots_cpu(cpu_slot); }   // (any32: extra slots, slots.c)
-    { extern void teams_dodge(s32 s, int from_hook); teams_dodge(cpu_slot, 0); }   // (svfix: the waiting men's dodge, only
-                                                                    //  while the return hook below has never fired -- teams.c)
-    { extern void teams_dodge_watch(s32 s); teams_dodge_watch(cpu_slot); }   // (svfix: ... and as a man runs at him -- teams.c)
-    { extern void teams_taunt_note(s32 s); teams_taunt_note(cpu_slot); }     // (svfix QA: his plan, for the taunts' measure -- teams.c)
-    { extern void apron_audit_cpu(s32 s); apron_audit_cpu(cpu_slot); }   // (QA apronaudit: the plan given, for the log -- teams.c)
+void arcade_cpu_post(void) {
+    arcade_rumble_ai(cpu_slot);
+    { extern int ms_live; extern void match_slots_cpu(s32 s); if (ms_live) match_slots_cpu(cpu_slot); }
+    { extern void teams_dodge(s32 s, int from_hook); teams_dodge(cpu_slot, 0); }
+    { extern void teams_dodge_watch(s32 s); teams_dodge_watch(cpu_slot); }
+    { extern void teams_taunt_note(s32 s); teams_taunt_note(cpu_slot); }
+    { extern void apron_audit_cpu(s32 s); apron_audit_cpu(cpu_slot); }
 }
-// (svfix item 5) The CPU's plan choice (ai_plan_0_choose, ovl_e func_800FD970 -- converted, but reached through the plan table
-// by run_cpu_step, translated) has chosen: a waiting man's extra dodge (teams.c teams_dodge).
-RECOMP_HOOK_RETURN("func_800FD970") void sv_on_plan0_done(void) {
+void arcade_sv_plan0_done(void) {
     extern void teams_dodge(s32 s, int from_hook); teams_dodge(cpu_slot, 1);
 }
+#endif
 
-// A man's rope rebound (state 4, func_8010F624) and his dives out over the ropes (113 func_8013BB78, 114 func_8013B0B4):
-// each knocks off every man on the apron within 66 (knock_men_off_apron). More than three a side his own waiting teammates
-// are passed over for the step (teams.c teams_rebound_pre / _post: the game's own +0x80 bit 0). The three are converted
-// (lifted.cpp), but the state machine reaches them through its table (0x80144CF0) by address: the hooked copies run.
-RECOMP_HOOK("func_8010F624") void teams_on_rebound(u32 step) { extern void teams_rebound_pre(u32 step); teams_rebound_pre(step); }
-RECOMP_HOOK_RETURN("func_8010F624") void teams_on_rebound_done(void) { extern void teams_rebound_post(void); teams_rebound_post(); }
-RECOMP_HOOK("func_8013BB78") void teams_on_dive113(u32 step) { extern void teams_rebound_pre(u32 step); teams_rebound_pre(step); }
-RECOMP_HOOK_RETURN("func_8013BB78") void teams_on_dive113_done(void) { extern void teams_rebound_post(void); teams_rebound_post(); }
-RECOMP_HOOK("func_8013B0B4") void teams_on_dive114(u32 step) { extern void teams_rebound_pre(u32 step); teams_rebound_pre(step); }
-RECOMP_HOOK_RETURN("func_8013B0B4") void teams_on_dive114_done(void) { extern void teams_rebound_post(void); teams_rebound_post(); }
-
-// The man tagged in (state 147, func_8013874C, converted, reached through the state table): his hand-over aims other men
-// whatever they are doing -- a man in a hold keeps his pair's man (teams.c teams_handover_pre / _post).
-RECOMP_HOOK("func_8013874C") void teams_on_tagged_in(u32 step) { extern void teams_handover_pre(u32 step); teams_handover_pre(step); }
-RECOMP_HOOK_RETURN("func_8013874C") void teams_on_tagged_in_done(void) { extern void teams_handover_post(void); teams_handover_post(); }
+// (func_8010F624 rope rebound, func_8013BB78/8013B0B4 dives, func_8013874C tagged-in handover moved native:
+//  exe/WWFNoMercyRecomp/src/main/native/native_teams.cpp)
 
 // osContGetReadData (fills the controller array at 0x80063350) returned. Big Show (bigshow.c), the new Superstars
 // and NM+'s media are the roster's options in both modes (until 2026-11-07 the arcade off put Benoit back and
 // took them out); then the mod's input handling (logic.c: the universal part, then the arcade's in Arcade).
-RECOMP_IMPORT("*", void recomp_arcade_cont_ask(void));
 RECOMP_IMPORT("*", void recomp_arcade_cont_read(u32 data));
-RECOMP_IMPORT("*", void recomp_arcade_cont_status(u32 data));
-RECOMP_IMPORT("*", void recomp_arcade_cont_motor(s32 channel, s32 on));
 RECOMP_IMPORT("*", u32 recomp_arcade_pack_reserve(u32 bytes));
 u32 plat_reserve(u32 bytes) { return recomp_arcade_pack_reserve(bytes); }
+// (menus, 2026-11-29) the menu system's block for the exe: its address and size (logic.c menus_share; exe arcade_menus.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_menus_share(u32 at, u32 bytes));
+void plat_menus_share(u32 at, u32 bytes) { recomp_arcade_menus_share(at, bytes); }
+// (auditfix, 2026-12-03) eliminated slot mask and shared team state for native_teams.cpp
+RECOMP_IMPORT("*", void recomp_arcade_teams_elim_mask(u32 mask));
+void plat_teams_elim_mask(u32 mask) { recomp_arcade_teams_elim_mask(mask); }
+RECOMP_IMPORT("*", void recomp_arcade_teams_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_teams_eliminate(s32 slot, u32 how));
+void plat_teams_share(u32 ptrs) { recomp_arcade_teams_share(ptrs); }
+void plat_teams_eliminate(s32 slot, u32 how) { recomp_arcade_teams_eliminate(slot, how); }
+// FAST GET UP toggle & Rumble AI for native_gameplay.cpp (logic.c / gameplay.c)
+RECOMP_IMPORT("*", void recomp_arcade_gameplay_set_fast_getup(s32 on));
+RECOMP_IMPORT("*", void recomp_arcade_gameplay_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_gameplay_rumble_ai(s32 slot, s32 on));
+void plat_gameplay_fast_getup(int on) { recomp_arcade_gameplay_set_fast_getup(on); }
+void plat_gameplay_share(u32 ptrs) { recomp_arcade_gameplay_share(ptrs); }
+void plat_gameplay_rumble_ai(s32 slot, int on) { recomp_arcade_gameplay_rumble_ai(slot, on); }
+// Native overlay renderer (draw.c -> native_draw.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_draw_begin(void));
+RECOMP_IMPORT("*", void recomp_arcade_draw_menu_frame(void));
+RECOMP_IMPORT("*", void recomp_arcade_draw_gtext(u32 str, u32 style, s32 cx, s32 y, u32 rgba));
+RECOMP_IMPORT("*", void recomp_arcade_draw_ptext(u32 str, s32 x, s32 y, s32 size, u32 rgba));
+RECOMP_IMPORT("*", void recomp_arcade_draw_fill(s32 x, s32 y, s32 w, s32 h, u32 rgba));
+RECOMP_IMPORT("*", void recomp_arcade_draw_gtext_service(void));
+RECOMP_IMPORT("*", void recomp_arcade_draw_flush(u32 task));
+void plat_draw_begin(void) { recomp_arcade_draw_begin(); }
+void plat_draw_menu_frame(void) { recomp_arcade_draw_menu_frame(); }
+void plat_draw_gtext(const char* s, u32 style, int cx, int y, u32 rgba) { recomp_arcade_draw_gtext((u32)s, style, cx, y, rgba); }
+void plat_draw_ptext(const char* s, int x, int y, int size, u32 rgba) { recomp_arcade_draw_ptext((u32)s, x, y, size, rgba); }
+void plat_draw_fill(int x, int y, int w, int h, u32 rgba) { recomp_arcade_draw_fill(x, y, w, h, rgba); }
+void plat_draw_gtext_service(void) { recomp_arcade_draw_gtext_service(); }
+void plat_draw_flush(u32 task) { recomp_arcade_draw_flush(task); }
+// Native arcade controls (arcctl.c -> native_arcctl.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_arcctl_reset(void));
+RECOMP_IMPORT("*", void recomp_arcade_arcctl_port(s32 port, u32 in_packed, u32 ob, u32 ox, u32 oy));
+RECOMP_IMPORT("*", void recomp_arcade_arcctl_frame(s32 on));
+RECOMP_IMPORT("*", void recomp_arcade_arcctl_draw(s32 port, u32 rgb));
+void plat_arcctl_reset(void) { recomp_arcade_arcctl_reset(); }
+void plat_arcctl_port(int port, u32 in_packed, u16* ob, u8* ox, u8* oy) { recomp_arcade_arcctl_port(port, in_packed, (u32)ob, (u32)ox, (u32)oy); }
+void plat_arcctl_frame(int on) { recomp_arcade_arcctl_frame(on); }
+void plat_arcctl_draw(int port, u32 rgb) { recomp_arcade_arcctl_draw(port, rgb); }
+// Native Guest Referee QA pad driver (guestref.c -> native_guestref.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_guestref_qa_pad(u32 pad, s32 p1, s32 taunt, u32 words));
+void plat_guestref_qa_pad(u32 pad, int p1, int taunt, u32* words) { recomp_arcade_guestref_qa_pad(pad, p1, taunt, (u32)words); }
+// Native commentary observer (commentary.c -> native_commentary.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_comm_frame(s32 dbg_on, s32 arena_cur, s32 rr_offset));
+RECOMP_IMPORT("*", void recomp_arcade_comm_settings(s32 on, s32 volume, s32 talk));
+void plat_comm_frame(int dbg_on, int arena_cur, int rr_offset) { recomp_arcade_comm_frame(dbg_on, arena_cur, rr_offset); }
+void plat_comm_settings(int on, int volume, int talk) { recomp_arcade_comm_settings(on, volume, talk); }
+// Native HD folder model queries (hd.c -> native_hd.cpp)
+RECOMP_IMPORT("*", s32 recomp_arcade_hd_zbuf_wanted(void));
+RECOMP_IMPORT("*", u32 recomp_arcade_hd_zdl_orig(u32 dl));
+RECOMP_IMPORT("*", u32 recomp_arcade_hd_dbg_pose(void));
+int plat_hd_zbuf_wanted(void) { return recomp_arcade_hd_zbuf_wanted(); }
+u32 plat_hd_zdl_orig(u32 dl) { return recomp_arcade_hd_zdl_orig(dl); }
+u32 plat_hd_dbg_pose(void) { return recomp_arcade_hd_dbg_pose(); }
+// Native Lumberjack match engine (lumberjack.c -> native_lumberjack.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_lj_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_lj_menu_set(s32 count, s32 pick, s32 variant));
+RECOMP_IMPORT("*", void recomp_arcade_lj_arm(s32 on));
+RECOMP_IMPORT("*", void recomp_arcade_lj_arm_qa(s32 n));
+RECOMP_IMPORT("*", s32 recomp_arcade_lj_armed(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_lj_variant(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_lj_competitors(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_lj_select_picks(void));
+RECOMP_IMPORT("*", void recomp_arcade_lj_finalize_pre(void));
+RECOMP_IMPORT("*", void recomp_arcade_lj_finalize_post(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_lj_on_records(void));
+RECOMP_IMPORT("*", void recomp_arcade_lj_lead_in(void));
+RECOMP_IMPORT("*", void recomp_arcade_lj_setup(void));
+RECOMP_IMPORT("*", void recomp_arcade_lj_after(void));
+RECOMP_IMPORT("*", void recomp_arcade_lj_area_change(s32 ring));
+RECOMP_IMPORT("*", void recomp_arcade_lj_step(void));
+RECOMP_IMPORT("*", void recomp_arcade_lj_cpu(s32 s));
+RECOMP_IMPORT("*", void recomp_arcade_lj_qa_pad(u32 pad));
+RECOMP_IMPORT("*", void recomp_arcade_lj_qa(u32 q));
+RECOMP_IMPORT("*", u32 recomp_arcade_lj_qa_word(void));
+RECOMP_IMPORT("*", void recomp_arcade_lj_qa2(u32 q));
+void plat_lj_share(u32 ptrs) { recomp_arcade_lj_share(ptrs); }
+void plat_lj_menu_set(int count, int pick, int variant) { recomp_arcade_lj_menu_set(count, pick, variant); }
+void plat_lj_arm(int on) { recomp_arcade_lj_arm(on); }
+void plat_lj_arm_qa(int n) { recomp_arcade_lj_arm_qa(n); }
+int plat_lj_armed(void) { return recomp_arcade_lj_armed(); }
+int plat_lj_variant(void) { return recomp_arcade_lj_variant(); }
+int plat_lj_competitors(void) { return recomp_arcade_lj_competitors(); }
+int plat_lj_select_picks(void) { return recomp_arcade_lj_select_picks(); }
+void plat_lj_finalize_pre(void) { recomp_arcade_lj_finalize_pre(); }
+void plat_lj_finalize_post(void) { recomp_arcade_lj_finalize_post(); }
+int plat_lj_on_records(void) { return recomp_arcade_lj_on_records(); }
+void plat_lj_lead_in(void) { recomp_arcade_lj_lead_in(); }
+void plat_lj_setup(void) { recomp_arcade_lj_setup(); }
+void plat_lj_after(void) { recomp_arcade_lj_after(); }
+void plat_lj_area_change(int ring) { recomp_arcade_lj_area_change(ring); }
+void plat_lj_step(void) { recomp_arcade_lj_step(); }
+void plat_lj_cpu(s32 s) { recomp_arcade_lj_cpu(s); }
+void plat_lj_qa_pad(u32 pad) { recomp_arcade_lj_qa_pad(pad); }
+void plat_lj_qa(u32 q) { recomp_arcade_lj_qa(q); }
+u32 plat_lj_qa_word(void) { return recomp_arcade_lj_qa_word(); }
+void plat_lj_qa2(u32 q) { recomp_arcade_lj_qa2(q); }
+// Native N-on-N tag / Survivor Series runtime (teams.c -> native_teams_rt.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_tm_rt_share(u32 ptrs));
+RECOMP_IMPORT("*", s32 recomp_arcade_tm_arm(s32 n, s32 elim, u32 ids, u32 looks));
+RECOMP_IMPORT("*", void recomp_arcade_tm_disarm(void));
+RECOMP_IMPORT("*", void recomp_arcade_tm_sv_arm(s32 on));
+RECOMP_IMPORT("*", void recomp_arcade_tm_sv_menu_set(s32 size, s32 pick));
+RECOMP_IMPORT("*", s32 recomp_arcade_tm_sv_armed(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_tm_sv_size(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_tm_sv_select_picks(void));
+RECOMP_IMPORT("*", void recomp_arcade_tm_sv_select_step(s32 on_select, s32 scr));
+RECOMP_IMPORT("*", void recomp_arcade_tm_sv_rules_load_pre(s32 e, u32 dst));
+RECOMP_IMPORT("*", void recomp_arcade_tm_sv_rules_load_post(void));
+RECOMP_IMPORT("*", void recomp_arcade_tm_sv_rules_apply_pre(s32 apply));
+RECOMP_IMPORT("*", void recomp_arcade_tm_sv_rules_apply_post(void));
+RECOMP_IMPORT("*", void recomp_arcade_tm_sv_finalize_pre(void));
+RECOMP_IMPORT("*", void recomp_arcade_tm_sv_finalize_post(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_tm_on_records(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_tm_armed(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_tm_live(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_tm_elim_live(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_tm_qa_on(void));
+RECOMP_IMPORT("*", void recomp_arcade_tm_sv_panel_args(u32 area));
+RECOMP_IMPORT("*", void recomp_arcade_tm_zone_reset(void));
+RECOMP_IMPORT("*", void recomp_arcade_tm_setup(s32 slots));
+RECOMP_IMPORT("*", void recomp_arcade_tm_area_change(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_tm_co_call(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_tm_on_elim(s32 slot));
+RECOMP_IMPORT("*", void recomp_arcade_tm_cpu(s32 s));
+RECOMP_IMPORT("*", void recomp_arcade_tm_cpu_pre(s32 s));
+RECOMP_IMPORT("*", void recomp_arcade_tm_step(void));
+RECOMP_IMPORT("*", void recomp_arcade_tm_after(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_tm_hud(void));
+RECOMP_IMPORT("*", void recomp_arcade_tm_qa(u32 q));
+RECOMP_IMPORT("*", void recomp_arcade_tm_qa_more(u32 q));
+RECOMP_IMPORT("*", void recomp_arcade_tm_qa_pad(u32 pad));
+RECOMP_IMPORT("*", void recomp_arcade_tm_dodge(s32 s, s32 from_hook));
+RECOMP_IMPORT("*", void recomp_arcade_tm_dodge_watch(s32 s));
+RECOMP_IMPORT("*", void recomp_arcade_tm_aa_cpu(s32 s));
+RECOMP_IMPORT("*", void recomp_arcade_tm_aa_step(void));
+RECOMP_IMPORT("*", void recomp_arcade_tm_aa_qa(u32 q));
+RECOMP_IMPORT("*", void recomp_arcade_tm_aa_pad(u32 pad, s32 q));
+RECOMP_IMPORT("*", void recomp_arcade_tm_taunt_note(s32 s));
+RECOMP_IMPORT("*", void recomp_arcade_tm_taunt_measure(void));
+void plat_tm_rt_share(u32 ptrs) { recomp_arcade_tm_rt_share(ptrs); }
+int plat_tm_arm(int n, int elim, const u16* ids, const u8* looks) { return recomp_arcade_tm_arm(n, elim, (u32)ids, (u32)looks); }
+void plat_tm_disarm(void) { recomp_arcade_tm_disarm(); }
+void plat_tm_sv_arm(int on) { recomp_arcade_tm_sv_arm(on); }
+void plat_tm_sv_menu_set(int size, int pick) { recomp_arcade_tm_sv_menu_set(size, pick); }
+int plat_tm_sv_armed(void) { return recomp_arcade_tm_sv_armed(); }
+int plat_tm_sv_size(void) { return recomp_arcade_tm_sv_size(); }
+int plat_tm_sv_select_picks(void) { return recomp_arcade_tm_sv_select_picks(); }
+void plat_tm_sv_select_step(int on_select, s32 scr) { recomp_arcade_tm_sv_select_step(on_select, scr); }
+void plat_tm_sv_rules_load_pre(s32 e, u32 dst) { recomp_arcade_tm_sv_rules_load_pre(e, dst); }
+void plat_tm_sv_rules_load_post(void) { recomp_arcade_tm_sv_rules_load_post(); }
+void plat_tm_sv_rules_apply_pre(s32 apply) { recomp_arcade_tm_sv_rules_apply_pre(apply); }
+void plat_tm_sv_rules_apply_post(void) { recomp_arcade_tm_sv_rules_apply_post(); }
+void plat_tm_sv_finalize_pre(void) { recomp_arcade_tm_sv_finalize_pre(); }
+void plat_tm_sv_finalize_post(void) { recomp_arcade_tm_sv_finalize_post(); }
+int plat_tm_on_records(void) { return recomp_arcade_tm_on_records(); }
+int plat_tm_armed(void) { return recomp_arcade_tm_armed(); }
+int plat_tm_live(void) { return recomp_arcade_tm_live(); }
+int plat_tm_elim_live(void) { return recomp_arcade_tm_elim_live(); }
+int plat_tm_qa_on(void) { return recomp_arcade_tm_qa_on(); }
+void plat_tm_sv_panel_args(u32 area) { recomp_arcade_tm_sv_panel_args(area); }
+void plat_tm_zone_reset(void) { recomp_arcade_tm_zone_reset(); }
+void plat_tm_setup(int slots) { recomp_arcade_tm_setup(slots); }
+void plat_tm_area_change(void) { recomp_arcade_tm_area_change(); }
+int plat_tm_co_call(void) { return recomp_arcade_tm_co_call(); }
+int plat_tm_on_elim(s32 slot) { return recomp_arcade_tm_on_elim(slot); }
+void plat_tm_cpu(s32 s) { recomp_arcade_tm_cpu(s); }
+void plat_tm_cpu_pre(s32 s) { recomp_arcade_tm_cpu_pre(s); }
+void plat_tm_step(void) { recomp_arcade_tm_step(); }
+void plat_tm_after(void) { recomp_arcade_tm_after(); }
+int plat_tm_hud(void) { return recomp_arcade_tm_hud(); }
+void plat_tm_qa(u32 q) { recomp_arcade_tm_qa(q); }
+void plat_tm_qa_more(u32 q) { recomp_arcade_tm_qa_more(q); }
+void plat_tm_qa_pad(u32 pad) { recomp_arcade_tm_qa_pad(pad); }
+void plat_tm_dodge(s32 s, int from_hook) { recomp_arcade_tm_dodge(s, from_hook); }
+void plat_tm_dodge_watch(s32 s) { recomp_arcade_tm_dodge_watch(s); }
+void plat_tm_aa_cpu(s32 s) { recomp_arcade_tm_aa_cpu(s); }
+void plat_tm_aa_step(void) { recomp_arcade_tm_aa_step(); }
+void plat_tm_aa_qa(u32 q) { recomp_arcade_tm_aa_qa(q); }
+void plat_tm_aa_pad(u32 pad, int q) { recomp_arcade_tm_aa_pad(pad, q); }
+void plat_tm_taunt_note(s32 s) { recomp_arcade_tm_taunt_note(s); }
+void plat_tm_taunt_measure(void) { recomp_arcade_tm_taunt_measure(); }
+// Native family/variant manager (variants.c -> native_variants.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_var_share(u32 ptrs));
+RECOMP_IMPORT("*", int recomp_arcade_var_wrestler_hidden(u32 id));
+RECOMP_IMPORT("*", int recomp_arcade_var_any_hidden(void));
+RECOMP_IMPORT("*", u32 recomp_arcade_var_slot_heir(u32 id));
+RECOMP_IMPORT("*", u32 recomp_arcade_var_listed_base(u32 id));
+RECOMP_IMPORT("*", int recomp_arcade_var_removed_with(u32 base));
+RECOMP_IMPORT("*", u32 recomp_arcade_var_base_of(u32 id));
+RECOMP_IMPORT("*", int recomp_arcade_var_family_n(u32 id));
+RECOMP_IMPORT("*", u32 recomp_arcade_var_family_at(u32 id, int j));
+RECOMP_IMPORT("*", int recomp_arcade_var_hidden(u32 id));
+RECOMP_IMPORT("*", int recomp_arcade_var_same_person(u32 a, u32 b));
+RECOMP_IMPORT("*", int recomp_arcade_var_same_man(u32 a, u32 b));
+RECOMP_IMPORT("*", u32 recomp_arcade_var_pick_member(u32 id, u32 r));
+RECOMP_IMPORT("*", u32 recomp_arcade_var_cursor_box(void));
+RECOMP_IMPORT("*", u32 recomp_arcade_var_box_for(u32 id, int look));
+RECOMP_IMPORT("*", s32 recomp_arcade_var_sel_type_step(u32 id, s32 c, s32 dir, u32 row));
+RECOMP_IMPORT("*", void recomp_arcade_var_random_pick(u32 id, u32 page));
+RECOMP_IMPORT("*", void recomp_arcade_var_select_frame(u32 rec));
+RECOMP_IMPORT("*", int recomp_arcade_var_shown_look(u32 id, int look));
+void plat_var_share(u32 ptrs) { recomp_arcade_var_share(ptrs); }
+int plat_var_wrestler_hidden(u16 id) { return recomp_arcade_var_wrestler_hidden(id); }
+int plat_var_any_hidden(void) { return recomp_arcade_var_any_hidden(); }
+u16 plat_var_slot_heir(u16 id) { return (u16)recomp_arcade_var_slot_heir(id); }
+u16 plat_var_listed_base(u16 id) { return (u16)recomp_arcade_var_listed_base(id); }
+int plat_var_removed_with(u16 base) { return recomp_arcade_var_removed_with(base); }
+u32 plat_var_base_of(u16 id) { return recomp_arcade_var_base_of(id); }
+int plat_var_family_n(u16 id) { return recomp_arcade_var_family_n(id); }
+u16 plat_var_family_at(u16 id, int j) { return (u16)recomp_arcade_var_family_at(id, j); }
+int plat_var_hidden(u16 id) { return recomp_arcade_var_hidden(id); }
+int plat_var_same_person(u16 a, u16 b) { return recomp_arcade_var_same_person(a, b); }
+int plat_var_same_man(u16 a, u16 b) { return recomp_arcade_var_same_man(a, b); }
+u16 plat_var_pick_member(u16 id, u32 r) { return (u16)recomp_arcade_var_pick_member(id, r); }
+u16 plat_var_cursor_box(void) { return (u16)recomp_arcade_var_cursor_box(); }
+u16 plat_var_box_for(u16 id, int look) { return (u16)recomp_arcade_var_box_for(id, look); }
+s32 plat_var_sel_type_step(u32 id, s32 c, s32 dir, u32 row) { return recomp_arcade_var_sel_type_step(id, c, dir, row); }
+void plat_var_random_pick(u32 id, u32 page) { recomp_arcade_var_random_pick(id, page); }
+void plat_var_select_frame(u32 rec) { recomp_arcade_var_select_frame(rec); }
+int plat_var_shown_look(u16 id, int look) { return recomp_arcade_var_shown_look(id, look); }
+// Native save sanitizer & sidecar (save.c -> native_save.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_save_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_save_removal_report(void));
+RECOMP_IMPORT("*", void recomp_arcade_save_removal_frame(void));
+RECOMP_IMPORT("*", void recomp_arcade_save_sanitize(void));
+RECOMP_IMPORT("*", void recomp_arcade_save_restore(void));
+RECOMP_IMPORT("*", void recomp_arcade_save_sidecar_loaded(void));
+RECOMP_IMPORT("*", int recomp_arcade_save_sidecar_read(void));
+RECOMP_IMPORT("*", int recomp_arcade_save_vacate_due(void));
+RECOMP_IMPORT("*", void recomp_arcade_save_sidecar_frame(void));
+void plat_save_share(u32 ptrs) { recomp_arcade_save_share(ptrs); }
+void plat_save_removal_report(void) { recomp_arcade_save_removal_report(); }
+void plat_save_removal_frame(void) { recomp_arcade_save_removal_frame(); }
+void plat_save_sanitize(void) { recomp_arcade_save_sanitize(); }
+void plat_save_restore(void) { recomp_arcade_save_restore(); }
+void plat_save_sidecar_loaded(void) { recomp_arcade_save_sidecar_loaded(); }
+int plat_save_sidecar_read(void) { return recomp_arcade_save_sidecar_read(); }
+int plat_save_vacate_due(void) { return recomp_arcade_save_vacate_due(); }
+void plat_save_sidecar_frame(void) { recomp_arcade_save_sidecar_frame(); }
+// Native per-slot match model (slots.c -> native_slots.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_slots_share(u32 ptrs));
+RECOMP_IMPORT("*", int recomp_arcade_slots_add_at(int base, int n, u32 ids, u32 looks, int rule, int wait, int job));
+RECOMP_IMPORT("*", int recomp_arcade_slots_add(int n, u32 ids, u32 looks, int rule, int wait));
+RECOMP_IMPORT("*", void recomp_arcade_slots_on_records(void));
+RECOMP_IMPORT("*", void recomp_arcade_slots_on_memory(void));
+RECOMP_IMPORT("*", void recomp_arcade_slots_setup(void));
+RECOMP_IMPORT("*", void recomp_arcade_slots_after(void));
+RECOMP_IMPORT("*", void recomp_arcade_slots_cpu(s32 s));
+RECOMP_IMPORT("*", void recomp_arcade_slots_step(void));
+RECOMP_IMPORT("*", void recomp_arcade_slots_hud(void));
+RECOMP_IMPORT("*", void recomp_arcade_slots_qa(u32 q));
+RECOMP_IMPORT("*", int recomp_arcade_slots_count(void));
+RECOMP_IMPORT("*", int recomp_arcade_slots_competitors(void));
+RECOMP_IMPORT("*", int recomp_arcade_slots_is_extra(int s));
+RECOMP_IMPORT("*", int recomp_arcade_slots_steps(void));
+void plat_slots_share(u32 ptrs) { recomp_arcade_slots_share(ptrs); }
+int plat_slots_add_at(int base, int n, const u16* ids, const u8* looks, int rule, int wait, int job) { return recomp_arcade_slots_add_at(base, n, (u32)ids, (u32)looks, rule, wait, job); }
+int plat_slots_add(int n, const u16* ids, const u8* looks, int rule, int wait) { return recomp_arcade_slots_add(n, (u32)ids, (u32)looks, rule, wait); }
+void plat_slots_on_records(void) { recomp_arcade_slots_on_records(); }
+void plat_slots_on_memory(void) { recomp_arcade_slots_on_memory(); }
+void plat_slots_setup(void) { recomp_arcade_slots_setup(); }
+void plat_slots_after(void) { recomp_arcade_slots_after(); }
+void plat_slots_cpu(s32 s) { recomp_arcade_slots_cpu(s); }
+void plat_slots_step(void) { recomp_arcade_slots_step(); }
+void plat_slots_hud(void) { recomp_arcade_slots_hud(); }
+void plat_slots_qa(u32 q) { recomp_arcade_slots_qa(q); }
+int plat_slots_count(void) { return recomp_arcade_slots_count(); }
+int plat_slots_competitors(void) { return recomp_arcade_slots_competitors(); }
+int plat_slots_is_extra(int s) { return recomp_arcade_slots_is_extra(s); }
+int plat_slots_steps(void) { return recomp_arcade_slots_steps(); }
+// Native Titantron & hard-camera pipeline (tron.c -> native_tron.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_tron_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_tron_frame_begin(u32 picture));
+RECOMP_IMPORT("*", void recomp_arcade_tron_scene_begin(u32 gfxp, s32 slot, s32 first));
+RECOMP_IMPORT("*", void recomp_arcade_tron_scene_end(u32 gfxp));
+RECOMP_IMPORT("*", void recomp_arcade_tron_hardcam_build(s32 slot));
+RECOMP_IMPORT("*", void recomp_arcade_tron_forget_patches(void));
+RECOMP_IMPORT("*", void recomp_arcade_tron_native_cancel(void));
+RECOMP_IMPORT("*", int recomp_arcade_tron_ring_song(u32 id));
+RECOMP_IMPORT("*", int recomp_arcade_tron_music(int on));
+RECOMP_IMPORT("*", void recomp_arcade_tron_video_picked(s32 v));
+RECOMP_IMPORT("*", void recomp_arcade_tron_story(s32 v));
+RECOMP_IMPORT("*", int recomp_arcade_tron_story_on(void));
+RECOMP_IMPORT("*", void recomp_arcade_tron_story_arena(int a));
+RECOMP_IMPORT("*", int recomp_arcade_tron_screen_place(int a, u32 xyz, u32 width));
+RECOMP_IMPORT("*", u32 recomp_arcade_tron_qa(void));
+RECOMP_IMPORT("*", void recomp_arcade_tron_main(void));
+void plat_tron_share(u32 ptrs) { recomp_arcade_tron_share(ptrs); }
+void plat_tron_frame_begin(u32 picture) { recomp_arcade_tron_frame_begin(picture); }
+void plat_tron_scene_begin(u32 gfxp, s32 slot, s32 first) { recomp_arcade_tron_scene_begin(gfxp, slot, first); }
+void plat_tron_scene_end(u32 gfxp) { recomp_arcade_tron_scene_end(gfxp); }
+void plat_tron_hardcam_build(s32 slot) { recomp_arcade_tron_hardcam_build(slot); }
+void plat_tron_forget_patches(void) { recomp_arcade_tron_forget_patches(); }
+void plat_tron_native_cancel(void) { recomp_arcade_tron_native_cancel(); }
+int plat_tron_ring_song(u32 id) { return recomp_arcade_tron_ring_song(id); }
+int plat_tron_music(int on) { return recomp_arcade_tron_music(on); }
+void plat_tron_video_picked(s32 v) { recomp_arcade_tron_video_picked(v); }
+void plat_tron_story(s32 v) { recomp_arcade_tron_story(v); }
+int plat_tron_story_on(void) { return recomp_arcade_tron_story_on(); }
+void plat_tron_story_arena(int a) { recomp_arcade_tron_story_arena(a); }
+int plat_tron_screen_place(int a, float* xyz, float* width) { return recomp_arcade_tron_screen_place(a, (u32)xyz, (u32)width); }
+u32 plat_tron_qa(void) { return recomp_arcade_tron_qa(); }
+void plat_tron_main(void) { recomp_arcade_tron_main(); }
+// Native Custom Story runtime (story.c -> native_story_rt.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_story_rt_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_story_install(void));
+RECOMP_IMPORT("*", int recomp_arcade_story_xarena(void));
+RECOMP_IMPORT("*", void recomp_arcade_story_save_swap(int before));
+RECOMP_IMPORT("*", void recomp_arcade_story_stop(void));
+RECOMP_IMPORT("*", int recomp_arcade_story_start(u32 pack));
+RECOMP_IMPORT("*", void recomp_arcade_story_frame(int keep));
+RECOMP_IMPORT("*", void recomp_arcade_story_qa(u32 q));
+RECOMP_IMPORT("*", s32 recomp_arcade_story_co_call(u32 how, s32 a1));
+void plat_story_rt_share(u32 ptrs) { recomp_arcade_story_rt_share(ptrs); }
+void plat_story_install(void) { recomp_arcade_story_install(); }
+int plat_story_xarena(void) { return recomp_arcade_story_xarena(); }
+void plat_story_save_swap(int before) { recomp_arcade_story_save_swap(before); }
+void plat_story_stop(void) { recomp_arcade_story_stop(); }
+int plat_story_start(u32 pack) { return recomp_arcade_story_start(pack); }
+void plat_story_frame(int keep) { recomp_arcade_story_frame(keep); }
+void plat_story_qa(u32 q) { recomp_arcade_story_qa(q); }
+s32 plat_story_co_call(u32 how, s32 a1) { return recomp_arcade_story_co_call(how, a1); }
+// Custom folder model size override for native::skel_textures (parts.c; exe native_skel.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_skel_set_slot_size(s32 slot, s32 size_plus_one));
+RECOMP_IMPORT("*", void recomp_arcade_skel_pal_share(u32 ptrs));
+void plat_skel_set_slot_size(s32 slot, s32 size_plus_one) { recomp_arcade_skel_set_slot_size(slot, size_plus_one); }
+void plat_skel_pal_share(u32 ptrs) { recomp_arcade_skel_pal_share(ptrs); }
+// WM2000 hand tables & RDRAM buffers shared once for native::hands_frame (hands.c; exe native_hands.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_hands_share(u32 ptrs));
+void plat_hands_share(u32 ptrs) { recomp_arcade_hands_share(ptrs); }
+// Movex tables & metadata buffers shared once for native_movex.cpp (movex.c)
+RECOMP_IMPORT("*", void recomp_arcade_movex_share(u32 ptrs));
+void plat_movex_share(u32 ptrs) { recomp_arcade_movex_share(ptrs); }
+// Audio DMA theme state shared once for native_audio_dma.cpp (media.c)
+RECOMP_IMPORT("*", void recomp_arcade_audio_dma_share(u32 ptrs));
+void plat_audio_dma_share(u32 ptrs) { recomp_arcade_audio_dma_share(ptrs); }
+// Royal Rumble entrant clock state shared once for native_rumble.cpp (logic.c)
+RECOMP_IMPORT("*", void recomp_arcade_rumble_share(u32 ptrs));
+void plat_rumble_share(u32 ptrs) { recomp_arcade_rumble_share(ptrs); }
+// Native logic.c runtime & QA match services (logic.c -> native_logic_rt.cpp)
+RECOMP_IMPORT("*", void recomp_arcade_logic_rt_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_logic_heap_service(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_ring_void_guard(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_rr_hud(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_qa_move_entry(u32 w, s32 owner, s32 entry));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_qa_table_input(s32 slot, u32 held, u32 pressed));
+RECOMP_IMPORT("*", void recomp_arcade_logic_qa_bs_frame(s32 s));
+RECOMP_IMPORT("*", void recomp_arcade_logic_qa_pspecial_pad(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_qa_pspecial_state(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_qa_ringstage_pad(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_qa_move_log(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_qa_camera_probe(u32 q));
+void plat_logic_rt_share(u32 ptrs) { recomp_arcade_logic_rt_share(ptrs); }
+void plat_logic_heap_service(void) { recomp_arcade_logic_heap_service(); }
+void plat_logic_ring_void_guard(void) { recomp_arcade_logic_ring_void_guard(); }
+void plat_logic_rr_hud(void) { recomp_arcade_logic_rr_hud(); }
+s32 plat_logic_qa_move_entry(u32 w, s32 owner, s32 entry) { return recomp_arcade_logic_qa_move_entry(w, owner, entry); }
+int plat_logic_qa_table_input(s32 slot, u16* held, u16* pressed) { return recomp_arcade_logic_qa_table_input(slot, (u32)held, (u32)pressed); }
+void plat_logic_qa_bs_frame(int s) { recomp_arcade_logic_qa_bs_frame(s); }
+void plat_logic_qa_pspecial_pad(void) { recomp_arcade_logic_qa_pspecial_pad(); }
+void plat_logic_qa_pspecial_state(void) { recomp_arcade_logic_qa_pspecial_state(); }
+void plat_logic_qa_ringstage_pad(void) { recomp_arcade_logic_qa_ringstage_pad(); }
+void plat_logic_qa_move_log(void) { recomp_arcade_logic_qa_move_log(); }
+void plat_logic_qa_camera_probe(u32 q) { recomp_arcade_logic_qa_camera_probe(q); }
+RECOMP_IMPORT("*", void recomp_arcade_parts_share(u32 ptrs));
+void plat_parts_share(u32 ptrs) { recomp_arcade_parts_share(ptrs); }
+RECOMP_IMPORT("*", void recomp_arcade_roster_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_roster_ext_build_all(void));
+RECOMP_IMPORT("*", int recomp_arcade_roster_seat_take(int f));
+RECOMP_IMPORT("*", int recomp_arcade_roster_removed_n(void));
+RECOMP_IMPORT("*", int recomp_arcade_roster_removed_qa(void));
+RECOMP_IMPORT("*", int recomp_arcade_roster_id_removed(u32 id));
+RECOMP_IMPORT("*", int recomp_arcade_roster_id_on(u32 id));
+RECOMP_IMPORT("*", u32 recomp_arcade_roster_stand_in(u32 id, int nth));
+RECOMP_IMPORT("*", u32 recomp_arcade_roster_folder_number(u32 id));
+RECOMP_IMPORT("*", int recomp_arcade_roster_class(u32 id));
+RECOMP_IMPORT("*", int recomp_arcade_roster_not_drawn(u32 id));
+RECOMP_IMPORT("*", int recomp_arcade_roster_rivals(u32 a, u32 b));
+RECOMP_IMPORT("*", int recomp_arcade_roster_folder_of_ord(u32 ord));
+RECOMP_IMPORT("*", s32 recomp_arcade_roster_ord_of_folder(int f));
+RECOMP_IMPORT("*", u32 recomp_arcade_roster_folder_id_at(u32 r));
+RECOMP_IMPORT("*", int recomp_arcade_roster_is_folder_id(u32 id));
+RECOMP_IMPORT("*", s32 recomp_arcade_roster_random_ord(s32 r));
+RECOMP_IMPORT("*", int recomp_arcade_roster_pages_from_file(void));
+RECOMP_IMPORT("*", int recomp_arcade_roster_boxes_to_rumble(void));
+RECOMP_IMPORT("*", void recomp_arcade_roster_frame(u32 mask_hi, u32 mask_lo, s32 media));
+RECOMP_IMPORT("*", void recomp_arcade_roster_menus_frame(void));
+void plat_roster_share(u32 ptrs) { recomp_arcade_roster_share(ptrs); }
+void plat_roster_ext_build_all(void) { recomp_arcade_roster_ext_build_all(); }
+int plat_roster_seat_take(int f) { return recomp_arcade_roster_seat_take(f); }
+int plat_roster_removed_n(void) { return recomp_arcade_roster_removed_n(); }
+int plat_roster_removed_qa(void) { return recomp_arcade_roster_removed_qa(); }
+int plat_roster_id_removed(u32 id) { return recomp_arcade_roster_id_removed(id); }
+int plat_roster_id_on(u32 id) { return recomp_arcade_roster_id_on(id); }
+u16 plat_roster_stand_in(u32 id, int nth) { return (u16)recomp_arcade_roster_stand_in(id, nth); }
+u32 plat_roster_folder_number(u32 id) { return recomp_arcade_roster_folder_number(id); }
+int plat_roster_class(u16 id) { return recomp_arcade_roster_class(id); }
+int plat_roster_not_drawn(u16 id) { return recomp_arcade_roster_not_drawn(id); }
+int plat_roster_rivals(u16 a, u16 b) { return recomp_arcade_roster_rivals(a, b); }
+int plat_roster_folder_of_ord(u32 ord) { return recomp_arcade_roster_folder_of_ord(ord); }
+s32 plat_roster_ord_of_folder(int f) { return recomp_arcade_roster_ord_of_folder(f); }
+u16 plat_roster_folder_id_at(u32 r) { return (u16)recomp_arcade_roster_folder_id_at(r); }
+int plat_roster_is_folder_id(u32 id) { return recomp_arcade_roster_is_folder_id(id); }
+s32 plat_roster_random_ord(s32 r) { return recomp_arcade_roster_random_ord(r); }
+int plat_roster_pages_from_file(void) { return recomp_arcade_roster_pages_from_file(); }
+int plat_roster_boxes_to_rumble(void) { return recomp_arcade_roster_boxes_to_rumble(); }
+void plat_roster_frame(u64 mask, int media) { recomp_arcade_roster_frame((u32)(mask >> 32), (u32)mask, media); }
+void plat_roster_menus_frame(void) { recomp_arcade_roster_menus_frame(); }
+RECOMP_IMPORT("*", void recomp_arcade_media_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_media_video_picked(s32 v));
+RECOMP_IMPORT("*", void recomp_arcade_media_frame(s32 on, s32 bs, s32 media, u32 late));
+void plat_media_share(u32 ptrs) { recomp_arcade_media_share(ptrs); }
+void plat_media_video_picked(s32 v) { recomp_arcade_media_video_picked(v); }
+void plat_media_frame(int on, int bs, int media, u32 late) { recomp_arcade_media_frame(on, bs, media, late); }
+RECOMP_IMPORT("*", void recomp_arcade_arena_rt_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_arena_raw_anim(void));
+RECOMP_IMPORT("*", void recomp_arcade_arena_choose(s32 a));
+RECOMP_IMPORT("*", void recomp_arcade_arena_frame(void));
+RECOMP_IMPORT("*", void recomp_arcade_arena_page_frame(s32 menus_on, s32 on_page));
+RECOMP_IMPORT("*", void recomp_arcade_arena_page_pad(u32 ob, u32 oe, s32 ports));
+RECOMP_IMPORT("*", s32 recomp_arcade_arena_page_in_sub(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_arena_page_at_arenas(void));
+RECOMP_IMPORT("*", void recomp_arcade_arena_ring_qa(u32 q));
+void plat_arena_rt_share(u32 ptrs) { recomp_arcade_arena_rt_share(ptrs); }
+void plat_arena_raw_anim(void) { recomp_arcade_arena_raw_anim(); }
+void plat_arena_choose(int a) { recomp_arcade_arena_choose(a); }
+void plat_arena_frame(void) { recomp_arcade_arena_frame(); }
+void plat_arena_page_frame(int menus_on, int on_page) { recomp_arcade_arena_page_frame(menus_on, on_page); }
+void plat_arena_page_pad(u16* ob, u16* oe, int ports) { recomp_arcade_arena_page_pad((u32)ob, (u32)oe, ports); }
+int plat_arena_page_in_sub(void) { return recomp_arcade_arena_page_in_sub(); }
+int plat_arena_page_at_arenas(void) { return recomp_arcade_arena_page_at_arenas(); }
+void plat_arena_ring_qa(u32 q) { recomp_arcade_arena_ring_qa(q); }
+RECOMP_IMPORT("*", void recomp_arcade_bigshow_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_bigshow_story_tables(void));
+void plat_bigshow_share(u32 ptrs) { recomp_arcade_bigshow_share(ptrs); }
+void plat_bigshow_story_tables(void) { recomp_arcade_bigshow_story_tables(); }
+RECOMP_IMPORT("*", void recomp_arcade_files_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_files_media_post(void));
+void plat_files_share(u32 ptrs) { recomp_arcade_files_share(ptrs); }
+void plat_files_media_post(void) { recomp_arcade_files_media_post(); }
+RECOMP_IMPORT("*", void recomp_arcade_story_share(u32 ptrs));
+void plat_story_share(u32 ptrs) { recomp_arcade_story_share(ptrs); }
 RECOMP_IMPORT("*", int recomp_arcade_wrestler_hd_count(void));
 RECOMP_IMPORT("*", void recomp_arcade_wrestler_hd_meta(int i, u32 dst));
 int plat_wrestler_hd_count(void) { return recomp_arcade_wrestler_hd_count(); }
 void plat_wrestler_hd_meta(int i, u32 dst) { recomp_arcade_wrestler_hd_meta(i, dst); }
-RECOMP_IMPORT("*", int recomp_arcade_arena_count(void));
-RECOMP_IMPORT("*", void recomp_arcade_arena_get(int i, u32 dst));
-RECOMP_IMPORT("*", u32 recomp_arcade_arena_file(int i, u32 id, u32 size_at));
-int plat_arena_folder_count(void) { return recomp_arcade_arena_count(); }
-void plat_arena_folder_get(int i, u32 dst) { recomp_arcade_arena_get(i, dst); }
-// (The packs have to be loaded before the exe can say where a file landed: asking for one does that.)
-u32 plat_arena_folder_file(int i, u32 id, u32 size_at) { plat_pack(PACK_CONTENT); return recomp_arcade_arena_file(i, id, size_at); }
+// (wwe13crowd step 10 S4) the arenas from folders: the exe's arena choice (mod src/arena.c, exe src/main/arcade_arenas.cpp)
 RECOMP_IMPORT("*", int recomp_arcade_wrestler_video_count(void));
 RECOMP_IMPORT("*", void recomp_arcade_wrestler_video_get(int i, u32 dst));
 int plat_wrestler_video_count(void) { return recomp_arcade_wrestler_video_count(); }
@@ -319,70 +708,26 @@ RECOMP_IMPORT("*", int recomp_arcade_heap_test(void));
 RECOMP_IMPORT("*", void recomp_arcade_heap_note(u32 low, u32 high, u32 big));
 int plat_heap_test(void) { return recomp_arcade_heap_test(); }
 void plat_heap_note(u32 low, u32 high, u32 big) { recomp_arcade_heap_note(low, high, big); }
-RECOMP_PATCH void func_80034618(u32 data) {
-    recomp_arcade_cont_read(data);
-    arcade_heap_service();
-    arcade_roster_service(1);
-    arcade_pad_hook();
-}
+// (func_80034618 osContGetReadData moved native: exe/WWFNoMercyRecomp/src/main/native/native_input.cpp)
 
-// The rest of the game's controller library: straight to the PC's input (exe src/main/arcade_cont.cpp), not through
-// the 64-byte blocks of the N64's controller chip.
-RECOMP_PATCH s32 func_800344F0(u32 mq) { (void)mq; recomp_arcade_cont_ask(); return 0; }    // osContStartReadData
-RECOMP_PATCH s32 func_80034590(u32 mq) { (void)mq; recomp_arcade_cont_ask(); return 0; }    // osContStartQuery
-RECOMP_PATCH void func_80034570(u32 data) { recomp_arcade_cont_status(data); }              // osContGetQuery
-// osMotorInit, osMotorStart / Stop: the OSPfs is the game's, it reads none of it but what's kept here
-RECOMP_PATCH s32 func_800399D4(u32 mq, u32 pfs, s32 channel) {
-    *(volatile u32*)(pfs + 0x4u) = mq;
-    *(volatile s32*)(pfs + 0x8u) = channel;
-    *(volatile u8*)(pfs + 0x65u) = 0xFF;
-    *(volatile u32*)pfs = 8u;       // (PFS_MOTOR_INITIALIZED)
-    return 0;
-}
-RECOMP_PATCH s32 func_80039890(u32 pfs, s32 on) {
-    if (!(*(volatile u32*)pfs & 8u)) return 5;
-    recomp_arcade_cont_motor(*(volatile s32*)(pfs + 0x8u), on);
-    return 0;
-}
+// Controller & rumble libultra overrides (func_800344F0, func_80034590, func_80034570, func_800399D4, func_80039890):
+// migrated to native C++ overrides in exe/WWFNoMercyRecomp/src/main/native/native_input.cpp (tools/lift/native_overrides.json).
 
-// Title: the attract demo match was just picked (ovl_a). Both modes: any arena, ours too, for an attract demo (the
-// plan's Q11: Regular's own attract gets the mod's arenas), and the QA bench's match.
-RECOMP_HOOK_RETURN("func_800EF478") void arcade_on_demo_setup(void) {
+// (func_800EF478 attract demo setup moved native: exe/WWFNoMercyRecomp/src/main/native/native_hooks.cpp)
+#ifdef ARCADE_TEST
+void arcade_on_demo_setup(void) {
     arcade_demo_setup_done();
 }
+#endif
 
-// A story page waits for the player (ovl_a's func_800E8A14 reads the buttons pressed this frame):
-// after a while, the page sees a confirm -- the arcade's abbreviated menus (arcade_story_page says no in Regular).
-RECOMP_HOOK("func_800E8A14") void arcade_on_page_wait(s32 a0) {
+// (ovl_a func_800E8A14 story page wait moved native: native_hooks.cpp calls native::logic_story_page() directly)
+#ifdef ARCADE_TEST
+void arcade_page_wait_pre(void) {
     if (arcade_story_page()) RD16(NM_PRESSED) |= BTN_A;
 }
+#endif
 
-// (QA, the title's PRESS START: the menus' sprite requests -- func_800DD5A4(id, x, y, style, flags) -- and each sprite's
-//  draw -- func_80117714(gfx, request, alpha, flags) -- seen for sprite 15; logic.c qa_press_start)
-RECOMP_HOOK("func_800DD5A4") void arcade_on_sprite_request(u32 id, s32 x, s32 y, u32 style) { arcade_qa_sprite_request(id); }
-RECOMP_HOOK("func_80117714") void arcade_on_sprite_draw(u32 gfx, u32 req, s32 alpha, u32 flags) { arcade_qa_sprite_draw(req, alpha); }
-// The menus are about to draw their sprite queue (ovl_c func_80117A84): the arcade's text joins it (Arcade only:
-// arcade_menu_sprites does nothing in Regular, so the title keeps its own PRESS START).
-RECOMP_HOOK("func_80117A84") void arcade_on_menu_sprites(u32 gfx, s32 fade) {
-    arcade_menu_sprites();
-}
-
-// Camera build: func_80001580(gfx, proj, view) -> CAMERA_MATRIX = view x proj.
-static float* cam_proj;
-RECOMP_HOOK("func_80001580") void arcade_on_camera(u32 gfx, float* proj, float* view) {
-    cam_proj = proj;
-}
-// the match loop (func_800D9AB0) has run a step of the match's logic
-RECOMP_HOOK_RETURN("func_8000073C") void arcade_on_overlay(void) { arcade_overlay_loaded(); }
-// (both modes: the made-over moves' chains after every step; the arcade's extra steps only in Arcade -- logic.c)
-RECOMP_HOOK_RETURN("func_80114514") void arcade_on_match_step(void) {
-    arcade_match_step();
-}
-
-// (the low stage-walk camera: arcade_entrance_cam decides -- Arcade only for now, the user's per-mode toggle to come)
-RECOMP_HOOK_RETURN("func_80001580") void arcade_on_camera_built(void) {
-    if (cam_proj) arcade_camera(cam_proj, (float*)NM_CAMERA_MATRIX);
-}
+// (func_800DD5A4, func_80117714, func_80117A84, func_8000073C, func_80114514 moved native: exe/WWFNoMercyRecomp/src/main/native/native_hooks.cpp)
 
 int plat_key_down(int scancode) {
     return recomp_get_key_down((unsigned int)scancode) != 0;
@@ -496,6 +841,7 @@ extern void func_80135728(s32);
 extern s32 func_80136784(s32);
 extern void func_8010D874(s32);
 extern void func_80136CC8(s32);
+extern s32 func_801199F0(s32);
 extern s32 func_800EC484(u32, s32);
 extern s32 func_8012EA9C(u32, u32);
 extern void func_80114514(void);
@@ -518,6 +864,7 @@ extern void func_800EE084(u32);
 extern void func_80017C64(s32, s32, s32);
 extern s32 func_8013E870(u32, u32, u32);
 
+#ifdef ARCADE_TEST
 s32 plat_game_call(int fn, u32 a0, u32 a1, u32 a2) {
     switch (fn) {
     case GF_PAGE_INIT: func_8012D2EC((s32)a0); return 0;
@@ -539,7 +886,7 @@ s32 plat_game_call(int fn, u32 a0, u32 a1, u32 a2) {
     case GF_FINALIZE: return func_80136784((s32)a0);
     case GF_SETTINGS_SLOT: func_8010D874((s32)a0); return 0;
     case GF_BUILD_RECORDS: func_80136CC8((s32)a0); return 0;
-    case GF_RR_ENTRANT: return arcade_rr_entrant((s32)a0);
+    case GF_RR_ENTRANT: return func_801199F0((s32)a0);
     case GF_ELIMINATE: func_80118A20(a0, a1, a2, 0); return 0;
     case GF_RETARGET: return func_800EC484(a0, (s32)a1);
     case GF_FACING: return func_8012EA9C(a0, a1);
@@ -565,6 +912,7 @@ s32 plat_game_call(int fn, u32 a0, u32 a1, u32 a2) {
     }
     return -1;
 }
+#endif
 
 extern u32 func_800DF3BC(u32, u32);
 extern void func_800DD5A4(u32, s32, s32, u32, u32);
@@ -581,126 +929,60 @@ void plat_sound(u32 id) { func_800173C0(id); }
 // These always call through: each body does nothing unless the arcade's own Rumble is set up (rr_mode, which only
 // the arcade's championship-list row -- rr_open -- and its QA bench set), so a Rumble from the game's own Multi Play
 // menu is the game's in either mode until the plan's W10 brings the F2 Rumble settings to it.
-// The menus set the match up from their choices (ovl_c func_80136784).
-RECOMP_HOOK("func_80136784") void arcade_on_finalize(s32 a0) {
-    arcade_rr_finalize_pre();
-}
-RECOMP_HOOK_RETURN("func_80136784") void arcade_on_finalize_done(void) {
-    arcade_rr_finalize_post();
-}
-// The match's set-up (ovl_e func_80115000).
-RECOMP_HOOK_RETURN("func_80115000") void arcade_on_match_setup(void) {
-    arcade_rr_match_setup();
-}
-// Who goes to a Royal Rumble slot next (ovl_e func_801199F0): the game's function, with the arcade's
-// rule (only when the clock has called an entrant) in it.
-RECOMP_PATCH s32 func_801199F0(s32 slot) {
-    return arcade_rr_entrant(slot);
-}
-// A knocked-down wrestler's lying animation (ovl_e func_8013FEF4): the game's function, with FAST GET UP in it
-// (gameplay.c) -- the running mode's toggle (W9: on in Arcade, off in Regular by default; arcade_fast_getup).
-RECOMP_PATCH s32 func_8013FEF4(u32 w) {
-    return arcade_down_anim(w, 1);
-}
-// (survivor round 6) The target switch (ovl_e func_800EC484, the six-man engine's rewrite) and the camera's men in play
-// (func_800EE594 slots_in_play_mask): the game's own steps, a team match's teammates and eliminated men left out (teams.c).
-s32 teams_retarget(u32 self, u32 flags); u32 teams_play_mask(void);
-RECOMP_PATCH s32 func_800EC484(u32 self, s32 flags) { return teams_retarget(self, (u32)flags); }
-RECOMP_PATCH s32 func_800EE594(void) { return (s32)teams_play_mask(); }
-// (survivor round 7) The strikes' and grabs' target list (the six-man engine's rw_tl_call -> build_action_target_list): a team
-// match's own men left off as a stock tag side's are (teams.c teams_target_list).
-void teams_target_list(u32 w, s32 arg1, u32 kind, u32 list);
-RECOMP_PATCH void rw_tl_call(u32 w, s32 arg1, u32 kind, u32 list) { teams_target_list(w, arg1, kind, list); }
-// A slot is eliminated (ovl_e func_8011723C) -> the match is over: the game's function, with the
-// arcade's Rumble holding the player's slot while his continue is to come (logic.c).
-RECOMP_PATCH s32 func_8011723C(s32 slot) {
-    return arcade_elim_check(slot);
-}
-// The Rumble's entrance manager, each frame of the match (ovl_e func_8011D400).
-RECOMP_HOOK("func_8011D400") void arcade_on_rumble_frame(void) {
+// (func_80136784, func_8011D400, func_800DEDE0 moved native: exe/WWFNoMercyRecomp/src/main/native/native_hooks.cpp;
+//  ring_void_guard + arcade_rr_frame called directly in native_hooks.cpp)
+#ifdef ARCADE_TEST
+void arcade_rumble_frame_pre(void) {
     ring_void_guard();                              // (every match: a man left at the mat's height past the apron, logic.c)
     arcade_rr_frame();                              // (nothing unless the arcade's Rumble is live: rr_live())
 }
-// The match HUD's per-frame update (ovl_e func_800DEDE0).
-RECOMP_HOOK_RETURN("func_800DEDE0") void arcade_on_hud(void) {
-    arcade_rr_hud();                                // (likewise)
-}
-
-
-// ---- Big Show (see bigshow.c) ----
-// The save: the game packs a costume record (ovl_a func_800E299C(dest, record)) or a moveset
-// (func_800E2AC0(dest, moveset)) for it. Not tied to Enabled: Benoit's own data always goes in.
-RECOMP_HOOK("func_800E299C") void bigshow_on_pack_record(u32 dest, u32 rec) { bigshow_pack_pre(0, rec); }
-RECOMP_HOOK_RETURN("func_800E299C") void bigshow_on_pack_record_done(void) { bigshow_pack_post(); }
-RECOMP_HOOK("func_800E2AC0") void bigshow_on_pack_moves(u32 dest, u32 moves) { bigshow_pack_pre(1, moves); }
-RECOMP_HOOK_RETURN("func_800E2AC0") void bigshow_on_pack_moves_done(void) { bigshow_pack_post(); }
-// Every file the game reads from the ROM (func_80003C94(info, file, dest)): Big Show's photo.
-// A moveset is unpacked (moves, slots out, abilities, abilities out): Big Show's are No Mercy Plus's.
-// A moveset is unpacked: by the menus (func_80005EFC(moves, slots, abilities, out)) or for the match
-// (ovl_e func_8013CBAC(slot, moves, ability bits)): the new Superstars' and Big Show's (roster.c).
-// (2026-11-13, movesets: the slots and abilities out, and the ability bits, go in too -- a folder wrestler's list of slots
-//  is put into them once the game's unpack is done: roster.c "movesets as slot lists")
-RECOMP_HOOK("func_80005EFC") void roster_on_unpack(u32 moves, u32 slots, u32 abil, u32 out) { roster_moves_pre(moves, slots, out); }
-RECOMP_HOOK_RETURN("func_80005EFC") void roster_on_unpack_done(void) { roster_moves_post(); }
-RECOMP_HOOK("func_8013CBAC") void roster_on_match_moves(s32 slot, u32 moves, u32 bits) { roster_match_moves_pre(slot, moves, bits); }
-RECOMP_HOOK_RETURN("func_8013CBAC") void roster_on_match_moves_done(void) { roster_match_moves_post(); }
-// func_80002268(node): the scene's world matrices -- with each checked (gameplay.c)
-RECOMP_PATCH void func_80002268(u32 n) { scene_world(n); }
-#ifdef ARCADE_MOVEX
-// ovl_e func_80130878(wrestler, 0 / 1): the animation of the move he's in -- with the made-over moves' (movex.c:
-// the ported Superstars' stand-ins played with their own animations)
-RECOMP_PATCH s32 func_80130878(u32 w, s32 who) { return movex_anim(w, who); }
-// An animation's header and record, by its file (movex.c: Revenge's files, past the game's tables, have theirs)
-RECOMP_PATCH s32 func_80011A54(s32 file) { return anim_frames(file); }
-RECOMP_PATCH float func_80011A78(s32 file) { return anim_speed(file); }
-RECOMP_PATCH s32 func_80011AC0(s32 file) { return anim_endpose(file); }
-RECOMP_PATCH s32 func_80011AE8(s32 n) { return anim_pose_now(n); }
-RECOMP_PATCH void func_80011BD8(u32 out, s32 file) { anim_details(out, file); }
-RECOMP_PATCH u32 func_80011D30(s32 file) { return anim_recpart(file); }
-RECOMP_PATCH void func_80011340(s32 n, s32 pri) { anim_stream(n, pri); }   // (the pack's animations streamed)
 #endif
 
-// The entrance's video (func_8010C998, replaced: media.c knows the videos past the game's): the entrance
-// table (an overlay's data) is read then -- Big Show's video and effects in it.
-RECOMP_PATCH s32 func_8010C998(s32 v) { return media_video_select(v); }
-u32 roster_entrance_fx(u32 id, s32 c); s32 media_play_sound(s32 snd);
-RECOMP_PATCH u32 func_8000AB64(s32 id, s32 c) { return roster_entrance_fx((u32)id, c); }   // (media_entrance_tables first)
-RECOMP_PATCH s32 func_800037EC(s32 snd) { return media_play_sound(snd); }
+
+// (func_800E299C, func_800E2AC0, func_80005EFC, func_8013CBAC moved native: exe/WWFNoMercyRecomp/src/main/native/native_hooks.cpp)
+// (func_80002268 scene_world moved native: exe/WWFNoMercyRecomp/src/main/native/native_gameplay.cpp)
+// (func_80130878 movex_anim and func_80011A54/11A78/11AC0/11AE8/11BD8/11D30/11340 animation metadata & streaming
+//  moved native: exe/WWFNoMercyRecomp/src/main/native/native_movex.cpp)
+
+// (func_8010C998 media_video_select and func_8000AB64/800037EC/8000AAF4/800E22D8 moved native:
+//  exe/WWFNoMercyRecomp/src/main/native/native_media.cpp)
 extern s32 tron_stop_fade;   // (2026-11-11: the fade's length reaches the exe, so a native theme fades with the game's song: tron.c)
-RECOMP_HOOK("func_800037BC") void tron_on_music_stop(s32 fade) { tron_stop_fade = fade; tron_music(0); }   // (the music stopped, or fading out)
-RECOMP_HOOK("func_8011E488") void media_on_menu_video(s32 v) { media_video_picked(v); }
+void arcade_tron_music_stop(s32 fade) { tron_stop_fade = fade; tron_music(0); }   // (func_800037BC moved native: native_hooks.cpp)
+// (func_8011E488 moved native: exe/WWFNoMercyRecomp/src/main/native/native_hooks.cpp)
 
-// The audio DMA callback (libultra's sample scheme), replaced: themes.c serves Big Show's theme,
-// which isn't in the ROM, and passes everything else to the game's cache (func_8002B12C).
-RECOMP_PATCH u32 func_8002B0C0(u32 addr, s32 len, u32 state) { return themes_audio_dma(addr, len); }
+// (func_8002B0C0 themes_audio_dma moved native: exe/WWFNoMercyRecomp/src/main/native/native_audio_dma.cpp)
 
-// The game's files (files.c): its two functions, replaced by ones that know the arcade's new files
-// (IDs from 0x4C03: photos 100-127). They tell bigshow.c and media.c of every read.
-void files_info(u32 info, u32 file); u32 files_read(u32 info, u32 file, u32 dest);
-RECOMP_PATCH void func_80003BD0(u32 info, u32 file) { files_info(info, file); }
-// a model's skeleton: No Mercy's joins, or WrestleMania 2000's for its models (skel.c)
-RECOMP_PATCH void func_80015D8C(u32 desc, s32 slot) { skel_setup(desc, slot); }
-// JR and King at the announce table (announce.c): made with the table, moved with it every frame
-RECOMP_HOOK_RETURN("func_8001DB4C") void announce_on_table_setup(void) { announce_scene(); }
-RECOMP_HOOK_RETURN("func_8001DF38") void announce_on_table_frame(void) { announce_table_frame(); }
-RECOMP_PATCH void func_80014F5C(s32 slot) { skel_visible(slot); }
-RECOMP_PATCH void func_80014E44(s32 slot, s32 flag) { skel_show(slot, flag); }
-#ifdef ARCADE_STORY      // the story runner (story.c; on in what ships, build_mod.ps1 -NoStory leaves it out). With no
-                         // story of ours running each is the game's own code, exactly (story.c's fall-throughs).
-RECOMP_PATCH u32 func_800DD740(s32 id) { return story_card_text(id); }
-RECOMP_PATCH u32 func_8010CC38(s32 id) { return story_scene_text(id); }
-RECOMP_PATCH u32 func_800EE1F0(void) { return story_branch(); }
-RECOMP_PATCH void func_800ED130(s32 n) { story_set_node(n); }
-RECOMP_PATCH s32 func_8010D1E0(u32 c) { return story_scene_cond(c); }   // (a scene's op 0x7F test: story.c, the game's code with no story of ours)
-#endif
-// (2026-11-13, filepool: after its second step a slot's model is loaded -- nothing reads its descriptor's file numbers
-//  again -- so the exe can give them to the next load: exe arcade_wrestlers.cpp)
-RECOMP_PATCH void func_80016464(u32 desc, s32 slot, s32 phase) {
-    skel_textures(desc, slot, phase);
-    if ((s16)phase == 1) recomp_arcade_wrestler_model_loaded(desc);
-}
-RECOMP_PATCH void func_80016D2C(void) { hands_frame(); }
-RECOMP_PATCH u32 func_80003C94(u32 info, u32 file, u32 dest) { return files_read(info, file, dest); }
+// (func_80003BD0 files_info moved native: exe/WWFNoMercyRecomp/src/main/native/native_files.cpp)
+// (func_80015D8C skel_setup moved native: exe/WWFNoMercyRecomp/src/main/native/native_skel.cpp)
+// JR and King at the announce table: the exe's (exe src/main/native/native_announce.cpp: func_8001DB4C / 8001DF38 taken over
+// natively, wwe13crowd step 10 S5). The one interface the mod's features that aren't native yet reach them by (arcade.h):
+RECOMP_IMPORT("*", void recomp_arcade_announce_frame(void));
+RECOMP_IMPORT("*", u32 recomp_arcade_announce_file(u32 file, u32 dest));
+RECOMP_IMPORT("*", int recomp_arcade_announce_where(float* xyz));
+RECOMP_IMPORT("*", u32 recomp_arcade_announce_owner(u32 node));
+RECOMP_IMPORT("*", int recomp_arcade_announce_free(void));
+RECOMP_IMPORT("*", int recomp_arcade_announce_zbuf_wanted(void));
+RECOMP_IMPORT("*", u32 recomp_arcade_announce_zdl_orig(u32 dl));
+RECOMP_IMPORT("*", void recomp_arcade_announce_qa(u32 out));
+RECOMP_IMPORT("*", u32 recomp_arcade_announce_listed(void));
+RECOMP_IMPORT("*", void recomp_arcade_announce_table_qa(u32 out));
+void plat_announce_frame(void) { recomp_arcade_announce_frame(); }
+u32 plat_announce_file(u32 file, u32 dest) { return recomp_arcade_announce_file(file, dest); }
+int plat_announce_where(float* xyz) { return recomp_arcade_announce_where(xyz); }
+u32 plat_announce_owner(u32 node) { return recomp_arcade_announce_owner(node); }
+int plat_announce_free(void) { return recomp_arcade_announce_free(); }
+int plat_announce_zbuf_wanted(void) { return recomp_arcade_announce_zbuf_wanted(); }
+u32 plat_announce_zdl_orig(u32 dl) { return recomp_arcade_announce_zdl_orig(dl); }
+void plat_announce_qa(u32 out) { recomp_arcade_announce_qa(out); }
+u32 plat_announce_listed(void) { return recomp_arcade_announce_listed(); }
+void plat_announce_table_qa(u32 out) { recomp_arcade_announce_table_qa(out); }
+// (func_80014F5C skel_visible and func_80014E44 skel_show moved native: exe/WWFNoMercyRecomp/src/main/native/native_skel.cpp)
+// (func_800DD740 story_card_text, func_8010CC38 story_scene_text, func_800EE1F0 story_branch,
+//  func_800ED130 story_set_node, func_8010D1E0 story_scene_cond moved native:
+//  exe/WWFNoMercyRecomp/src/main/native/native_story.cpp)
+// (func_80016464 skel_textures moved native: exe/WWFNoMercyRecomp/src/main/native/native_skel.cpp;
+//  func_80016D2C hands_frame moved native: exe/WWFNoMercyRecomp/src/main/native/native_hands.cpp;
+//  func_80003C94 files_read moved native: exe/WWFNoMercyRecomp/src/main/native/native_files.cpp)
 
 // The content packs: files in the game's "content" folder, which the program loads into game memory the first time any
 // of them is asked for (exe src/main/arcade_packs.cpp). plat_pack gives a pack's address, by PACK_* number (arcade.h).
@@ -721,66 +1003,181 @@ void plat_content_read(u32 off, u32 dst, u32 len) {
     const u8* s = (const u8*)plat_pack(PACK_CONTENT) + off; u8* d = (u8*)dst;
     for (u32 i = 0; i < len; i++) d[i] = s[i];
 }
-// Story Mode's people: its parts (ovl_a func_800EC554), its challengers (func_800EBF70) and its
-// random picks (func_800EC268) read the tables bigshow_story_tables keeps.
-RECOMP_HOOK("func_800EC554") void bigshow_on_story_part(s32 part, s32 slot) { bigshow_story_tables(); }
-RECOMP_HOOK("func_800EBF70") void bigshow_on_story_rival(s32 belt) { bigshow_story_tables(); }
-RECOMP_HOOK("func_800EC268") void bigshow_on_story_pick(s32 code) { bigshow_story_tables(); }
-// The story's Royal Rumbles (ovl_a func_800EE3EC(list) -> entrants): the game's function, with the
-// wrestler who stands in for the player (when the player is on the list) from bigshow_stand_in.
-extern u32 func_800EC354(s32 slot, u32 who, s32 human, u32 side, u32 extra);
-RECOMP_PATCH s32 func_800EE3EC(s32 list) {
-    bigshow_story_tables();
-    u32 entrants = RD32(0x800F8CB0u + 4u * (u32)list);
-    s32 n = RD8(0x800F8CB8u + (u32)list);
-    u32 node = RD32(0x80097F14u);
-    func_800EC354(0, 0x8000u, 1, RD8(node + 0xB), 0);           // the player
-    int partner_in = 0;
-    for (s32 i = 1; i < n; i++) {
-        u16 e = RD16(entrants + 2u * (u32)i);
-        u32 id = e & 0xFFFu, who;
-        if (id == RD16(0x80097EECu)) who = bigshow_stand_in();             // the player's own place
-        else if (partner_in && id == RD16(0x80097EF0u)) who = 0x204;
-        else if (e == 0x8002u) { who = 0x8002u; partner_in = 1; }           // the player's partner
-        else who = e & 0x3FFFu;
-        func_800EC354(i, who, 0, (u32)e >> 14, 0);
-    }
-    return n;
-}
+// (func_800EC554, func_800EBF70, func_800EC268 moved native: exe/WWFNoMercyRecomp/src/main/native/native_hooks.cpp)
+// (func_800EE3EC bigshow_story_rumble moved native: exe/WWFNoMercyRecomp/src/main/native/native_bigshow.cpp)
 
-// ---- the roster, made larger (roster.c): the resident roster module's functions, and ovl_a's that
-// move the pages and one Superstar's data between the roster and the save, replaced ----
-u32 roster_ord_to_id(s32); s32 roster_id_to_ord(u32); u32 roster_record(s32, s32); u32 roster_moves(s32);
-void roster_build_record(u32, s32, u32); void roster_load_moves(u32, u32); void roster_build_all(void);
-void roster_build_pages(void); void roster_pages_from_save(void); void roster_pages_to_save(void);
-void roster_save_one(u32); void roster_pack_one(u32); void roster_copy_saved(u32); void roster_stats_alloc(void);
-RECOMP_PATCH u32 func_8000AE38(s32 ord) { return roster_ord_to_id(ord); }
-RECOMP_PATCH s32 func_8000AE78(u32 id) { return roster_id_to_ord(id); }
-RECOMP_PATCH u32 func_8000B4B8(s32 ord, s32 c) { return roster_record(ord, c); }
-s32 roster_entrance_song(u32 id, s32 c);
-RECOMP_PATCH s32 func_8000AAF4(u32 id, s32 c) { return roster_entrance_song(id, c); }
-// (a Rumble's later entrants' songs and the winner's: the made ones too -- media.c)
-s32 media_entrant_song(s32 id, u32 c); s32 media_winner_song(s32 n);
-RECOMP_PATCH s32 func_800E22D8(s32 id, u32 c) { return media_entrant_song((s16)id, c); }
-RECOMP_PATCH s32 func_800DBA88(void) {
-    s32 n;                                   // (the six-man engine's player count: its $gp)
-    __asm__ volatile("move %0, $gp" : "=r"(n));
-    return media_winner_song(n);
-}
-RECOMP_PATCH u32 func_8000B560(s32 ord) { return roster_moves(ord); }
-RECOMP_PATCH void func_8000B834(u32 id, s32 c, u32 rec) { roster_build_record(id, c, rec); }
-RECOMP_PATCH void func_8000B914(u32 id, u32 buf) { roster_load_moves(id, buf); }
-RECOMP_PATCH void func_8000B9B0(void) { roster_build_all(); }
-RECOMP_PATCH void func_8000B004(void) { roster_build_pages(); }
-s32 roster_page_of(u32 id, int back); u32 roster_page_box(u32 p, s32 i);   // (thirteen pages: WCW's)
-RECOMP_PATCH s32 func_8000A6DC(u32 id) { return roster_page_of(id, 0); }
-RECOMP_PATCH s32 func_8000A758(u32 id) { return roster_page_of(id, 1); }
-RECOMP_PATCH u32 func_8000A7D8(u32 p, s32 i) { return roster_page_box(p, i); }
-RECOMP_PATCH void func_800E30DC(void) { roster_pages_from_save(); }
-RECOMP_PATCH void func_800E3020(void) { roster_pages_to_save(); }
-RECOMP_PATCH void func_800E31C4(u32 id) { roster_save_one(id); }
-RECOMP_PATCH void func_800E3330(u32 id) { roster_pack_one(id); }
-RECOMP_PATCH void func_800E5A44(u32 id) { roster_copy_saved(id); }
-RECOMP_PATCH void func_800E4450(void) { roster_stats_alloc(); }
-// body parts, with the new Superstars' (parts.c; func_80018A3C / func_8001858C read its tables: patches.py)
-RECOMP_PATCH void func_8001AC44(u32 src, u32 dst) { parts_unpack(src, dst); }
+RECOMP_IMPORT("*", void recomp_arcade_files_pool_send(void));
+RECOMP_IMPORT("*", u32 recomp_arcade_files_ext_read(u32 file, u32 dest));
+void plat_files_pool_send(void) { recomp_arcade_files_pool_send(); }
+u32 plat_files_ext_read(u32 file, u32 dest) { return recomp_arcade_files_ext_read(file, dest); }
+
+RECOMP_IMPORT("*", void recomp_arcade_bigshow_frame(s32 on));
+RECOMP_IMPORT("*", void recomp_arcade_bigshow_pack_pre(s32 moves, u32 src));
+RECOMP_IMPORT("*", void recomp_arcade_bigshow_pack_post(void));
+void plat_bigshow_frame(s32 on) { recomp_arcade_bigshow_frame(on); }
+void plat_bigshow_pack_pre(s32 moves, u32 src) { recomp_arcade_bigshow_pack_pre(moves, src); }
+void plat_bigshow_pack_post(void) { recomp_arcade_bigshow_pack_post(); }
+
+RECOMP_IMPORT("*", void recomp_arcade_parts_model_post(u32 un, u32 model));
+void plat_parts_model_post(u32 un, u32 model) { recomp_arcade_parts_model_post(un, model); }
+
+RECOMP_IMPORT("*", void recomp_arcade_movex_pre(s32 slot, s32 late));
+RECOMP_IMPORT("*", void recomp_arcade_movex_post(u32 ids));
+RECOMP_IMPORT("*", s32 recomp_arcade_movex_chain_pick(u32 w, s32 owner, s32 entry));
+RECOMP_IMPORT("*", void recomp_arcade_movex_chain_step(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_movex_legdrop_entry(s32 s));
+RECOMP_IMPORT("*", s32 recomp_arcade_movex_qa_entry(s32 late, s32 k));
+RECOMP_IMPORT("*", s32 recomp_arcade_movex_qa_subs(s32 s, u32 out, s32 max, s32 specials));
+RECOMP_IMPORT("*", s32 recomp_arcade_movex_qa_own(s32 s, u32 out, s32 max));
+RECOMP_IMPORT("*", s32 recomp_arcade_movex_qa_same_place(s32 a, s32 b));
+void plat_movex_pre(s32 slot, s32 late) { recomp_arcade_movex_pre(slot, late); }
+void plat_movex_post(u32 ids) { recomp_arcade_movex_post(ids); }
+s32 plat_movex_chain_pick(u32 w, s32 owner, s32 entry) { return recomp_arcade_movex_chain_pick(w, owner, entry); }
+void plat_movex_chain_step(void) { recomp_arcade_movex_chain_step(); }
+s32 plat_movex_legdrop_entry(s32 s) { return recomp_arcade_movex_legdrop_entry(s); }
+s32 plat_movex_qa_entry(s32 late, s32 k) { return recomp_arcade_movex_qa_entry(late, k); }
+s32 plat_movex_qa_subs(s32 s, u32 out, s32 max, s32 specials) { return recomp_arcade_movex_qa_subs(s, out, max, specials); }
+s32 plat_movex_qa_own(s32 s, u32 out, s32 max) { return recomp_arcade_movex_qa_own(s, out, max); }
+s32 plat_movex_qa_same_place(s32 a, s32 b) { return recomp_arcade_movex_qa_same_place(a, b); }
+
+RECOMP_IMPORT("*", void recomp_arcade_logic_rumble_share(u32 ptrs));
+RECOMP_IMPORT("*", u32 recomp_arcade_logic_rng(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_flight_event(u32 code, u32 a, u32 b));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_label_text_draw(u32 dst, u32 r));
+RECOMP_IMPORT("*", void recomp_arcade_logic_rr_open(s32 rebuild));
+RECOMP_IMPORT("*", void recomp_arcade_logic_number_page_defs(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_number_page_frame(s32 hold_limits));
+RECOMP_IMPORT("*", void recomp_arcade_logic_full_power(s32 s));
+RECOMP_IMPORT("*", void recomp_arcade_logic_rumble_capture(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_rr_offer(u32 box));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_draw_lumberjacks(u32 ids, u32 looks, s32 n, u32 not_these, s32 n_not));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_picked_lumberjacks(u32 ids, u32 looks, s32 from, s32 n));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_not_a_wrestler(u32 id));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_rr_co_call(u32 how, s32 forced));
+RECOMP_IMPORT("*", void recomp_arcade_logic_rr_frame(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_rr_match_setup(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_rr_finalize_pre(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_rr_finalize_post(void));
+void plat_logic_rumble_share(u32 ptrs) { recomp_arcade_logic_rumble_share(ptrs); }
+u32 plat_logic_rng(void) { return recomp_arcade_logic_rng(); }
+void plat_logic_flight_event(u32 code, u32 a, u32 b) { recomp_arcade_logic_flight_event(code, a, b); }
+s32 plat_logic_label_text_draw(u32 dst, u32 r) { return recomp_arcade_logic_label_text_draw(dst, r); }
+void plat_logic_rr_open(s32 rebuild) { recomp_arcade_logic_rr_open(rebuild); }
+void plat_logic_number_page_defs(void) { recomp_arcade_logic_number_page_defs(); }
+void plat_logic_number_page_frame(s32 hold_limits) { recomp_arcade_logic_number_page_frame(hold_limits); }
+void plat_logic_full_power(s32 s) { recomp_arcade_logic_full_power(s); }
+void plat_logic_rumble_capture(void) { recomp_arcade_logic_rumble_capture(); }
+void plat_logic_rr_offer(u32 box) { recomp_arcade_logic_rr_offer(box); }
+s32 plat_logic_draw_lumberjacks(u32 ids, u32 looks, s32 n, u32 not_these, s32 n_not) { return recomp_arcade_logic_draw_lumberjacks(ids, looks, n, not_these, n_not); }
+s32 plat_logic_picked_lumberjacks(u32 ids, u32 looks, s32 from, s32 n) { return recomp_arcade_logic_picked_lumberjacks(ids, looks, from, n); }
+s32 plat_logic_not_a_wrestler(u32 id) { return recomp_arcade_logic_not_a_wrestler(id); }
+s32 plat_logic_rr_co_call(u32 how, s32 forced) { return recomp_arcade_logic_rr_co_call(how, forced); }
+void plat_logic_rr_frame(void) { recomp_arcade_logic_rr_frame(); }
+void plat_logic_rr_match_setup(void) { recomp_arcade_logic_rr_match_setup(); }
+void plat_logic_rr_finalize_pre(void) { recomp_arcade_logic_rr_finalize_pre(); }
+void plat_logic_rr_finalize_post(void) { recomp_arcade_logic_rr_finalize_post(); }
+
+RECOMP_IMPORT("*", void recomp_arcade_logic_settings_share(u32 ptrs));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_nm_mode(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_roster_opts_load(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_load_settings(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_save_settings(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_factory_settings(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_roster_opt(s32 i));
+RECOMP_IMPORT("*", void recomp_arcade_logic_roster_service(s32 on));
+RECOMP_IMPORT("*", void recomp_arcade_logic_menu_open(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_menu_close(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_menu_action(s32 act));
+RECOMP_IMPORT("*", void recomp_arcade_logic_bind_begin(s32 dev, s32 row));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_bind_pos(s32 row));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_op_menu_frame(u32 task));
+void plat_logic_settings_share(u32 ptrs) { recomp_arcade_logic_settings_share(ptrs); }
+s32 plat_logic_nm_mode(void) { return recomp_arcade_logic_nm_mode(); }
+void plat_logic_roster_opts_load(void) { recomp_arcade_logic_roster_opts_load(); }
+void plat_logic_load_settings(void) { recomp_arcade_logic_load_settings(); }
+void plat_logic_save_settings(void) { recomp_arcade_logic_save_settings(); }
+void plat_logic_factory_settings(void) { recomp_arcade_logic_factory_settings(); }
+s32 plat_logic_roster_opt(s32 i) { return recomp_arcade_logic_roster_opt(i); }
+void plat_logic_roster_service(s32 on) { recomp_arcade_logic_roster_service(on); }
+void plat_logic_menu_open(void) { recomp_arcade_logic_menu_open(); }
+void plat_logic_menu_close(void) { recomp_arcade_logic_menu_close(); }
+void plat_logic_menu_action(s32 act) { recomp_arcade_logic_menu_action(act); }
+void plat_logic_bind_begin(s32 dev, s32 row) { recomp_arcade_logic_bind_begin(dev, row); }
+s32 plat_logic_bind_pos(s32 row) { return recomp_arcade_logic_bind_pos(row); }
+s32 plat_logic_op_menu_frame(u32 task) { return recomp_arcade_logic_op_menu_frame(task); }
+
+RECOMP_IMPORT("*", void recomp_arcade_logic_menus_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_logic_menu_change(s32 next));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_menu_choose(s32 screen, s32 item_index, s32 action));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_menu_confirm(s32 screen, s32 index));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_menu_choose_action(s32 screen, s32 action));
+RECOMP_IMPORT("*", void recomp_arcade_logic_tabs_without_belt(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_champ_rumble_slot(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_champ_survival_defs(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_champ_custom_defs(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_custom_label_lend(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_custom_row_on(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_list_rows(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_list_fade_in(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_list_close(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_list_open(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_list_back(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_custom_open(s32 i));
+RECOMP_IMPORT("*", void recomp_arcade_logic_custom_frame(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_champ_versus_defs(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_champ_versus_on(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_versus_links(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_overlay_loaded(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_exh_rows_fix(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_menus_block_share(s32 tell));
+RECOMP_IMPORT("*", void recomp_arcade_logic_menus_frame(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_demo_label_off(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_unlock_everything(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_story_card_waits(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_story_card_skip(s32 scr, s32 step));
+RECOMP_IMPORT("*", void recomp_arcade_logic_qa_press_start_second(void));
+void plat_logic_menus_share(u32 ptrs) { recomp_arcade_logic_menus_share(ptrs); }
+void plat_logic_menu_change(s32 next) { recomp_arcade_logic_menu_change(next); }
+s32 plat_logic_menu_choose(s32 screen, s32 item_index, s32 action) { return recomp_arcade_logic_menu_choose(screen, item_index, action); }
+s32 plat_logic_menu_confirm(s32 screen, s32 index) { return recomp_arcade_logic_menu_confirm(screen, index); }
+s32 plat_logic_menu_choose_action(s32 screen, s32 action) { return recomp_arcade_logic_menu_choose_action(screen, action); }
+void plat_logic_tabs_without_belt(void) { recomp_arcade_logic_tabs_without_belt(); }
+void plat_logic_champ_rumble_slot(void) { recomp_arcade_logic_champ_rumble_slot(); }
+void plat_logic_champ_survival_defs(void) { recomp_arcade_logic_champ_survival_defs(); }
+void plat_logic_champ_custom_defs(void) { recomp_arcade_logic_champ_custom_defs(); }
+void plat_logic_custom_label_lend(void) { recomp_arcade_logic_custom_label_lend(); }
+s32 plat_logic_custom_row_on(void) { return recomp_arcade_logic_custom_row_on(); }
+void plat_logic_list_rows(void) { recomp_arcade_logic_list_rows(); }
+void plat_logic_list_fade_in(void) { recomp_arcade_logic_list_fade_in(); }
+void plat_logic_list_close(void) { recomp_arcade_logic_list_close(); }
+void plat_logic_list_open(void) { recomp_arcade_logic_list_open(); }
+void plat_logic_list_back(void) { recomp_arcade_logic_list_back(); }
+void plat_logic_custom_open(s32 i) { recomp_arcade_logic_custom_open(i); }
+void plat_logic_custom_frame(void) { recomp_arcade_logic_custom_frame(); }
+void plat_logic_champ_versus_defs(void) { recomp_arcade_logic_champ_versus_defs(); }
+s32 plat_logic_champ_versus_on(void) { return recomp_arcade_logic_champ_versus_on(); }
+void plat_logic_versus_links(void) { recomp_arcade_logic_versus_links(); }
+void plat_logic_overlay_loaded(void) { recomp_arcade_logic_overlay_loaded(); }
+void plat_logic_exh_rows_fix(void) { recomp_arcade_logic_exh_rows_fix(); }
+void plat_logic_menus_block_share(s32 tell) { recomp_arcade_logic_menus_block_share(tell); }
+void plat_logic_menus_frame(void) { recomp_arcade_logic_menus_frame(); }
+void plat_logic_demo_label_off(void) { recomp_arcade_logic_demo_label_off(); }
+void plat_logic_unlock_everything(void) { recomp_arcade_logic_unlock_everything(); }
+s32 plat_logic_story_card_waits(void) { return recomp_arcade_logic_story_card_waits(); }
+void plat_logic_story_card_skip(s32 scr, s32 step) { recomp_arcade_logic_story_card_skip(scr, step); }
+void plat_logic_qa_press_start_second(void) { recomp_arcade_logic_qa_press_start_second(); }
+
+RECOMP_IMPORT("*", void recomp_arcade_logic_core_share(u32 ptrs));
+RECOMP_IMPORT("*", void recomp_arcade_logic_frame(u32 task));
+RECOMP_IMPORT("*", void recomp_arcade_logic_demo_setup_done(void));
+RECOMP_IMPORT("*", void recomp_arcade_logic_qa_demo_flags(void));
+RECOMP_IMPORT("*", s32 recomp_arcade_logic_entrant_video(void));
+void plat_logic_core_share(u32 ptrs) { recomp_arcade_logic_core_share(ptrs); }
+void plat_logic_frame(u32 task) { recomp_arcade_logic_frame(task); }
+void plat_logic_demo_setup_done(void) { recomp_arcade_logic_demo_setup_done(); }
+void plat_logic_qa_demo_flags(void) { recomp_arcade_logic_qa_demo_flags(); }
+s32 plat_logic_entrant_video(void) { return recomp_arcade_logic_entrant_video(); }
+
+// (func_8000AE38/8000AE78/8000B004/8000B4B8/8000B560/8000B834/8000B914/8000B9B0/8000A6DC/8000A758/8000A7D8/
+//  800E3020/800E30DC/800E31C4/800E3330/800E5A44/800E4450 moved native: exe/WWFNoMercyRecomp/src/main/native/native_roster.cpp;
+//  func_800DBA88 moved native: native_media.cpp; func_8001AC44 moved native: native_parts.cpp)

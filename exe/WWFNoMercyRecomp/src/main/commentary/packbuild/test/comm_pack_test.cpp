@@ -12,6 +12,10 @@
 
 using namespace comm_build;
 
+// Test program: takes an existing pack apart into its clips, puts it together
+// again from the recipe, and checks the result's hash against the recipe's
+// targets. Exit code 0 means it matches, 1 that it doesn't; the higher codes
+// are for bad usage and unreadable inputs.
 int main(int argc, char** argv) {
     if (argc < 3) { std::fprintf(stderr, "usage: comm_pack_test <recipe dir> <pack> [out]\n"); return 2; }
     Recipe r;
@@ -22,6 +26,8 @@ int main(int argc, char** argv) {
         return 3;
     }
     std::vector<uint8_t> pak;
+    // The pack may be split over several files: the name itself, then the
+    // name with .1, .2 and so on.
     for (int k = 0;; k++) {
         std::ifstream in(std::string(argv[2]) + (k ? "." + std::to_string(k) : ""), std::ios::binary);
         if (!in) break;

@@ -1,4 +1,4 @@
-# Builds "Ultimate No Mercy.exe" (WWF No Mercy: Recompiled, standalone) with llvm-mingw (toolchain\llvm-mingw).
+# Builds "Ultimate No Mercy.exe" (standalone native C++) with llvm-mingw (toolchain\llvm-mingw).
 # The port's source is exe\WWFNoMercyRecomp. RT64 and recompui are out of it (backups\unused_libs).
 #   .\build_exe.ps1     -> exe\build\Ultimate No Mercy.exe   (then .\deploy.ps1 -Exe puts it in the game)
 $ErrorActionPreference = 'Continue'
@@ -40,6 +40,6 @@ $sdl = Join-Path $port 'third_party/sdl2-src'
 $sdlArg = if (Test-Path "$sdl/include") { @('-D', "FETCHCONTENT_SOURCE_DIR_SDL2=$($sdl.Replace([char]92, [char]47))") } else { @() }
 cmake -S $port -B $B -G Ninja "-DCMAKE_TOOLCHAIN_FILE=$tc" -DCMAKE_BUILD_TYPE=Release "-DARCADE_MOD_NATIVE=$native" "-DARCADE_MOD_NATIVE_WHOLE=$whole" @sdlArg
 if ($LASTEXITCODE) { throw "configure failed" }
-ninja -C $B NoMercyRecompiled
+ninja -C $B UltimateNoMercy
 if ($LASTEXITCODE) { throw "build failed" }
 Get-Item "$B\Ultimate No Mercy.exe" | Select-Object Length, LastWriteTime, FullName

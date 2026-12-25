@@ -1,5 +1,5 @@
 {
-  "about": "2026-10-30, the user plays: a 4-man Royal Rumble (the arcade's own, from the championship list), player 1 on the user's controller; win it, then the championship list must come back with its rows (logic.c route G_STORY: the pages built afresh). The game stays 5 s on the list, then quits",
+  "about": "2026-10-30, as played: a 4-man Royal Rumble (the arcade's own, from the championship list), player 1 on a person's controller; win it, then the championship list must come back with its rows (logic.c route G_STORY: the pages built afresh). The game stays 5 s on the list, then quits",
   "match": "rumble",
   "wrestlers": [
     "HOLLYWOOD HOGAN"

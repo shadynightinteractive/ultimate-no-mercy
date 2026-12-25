@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-r"""wrestler_override.py -- the per-wrestler override file, as the game reads it (2026-11-17, the user's decision).
+r"""wrestler_override.py -- the per-wrestler override file, as the game reads it (2026-11-17, a project decision).
 
-THE FILE. `wrestler.override.json`, beside a wrestler's `wrestler.json`. The user or the editor writes it; the importers
+THE FILE. `wrestler.override.json`, beside a wrestler's `wrestler.json`. The player or the editor writes it; the importers
 never do, and a re-import never touches it (it makes wrestler.json again, from the player's ROM, and leaves every other
 file of the folder alone). The game lays it over wrestler.json each time it reads him (exe arcade_wrestlers.cpp
 apply_override), so a change made there survives every re-import.

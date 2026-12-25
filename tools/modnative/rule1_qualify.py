@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rule1_qualify.py (modnative7, 2026-11-14): F5 of rule (1)'s independent review (scratch/agents/reviewpv/VERDICT.md). A function
+"""rule1_qualify.py (modnative7, 2026-11-14): F5 of rule (1)'s independent review (scratch/work/reviewpv/VERDICT.md). A function
 proved only with rule (1) on (NM_RULE_WRITES=1) counts on the rule only if ALL of these hold:
   (i)   the rule changes something it reads other than a shrunk byte (a bounded private that rule (2) did not already give 0/1);
   (ii)  the rule-OFF tester, with every bounded private held at fixed real values (REVIEW_FORCE, below), finds no difference --
